@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   DfSectionLandingComponent,
   SectionLandingAction,
@@ -7,6 +8,8 @@ import {
   SectionLandingNote,
 } from '../shared/components/df-section-landing/df-section-landing.component';
 import { ROUTES } from '../shared/types/routes';
+import { DfUserDataService } from '../shared/services/df-user-data.service';
+import { canManageAdmins } from '../shared/utilities/admins-access';
 
 @Component({
   selector: 'df-admin-settings-overview',
@@ -23,8 +26,11 @@ import { ROUTES } from '../shared/types/routes';
     </df-section-landing>
   `,
 })
-export class DfAdminSettingsOverviewComponent {
-  readonly actions: SectionLandingAction[] = [
+export class DfAdminSettingsOverviewComponent implements OnInit {
+  private readonly userDataService = inject(DfUserDataService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly allActions: SectionLandingAction[] = [
     {
       label: 'Create admin',
       route: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}/${ROUTES.CREATE}`,
@@ -38,7 +44,7 @@ export class DfAdminSettingsOverviewComponent {
     },
   ];
 
-  readonly groups: SectionLandingGroup[] = [
+  private readonly allGroups: SectionLandingGroup[] = [
     {
       title: 'People',
       cards: [
@@ -95,6 +101,42 @@ export class DfAdminSettingsOverviewComponent {
       ],
     },
   ];
+
+  // Admins entries stay out until the session says this user may open them
+  // (canManageAdmins, the same rule as the route guard and the side nav).
+  actions = this.withoutAdmins(this.allActions);
+  groups = this.withoutAdminsCard(this.allGroups);
+
+  ngOnInit(): void {
+    this.userDataService.userData$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(user => {
+        const canOpen = canManageAdmins(user);
+        this.actions = canOpen
+          ? this.allActions
+          : this.withoutAdmins(this.allActions);
+        this.groups = canOpen
+          ? this.allGroups
+          : this.withoutAdminsCard(this.allGroups);
+      });
+  }
+
+  private isAdminsRoute(route: string): boolean {
+    return route.startsWith(`/${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}`);
+  }
+
+  private withoutAdmins(actions: SectionLandingAction[]) {
+    return actions.filter(a => !this.isAdminsRoute(a.route));
+  }
+
+  private withoutAdminsCard(groups: SectionLandingGroup[]) {
+    return groups
+      .map(g => ({
+        ...g,
+        cards: g.cards.filter(c => !this.isAdminsRoute(c.route)),
+      }))
+      .filter(g => g.cards.length);
+  }
 
   readonly notes: SectionLandingNote[] = [
     {

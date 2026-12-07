@@ -15,6 +15,7 @@ import { URLS } from '../../constants/urls';
 import { Nav } from '../../types/nav';
 import { ROUTES } from '../../types/routes';
 import { UserSession } from '../../types/user';
+import { canManageAdmins } from '../../utilities/admins-access';
 import {
   accessibleRoutes,
   transformRoutes,
@@ -103,10 +104,20 @@ describe('DfSideNavComponent Server Settings entry', () => {
     return paths(nav);
   };
 
+  // The Admins entry follows canManageAdmins: an admin who is not root, on a
+  // backend with df-compliance (isRootAdmin in the session), does not get it.
+  const forUser = (all: Array<Nav>, user: UserSession) =>
+    canManageAdmins(user) ? all : withoutRoute(all, ROUTES.ADMINS);
+
   // What develop builds for an admin: the whole route table. Server Settings
   // is the only route this feature adds, so without it the two are equal.
-  const fullNavWithoutServerSettings = () =>
-    built(withoutRoute(transformRoutes(routes), ROUTES.SERVER_SETTINGS));
+  const fullNavWithoutServerSettings = (user: UserSession) =>
+    built(
+      forUser(
+        withoutRoute(transformRoutes(routes), ROUTES.SERVER_SETTINGS),
+        user
+      )
+    );
 
   const rootAdmin = session({ isSysAdmin: true, isRootAdmin: true });
   const fullAdmin = session({ isSysAdmin: true, isRootAdmin: false });
@@ -132,7 +143,7 @@ describe('DfSideNavComponent Server Settings entry', () => {
 
       expect(navPaths()).not.toContain(SERVER_SETTINGS);
       expect(groupPaths()).not.toContain(SERVER_SETTINGS);
-      expect(navPaths()).toEqual(fullNavWithoutServerSettings());
+      expect(navPaths()).toEqual(fullNavWithoutServerSettings(user));
       expect(navPaths()).toContain(SYSTEM_INFO);
       expect(navPaths()).toContain(CORS);
     });
@@ -146,11 +157,11 @@ describe('DfSideNavComponent Server Settings entry', () => {
     ])('%s: the entry appears once the lookup answers', (_, user, tabs) => {
       signIn(user, tabs);
       // The nav is already built and usable before the lookup answers.
-      expect(navPaths()).toEqual(fullNavWithoutServerSettings());
+      expect(navPaths()).toEqual(fullNavWithoutServerSettings(user));
 
       expect(answerSystemList(NEW_BACKEND)).toBe(1);
 
-      expect(navPaths()).toEqual(built(transformRoutes(routes)));
+      expect(navPaths()).toEqual(built(forUser(transformRoutes(routes), user)));
       expect(navPaths()).toContain(SERVER_SETTINGS);
       expect(groupPaths()).toContain(SERVER_SETTINGS);
     });
@@ -176,7 +187,7 @@ describe('DfSideNavComponent Server Settings entry', () => {
     ])('restricted admin %s: same nav as a root admin', (_, tabs) => {
       signIn(restricted, tabs);
       answerSystemList(OLD_BACKEND);
-      expect(navPaths()).toEqual(fullNavWithoutServerSettings());
+      expect(navPaths()).toEqual(fullNavWithoutServerSettings(restricted));
     });
 
     it('non-admin user: the fixed tab list, which has no Config pages', () => {
@@ -232,5 +243,62 @@ describe('withoutRoute', () => {
       '/system-settings/config',
       SYSTEM_INFO,
     ]);
+  });
+});
+
+// Admin Settings > Admins follows canManageAdmins, the same rule as the
+// route guard, so the link never leads somewhere that sends the user Home.
+describe('DfSideNavComponent Admins entry', () => {
+  const ADMINS = '/admin-settings/admins';
+  let component: DfSideNavComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [
+        DfSideNavComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+        MatSnackBarModule,
+      ],
+      providers: [
+        provideTransloco({
+          config: { defaultLang: 'en', availableLangs: ['en'] },
+          loader: TranslocoHttpLoader,
+        }),
+        TranslocoService,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: {
+              pipe: () => ({ subscribe: (fn: (v: unknown) => void) => fn({}) }),
+            },
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(DfSideNavComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  const navFor = (user: UserSession) => {
+    TestBed.inject(DfUserDataService).userData = user;
+    return paths(component.nav);
+  };
+
+  it('root admin with df-compliance: shown', () => {
+    expect(navFor(session({ isSysAdmin: true, isRootAdmin: true }))).toContain(
+      ADMINS
+    );
+  });
+
+  it('other admin with df-compliance: hidden', () => {
+    expect(
+      navFor(session({ isSysAdmin: true, isRootAdmin: false }))
+    ).not.toContain(ADMINS);
+  });
+
+  it('sys admin without df-compliance (no isRootAdmin): shown', () => {
+    expect(navFor(session({ isSysAdmin: true }))).toContain(ADMINS);
   });
 });

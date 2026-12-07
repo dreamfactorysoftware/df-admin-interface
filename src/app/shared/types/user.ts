@@ -70,7 +70,8 @@ export interface UserSession {
   firstName: string;
   host: string;
   id: number;
-  isRootAdmin: boolean;
+  /** Sent only when df-compliance is installed; see canManageAdmins. */
+  isRootAdmin?: boolean;
   isSysAdmin: boolean;
   lastLoginDate: string;
   lastName: string;

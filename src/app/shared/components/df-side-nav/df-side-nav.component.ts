@@ -32,6 +32,7 @@ import {
 } from '../../utilities/route';
 import { Nav } from '../../types/nav';
 import { ROUTES } from '../../types/routes';
+import { canManageAdmins } from '../../utilities/admins-access';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { AsyncPipe, NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { DfErrorService } from 'src/app/shared/services/df-error.service';
@@ -167,6 +168,15 @@ export class DfSideNavComponent implements OnInit {
         this.accessByTabs = accessByTabs;
         this.rebuildNav();
       });
+    // Admins follows the same rule as its route guard, so nobody is shown
+    // a link that only sends them back Home.
+    this.userData$.subscribe(userData => {
+      const canOpen = canManageAdmins(userData);
+      if (canOpen !== this.canOpenAdmins) {
+        this.canOpenAdmins = canOpen;
+        this.rebuildNav();
+      }
+    });
     // Server Settings needs a backend that has system/server_setting. The
     // entry stays out until that is known, then the nav is rebuilt once.
     this.serverSettingsService.canOpen$.subscribe(canOpen => {
@@ -203,15 +213,19 @@ export class DfSideNavComponent implements OnInit {
 
   private accessByTabs: Array<string> | null = null;
   private canOpenServerSettings = false;
+  private canOpenAdmins = false;
   private aiBudgetsAvailable = false;
 
   private rebuildNav(): void {
     const nav = this.accessByTabs
       ? accessibleRoutes(transformRoutes(routes), this.accessByTabs)
       : transformRoutes(routes);
-    const withSettings = this.canOpenServerSettings
+    const withAdmins = this.canOpenAdmins
       ? nav
-      : withoutRoute(nav, ROUTES.SERVER_SETTINGS);
+      : withoutRoute(nav, ROUTES.ADMINS);
+    const withSettings = this.canOpenServerSettings
+      ? withAdmins
+      : withoutRoute(withAdmins, ROUTES.SERVER_SETTINGS);
     this.nav = this.aiBudgetsAvailable
       ? withSettings
       : withoutNavRoute(withSettings, ROUTES.AI_BUDGETS);

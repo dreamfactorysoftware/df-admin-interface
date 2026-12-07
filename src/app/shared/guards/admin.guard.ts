@@ -5,6 +5,7 @@ import { catchError, filter, map, of, switchMap, take } from 'rxjs';
 import { UserSession } from '../types/user';
 import { ROUTES } from '../types/routes';
 import { canManageServerSettings } from '../utilities/server-settings-access';
+import { canManageAdmins } from '../utilities/admins-access';
 
 // Root-admin gate for the Admin Settings > Admins subtree. userData$ is a
 // BehaviorSubject seeded with null; on a hard navigation (e.g. the acceptance
@@ -14,13 +15,17 @@ import { canManageServerSettings } from '../utilities/server-settings-access';
 // (no breadcrumb, title, or table) in every theme. Fix: wait for the session to
 // actually resolve before deciding, and redirect a genuine non-root admin to
 // Home instead of stranding them on a blank screen.
+// Who counts as allowed is canManageAdmins: root admins where df-compliance
+// is installed, any sys admin where it is not (no root admin exists there).
 export const rootAdminGuard = () => {
   const userDataService = inject(DfUserDataService);
   const router = inject(Router);
   return userDataService.userData$.pipe(
     filter((user): user is UserSession => user !== null),
     take(1),
-    map(user => (user.isRootAdmin ? true : router.createUrlTree([ROUTES.HOME])))
+    map(user =>
+      canManageAdmins(user) ? true : router.createUrlTree([ROUTES.HOME])
+    )
   );
 };
 
