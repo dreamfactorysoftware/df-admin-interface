@@ -179,6 +179,13 @@ describe('DfPasswordResetComponent - email login, link without username', () => 
     fixture.detectChanges();
   });
 
+  it('links back to the login page', () => {
+    const link: HTMLAnchorElement | null =
+      fixture.nativeElement.querySelector('.action-links a');
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute('href')).toContain('/auth/login');
+  });
+
   it('does not require the hidden username field', () => {
     component.passwordResetForm.patchValue({
       newPassword: 'sixteen-chars-pw',

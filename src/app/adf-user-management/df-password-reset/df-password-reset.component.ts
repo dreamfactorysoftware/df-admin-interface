@@ -20,7 +20,8 @@ import {
   DfAlertComponent,
 } from '../../shared/components/df-alert/df-alert.component';
 import { DfAuthService } from '../services/df-auth.service';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ROUTES } from '../../shared/types/routes';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
@@ -44,6 +45,7 @@ import { UntilDestroy } from '@ngneat/until-destroy';
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    RouterLink,
     TranslocoPipe,
   ],
 })
@@ -55,6 +57,8 @@ export class DfPasswordResetComponent implements OnInit {
   alertType: AlertType = 'error';
   loginAttribute = 'email';
   type = 'reset';
+
+  loginRoute = `/${ROUTES.AUTH}/${ROUTES.LOGIN}`;
 
   constructor(
     private fb: FormBuilder,
