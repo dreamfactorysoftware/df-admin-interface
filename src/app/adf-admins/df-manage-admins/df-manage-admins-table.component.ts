@@ -1,5 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, Input } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   DfManageTableComponent,
@@ -42,6 +42,19 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow
     this.enableAccessUsage('user', { header: 'accessUsage.lastActive' });
   }
   override columns = USER_COLUMNS;
+
+  private readonly manageActions = this.actions;
+
+  /**
+   * Read only for an admin who may view but not manage admins: no create,
+   * no row link to the edit page, no delete.
+   */
+  @Input() set readOnly(value: boolean) {
+    this.allowCreate = !value;
+    this.actions = value
+      ? { default: null, additional: null }
+      : this.manageActions;
+  }
 
   mapDataToTable(data: Array<UserProfile>): UserRow[] {
     return data.map(user => {

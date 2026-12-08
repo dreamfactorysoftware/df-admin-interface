@@ -23,5 +23,13 @@
     "package-manager": "Packages",
     "limits": "{{nav.api-security.rate-limiting.nav}}",
     "scheduler": "{{nav.system-settings.scheduler.nav}}"
+  },
+  "visibility": {
+    "title": "Who can see this list",
+    "rootOnly": "Only the root admin",
+    "allAdmins": "All admins (view only)",
+    "hint": "Either way, only the root admin can create, change or delete admins.",
+    "readOnly": "You can view admins. Only the root admin can create, change or delete them.",
+    "saved": "Admin list visibility updated"
   }
 }

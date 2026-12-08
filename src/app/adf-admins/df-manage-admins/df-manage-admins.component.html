@@ -1,19 +1,47 @@
-<df-manage-admins-table>
+<section
+  class="admins-visibility"
+  *ngIf="canChangeVisibility"
+  data-testid="admins-visibility">
+  <h3 id="admins-visibility-label">
+    {{ 'admins.visibility.title' | transloco }}
+  </h3>
+  <mat-radio-group
+    aria-labelledby="admins-visibility-label"
+    [value]="visibleToNonRoot"
+    [disabled]="savingVisibility"
+    (change)="setVisibility($event.value)">
+    <mat-radio-button [value]="false">{{
+      'admins.visibility.rootOnly' | transloco
+    }}</mat-radio-button>
+    <mat-radio-button [value]="true">{{
+      'admins.visibility.allAdmins' | transloco
+    }}</mat-radio-button>
+  </mat-radio-group>
+  <p class="admins-visibility-hint">
+    {{ 'admins.visibility.hint' | transloco }}
+  </p>
+</section>
+<p class="admins-read-only" *ngIf="!canManage" data-testid="admins-read-only">
+  {{ 'admins.visibility.readOnly' | transloco }}
+</p>
+<df-manage-admins-table [readOnly]="!canManage">
   <ng-container topActions>
-    <input
-      type="file"
-      accept=".csv, application/json, .xml"
-      #fileInput
-      (change)="uploadAdminList($event)"
-      style="display: none" />
-    <button
-      class="save-btn"
-      mat-mini-fab
-      color="primary"
-      [attr.aria-label]="'importList' | transloco"
-      (click)="fileInput.click()">
-      <fa-icon [icon]="faUpload" size="xl"></fa-icon>
-    </button>
+    <ng-container *ngIf="canManage">
+      <input
+        type="file"
+        accept=".csv, application/json, .xml"
+        #fileInput
+        (change)="uploadAdminList($event)"
+        style="display: none" />
+      <button
+        class="save-btn"
+        mat-mini-fab
+        color="primary"
+        [attr.aria-label]="'importList' | transloco"
+        (click)="fileInput.click()">
+        <fa-icon [icon]="faUpload" size="xl"></fa-icon>
+      </button>
+    </ng-container>
     <button
       class="save-btn"
       mat-mini-fab

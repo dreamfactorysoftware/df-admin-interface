@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@angular/core';
+import { Inject, Injectable, inject } from '@angular/core';
 import { SERVICE_GROUPS } from '../constants/serviceGroups';
 import { ROUTES } from '../types/routes';
 import {
@@ -29,6 +29,8 @@ import { RoleType } from '../types/role';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { getFilterQuery } from '../utilities/filter-queries';
 import { DfPaywallService } from './df-paywall.service';
+import { DfUserDataService } from './df-user-data.service';
+import { canManageAdmins } from '../utilities/admins-access';
 
 type SearchResult = Array<{
   path: string;
@@ -44,6 +46,7 @@ export class DfSearchService {
   results$ = this.resultsSubject.asObservable();
   private recentsSubject = new BehaviorSubject<SearchResult>([]);
   recents$ = this.recentsSubject.asObservable();
+  private userDataService = inject(DfUserDataService);
 
   constructor(
     @Inject(ADMIN_SERVICE_TOKEN) private adminService: DfBaseCrudService,
@@ -70,30 +73,33 @@ export class DfSearchService {
     const results: SearchResult = [];
     this.resultsSubject.next(results);
     return forkJoin({
-      admins: this.adminService
-        .getAll<GenericListResponse<AdminProfile>>({
-          limit: 0,
-          includeCount: false,
-          filter: getFilterQuery('user')(value),
-          errorHandling: 'silent',
-        })
-        .pipe(
-          catchError(() => {
-            return of(null);
-          }),
-          tap(admins => {
-            if (admins && admins.resource && admins.resource.length) {
-              results.push({
-                path: `${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}`,
-                items: admins.resource.map(admin => ({
-                  label: admin.name,
-                  segment: admin.id,
-                })),
-              });
-              this.resultsSubject.next(results);
-            }
+      // Hits link to the edit page, which only admins who can manage admins
+      // may open; a viewer (admins_visible_to_non_root) gets no admin hits.
+      admins: (canManageAdmins(this.userDataService.userData)
+        ? this.adminService.getAll<GenericListResponse<AdminProfile>>({
+            limit: 0,
+            includeCount: false,
+            filter: getFilterQuery('user')(value),
+            errorHandling: 'silent',
           })
-        ),
+        : of<GenericListResponse<AdminProfile> | null>(null)
+      ).pipe(
+        catchError(() => {
+          return of(null);
+        }),
+        tap(admins => {
+          if (admins && admins.resource && admins.resource.length) {
+            results.push({
+              path: `${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}`,
+              items: admins.resource.map(admin => ({
+                label: admin.name,
+                segment: admin.id,
+              })),
+            });
+            this.resultsSubject.next(results);
+          }
+        })
+      ),
       users: this.userService
         .getAll<GenericListResponse<UserProfile>>({
           limit: 0,
