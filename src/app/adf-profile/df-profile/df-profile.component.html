@@ -3,6 +3,7 @@
   dynamicHeight
   mat-stretch-tabs="false"
   mat-align-tabs="start"
+  [(selectedIndex)]="selectedTab"
   (selectedTabChange)="showAlert = false">
   <mat-tab [label]="'userManagement.profile.tabs.details' | transloco">
     <div class="tab-container">

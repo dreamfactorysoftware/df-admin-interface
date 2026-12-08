@@ -56,6 +56,8 @@ export class DfProfileComponent implements OnInit {
   alertType: AlertType = 'error';
   currentProfile: UserProfile;
   needPassword = false;
+  /** 0 details, 1 security question, 2 password; `?tab=password` opens 2. */
+  selectedTab = 0;
 
   constructor(
     private profileService: DfProfileService,
@@ -91,6 +93,11 @@ export class DfProfileComponent implements OnInit {
   }
 
   ngOnInit() {
+    if (
+      this.activatedRoute.snapshot?.queryParamMap?.get('tab') === 'password'
+    ) {
+      this.selectedTab = 2;
+    }
     this.activatedRoute.data.subscribe(({ data }) => {
       this.currentProfile = data;
       this.profileForm.patchValue({

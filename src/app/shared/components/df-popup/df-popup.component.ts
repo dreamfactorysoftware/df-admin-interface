@@ -6,7 +6,6 @@ import { TranslocoPipe } from '@ngneat/transloco';
 import { Router } from '@angular/router';
 import { ROUTES } from '../../types/routes';
 import { PopupOverlayService } from './popup-overlay.service';
-import { DfAuthService } from 'src/app/adf-user-management/services/df-auth.service';
 import { POPUP_CONFIG, PopupConfig } from './popup-config';
 
 @Component({
@@ -20,14 +19,13 @@ export class PopupComponent {
   constructor(
     private router: Router,
     private popupOverlay: PopupOverlayService,
-    private authService: DfAuthService,
     @Optional() @Inject(POPUP_CONFIG) public config: PopupConfig
   ) {}
 
   get message() {
     return (
       this.config?.message ||
-      'Your current password is shorter than recommended (less than 17 characters). For better security, we recommend updating your password to a longer one.'
+      'Your current password is shorter than recommended (less than 16 characters). For better security, we recommend updating your password to a longer one.'
     );
   }
   get showRemindMeLater() {
@@ -37,7 +35,11 @@ export class PopupComponent {
   closePopup(shouldRedirect = false) {
     this.popupOverlay.close();
     if (shouldRedirect) {
-      this.authService.logout([ROUTES.AUTH, ROUTES.RESET_PASSWORD]);
+      // Change it while signed in. Logging out to the reset-code page left
+      // people who have no emailed code (or no mail at all) locked out.
+      this.router.navigate([ROUTES.PROFILE], {
+        queryParams: { tab: 'password' },
+      });
     }
   }
 }

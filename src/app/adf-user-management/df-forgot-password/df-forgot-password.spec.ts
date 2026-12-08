@@ -16,8 +16,11 @@ const authServiceMock = {
   login: jest.fn(),
 };
 
+const noQuestion = { securityQuestion: null, isAdmin: false };
+
 const passwordServiceMock = {
-  requestPasswordReset: jest.fn().mockReturnValue(of({})),
+  requestPasswordReset: jest.fn().mockReturnValue(of(noQuestion)),
+  resetPasswordWithSecurityAnswer: jest.fn().mockReturnValue(of({})),
 };
 
 const systemConfigDataServiceUsernameMock = {
@@ -120,7 +123,7 @@ describe('DfForgotPasswordComponent - Username Reset', () => {
       'requestPasswordReset'
     );
 
-    passwordServiceMock.requestPasswordReset.mockReturnValue(of({}));
+    passwordServiceMock.requestPasswordReset.mockReturnValue(of(noQuestion));
 
     component.forgetPasswordForm.patchValue({ username: 'test' });
     component.requestReset();
@@ -167,7 +170,7 @@ describe('DfForgotPasswordComponent - Username Reset', () => {
   it('should call resetPassword service if securityQuestionForm is valid', () => {
     const passwordServiceSpy = jest.spyOn(
       passwordService,
-      'requestPasswordReset'
+      'resetPasswordWithSecurityAnswer'
     );
 
     component.hasSecurityQuestion = true;
@@ -182,6 +185,41 @@ describe('DfForgotPasswordComponent - Username Reset', () => {
 
     expect(component.securityQuestionForm.valid).toBeTruthy();
     expect(passwordServiceSpy).toHaveBeenCalled();
+  });
+
+  it('shows the neutral email message, not an empty question form, when there is no security question', () => {
+    passwordServiceMock.requestPasswordReset.mockReturnValue(of(noQuestion));
+    component.forgetPasswordForm.patchValue({ username: 'test' });
+
+    component.requestReset();
+
+    expect(component.hasSecurityQuestion).toBe(false);
+    expect(component.showAlert).toBe(true);
+    expect(component.alertType).toBe('success');
+  });
+
+  it('answers an admin security question on the admin endpoint', () => {
+    passwordServiceMock.requestPasswordReset.mockReturnValue(
+      of({ securityQuestion: 'First pet?', isAdmin: true })
+    );
+    authServiceMock.login.mockReturnValue(of({}));
+    component.forgetPasswordForm.patchValue({ username: 'admin' });
+    component.requestReset();
+    expect(component.hasSecurityQuestion).toBe(true);
+    expect(
+      component.securityQuestionForm.controls['securityQuestion'].value
+    ).toBe('First pet?');
+
+    component.securityQuestionForm.patchValue({
+      securityAnswer: 'Rex',
+      newPassword: 'sixteen-chars-pw',
+      confirmPassword: 'sixteen-chars-pw',
+    });
+    component.resetPassword();
+
+    expect(
+      passwordServiceMock.resetPasswordWithSecurityAnswer
+    ).toHaveBeenCalledWith(expect.any(Object), true);
   });
 });
 

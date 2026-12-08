@@ -141,3 +141,50 @@ describe('DfPasswordResetComponent - Username Reset', () => {
     expect(resetPasswordSpy).toHaveBeenCalled();
   });
 });
+
+describe('DfPasswordResetComponent - email login, link without username', () => {
+  let component: DfPasswordResetComponent;
+  let fixture: ComponentFixture<DfPasswordResetComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [
+        DfPasswordResetComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+      ],
+      providers: [
+        provideTransloco({
+          config: { defaultLang: 'en', availableLangs: ['en'] },
+          loader: TranslocoHttpLoader,
+        }),
+        TranslocoService,
+        {
+          provide: DfSystemConfigDataService,
+          useValue: {
+            environment$: of({ authentication: { loginAttribute: 'email' } }),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({ type: 'invite' }),
+            queryParams: of({ code: 'abc123', email: 'new@example.com' }),
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(DfPasswordResetComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('does not require the hidden username field', () => {
+    component.passwordResetForm.patchValue({
+      newPassword: 'sixteen-chars-pw',
+      confirmPassword: 'sixteen-chars-pw',
+    });
+    expect(component.passwordResetForm.controls['username'].valid).toBe(true);
+    expect(component.passwordResetForm.valid).toBe(true);
+  });
+});

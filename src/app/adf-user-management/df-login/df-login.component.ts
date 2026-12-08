@@ -195,16 +195,13 @@ export class DfLoginComponent implements OnInit {
       .login(credentials)
       .pipe(
         catchError(err => {
+          // Show the server's message as is. Passwords shorter than 16
+          // characters still log in, so a 401 means wrong credentials, not
+          // a too-short password; a reset prompt here sent people who had
+          // only mistyped into the reset flow.
           const appError = normalizeError(err);
-          if (appError.status === 401 && isPasswordTooShort) {
-            this.popupOverlay.open({
-              message: `It looks like your password is too short. Our new system requires at least ${this.MINIMUM_PASSWORD_LENGTH} characters. Please reset your password to continue.`,
-              showRemindMeLater: false,
-            });
-          } else {
-            this.alertMsg = appError.message;
-            this.showAlert = true;
-          }
+          this.alertMsg = appError.message;
+          this.showAlert = true;
           return throwError(() => appError);
         })
       )

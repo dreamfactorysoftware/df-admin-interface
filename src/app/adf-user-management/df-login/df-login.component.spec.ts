@@ -3,7 +3,9 @@ import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-con
 import { createTestBedConfig } from 'src/app/shared/utilities/testbed-config';
 import { DfAuthService } from '../services/df-auth.service';
 import { DfLoginComponent } from './df-login.component';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { PopupOverlayService } from 'src/app/shared/components/df-popup/popup-overlay.service';
 
 describe('DfLoginComponent - email login', () => {
   let component: DfLoginComponent;
@@ -72,6 +74,29 @@ describe('DfLoginComponent - email login', () => {
     component.login();
 
     expect(loginSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows the real error for a wrong short password instead of a reset prompt', () => {
+    jest.spyOn(DfAuthService.prototype, 'login').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 401,
+            error: { error: { message: 'Invalid credentials supplied.' } },
+          })
+      )
+    );
+    const popupSpy = jest.spyOn(TestBed.inject(PopupOverlayService), 'open');
+
+    component.loginForm.patchValue({
+      email: 'foo@random.com',
+      password: 'short-typo',
+    });
+    component.login();
+
+    expect(popupSpy).not.toHaveBeenCalled();
+    expect(component.showAlert).toBe(true);
+    expect(component.alertMsg).toContain('Invalid credentials');
   });
 });
 

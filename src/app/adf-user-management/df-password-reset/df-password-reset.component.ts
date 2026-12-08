@@ -13,7 +13,7 @@ import {
 import { DfPasswordService } from '../services/df-password.service';
 import { DfSystemConfigDataService } from '../../shared/services/df-system-config-data.service';
 import { matchValidator } from '../../shared/validators/match.validator';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { EMPTY, catchError, switchMap } from 'rxjs';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
 import {
   AlertType,
@@ -97,6 +97,20 @@ export class DfPasswordResetComponent implements OnInit {
 
     this.systemConfigDataService.environment$.subscribe(env => {
       this.loginAttribute = env.authentication.loginAttribute;
+      // Only the identifier field on screen may be required; a hidden
+      // required field blocks submit with no visible error.
+      const [shown, hidden] =
+        this.loginAttribute === 'username'
+          ? ['username', 'email']
+          : ['email', 'username'];
+      this.passwordResetForm.controls[shown].setValidators(
+        shown === 'email'
+          ? [Validators.required, Validators.email]
+          : [Validators.required]
+      );
+      this.passwordResetForm.controls[hidden].clearValidators();
+      this.passwordResetForm.controls[shown].updateValueAndValidity();
+      this.passwordResetForm.controls[hidden].updateValueAndValidity();
     });
     this.route.data.subscribe(data => {
       if ('type' in data) {
@@ -105,6 +119,8 @@ export class DfPasswordResetComponent implements OnInit {
     });
   }
 
+  /** Older reset links carry admin=1; newer ones do not, and the password
+   * service falls back to the other endpoint on a 401 either way. */
   get isAdmin() {
     return this.user.admin === '1';
   }
@@ -129,10 +145,9 @@ export class DfPasswordResetComponent implements OnInit {
           return this.authService.login(credentials);
         }),
         catchError(err => {
-          const appError = normalizeError(err);
-          this.alertMsg = appError.message;
+          this.alertMsg = normalizeError(err).message;
           this.showAlert = true;
-          return throwError(() => appError);
+          return EMPTY;
         })
       )
       .subscribe(() => {
