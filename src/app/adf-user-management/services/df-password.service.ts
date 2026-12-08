@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { toastOff } from '../../shared/utilities/http-contexts';
 import {
   UpdatePasswordRequest,
   UpdatePasswordResponse,
@@ -100,11 +101,15 @@ export class DfPasswordService {
   requestPasswordReset(
     data: ForgetPasswordRequest
   ): Observable<PasswordResetRequestResult> {
+    // The page shows its own alert, and one endpoint failing is normal on
+    // older servers, so the interceptor must not toast these.
+    const options = {
+      ...HTTP_OPTION_RESET_TRUE,
+      context: toastOff(),
+    };
     const ask = (url: string) =>
       this.http
-        .post<
-          SecurityQuestion | GenericSuccessResponse
-        >(url, data, HTTP_OPTION_RESET_TRUE)
+        .post<SecurityQuestion | GenericSuccessResponse>(url, data, options)
         .pipe(
           map(res => ({ ok: true as const, res })),
           catchError((err: unknown) => of({ ok: false as const, err }))

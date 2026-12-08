@@ -9,6 +9,7 @@ import { DfUserDataService } from 'src/app/shared/services/df-user-data.service'
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { ERROR_HANDLING } from 'src/app/shared/utilities/http-contexts';
 
 describe('DfPasswordService', () => {
   let service: DfPasswordService;
@@ -34,13 +35,18 @@ describe('DfPasswordService', () => {
     http.expectOne(r => r.url === url && r.method === 'POST');
 
   describe('requestPasswordReset', () => {
-    it('asks both the user and the admin endpoint', () => {
+    it('asks both the user and the admin endpoint, with error toasts off', () => {
       let result: unknown;
       service
         .requestPasswordReset({ email: 'a@example.com' })
         .subscribe(r => (result = r));
-      req(URLS.USER_PASSWORD).flush(envelope);
-      req(URLS.ADMIN_PASSWORD).flush(envelope);
+      const user = req(URLS.USER_PASSWORD);
+      const admin = req(URLS.ADMIN_PASSWORD);
+      for (const r of [user, admin]) {
+        expect(r.request.context.get(ERROR_HANDLING)).toBe('toast-off');
+      }
+      user.flush(envelope);
+      admin.flush(envelope);
       expect(result).toEqual({ securityQuestion: null, isAdmin: false });
     });
 
