@@ -12,6 +12,8 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
 import { of } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { DfRolesAccessComponent } from '../df-roles-access/df-roles-access.component';
 
 const mockRole = {
   id: 3,
@@ -201,5 +203,99 @@ describe('DfRoleDetailsComponent - edit', () => {
     expect(result).toEqual([1]);
     const result2 = component.handleAccessValue(32);
     expect(result2).toEqual([16, 8, 4, 2, 1]);
+  });
+});
+
+describe('DfRoleDetailsComponent - edit, service root rule (#606, #607)', () => {
+  let component: DfRoleDetailsComponent;
+  let fixture: ComponentFixture<DfRoleDetailsComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [
+        DfRoleDetailsComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+        MatSnackBarModule,
+      ],
+      providers: [
+        provideTransloco({
+          config: {
+            availableLangs: ['en'],
+            defaultLang: 'en',
+          },
+          loader: TranslocoHttpLoader,
+        }),
+        DfSystemConfigDataService,
+        DfBreakpointService,
+        TranslocoService,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({
+              // The API reads a service root rule back as component null.
+              data: {
+                ...mockRole,
+                roleServiceAccessByRoleId: [
+                  {
+                    ...mockRole.roleServiceAccessByRoleId[0],
+                    component: null,
+                  },
+                ],
+              },
+              type: 'edit',
+            }),
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(DfRoleDetailsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('loads a null component as the service root and saves it as component ""', () => {
+    const crudServiceSpy = jest.spyOn(DfBaseCrudService.prototype, 'update');
+
+    expect(component.serviceAccess.at(0).get('component')?.value).toBe('');
+
+    component.onSubmit();
+
+    expect(component.roleForm.valid).toBe(true);
+    expect(crudServiceSpy).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({
+        roleServiceAccessByRoleId: [
+          expect.objectContaining({ id: 6, component: '' }),
+        ],
+      })
+    );
+  });
+
+  it('saves a new service root rule as component ""', () => {
+    const crudServiceSpy = jest.spyOn(DfBaseCrudService.prototype, 'update');
+
+    const access = fixture.debugElement.query(
+      By.directive(DfRolesAccessComponent)
+    ).componentInstance as DfRolesAccessComponent;
+    access.add();
+    fixture.detectChanges();
+    component.serviceAccess.at(1).patchValue({ service: 7, access: [1] });
+
+    component.onSubmit();
+
+    expect(crudServiceSpy).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({
+        roleServiceAccessByRoleId: [
+          expect.objectContaining({ id: 6, component: '' }),
+          expect.objectContaining({ serviceId: 7, component: '', verbMask: 1 }),
+        ],
+      })
+    );
   });
 });

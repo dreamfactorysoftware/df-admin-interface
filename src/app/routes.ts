@@ -1076,4 +1076,10 @@ export const routes: Routes = [
       provideTranslocoScope('userManagement'),
     ],
   },
+  // Unknown URLs (old bookmarks, outside links) used to throw NG04002 and
+  // render a blank page (#608).
+  {
+    path: '**',
+    redirectTo: ROUTES.HOME,
+  },
 ];
