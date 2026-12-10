@@ -8,8 +8,13 @@ import {
   SectionLandingNote,
 } from '../shared/components/df-section-landing/df-section-landing.component';
 import { ROUTES } from '../shared/types/routes';
+import { combineLatest } from 'rxjs';
 import { DfUserDataService } from '../shared/services/df-user-data.service';
-import { canManageAdmins } from '../shared/utilities/admins-access';
+import { DfSystemConfigDataService } from '../shared/services/df-system-config-data.service';
+import {
+  canManageAdmins,
+  canViewAdmins,
+} from '../shared/utilities/admins-access';
 
 @Component({
   selector: 'df-admin-settings-overview',
@@ -28,6 +33,7 @@ import { canManageAdmins } from '../shared/utilities/admins-access';
 })
 export class DfAdminSettingsOverviewComponent implements OnInit {
   private readonly userDataService = inject(DfUserDataService);
+  private readonly systemConfigDataService = inject(DfSystemConfigDataService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly allActions: SectionLandingAction[] = [
@@ -102,20 +108,23 @@ export class DfAdminSettingsOverviewComponent implements OnInit {
     },
   ];
 
-  // Admins entries stay out until the session says this user may open them
-  // (canManageAdmins, the same rule as the route guard and the side nav).
+  // Admins entries stay out until the session says this user may open them:
+  // the card follows canViewAdmins (the list guard and the side nav), the
+  // "Create admin" action follows canManageAdmins.
   actions = this.withoutAdmins(this.allActions);
   groups = this.withoutAdminsCard(this.allGroups);
 
   ngOnInit(): void {
-    this.userDataService.userData$
+    combineLatest([
+      this.userDataService.userData$,
+      this.systemConfigDataService.environment$,
+    ])
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(user => {
-        const canOpen = canManageAdmins(user);
-        this.actions = canOpen
+      .subscribe(([user, environment]) => {
+        this.actions = canManageAdmins(user)
           ? this.allActions
           : this.withoutAdmins(this.allActions);
-        this.groups = canOpen
+        this.groups = canViewAdmins(user, environment)
           ? this.allGroups
           : this.withoutAdminsCard(this.allGroups);
       });

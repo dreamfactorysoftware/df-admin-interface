@@ -1,13 +1,18 @@
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { DfUserDataService } from '../services/df-user-data.service';
+import { DfSystemConfigDataService } from '../services/df-system-config-data.service';
 import { catchError, filter, map, of, switchMap, take } from 'rxjs';
 import { UserSession } from '../types/user';
 import { ROUTES } from '../types/routes';
 import { canManageServerSettings } from '../utilities/server-settings-access';
-import { canManageAdmins } from '../utilities/admins-access';
+import {
+  canManageAdmins,
+  canViewAdmins,
+  viewDependsOnRootAdminSetting,
+} from '../utilities/admins-access';
 
-// Root-admin gate for the Admin Settings > Admins subtree. userData$ is a
+// Root-admin gate for creating and editing admins (Admins > create, :id). userData$ is a
 // BehaviorSubject seeded with null; on a hard navigation (e.g. the acceptance
 // sweep deep-linking straight to the route) the guard used to read that initial
 // null, evaluate `undefined`, and return a bare falsy value. Angular then
@@ -26,6 +31,33 @@ export const rootAdminGuard = () => {
     map(user =>
       canManageAdmins(user) ? true : router.createUrlTree([ROUTES.HOME])
     )
+  );
+};
+
+// The Admins list. Managers always get in. Another admin on a backend with
+// df-compliance gets in only while the root admin lets other admins view the
+// list; the guard reads that from a fresh environment so a change made a
+// moment ago by the root admin applies without signing in again.
+export const adminsListGuard = () => {
+  const userDataService = inject(DfUserDataService);
+  const systemConfigDataService = inject(DfSystemConfigDataService);
+  const router = inject(Router);
+  const home = () => router.createUrlTree([ROUTES.HOME]);
+  return userDataService.userData$.pipe(
+    filter((user): user is UserSession => user !== null),
+    take(1),
+    switchMap(user => {
+      if (canManageAdmins(user)) {
+        return of(true);
+      }
+      if (!viewDependsOnRootAdminSetting(user)) {
+        return of(home());
+      }
+      return systemConfigDataService.fetchEnvironmentData().pipe(
+        map(environment => (canViewAdmins(user, environment) ? true : home())),
+        catchError(() => of(home()))
+      );
+    })
   );
 };
 

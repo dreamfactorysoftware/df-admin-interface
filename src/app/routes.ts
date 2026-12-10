@@ -61,6 +61,7 @@ import { trialGuard } from './shared/guards/trial.guard';
 import { errorGuard } from './shared/guards/error.guard';
 import { paywallGuard } from './shared/guards/paywall.guard';
 import {
+  adminsListGuard,
   rootAdminGuard,
   serverSettingsGuard,
 } from './shared/guards/admin.guard';
@@ -715,6 +716,7 @@ export const routes: Routes = [
           },
           {
             path: ROUTES.CREATE,
+            canActivate: [rootAdminGuard],
             loadComponent: () =>
               import('./adf-admins/df-admin-details/df-admin-details.component').then(
                 m => m.DfAdminDetailsComponent
@@ -723,6 +725,7 @@ export const routes: Routes = [
           },
           {
             path: ':id',
+            canActivate: [rootAdminGuard],
             loadComponent: () =>
               import('./adf-admins/df-admin-details/df-admin-details.component').then(
                 m => m.DfAdminDetailsComponent
@@ -735,7 +738,7 @@ export const routes: Routes = [
           provideTranslocoScope('admins'),
           provideTranslocoScope('userManagement'),
         ],
-        canActivate: [rootAdminGuard],
+        canActivate: [adminsListGuard],
       },
       {
         path: ROUTES.SCHEMA,

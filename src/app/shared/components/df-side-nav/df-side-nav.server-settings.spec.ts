@@ -11,6 +11,7 @@ import { TranslocoHttpLoader } from 'src/transloco-loader';
 import { routes } from 'src/app/routes';
 import { DfSideNavComponent } from './df-side-nav.component';
 import { DfUserDataService } from '../../services/df-user-data.service';
+import { DfSystemConfigDataService } from '../../services/df-system-config-data.service';
 import { URLS } from '../../constants/urls';
 import { Nav } from '../../types/nav';
 import { ROUTES } from '../../types/routes';
@@ -300,5 +301,68 @@ describe('DfSideNavComponent Admins entry', () => {
 
   it('sys admin without df-compliance (no isRootAdmin): shown', () => {
     expect(navFor(session({ isSysAdmin: true }))).toContain(ADMINS);
+  });
+});
+
+// Another admin on Gold sees Admins only while the root admin allows it; the
+// flag comes from the environment.
+describe('DfSideNavComponent Admins entry for other admins', () => {
+  const ADMINS = '/admin-settings/admins';
+  let component: DfSideNavComponent;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [
+        DfSideNavComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+        MatSnackBarModule,
+      ],
+      providers: [
+        provideTransloco({
+          config: { defaultLang: 'en', availableLangs: ['en'] },
+          loader: TranslocoHttpLoader,
+        }),
+        TranslocoService,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: {
+              pipe: () => ({ subscribe: (fn: (v: unknown) => void) => fn({}) }),
+            },
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(DfSideNavComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    TestBed.inject(DfUserDataService).userData = session({
+      isSysAdmin: true,
+      isRootAdmin: false,
+    });
+  });
+
+  const loadEnvironment = (adminsVisibleToNonRoot: boolean) => {
+    TestBed.inject(DfSystemConfigDataService)
+      .fetchEnvironmentData()
+      .subscribe();
+    http
+      .expectOne(URLS.ENVIRONMENT)
+      .flush({ platform: { adminsVisibleToNonRoot } });
+  };
+
+  it('hidden while the setting is off', () => {
+    loadEnvironment(false);
+    expect(paths(component.nav)).not.toContain(ADMINS);
+  });
+
+  it('shown once the setting is on, hidden again when it goes off', () => {
+    loadEnvironment(true);
+    expect(paths(component.nav)).toContain(ADMINS);
+    loadEnvironment(false);
+    expect(paths(component.nav)).not.toContain(ADMINS);
   });
 });

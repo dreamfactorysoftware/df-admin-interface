@@ -1,7 +1,8 @@
 import { UserSession } from '../types/user';
+import { Environment } from '../types/system';
 
 /**
- * Who may open Admin Settings > Admins.
+ * Who may manage Admin Settings > Admins (create, edit, delete).
  *
  * Root admins exist only when the df-compliance package is installed (Gold):
  * it adds is_root_admin to the session and the API then refuses admin
@@ -15,4 +16,34 @@ export function canManageAdmins(user: UserSession | null | undefined): boolean {
     return false;
   }
   return 'isRootAdmin' in user ? !!user.isRootAdmin : true;
+}
+
+/**
+ * True for an admin who cannot manage admins but may still be allowed to view
+ * them: df-compliance is installed and the root admin decides
+ * (admins_visible_to_non_root). Whether they actually may is in the
+ * environment, see canViewAdmins.
+ */
+export function viewDependsOnRootAdminSetting(
+  user: UserSession | null | undefined
+): boolean {
+  return !!user?.isSysAdmin && 'isRootAdmin' in user && !user.isRootAdmin;
+}
+
+/**
+ * Who may open the Admins list: everyone who can manage admins, plus, when
+ * the root admin has turned on admins_visible_to_non_root, every other admin
+ * (read only; the API refuses their writes).
+ */
+export function canViewAdmins(
+  user: UserSession | null | undefined,
+  environment: Environment | null | undefined
+): boolean {
+  if (canManageAdmins(user)) {
+    return true;
+  }
+  return (
+    viewDependsOnRootAdminSetting(user) &&
+    environment?.platform?.adminsVisibleToNonRoot === true
+  );
 }

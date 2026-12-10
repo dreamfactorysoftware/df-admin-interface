@@ -32,6 +32,8 @@ export interface Environment {
     }>;
     dfInstanceId: string;
     rootAdminExists: boolean;
+    /** df-compliance: the root admin lets other admins view the Admins list. */
+    adminsVisibleToNonRoot?: boolean;
     /** DF_INSTALL (e.g. Docker, docker_trial) - sent as install_type. */
     installType?: string;
     /** Injected by dreamfactory/df-trial on trial instances (logged in). */

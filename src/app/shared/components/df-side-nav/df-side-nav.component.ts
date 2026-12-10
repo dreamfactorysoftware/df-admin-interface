@@ -32,13 +32,20 @@ import {
 } from '../../utilities/route';
 import { Nav } from '../../types/nav';
 import { ROUTES } from '../../types/routes';
-import { canManageAdmins } from '../../utilities/admins-access';
+import { canViewAdmins } from '../../utilities/admins-access';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { AsyncPipe, NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { DfErrorService } from 'src/app/shared/services/df-error.service';
 import { DfLicenseCheckService } from '../../services/df-license-check.service';
 import { DfTrialService } from '../../services/df-trial.service';
-import { debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import {
+  combineLatest,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  of,
+  switchMap,
+} from 'rxjs';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { DfSearchDialogComponent } from '../df-search-dialog/df-search-dialog.component';
 import { DfCommandPaletteService } from '../df-command-palette/df-command-palette.service';
@@ -169,9 +176,13 @@ export class DfSideNavComponent implements OnInit {
         this.rebuildNav();
       });
     // Admins follows the same rule as its route guard, so nobody is shown
-    // a link that only sends them back Home.
-    this.userData$.subscribe(userData => {
-      const canOpen = canManageAdmins(userData);
+    // a link that only sends them back Home. Other admins on Gold depend on
+    // the root admin's setting, which the environment carries.
+    combineLatest([
+      this.userData$,
+      this.systemConfigDataService.environment$,
+    ]).subscribe(([userData, environment]) => {
+      const canOpen = canViewAdmins(userData, environment);
       if (canOpen !== this.canOpenAdmins) {
         this.canOpenAdmins = canOpen;
         this.rebuildNav();

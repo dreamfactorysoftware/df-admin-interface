@@ -46,6 +46,16 @@ describe('DfManageAdminsTableComponent', () => {
     // fixture.detectChanges();
   });
 
+  it('is read only for a viewer and restores the actions for a manager', () => {
+    const manage = component.actions;
+    component.readOnly = true;
+    expect(component.allowCreate).toBe(false);
+    expect(component.actions).toEqual({ default: null, additional: null });
+    component.readOnly = false;
+    expect(component.allowCreate).toBe(true);
+    expect(component.actions).toBe(manage);
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
