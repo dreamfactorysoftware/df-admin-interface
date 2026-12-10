@@ -115,7 +115,7 @@
     }
   },
   "alerts": {
-    "resetEmailSent": "A password reset email has been sent to the user's email address."
+    "resetEmailSent": "If an account uses that address, a reset link is on its way. If nothing arrives in a few minutes, check your spam folder or ask your administrator to check the email settings."
   },
   "profile": {
     "tabs": {
