@@ -5,7 +5,7 @@ import {
   Validators,
   ReactiveFormsModule,
 } from '@angular/forms';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { EMPTY, catchError, switchMap } from 'rxjs';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { DfSystemConfigDataService } from '../../shared/services/df-system-config-data.service';
 import {
@@ -52,6 +52,8 @@ export class DfForgotPasswordComponent implements OnInit {
   alertType: AlertType = 'error';
   loginAttribute = 'email';
   hasSecurityQuestion = false;
+  /** Which endpoint owns the account whose security question is shown. */
+  private isAdmin = false;
   forgetPasswordForm: FormGroup;
   securityQuestionForm: FormGroup;
 
@@ -106,27 +108,24 @@ export class DfForgotPasswordComponent implements OnInit {
           ? { username: this.forgetPasswordForm.controls['username'].value }
           : { email: this.forgetPasswordForm.controls['email'].value }
       )
-      .pipe(
-        catchError(err => {
-          const appError = normalizeError(err);
-          this.alertMsg = appError.message;
-          this.showAlert = true;
-          return throwError(() => appError);
-        })
-      )
+      .pipe(catchError(err => this.showError(err)))
       .subscribe(res => {
         this.showAlert = false;
-        if ('securityQuestion' in res) {
+        if (res.securityQuestion) {
           this.hasSecurityQuestion = true;
+          this.isAdmin = res.isAdmin;
           this.securityQuestionForm.controls['securityQuestion'].setValue(
             res.securityQuestion
           );
         } else {
+          // The server answers the same whether or not the address has an
+          // account, and whether or not mail is configured, so never claim
+          // that an email was sent.
           this.alertMsg = this.translateService.translate(
             'userManagement.alerts.resetEmailSent'
           );
-          this.showAlert = true;
           this.alertType = 'success';
+          this.showAlert = true;
         }
       });
   }
@@ -136,20 +135,14 @@ export class DfForgotPasswordComponent implements OnInit {
       return;
     }
     this.passwordService
-      .requestPasswordReset(
+      .resetPasswordWithSecurityAnswer(
         {
           ...this.forgetPasswordForm.value,
           ...this.securityQuestionForm.value,
         },
-        true
+        this.isAdmin
       )
       .pipe(
-        catchError(err => {
-          const appError = normalizeError(err);
-          this.alertMsg = appError.message;
-          this.showAlert = true;
-          return throwError(() => appError);
-        }),
         switchMap(() => {
           const credentials: LoginCredentials = {
             password: this.securityQuestionForm.controls['newPassword'].value,
@@ -162,11 +155,19 @@ export class DfForgotPasswordComponent implements OnInit {
               this.forgetPasswordForm.controls['email'].value;
           }
           return this.authService.login(credentials);
-        })
+        }),
+        catchError(err => this.showError(err))
       )
       .subscribe(() => {
         this.showAlert = false;
         this.router.navigate([`/`]);
       });
+  }
+
+  private showError(err: unknown) {
+    this.alertMsg = normalizeError(err).message;
+    this.alertType = 'error';
+    this.showAlert = true;
+    return EMPTY;
   }
 }

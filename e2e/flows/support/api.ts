@@ -11,6 +11,7 @@ type SystemResource =
   | 'service'
   | 'app'
   | 'user'
+  | 'admin'
   | 'scheduler'
   | 'email_template';
 
@@ -19,6 +20,7 @@ const NAME_FIELD: Record<SystemResource, string> = {
   service: 'name',
   app: 'name',
   user: 'email',
+  admin: 'email',
   scheduler: 'name',
   email_template: 'name',
 };
