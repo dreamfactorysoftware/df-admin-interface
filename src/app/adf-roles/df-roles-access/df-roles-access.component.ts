@@ -330,7 +330,8 @@ export class DfRolesAccessComponent implements OnInit {
     this.formArray.push(
       new FormGroup({
         service: new FormControl(0, Validators.required),
-        component: new FormControl('', Validators.required),
+        // '' is the service root, a valid component (#606).
+        component: new FormControl(''),
         access: new FormControl([], Validators.required),
         requester: new FormControl([1], Validators.required),
         advancedFilters: advancedFilters,
