@@ -9,8 +9,10 @@ import {
   SimpleChanges,
   ViewContainerRef,
   computed,
+  effect,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -116,6 +118,7 @@ const STATUS_VARIANT = {
   imports: [
     NgIf,
     NgFor,
+    RouterLink,
     MatButtonModule,
     MatButtonToggleModule,
     MatDialogModule,
@@ -155,6 +158,11 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
    * one; the run's summary banner speaks for them.
    */
   readonly quietErrors = signal<ReadonlySet<number>>(new Set());
+  /**
+   * False when no MCP service hands this catalog to agents (the switch there
+   * is off by default); null while that is unknown.
+   */
+  readonly servedOverMcp = signal<boolean | null>(null);
   readonly validateResult = signal<SemanticValidateResult | null>(null);
   readonly validating = signal(false);
   readonly actionError = signal('');
@@ -278,7 +286,16 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
     private dialog: MatDialog,
     private viewContainerRef: ViewContainerRef,
     private transloco: TranslocoService
-  ) {}
+  ) {
+    // The "Show everything" button goes away with the last draft, so review
+    // mode ends with it, whichever action took the draft away.
+    effect(
+      () => {
+        if (!this.review().total) this.reviewMode.set(false);
+      },
+      { allowSignalWrites: true }
+    );
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['serviceName'] && this.serviceName) {
@@ -290,6 +307,7 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
       this.validateResult.set(null);
       this.banner.set(null);
       this.reviewMode.set(false);
+      this.servedOverMcp.set(null);
       this.setAccess('ok');
       this.reload();
     }
@@ -302,6 +320,7 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
       next: rows => {
         this.entries.set(rows);
         this.loading.set(false);
+        this.checkMcp();
       },
       error: err => {
         this.loading.set(false);
@@ -313,6 +332,14 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
         }
         this.loadError.set(serverMessage(err, this.tr));
       },
+    });
+  }
+
+  private checkMcp() {
+    if (this.servedOverMcp() !== null || !this.entries().length) return;
+    const name = this.serviceName;
+    this.api.servedOverMcp(name).subscribe(served => {
+      if (name === this.serviceName) this.servedOverMcp.set(served);
     });
   }
 
@@ -423,6 +450,7 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
           if (!saved) return;
           this.replace(saved, true);
           this.setRowError(saved.id, null);
+          this.checkMcp();
         });
     });
   }
@@ -516,21 +544,35 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
     this.api.seed(this.serviceName).subscribe({
       next: r => {
         this.seeding.set(false);
+        const failed = r.failed ?? [];
         this.banner.set(
-          r.created
+          failed.length
             ? {
-                tone: 'ok',
-                text: this.t('banner.seedOk', {
+                tone: 'warn',
+                text: this.t('banner.seedPartial', {
                   created: r.created,
                   skipped: r.skipped,
+                  failed: failed.length,
+                  reasons: failed
+                    .slice(0, 3)
+                    .map(f => `${f.name}: ${f.reason}`)
+                    .join('; '),
                 }),
               }
-            : r.skipped
+            : r.created
               ? {
                   tone: 'ok',
-                  text: this.t('banner.seedAllExist', { skipped: r.skipped }),
+                  text: this.t('banner.seedOk', {
+                    created: r.created,
+                    skipped: r.skipped,
+                  }),
                 }
-              : { tone: 'warn', text: this.t('banner.seedNone') }
+              : r.skipped
+                ? {
+                    tone: 'ok',
+                    text: this.t('banner.seedAllExist', { skipped: r.skipped }),
+                  }
+                : { tone: 'warn', text: this.t('banner.seedNone') }
         );
         if (r.created) this.reload();
       },
@@ -561,12 +603,21 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
         const report = result ?? ref.componentInstance?.report ?? undefined;
         if (!report) return;
         this.banner.set({
-          tone: report.created ? 'ok' : 'warn',
-          text: this.t('banner.draftOk', {
-            proposed: report.proposed,
-            created: report.created,
-            rejected: report.rejected.length,
-          }),
+          tone:
+            report.created && !report.truncated && !report.failed?.length
+              ? 'ok'
+              : 'warn',
+          text: [
+            this.t('banner.draftOk', {
+              proposed: report.proposed,
+              created: report.created,
+              rejected: report.rejected.length,
+            }),
+            ...(report.failed?.length
+              ? [this.t('banner.draftFailed', { failed: report.failed.length })]
+              : []),
+            ...(report.note ? [report.note] : []),
+          ].join(' '),
         });
         if (report.created) this.reload();
       });
@@ -735,7 +786,6 @@ export class DfSemanticCatalogComponent implements OnChanges, OnDestroy {
                     failed,
                   }),
           });
-          if (!failed && done === drafts.length) this.reviewMode.set(false);
         },
       });
   }

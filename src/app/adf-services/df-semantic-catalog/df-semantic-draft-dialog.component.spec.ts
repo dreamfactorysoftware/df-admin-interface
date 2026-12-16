@@ -52,6 +52,20 @@ describe('DfSemanticDraftDialogComponent', () => {
       '[data-testid="semantic-draft-tables-item"]'
     );
 
+  it('with no AI Connection, links to creating one and closes', () => {
+    setup(['a']);
+    expect(q('[data-testid="semantic-draft-create-ai"]')).toBeNull();
+    dialog.connections = [];
+    fixture.detectChanges();
+    const link = q('[data-testid="semantic-draft-create-ai"]');
+    expect(link.getAttribute('href')).toBe('/ai/connections/create');
+    expect(q('[data-testid="semantic-draft-no-ai"]').textContent).toContain(
+      'AI Gateway › AI › Connections'
+    );
+    link.click();
+    expect(ref.close).toHaveBeenCalled();
+  });
+
   it('renders a bounded, searchable table list on a 1,200-table service', () => {
     setup(many);
     expect(chips().length).toBeLessThanOrEqual(60);

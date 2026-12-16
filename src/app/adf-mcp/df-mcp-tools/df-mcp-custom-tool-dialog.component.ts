@@ -28,7 +28,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { AGGREGATOR_TOOLS, GLOBAL_TOOLS, verbsFor } from '../mcp-catalog';
-import { emittedDbToolName, toolKey } from '../mcp-effective';
+import { dbVerbs, emittedDbToolName, toolKey } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
 
 export interface McpCustomToolDialogData {
@@ -52,7 +52,9 @@ export function emittedNameSet(
   const style = store.effective().effectiveStyle;
   for (const row of store.rows()) {
     if (!row.svc) continue;
-    for (const v of verbsFor(row.svc.kind)) {
+    const verbs =
+      row.svc.kind === 'db' ? dbVerbs(store.cfg) : verbsFor(row.svc.kind);
+    for (const v of verbs) {
       names.add(emittedDbToolName(style, row.svc.name, v.verb));
     }
   }

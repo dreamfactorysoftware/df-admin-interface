@@ -1,8 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoTestingModule } from '@ngneat/transloco';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { DfSemanticEntryDialogComponent } from './df-semantic-entry-dialog.component';
 import { SemanticEntry } from './semantic-catalog';
 import { SemanticCatalogApiService } from './semantic-catalog-api.service';
@@ -38,6 +42,9 @@ describe('DfSemanticEntryDialogComponent', () => {
     Pick<SemanticCatalogApiService, 'create' | 'update' | 'table'>
   >;
   let close: jest.Mock;
+  let backdrop: Subject<MouseEvent>;
+  let keys: Subject<KeyboardEvent>;
+  let confirm: jest.Mock;
 
   function setup(data: Record<string, unknown>) {
     api = {
@@ -50,6 +57,9 @@ describe('DfSemanticEntryDialogComponent', () => {
         ),
     };
     close = jest.fn();
+    backdrop = new Subject();
+    keys = new Subject();
+    confirm = jest.fn();
     TestBed.configureTestingModule({
       imports: [
         DfSemanticEntryDialogComponent,
@@ -58,9 +68,19 @@ describe('DfSemanticEntryDialogComponent', () => {
       ],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { tables: ['orders'], ...data } },
-        { provide: MatDialogRef, useValue: { close } },
+        {
+          provide: MatDialogRef,
+          useValue: {
+            close,
+            backdropClick: () => backdrop,
+            keydownEvents: () => keys,
+          },
+        },
         { provide: SemanticCatalogApiService, useValue: api },
       ],
+    });
+    TestBed.overrideProvider(MatDialog, {
+      useValue: { open: () => ({ afterClosed: () => of(confirm()) }) },
     });
     fixture = TestBed.createComponent(DfSemanticEntryDialogComponent);
     component = fixture.componentInstance;
@@ -116,9 +136,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     );
     component.save();
     expect(component.clientErrors).toEqual([]);
-    expect(component.serverError).toBe(
-      'resource[0] (revenue): column orders.amount does not exist'
-    );
+    expect(component.serverError).toBe('column orders.amount does not exist');
     fixture.detectChanges();
     expect(
       fixture.nativeElement.querySelector(
@@ -126,6 +144,121 @@ describe('DfSemanticEntryDialogComponent', () => {
       )?.textContent
     ).toContain('column orders.amount does not exist');
     expect(close).not.toHaveBeenCalled();
+  });
+
+  describe('a stored mapping', () => {
+    const term = (maps_to: Record<string, unknown>): SemanticEntry => ({
+      ...approvedQuery,
+      kind: 'term',
+      name: 'paid claim',
+      definition: { meaning: 'Paid', maps_to },
+    });
+
+    it.each([2, 0, true, false, null, '', '3'])(
+      'keeps value %p, with its type, when something else is edited',
+      value => {
+        const map = { table: 'orders', field: 'status', value };
+        setup({ service: 'db', kind: 'term', entry: term(map) });
+        expect(component.mapMode).toBe('value');
+        expect(component.mapValue).toBe(String(value));
+        api.update.mockReturnValue(of(approvedQuery));
+        component.description = 'reviewed';
+        component.save();
+        expect(api.update).toHaveBeenLastCalledWith('db', 7, {
+          description: 'reviewed',
+        });
+        component.meaning = 'Paid in full';
+        component.save();
+        expect(api.update.mock.calls[1][2].definition).toEqual({
+          meaning: 'Paid in full',
+          maps_to: map,
+        });
+      }
+    );
+
+    it('shows and keeps a filter stored beside the value', () => {
+      const map = {
+        table: 'orders',
+        field: 'status',
+        value: '3',
+        filter: 'id > 1',
+      };
+      setup({ service: 'db', kind: 'term', entry: term(map) });
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="semantic-editor-map-filter"]'
+        )
+      ).not.toBeNull();
+      api.update.mockReturnValue(of(approvedQuery));
+      component.meaning = 'x';
+      component.save();
+      expect(api.update.mock.calls[0][2].definition).toEqual({
+        meaning: 'x',
+        maps_to: map,
+      });
+    });
+
+    it('clearing the column drops the value and keeps the filter', () => {
+      setup({
+        service: 'db',
+        kind: 'term',
+        entry: term({
+          table: 'orders',
+          field: 'status',
+          value: 3,
+          filter: 'id > 1',
+        }),
+      });
+      api.update.mockReturnValue(of(approvedQuery));
+      component.onMapFieldChange('');
+      component.save();
+      expect(api.update.mock.calls[0][2].definition).toEqual({
+        meaning: 'Paid',
+        maps_to: { table: 'orders', filter: 'id > 1' },
+      });
+    });
+
+    it('an emptied value still has to be filled in', () => {
+      setup({
+        service: 'db',
+        kind: 'term',
+        entry: term({ table: 'orders', field: 'status', value: 0 }),
+      });
+      component.mapValue = '';
+      component.save();
+      expect(component.clientErrors).toEqual([
+        'Enter the value this term maps to.',
+      ]);
+    });
+  });
+
+  describe('Escape and a click outside', () => {
+    const escape = () => keys.next({ keyCode: 27 } as unknown as KeyboardEvent);
+
+    it('close an untouched form at once', () => {
+      setup({ service: 'db', kind: 'query', entry: approvedQuery });
+      escape();
+      expect(close).toHaveBeenCalledTimes(1);
+      backdrop.next({} as MouseEvent);
+      expect(close).toHaveBeenCalledTimes(2);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('ask first once something was typed, and wait for a running save', () => {
+      setup({ service: 'db', kind: 'note' });
+      component.text = 'A paragraph';
+      confirm.mockReturnValue(false);
+      backdrop.next({} as MouseEvent);
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+      component.saving = true;
+      escape();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      component.saving = false;
+      confirm.mockReturnValue(true);
+      escape();
+      expect(close).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('Visible to every role is stored as service_wide only when ticked', () => {

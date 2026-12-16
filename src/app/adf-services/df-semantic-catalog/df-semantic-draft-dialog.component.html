@@ -28,7 +28,15 @@
     data-testid="semantic-draft-no-ai"
     *ngIf="connections && !connections.length && !connectionsError">
     <mat-icon>smart_toy</mat-icon>
-    <p>{{ 'services.semantic.draft.noAi' | transloco }}</p>
+    <p>
+      {{ 'services.semantic.draft.noAi' | transloco }}
+      <a
+        routerLink="/ai/connections/create"
+        data-testid="semantic-draft-create-ai"
+        (click)="close()"
+        >{{ 'services.semantic.draft.createAi' | transloco }}</a
+      >
+    </p>
   </div>
   <div
     class="sem-draft__empty"
@@ -201,6 +209,12 @@
                   }
           }}
         </div>
+        <div
+          class="sem-draft__meta"
+          data-testid="semantic-draft-note"
+          *ngIf="report.note">
+          {{ report.note }}
+        </div>
         <div class="sem-draft__meta" *ngIf="report.model">
           {{
             'services.semantic.draft.tokens'
@@ -242,6 +256,20 @@
             r.name || ('services.semantic.unnamed' | transloco)
           }}</strong>
           <span class="sem-draft__meta"> — {{ r.reason }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <section
+      class="sem-draft__section"
+      data-testid="semantic-draft-failed"
+      *ngIf="report.failed?.length">
+      <h3>{{ 'services.semantic.draft.failed' | transloco }}</h3>
+      <ul class="sem-draft__list sem-draft__list--warn">
+        <li *ngFor="let f of report.failed">
+          <mat-icon inline>warning_amber</mat-icon>
+          <strong>{{ f.name }}</strong>
+          <span class="sem-draft__meta"> — {{ f.reason }}</span>
         </li>
       </ul>
     </section>

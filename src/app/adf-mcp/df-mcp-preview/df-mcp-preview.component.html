@@ -36,6 +36,14 @@
       </div>
     </section>
 
+    <p
+      class="mcp-preview-none"
+      data-testid="mcp-preview-named-tools"
+      *ngIf="namedTools">
+      Plus one tool for each approved metric and verified query of the exposed
+      databases (metric_…, query_…). They are not listed or counted here.
+    </p>
+
     <section
       class="mcp-preview-group mcp-preview-excluded"
       data-testid="mcp-preview-excluded">

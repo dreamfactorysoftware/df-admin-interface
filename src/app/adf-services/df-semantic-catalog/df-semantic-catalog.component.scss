@@ -28,6 +28,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--df-space-3);
+
+  mat-button-toggle-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
 }
 
 .sem-catalog__search {
@@ -86,6 +91,15 @@
     }
   }
 
+  &--info {
+    border-color: var(--df-border-2);
+    background: var(--df-accent-soft);
+
+    > mat-icon {
+      color: var(--df-text-muted);
+    }
+  }
+
   &--error {
     align-items: center;
     border-color: var(--df-danger-border);
@@ -99,6 +113,12 @@
 
 .sem-catalog__banner-body {
   flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  a {
+    color: var(--df-accent-strong);
+  }
 }
 
 .sem-catalog__banner-close {
@@ -172,6 +192,7 @@
 .sem-row__name {
   font-weight: 600;
   color: var(--df-text);
+  overflow-wrap: anywhere;
 }
 
 .sem-row__summary {
@@ -184,6 +205,7 @@
 .sem-row__desc {
   font-size: 1.3rem;
   color: var(--df-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .sem-row__stale,
@@ -192,6 +214,7 @@
   align-items: center;
   gap: var(--df-space-1);
   font-size: 1.25rem;
+  overflow-wrap: anywhere;
 }
 
 .sem-row__stale {

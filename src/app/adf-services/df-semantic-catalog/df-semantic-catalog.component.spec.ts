@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import {
@@ -42,6 +43,7 @@ describe('DfSemanticCatalogComponent', () => {
       list: jest.fn(list),
       approve: jest.fn(),
       tables: jest.fn(() => of(['orders'])),
+      servedOverMcp: jest.fn(() => of(true)),
     };
     dialog = { open: jest.fn(), openDialogs: [] };
     TestBed.configureTestingModule({
@@ -50,7 +52,10 @@ describe('DfSemanticCatalogComponent', () => {
         NoopAnimationsModule,
         TranslocoTestingModule.forRoot(translocoEn),
       ],
-      providers: [{ provide: SemanticCatalogApiService, useValue: api }],
+      providers: [
+        provideRouter([]),
+        { provide: SemanticCatalogApiService, useValue: api },
+      ],
     });
     TestBed.overrideProvider(MatDialog, { useValue: dialog });
     fixture = TestBed.createComponent(DfSemanticCatalogComponent);
@@ -93,6 +98,40 @@ describe('DfSemanticCatalogComponent', () => {
       expect(seen).toEqual([]);
       expect(q('.sem-catalog__banner--error').textContent).toContain('boom');
       expect(q('[data-testid="semantic-new-term"]')).not.toBeNull();
+    });
+  });
+
+  describe('partial results', () => {
+    beforeEach(() => setup(() => of([entry(1)])));
+
+    it('names what seeding could not save', () => {
+      api['seed'] = jest.fn(() =>
+        of({
+          candidates: 3,
+          created: 2,
+          skipped: 0,
+          entries: [],
+          failed: [{ kind: 'term', name: 'Sent On', reason: 'refused' }],
+        })
+      );
+      component.seed();
+      expect(component.banner()?.tone).toBe('warn');
+      expect(component.banner()?.text).toContain('Sent On: refused');
+    });
+
+    it('lists entries the schema check could not judge', () => {
+      component.validateResult.set({
+        checked: 2,
+        stale: [],
+        unchecked: [{ id: 1, kind: 'term', name: 'vip', reason: 'no access' }],
+      });
+      fixture.detectChanges();
+      expect(
+        q('[data-testid="semantic-validate-unchecked"]').textContent
+      ).toContain('vip');
+      expect(
+        q('[data-testid="semantic-validate-result"]').textContent
+      ).not.toContain('All still match');
     });
   });
 
@@ -192,6 +231,69 @@ describe('DfSemanticCatalogComponent', () => {
       fixture.destroy();
       expect(pending[0].observed).toBe(false);
     });
+  });
+
+  describe('review mode', () => {
+    beforeEach(() => {
+      setup(() => of([entry(1), entry(2), entry(3, { status: 'approved' })]));
+      component.startReview();
+      fixture.detectChanges();
+    });
+
+    it('ends when the last draft is approved one by one', () => {
+      api['approve'].mockImplementation((_: string, id: number) =>
+        of(entry(id, { status: 'approved' }))
+      );
+      component.approve(component.entries()[0]);
+      fixture.detectChanges();
+      expect(component.reviewMode()).toBe(true);
+      component.approve(component.entries()[1]);
+      fixture.detectChanges();
+      expect(component.reviewMode()).toBe(false);
+      fixture.detectChanges();
+      expect(qa('[data-testid="semantic-row"]')).toHaveLength(3);
+    });
+
+    it('ends when the last draft is deleted', () => {
+      component.entries.set([entry(3, { status: 'approved' })]);
+      fixture.detectChanges();
+      expect(component.reviewMode()).toBe(false);
+    });
+  });
+
+  describe('notice that no MCP service serves the catalog', () => {
+    const notice = () => q('[data-testid="semantic-mcp-off"]');
+
+    it('shows with a link, only when that is known', () => {
+      setup(() => of([entry(1)]));
+      expect(api['servedOverMcp']).toHaveBeenCalledWith('db');
+      expect(notice()).toBeNull();
+      component.servedOverMcp.set(null);
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+      component.servedOverMcp.set(false);
+      fixture.detectChanges();
+      expect(notice().textContent).toContain('agents do not receive it yet');
+      expect(q('[data-testid="semantic-mcp-link"]').getAttribute('href')).toBe(
+        '/ai/mcp'
+      );
+    });
+
+    it('an empty catalog does not ask', () => {
+      setup(() => of([]));
+      expect(api['servedOverMcp']).not.toHaveBeenCalled();
+    });
+  });
+
+  it('Enter in the filter does not submit the form around the catalog', () => {
+    setup(() => of([entry(1)]));
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      cancelable: true,
+      bubbles: true,
+    });
+    q('[data-testid="semantic-filter"]').dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
   });
 
   describe('filter and paging', () => {

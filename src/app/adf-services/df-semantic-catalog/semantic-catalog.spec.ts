@@ -2,6 +2,7 @@ import {
   cleanDefinition,
   filterPlaceholders,
   isAutomated,
+  mappedValue,
   paramMismatch,
   parseExportDoc,
   reviewCounts,
@@ -101,6 +102,53 @@ describe('semantic catalog helpers', () => {
         maps_to: { table: 'orders', field: '', value: 'x', filter: '' },
       })
     ).toEqual({ meaning: 'm', maps_to: { table: 'orders' } });
+  });
+
+  it('keeps every scalar a term maps to, and a filter beside it', () => {
+    for (const value of [2, 0, true, false, null, '', ' x ']) {
+      const def = {
+        meaning: 'm',
+        maps_to: { table: 't', field: 'f', value, filter: 'a = 1' },
+      };
+      expect(cleanDefinition('term', def)).toEqual(def);
+      expect(validateDefinition('term', def, 'n', enT)).toEqual([]);
+    }
+    for (const value of [0, false, null]) {
+      expect(
+        validateDefinition(
+          'term',
+          { meaning: 'm', maps_to: { table: 't', value } },
+          'n',
+          enT
+        )
+      ).toEqual(['A mapped value needs a field.']);
+    }
+  });
+
+  it('an edited value keeps the type of the stored one when it still fits', () => {
+    expect(mappedValue(2, '2')).toBe(2);
+    expect(mappedValue(2, ' 3 ')).toBe(3);
+    expect(mappedValue(2, 'two')).toBe('two');
+    expect(mappedValue(0, '')).toBe('');
+    expect(mappedValue(2, 'NaN')).toBe('NaN');
+    expect(mappedValue(2, 'Infinity')).toBe('Infinity');
+    expect(mappedValue('2', '3')).toBe('3');
+    expect(mappedValue(true, 'false')).toBe(false);
+    expect(mappedValue(null, 'null')).toBeNull();
+    expect(mappedValue(null, 'x')).toBe('x');
+    expect(mappedValue(undefined, ' x ')).toBe('x');
+  });
+
+  it('summarizes null, zero and value-plus-filter mappings in full', () => {
+    const target = (maps_to: Record<string, unknown>) =>
+      summarize({ kind: 'term', definition: { meaning: 'M', maps_to } }, enT);
+    expect(target({ table: 't', field: 'f', value: null })).toBe(
+      'M → t.f = null'
+    );
+    expect(target({ table: 't', field: 'f', value: 0 })).toBe('M → t.f = 0');
+    expect(target({ table: 't', field: 'f', value: 3, filter: 'a = 1' })).toBe(
+      'M → t.f = 3 where a = 1'
+    );
   });
 
   it('compares definitions independent of key order', () => {
@@ -252,6 +300,19 @@ describe('semantic catalog helpers', () => {
       )
     ).toBe('column orders.amount does not exist');
     expect(serverMessage({}, enT)).toBe('Request failed.');
+  });
+
+  it('decodes the entities of a server message once, as text', () => {
+    const msg = (message: string) =>
+      serverMessage({ raw: { error: { message } } }, enT);
+    expect(msg('filter &quot;a &lt; 1&quot; in &Uuml;bersicht')).toBe(
+      'filter "a < 1" in Übersicht'
+    );
+    expect(msg('&amp;quot;')).toBe('&quot;');
+    expect(msg('&lt;/textarea&gt;&lt;b&gt;x&lt;/b&gt;')).toBe(
+      '</textarea><b>x</b>'
+    );
+    expect(msg('a < b')).toBe('a < b');
   });
 
   it('builds every message from i18n keys, with no English of its own', () => {

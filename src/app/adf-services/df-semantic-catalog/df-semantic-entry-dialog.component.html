@@ -170,7 +170,7 @@
       <mat-form-field
         appearance="outline"
         class="sem-editor__full"
-        *ngIf="mapMode === 'filter'">
+        *ngIf="showMapFilter">
         <mat-label>{{
           'services.semantic.editor.filter' | transloco
         }}</mat-label>
@@ -573,9 +573,6 @@
             }}</mat-option>
           </mat-select>
         </mat-form-field>
-        <mat-checkbox [name]="'paramReq' + i" [(ngModel)]="p.required">
-          {{ 'services.semantic.editor.paramRequired' | transloco }}
-        </mat-checkbox>
         <mat-form-field appearance="outline" class="sem-editor__grow">
           <mat-label>{{
             'services.semantic.editor.description' | transloco

@@ -1,8 +1,19 @@
+@use '../../shared/components/df-dialog-surface' as *;
+@include df-dialog-surface;
+
 .sem-draft__head {
   display: flex;
+  padding-top: var(--df-space-4);
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--df-space-3);
+  margin: 0;
+}
+
+.sem-draft__heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
 }
 
 .sem-draft__eyebrow {
@@ -16,12 +27,14 @@
 
 .sem-draft__title {
   margin: 0;
+  text-transform: none;
   font-size: 1.8rem;
   font-weight: 600;
 }
 
 .sem-draft__close {
-  margin: -8px -8px 0 0;
+  flex: 0 0 auto;
+  color: var(--df-text-muted);
 }
 
 .sem-draft__content {
@@ -72,6 +85,10 @@
 
   p {
     margin: 0;
+  }
+
+  a {
+    color: var(--df-accent-strong);
   }
 }
 

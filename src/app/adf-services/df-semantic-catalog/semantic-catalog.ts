@@ -46,10 +46,13 @@ export interface SemanticParam {
   description?: string;
 }
 
+/** A stored value a term stands for: any JSON scalar, null included. */
+export type MappedValue = string | number | boolean | null;
+
 export interface TermMapping {
   table: string;
   field?: string;
-  value?: string;
+  value?: MappedValue;
   filter?: string;
 }
 
@@ -141,7 +144,7 @@ export interface SemanticPreviewBlock {
     /** The mapping, inlined by the server (older servers nest it as maps_to). */
     table?: string;
     field?: string;
-    value?: string | number | boolean;
+    value?: MappedValue;
     filter?: string;
     maps_to?: TermMapping;
   }>;
@@ -180,9 +183,8 @@ export function glossaryTarget(
   const m = g.maps_to ?? g;
   if (!m.table) return '';
   let out = m.field ? `${m.table}.${m.field}` : m.table;
-  if (m.value !== undefined && m.value !== null && m.value !== '') {
-    out += ` = ${m.value}`;
-  } else if (m.filter) out += t('summary.where', { filter: m.filter });
+  if (m.value !== undefined && m.value !== '') out += ` = ${m.value}`;
+  if (m.filter) out += t('summary.where', { filter: m.filter });
   return out;
 }
 
@@ -214,6 +216,7 @@ export interface SemanticSeedReport {
   candidates: number;
   created: number;
   skipped: number;
+  failed?: SemanticRejected[];
   entries: SemanticEntry[];
   dry_run?: boolean;
 }
@@ -233,6 +236,10 @@ export interface SemanticDraftReport {
   proposed: number;
   created: number;
   rejected: SemanticRejected[];
+  /** Accepted, but not stored. */
+  failed?: SemanticRejected[];
+  truncated?: boolean;
+  note?: string;
   entries: SemanticEntry[];
   dry_run?: boolean;
 }
@@ -296,6 +303,13 @@ export interface SemanticValidateResult {
     name: string;
     reason: string;
   }>;
+  /** Entries this session could not check; their status is unchanged. */
+  unchecked?: Array<{
+    id: number;
+    kind: SemanticKind;
+    name: string;
+    reason: string;
+  }>;
 }
 
 const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
@@ -341,17 +355,38 @@ function cleanParams(params: SemanticParam[] | undefined) {
   const rows = (params ?? [])
     .filter(p => trimmed(p.name))
     .map(p => {
-      // `required` is always explicit: the server stores the default (true),
-      // so an untouched entry must compare equal to what it returned.
+      // Every parameter is required. It is always explicit: the server stores
+      // it, so an untouched entry must compare equal to what it returned.
       const out: SemanticParam = {
         name: p.name.trim(),
         type: p.type,
-        required: p.required !== false,
+        required: true,
       };
       if (trimmed(p.description)) out.description = p.description!.trim();
       return out;
     });
   return rows.length ? rows : undefined;
+}
+
+/**
+ * The value to store for an edited mapping. Text the admin left alone keeps
+ * the stored scalar (2 stays a number, null stays null); changed text keeps
+ * its type when it still reads as one.
+ */
+export function mappedValue(
+  original: MappedValue | undefined,
+  text: string
+): MappedValue {
+  if (original !== undefined && text === String(original)) return original;
+  const s = text.trim();
+  const n = Number(s);
+  if (typeof original === 'number' && Number.isFinite(n) && String(n) === s) {
+    return n;
+  }
+  if (typeof original === 'boolean' && (s === 'true' || s === 'false')) {
+    return s === 'true';
+  }
+  return s;
 }
 
 /**
@@ -378,7 +413,8 @@ export function cleanDefinition(
     if (m && trimmed(m.table)) {
       const map: any = { table: m.table };
       put(map, 'field', trimmed(m.field));
-      if (trimmed(m.field)) put(map, 'value', trimmed(m.value));
+      // Not put(): 0, false, null and '' are values, only undefined is none.
+      if (trimmed(m.field) && m.value !== undefined) map.value = m.value;
       put(map, 'filter', trimmed(m.filter));
       out.maps_to = map;
     }
@@ -466,7 +502,7 @@ export function validateDefinition(
   if (kind === 'term') {
     if (!trimmed(def.meaning)) errors.push(t('validation.meaning'));
     const m = def.maps_to;
-    if (m && trimmed(m.value) && !trimmed(m.field)) {
+    if (m && m.value !== undefined && m.value !== '' && !trimmed(m.field)) {
       errors.push(t('validation.mapValueField'));
     }
     return errors;
@@ -552,6 +588,17 @@ export function summarize(
   return `${d.question ?? ''} → ${d.table ?? ''}`;
 }
 
+/**
+ * Plain text from a message whose HTML entities the server encoded, decoded
+ * once. A textarea's content is text only, so no markup is ever built.
+ */
+function decodeEntities(s: string): string {
+  if (!s.includes('&')) return s;
+  const el = document.createElement('textarea');
+  el.innerHTML = s;
+  return el.value;
+}
+
 /** The server's error text for a failed call (400 bodies are not camelCased). */
 export function serverMessage(err: any, t: Translate): string {
   const raw = err?.raw ?? err?.error;
@@ -559,7 +606,9 @@ export function serverMessage(err: any, t: Translate): string {
     raw?.error?.message ??
     (typeof raw?.message === 'string' ? raw.message : null) ??
     err?.message;
-  return typeof msg === 'string' && msg ? msg : t('errors.requestFailed');
+  return typeof msg === 'string' && msg
+    ? decodeEntities(msg)
+    : t('errors.requestFailed');
 }
 
 /** How many table names a picker renders at once; typing narrows the rest. */

@@ -90,6 +90,20 @@
     </div>
 
     <div
+      class="sem-catalog__banner sem-catalog__banner--info"
+      role="status"
+      data-testid="semantic-mcp-off"
+      *ngIf="servedOverMcp() === false && entries().length">
+      <mat-icon>info</mat-icon>
+      <div class="sem-catalog__banner-body">
+        {{ 'services.semantic.mcpOff.text' | transloco }}
+        <a routerLink="/ai/mcp" data-testid="semantic-mcp-link">{{
+          'services.semantic.mcpOff.link' | transloco
+        }}</a>
+      </div>
+    </div>
+
+    <div
       class="sem-catalog__banner sem-catalog__banner--error"
       role="alert"
       *ngIf="actionError()">
@@ -191,17 +205,23 @@
       class="sem-catalog__banner"
       role="status"
       data-testid="semantic-validate-result"
-      [class.sem-catalog__banner--warn]="validateResult()!.stale.length"
+      [class.sem-catalog__banner--warn]="
+        validateResult()!.stale.length || validateResult()!.unchecked?.length
+      "
       *ngIf="validateResult()">
       <mat-icon>{{
-        validateResult()!.stale.length ? 'warning_amber' : 'check_circle'
+        validateResult()!.stale.length || validateResult()!.unchecked?.length
+          ? 'warning_amber'
+          : 'check_circle'
       }}</mat-icon>
       <div class="sem-catalog__banner-body">
         <div>
           {{
             (validateResult()!.stale.length
               ? 'services.semantic.validate.stale'
-              : 'services.semantic.validate.ok'
+              : validateResult()!.unchecked?.length
+                ? 'services.semantic.validate.noneStale'
+                : 'services.semantic.validate.ok'
             )
               | transloco
                 : {
@@ -217,6 +237,20 @@
             {{ s.reason }}
           </li>
         </ul>
+        <div
+          data-testid="semantic-validate-unchecked"
+          *ngIf="validateResult()!.unchecked?.length">
+          {{
+            'services.semantic.validate.unchecked'
+              | transloco: { count: validateResult()!.unchecked!.length }
+          }}
+          <ul>
+            <li *ngFor="let u of validateResult()!.unchecked">
+              <strong>{{ u.name }}</strong
+              >: {{ u.reason }}
+            </li>
+          </ul>
+        </div>
       </div>
       <button
         mat-icon-button
@@ -306,7 +340,8 @@
             autocomplete="off"
             data-testid="semantic-filter"
             [value]="query()"
-            (input)="setQuery($any($event.target).value)" />
+            (input)="setQuery($any($event.target).value)"
+            (keydown.enter)="$event.preventDefault()" />
         </mat-form-field>
       </div>
 

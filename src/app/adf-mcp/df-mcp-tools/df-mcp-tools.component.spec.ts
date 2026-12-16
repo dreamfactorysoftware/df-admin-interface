@@ -458,6 +458,31 @@ describe('DfMcpToolsComponent', () => {
       );
     });
 
+    it.each(['merged', 'prefixed'])(
+      'Copy tool list and reach include get_semantics while the catalog is on (%s)',
+      tool_style => {
+        const store = makeStore(
+          {
+            exposed_services: ['crm', 'hr'],
+            semantic_catalog: true,
+            tool_style,
+          },
+          [svc('crm'), svc('hr')]
+        );
+        render(store);
+        const names = component.servedToolNames();
+        expect(names.length).toBe(component.railTotal());
+        expect(names).toContain(
+          tool_style === 'merged' ? 'get_semantics' : 'hr_get_semantics'
+        );
+        expect(component.reachList()).toContainEqual({
+          verb: 'get_semantics',
+          on: 2,
+          total: 2,
+        });
+      }
+    );
+
     it('shows the Access section (not a Manage roles link) and explains lazy serving under the on token', () => {
       const store = makeStore({ exposed_services: ['crm'], lazy_mode: 'on' }, [
         svc('crm'),
@@ -692,6 +717,44 @@ describe('dialog templates render', () => {
     expect(el.textContent).toContain(`${total} tools`);
   });
 
+  it.each([true, false])(
+    'preview with the semantic switches %p matches what is served',
+    async on => {
+      const { MatDialogRef, MAT_DIALOG_DATA } =
+        await import('@angular/material/dialog');
+      const { DfMcpPreviewComponent } =
+        await import('../df-mcp-preview/df-mcp-preview.component');
+      const store = makeStore(
+        {
+          exposed_services: ['crm'],
+          semantic_catalog: on,
+          semantic_tools: on,
+          lazy_mode: 'off',
+        },
+        [svc('crm')]
+      );
+      await TestBed.configureTestingModule({
+        imports: [DfMcpPreviewComponent, NoopAnimationsModule],
+        providers: [
+          { provide: MatDialogRef, useValue: { close: jest.fn() } },
+          { provide: MAT_DIALOG_DATA, useValue: { store } },
+          { provide: DfSnackbarService, useValue: { openSnackBar: jest.fn() } },
+        ],
+      }).compileComponents();
+      const fx = TestBed.createComponent(DfMcpPreviewComponent);
+      fx.detectChanges();
+      const c = fx.componentInstance;
+      const names = c.groups.flatMap(g => g.items).map(i => i.name);
+      expect(names.includes('crm_get_semantics')).toBe(on);
+      expect(names).toHaveLength(c.total);
+      expect(c.excluded.some(x => x.name === 'get_semantics')).toBe(!on);
+      const el: HTMLElement = fx.nativeElement;
+      expect(
+        !!el.querySelector('[data-testid="mcp-preview-named-tools"]')
+      ).toBe(on);
+    }
+  );
+
   it('remove, rename and custom-tool dialogs render and validate', async () => {
     const { MatDialogRef, MAT_DIALOG_DATA } =
       await import('@angular/material/dialog');
@@ -748,6 +811,9 @@ describe('dialog templates render', () => {
     // Custom-tool dialog — collision + pattern validation.
     // Exposed crm in prefixed style emits crm_get_tables; that name collides.
     expect(emittedNameSet(store).has('crm_get_tables')).toBe(true);
+    expect(emittedNameSet(store).has('crm_get_semantics')).toBe(false);
+    store.cfg.semanticCatalog = true;
+    expect(emittedNameSet(store).has('crm_get_semantics')).toBe(true);
     const close = jest.fn();
     // Opened with disableClose: Esc/backdrop reach the dialog via these streams.
     const keydown = new Subject<KeyboardEvent>();

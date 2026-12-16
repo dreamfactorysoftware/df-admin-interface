@@ -144,7 +144,7 @@
   "semantic": {
     "eyebrow": "Semantic catalog",
     "title": "What agents should know about this data",
-    "description": "Business terms, metrics, verified questions and notes for this service. Approved entries reach AI agents inside the MCP data model; drafts and stale entries never do.",
+    "description": "Business terms, metrics, verified questions and notes for this service. Approved entries reach AI agents through the MCP services that have the semantic catalog switched on; drafts and stale entries never do.",
     "jump": "Semantic catalog",
     "loading": "Loading…",
     "kinds": {
@@ -217,13 +217,23 @@
       "showAll": "Show everything",
       "approveAll": "Approve all {{count}} waiting drafts"
     },
+    "mcpOff": {
+      "text": "No MCP service that exposes this database has the semantic catalog switched on, so agents do not receive it yet.",
+      "link": "Open the MCP services and turn it on under Settings"
+    },
+    "discard": {
+      "title": "Discard your changes?",
+      "message": "What you typed in this entry is not saved yet. Close it anyway?"
+    },
     "delete": {
       "title": "Delete entry",
       "message": "Delete \"{{name}}\"? Agents stop receiving it immediately if it was approved."
     },
     "validate": {
       "ok": "Checked {{checked}} approved entries against the live schema. All still match.",
-      "stale": "Checked {{checked}} approved entries. {{count}} no longer match the schema and are now stale:"
+      "stale": "Checked {{checked}} approved entries. {{count}} no longer match the schema and are now stale:",
+      "noneStale": "Checked {{checked}} approved entries. None are stale.",
+      "unchecked": "{{count}} could not be checked with your access, so they keep their status:"
     },
     "editor": {
       "newTitle": {
@@ -244,7 +254,7 @@
         "query": "A question you have checked, with the request that answers it. Agents run it with the get_table_data tool.",
         "note": "A caveat agents must know before querying: test rows to exclude, a view whose name misleads, a sentinel date. Example: \"Rows 122, 123 and 125 in departments are test data; real departments are d001 to d009.\""
       },
-      "backToDraftNote": "Changing the definition sends this entry back to draft; a name or description change keeps its status.",
+      "backToDraftNote": "Saving any change sends this entry back to draft. Agents do not receive it until it is approved again.",
       "name": "Name",
       "description": "Description",
       "descriptionHint": "Optional note for admins and agents.",
@@ -284,7 +294,6 @@
       "paramsHint": "None. Add one for each {placeholder} in the filter.",
       "paramName": "Name",
       "paramType": "Type",
-      "paramRequired": "Required",
       "remove": "Remove",
       "undeclared": "The filter uses {{names}} but no parameter declares it.",
       "unused": "Declared but not used in the filter: {{names}}.",
@@ -308,7 +317,7 @@
     "preview": {
       "eyebrow": "Preview",
       "title": "What agents see for {{service}}",
-      "hint": "This is the semantics block MCP get_semantics (and the head of get_data_model) returns for this service. Only approved entries are included.",
+      "hint": "This is the semantics block MCP get_semantics (and the head of get_data_model) returns for this service, on MCP services that have the semantic catalog switched on. Only approved entries are included.",
       "empty": "Nothing yet. Approve an entry and it appears here.",
       "guidance": "Guidance",
       "synonyms": "Synonyms",
@@ -331,8 +340,10 @@
     },
     "banner": {
       "seedOk": "Seeded {{created}} draft terms from table and column descriptions, labels and database comments ({{skipped}} already existed). Review and approve the ones that are right.",
+      "seedPartial": "Seeded {{created}} draft terms ({{skipped}} already existed). {{failed}} could not be saved: {{reasons}}",
       "seedAllExist": "Nothing new to seed: all {{skipped}} candidates already exist in the catalog.",
       "seedNone": "Nothing to seed: this service has no table or column descriptions, labels or database comments recorded. Draft with AI, or add entries by hand.",
+      "draftFailed": "{{failed}} could not be saved.",
       "draftOk": "The model proposed {{proposed}} entries: {{created}} saved as drafts, {{rejected}} rejected by the schema check. Review and approve the ones that are right.",
       "importOk": "Import finished: {{created}} created, {{updated}} updated, {{unchanged}} unchanged, {{approved}} approved, {{failed}} failed.",
       "approveAll": "Approved {{ok}} of {{total}} drafts. {{failed}} could not be approved; the reason is shown on each row.",
@@ -351,7 +362,8 @@
     "draft": {
       "title": "Draft with AI",
       "hint": "The model reads this service’s condensed data model (tables, columns and counts, plus sample values if you allow them) and proposes terms, warnings, metrics and queries. Everything it proposes is checked against the schema and saved as a draft for you to review.",
-      "noAi": "No AI Connection service exists yet. Create one under API Generation & Connections › AI (type AI Connection), then come back here.",
+      "noAi": "No AI Connection service exists yet. Create one under AI Gateway › AI › Connections, then come back here.",
+      "createAi": "Create an AI Connection",
       "aiService": "AI Connection",
       "tables": "Tables (optional)",
       "tablesHint": "Leave empty to send the whole model ({{count}} tables).",
@@ -362,6 +374,7 @@
       "tokens": "{{model}}: {{input}} tokens in, {{output}} out.",
       "saved": "Saved as drafts",
       "rejected": "Rejected by the schema check",
+      "failed": "Accepted but not saved",
       "model": "Model (optional)",
       "modelHint": "Overrides the connection’s default model for this draft. Required if the connection has no default model.",
       "tablesRequired": "Tables",
@@ -428,7 +441,7 @@
     },
     "approveAll": {
       "title": "Approve {{count}} drafts?",
-      "message": "Each of the {{count}} drafts waiting for review is checked against the schema and approved, one at a time. Approved entries reach agents right away. Drafts that fail the check stay drafts and show why.",
+      "message": "Each of the {{count}} drafts waiting for review is checked against the schema and approved, one at a time. Approved entries reach agents right away, through the MCP services that have the semantic catalog switched on. Drafts that fail the check stay drafts and show why.",
       "progress": "Approving {{done}} / {{total}}…"
     }
   }

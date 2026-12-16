@@ -1,12 +1,13 @@
 import { NgFor, NgIf } from '@angular/common';
-import { Component, Inject, OnInit } from '@angular/core';
+import { Component, Inject, OnInit, ViewContainerRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { COMMA, ENTER, ESCAPE, hasModifierKey } from '@angular/cdk/keycodes';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipInputEvent, MatChipsModule } from '@angular/material/chips';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
@@ -17,8 +18,11 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { filter as rxFilter, merge } from 'rxjs';
+import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
 import {
   AGGREGATE_FUNCTIONS,
+  MappedValue,
   MetricAggregate,
   NOTE_SEVERITIES,
   NoteSeverity,
@@ -28,6 +32,7 @@ import {
   SemanticKind,
   SemanticParam,
   cleanDefinition,
+  mappedValue,
   paramMismatch,
   serverMessage,
   stableStringify,
@@ -103,6 +108,10 @@ export class DfSemanticEntryDialogComponent implements OnInit {
   mapMode: MapMode = 'none';
   mapValue = '';
   mapFilter = '';
+  /** The stored value, so an untouched one goes back with its type. */
+  private storedValue: MappedValue | undefined;
+  /** The stored mapping has a value and a filter: show and keep both. */
+  mapBoth = false;
 
   // metric + query
   table = '';
@@ -136,6 +145,9 @@ export class DfSemanticEntryDialogComponent implements OnInit {
   clientErrors: string[] = [];
   serverError = '';
   saving = false;
+  /** The form as it opened, for the unsaved-changes check. */
+  private opened = '';
+  private confirming = false;
 
   /** Keys under services.semantic, for the helpers that build messages. */
   readonly t: Translate = (key, params) =>
@@ -148,10 +160,54 @@ export class DfSemanticEntryDialogComponent implements OnInit {
       SemanticEntry
     >,
     private api: SemanticCatalogApiService,
-    private transloco: TranslocoService
-  ) {}
+    private transloco: TranslocoService,
+    private dialog: MatDialog,
+    private viewContainerRef: ViewContainerRef
+  ) {
+    // Escape and the backdrop ask before they discard something typed.
+    this.dialogRef.disableClose = true;
+    merge(
+      this.dialogRef.backdropClick(),
+      this.dialogRef
+        .keydownEvents()
+        .pipe(rxFilter(e => e.keyCode === ESCAPE && !hasModifierKey(e)))
+    ).subscribe(() => this.dismiss());
+  }
 
   ngOnInit(): void {
+    this.load();
+    this.opened = this.snapshot();
+  }
+
+  private snapshot(): string {
+    return stableStringify([this.name, this.description, this.rawDefinition()]);
+  }
+
+  private dismiss() {
+    if (this.saving || this.confirming) return;
+    // A half-typed synonym becomes a chip when its input loses focus.
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (this.snapshot() === this.opened) {
+      this.dialogRef.close();
+      return;
+    }
+    this.confirming = true;
+    this.dialog
+      .open(DfConfirmDialogComponent, {
+        data: {
+          title: this.t('discard.title'),
+          message: this.t('discard.message'),
+        },
+        viewContainerRef: this.viewContainerRef,
+      })
+      .afterClosed()
+      .subscribe(ok => {
+        this.confirming = false;
+        if (ok) this.dialogRef.close();
+      });
+  }
+
+  private load(): void {
     this.kind = this.data.entry?.kind ?? this.data.kind;
     this.tables = [...(this.data.tables ?? [])];
     const e = this.data.entry;
@@ -172,13 +228,12 @@ export class DfSemanticEntryDialogComponent implements OnInit {
         this.mapEnabled = true;
         this.mapTable = d.maps_to.table;
         this.mapField = d.maps_to.field ?? '';
-        this.mapValue = d.maps_to.value ?? '';
+        this.storedValue = d.maps_to.value;
+        const hasValue = this.storedValue !== undefined;
+        this.mapValue = hasValue ? String(this.storedValue) : '';
         this.mapFilter = d.maps_to.filter ?? '';
-        this.mapMode = this.mapValue
-          ? 'value'
-          : this.mapFilter
-            ? 'filter'
-            : 'none';
+        this.mapBoth = hasValue && !!this.mapFilter;
+        this.mapMode = hasValue ? 'value' : this.mapFilter ? 'filter' : 'none';
         this.loadTable(this.mapTable);
       }
       return;
@@ -199,7 +254,6 @@ export class DfSemanticEntryDialogComponent implements OnInit {
     this.params = (d.params ?? []).map((p: SemanticParam) => ({
       name: p.name,
       type: p.type,
-      required: p.required !== false,
       description: p.description ?? '',
     }));
     if (this.kind === 'metric') {
@@ -272,7 +326,9 @@ export class DfSemanticEntryDialogComponent implements OnInit {
 
   onMapFieldChange(field: string) {
     this.mapField = field;
-    if (!field && this.mapMode === 'value') this.mapMode = 'none';
+    if (!field && this.mapMode === 'value') {
+      this.mapMode = this.mapBoth ? 'filter' : 'none';
+    }
   }
 
   // ----- note targets -----
@@ -341,7 +397,7 @@ export class DfSemanticEntryDialogComponent implements OnInit {
   // ----- params -----
 
   addParam(name = '') {
-    this.params.push({ name, type: 'string', required: true, description: '' });
+    this.params.push({ name, type: 'string', description: '' });
   }
 
   removeParam(i: number) {
@@ -363,6 +419,12 @@ export class DfSemanticEntryDialogComponent implements OnInit {
 
   // ----- save -----
 
+  get showMapFilter() {
+    return (
+      this.mapMode === 'filter' || (this.mapMode === 'value' && this.mapBoth)
+    );
+  }
+
   private rawDefinition(): any {
     if (this.kind === 'term') {
       return {
@@ -372,8 +434,11 @@ export class DfSemanticEntryDialogComponent implements OnInit {
           ? {
               table: this.mapTable,
               field: this.mapField,
-              value: this.mapMode === 'value' ? this.mapValue : '',
-              filter: this.mapMode === 'filter' ? this.mapFilter : '',
+              value:
+                this.mapMode === 'value'
+                  ? mappedValue(this.storedValue, this.mapValue)
+                  : undefined,
+              filter: this.showMapFilter ? this.mapFilter : '',
             }
           : undefined,
         service_wide: this.serviceWide,
@@ -418,7 +483,11 @@ export class DfSemanticEntryDialogComponent implements OnInit {
     if (this.kind === 'term' && this.mapEnabled && !this.mapTable) {
       this.clientErrors.push(this.t('validation.mapTable'));
     }
-    if (this.kind === 'term' && this.mapMode === 'value' && !this.mapValue) {
+    if (
+      this.kind === 'term' &&
+      raw.maps_to?.value === '' &&
+      this.storedValue !== ''
+    ) {
       this.clientErrors.push(this.t('validation.mapValue'));
     }
     if (this.clientErrors.length) return;
@@ -458,7 +527,11 @@ export class DfSemanticEntryDialogComponent implements OnInit {
       },
       error: err => {
         this.saving = false;
-        this.serverError = serverMessage(err, this.t);
+        // One entry was sent, so its position in the request says nothing.
+        this.serverError = serverMessage(err, this.t).replace(
+          /^resource\[0\](?: \(.*?\))?: /,
+          ''
+        );
       },
     });
   }

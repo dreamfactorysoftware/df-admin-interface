@@ -90,6 +90,7 @@ test.describe('semantic catalog at scale', () => {
     await options.first().click();
     await expect(picker).toHaveValue('zz_t_1187');
     await page.keyboard.press('Escape');
+    await page.getByTestId('confirm-dialog-confirm').click();
     await expect(dialog).toHaveCount(0);
   });
 

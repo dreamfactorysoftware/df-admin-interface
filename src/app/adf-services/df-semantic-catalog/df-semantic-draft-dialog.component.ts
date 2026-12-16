@@ -1,6 +1,7 @@
 import { NgFor, NgIf } from '@angular/common';
 import { Component, Inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
@@ -49,6 +50,7 @@ export interface SemanticDraftDialogData {
     NgIf,
     NgFor,
     FormsModule,
+    RouterLink,
     MatButtonModule,
     MatCheckboxModule,
     MatDialogModule,

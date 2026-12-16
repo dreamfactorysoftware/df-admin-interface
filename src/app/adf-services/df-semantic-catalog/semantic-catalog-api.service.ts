@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
 import { BASE_URL } from 'src/app/shared/constants/urls';
+import { parseMcpConfig } from 'src/app/adf-mcp/mcp-effective';
 import { silent, toastOff } from 'src/app/shared/utilities/http-contexts';
 import {
   AiConnectionRow,
@@ -27,6 +28,14 @@ export interface SchemaTableInfo {
   related: string[];
 }
 
+/** A schema object as _schema lists it; the API name is the alias when set. */
+interface SchemaName {
+  name: string;
+  alias?: string | null;
+}
+
+const apiName = (o: SchemaName) => o.alias || o.name;
+
 /**
  * /api/v2/system/semantic (df-semantic) plus the service's own _schema for
  * the table and column pickers (the same endpoints the Schema screens'
@@ -36,6 +45,9 @@ export interface SchemaTableInfo {
 @Injectable({ providedIn: 'root' })
 export class SemanticCatalogApiService {
   private readonly base = `${BASE_URL}/system/semantic`;
+
+  /** Database names of aliased tables, per service: _schema/{table} needs them. */
+  private tableNames: Record<string, Map<string, string>> = {};
 
   constructor(private http: HttpClient) {}
 
@@ -183,37 +195,81 @@ export class SemanticCatalogApiService {
   }
 
   /**
-   * Table names for the pickers, or null when they could not be loaded
-   * (the pickers then take typed names).
+   * Whether an active MCP service that exposes this database has the semantic
+   * catalog switched on (off by default); null when that is unknown. No
+   * `fields`: the list only fills `config` when every field is asked for.
+   */
+  servedOverMcp(service: string): Observable<boolean | null> {
+    return this.http
+      .get<{
+        resource: Array<{
+          isActive?: boolean;
+          config?: Record<string, unknown> | null;
+        }>;
+      }>(`${BASE_URL}/system/service`, {
+        params: { filter: 'type=mcp' },
+        context: silent(),
+      })
+      .pipe(
+        map(res =>
+          (res?.resource ?? []).some(s => {
+            const cfg = parseMcpConfig(s.config);
+            const names = cfg.exposedServices.map(n => n.toLowerCase());
+            // An empty list with scoping turned off serves every database.
+            const unscoped =
+              !names.length &&
+              (cfg.rest['scopeTools'] ?? cfg.rest['scope_tools']) === false;
+            return (
+              s.isActive !== false &&
+              cfg.semanticCatalog &&
+              (unscoped || names.includes(service.toLowerCase()))
+            );
+          })
+        ),
+        catchError(() => of(null))
+      );
+  }
+
+  /**
+   * Table names for the pickers (the alias when one is set, as the catalog
+   * expects), or null when they could not be loaded (the pickers then take
+   * typed names).
    */
   tables(service: string): Observable<string[] | null> {
     return this.http
       .get<{
-        resource: Array<{ name: string }>;
+        resource: SchemaName[];
       }>(`${BASE_URL}/${encodeURIComponent(service)}/_schema`, {
-        params: { fields: 'name' },
+        params: { fields: 'name,alias' },
         context: silent(),
       })
       .pipe(
-        map(res => (res?.resource ?? []).map(t => t.name).sort()),
+        map(res => {
+          const tables = res?.resource ?? [];
+          this.tableNames[service] = new Map(
+            tables.filter(t => t.alias).map(t => [t.alias as string, t.name])
+          );
+          return tables.map(apiName).sort();
+        }),
         catchError(() => of(null))
       );
   }
 
   /** A table's column and relationship names; null on failure. */
   table(service: string, table: string): Observable<SchemaTableInfo | null> {
+    const dbName = this.tableNames[service]?.get(table) ?? table;
     return this.http
       .get<{
-        field?: Array<{ name: string }>;
-        related?: Array<{ name: string }>;
+        field?: SchemaName[];
+        related?: SchemaName[];
       }>(
-        `${BASE_URL}/${encodeURIComponent(service)}/_schema/${encodeURIComponent(table)}`,
+        `${BASE_URL}/${encodeURIComponent(service)}/_schema/${encodeURIComponent(dbName)}`,
         { context: silent() }
       )
       .pipe(
         map(res => ({
-          fields: (res?.field ?? []).map(f => f.name),
-          related: (res?.related ?? []).map(r => r.name),
+          fields: (res?.field ?? []).map(apiName),
+          related: (res?.related ?? []).map(apiName),
         })),
         catchError(() => of(null))
       );

@@ -666,6 +666,7 @@ test.describe.serial('semantic catalog', () => {
       dialog.getByTestId('semantic-editor-client-errors')
     ).toContainText('needs a field');
     await page.keyboard.press('Escape');
+    await page.getByTestId('confirm-dialog-confirm').click();
     await expect(dialog).toHaveCount(0);
     await expect(row(page, BAD)).toHaveCount(0);
   });
