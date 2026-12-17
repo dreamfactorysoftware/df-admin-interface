@@ -64,6 +64,7 @@ import {
   AiBudgetsAvailabilityService,
   withoutNavRoute,
 } from 'src/app/adf-ai-budgets/ai-budgets-availability.service';
+import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-side-nav',
@@ -131,7 +132,8 @@ export class DfSideNavComponent implements OnInit {
     private commandPalette: DfCommandPaletteService,
     private trialService: DfTrialService,
     private serverSettingsService: DfServerSettingsService,
-    private aiBudgetsAvailability: AiBudgetsAvailabilityService
+    private aiBudgetsAvailability: AiBudgetsAvailabilityService,
+    private semanticAvailability: SemanticAvailabilityService
   ) {}
 
   ngOnInit(): void {
@@ -205,6 +207,13 @@ export class DfSideNavComponent implements OnInit {
         this.rebuildNav();
       }
     });
+    // The same for the Semantic Catalog entry (df-semantic).
+    this.semanticAvailability.available$.subscribe(available => {
+      if (available !== this.semanticAvailable) {
+        this.semanticAvailable = available;
+        this.rebuildNav();
+      }
+    });
     this.search.valueChanges
       .pipe(
         debounceTime(1000),
@@ -226,6 +235,7 @@ export class DfSideNavComponent implements OnInit {
   private canOpenServerSettings = false;
   private canOpenAdmins = false;
   private aiBudgetsAvailable = false;
+  private semanticAvailable = false;
 
   private rebuildNav(): void {
     const nav = this.accessByTabs
@@ -237,9 +247,12 @@ export class DfSideNavComponent implements OnInit {
     const withSettings = this.canOpenServerSettings
       ? withAdmins
       : withoutRoute(withAdmins, ROUTES.SERVER_SETTINGS);
-    this.nav = this.aiBudgetsAvailable
+    const withBudgets = this.aiBudgetsAvailable
       ? withSettings
       : withoutNavRoute(withSettings, ROUTES.AI_BUDGETS);
+    this.nav = this.semanticAvailable
+      ? withBudgets
+      : withoutNavRoute(withBudgets, ROUTES.AI_SEMANTIC_CATALOG);
     this.navGroups = this.buildNavGroups(this.nav);
   }
 
@@ -382,6 +395,8 @@ export class DfSideNavComponent implements OnInit {
   // renders on every page, so this ran on every CD tick app-wide.
   private _breadCrumbs: ReturnType<typeof generateBreadcrumb> = [];
   private _breadCrumbsUrl?: string;
+  /** False while the last crumb is a record's raw URL segment. */
+  private lastCrumbNamed = true;
   get breadCrumbs() {
     if (this._breadCrumbsUrl !== this.router.url) {
       this._breadCrumbsUrl = this.router.url;
@@ -395,10 +410,11 @@ export class DfSideNavComponent implements OnInit {
    * A detail route ends in the record's id (/rate-limiting/7, /users/12), so
    * the crumb generated from the URL reads "7". Replace it with the record's
    * own name, taken from the data the route's resolver has already fetched.
-   * The raw segment stays when nothing names the record (a paywalled route, a
-   * failed resolve), which is the current behaviour, not a regression.
+   * When no resolver names the record, the label its page publishes stands in
+   * (see currentCrumbLabel), and until then the raw segment.
    */
   private nameLastCrumb(crumbs: Breadcrumb[]): void {
+    this.lastCrumbNamed = true;
     const last = crumbs[crumbs.length - 1];
     // translationKey marks a static segment (its label comes from i18n); only
     // dynamic segments print the raw URL text.
@@ -419,6 +435,16 @@ export class DfSideNavComponent implements OnInit {
     if (label) {
       last.label = label;
     }
+    this.lastCrumbNamed = !!label;
+  }
+
+  /** The current page in the breadcrumb: the published page label when the
+   *  crumb would otherwise print the record's raw URL segment. */
+  get currentCrumbLabel(): string | undefined {
+    return (
+      (!this.lastCrumbNamed && this.pageLabelOverride) ||
+      this.currentCrumb?.label
+    );
   }
 
   handleNavClick(nav: Nav) {

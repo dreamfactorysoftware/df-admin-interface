@@ -26,6 +26,7 @@ import {
   GLOBAL_TOOLS,
   LAZY_FACADE_TOOLS,
   LAZY_THRESHOLD_BYTES,
+  SEMANTICS_TOOL,
   WRITE_GROUP_KEYS,
   WRITE_VERBS,
   verbGroupsFor,
@@ -34,6 +35,7 @@ import {
 import {
   CatalogStats,
   McpBackendService,
+  dbVerbs,
   emittedDbToolName,
   formatKb,
   formatTokens,
@@ -84,6 +86,8 @@ export class DfMcpPreviewComponent implements OnInit {
   groups: PreviewGroup[] = [];
   excluded: ExcludedItem[] = [];
   total = 0;
+  /** Approved metrics and queries are served as tools of their own. */
+  namedTools = false;
   /** Size / lazy / tokens: the server's numbers when saved, else simulated. */
   stats!: CatalogStats;
   lazyEngaged = false;
@@ -147,7 +151,7 @@ export class DfMcpPreviewComponent implements OnInit {
     const dbItems: PreviewItem[] = [];
     if (activeDbs.length > 0) {
       if (style === 'merged') {
-        for (const v of verbsFor('db')) {
+        for (const v of dbVerbs(cfg)) {
           const reach = verbReach(v.verb, cfg, s.backendServices);
           if (reach.on.length === 0) continue;
           dbItems.push({
@@ -162,7 +166,7 @@ export class DfMcpPreviewComponent implements OnInit {
         });
       } else {
         for (const db of activeDbs) {
-          for (const v of verbsFor('db')) {
+          for (const v of dbVerbs(cfg)) {
             if (isVerbServed(cfg, db.name, v.verb)) {
               dbItems.push({
                 name: emittedDbToolName('prefixed', db.name, v.verb),
@@ -315,6 +319,13 @@ export class DfMcpPreviewComponent implements OnInit {
         reason: 'served only with two or more databases',
       });
     }
+    // 6b. The semantic catalog is opt-in.
+    if (activeDbs.length > 0 && !cfg.semanticCatalog) {
+      this.excluded.push({
+        name: SEMANTICS_TOOL.verb,
+        reason: 'the semantic catalog is off in Settings',
+      });
+    }
     // 7. Disabled globals / aggregators (bare names).
     for (const t of GLOBAL_TOOLS) {
       if (disabled.has(t.verb)) {
@@ -336,6 +347,7 @@ export class DfMcpPreviewComponent implements OnInit {
       }
     }
 
+    this.namedTools = cfg.semanticTools && activeDbs.length > 0;
     this.total = eff.total;
   }
 

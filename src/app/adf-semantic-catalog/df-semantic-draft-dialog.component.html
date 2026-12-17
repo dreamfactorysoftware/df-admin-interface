@@ -1,0 +1,282 @@
+<h2 mat-dialog-title data-testid="semantic-draft-title">
+  {{ 'semanticCatalog.draft.title' | transloco }}
+</h2>
+
+<mat-dialog-content class="draft" data-testid="semantic-draft">
+  <mat-progress-bar
+    *ngIf="!connections"
+    class="draft__loading"
+    mode="indeterminate"
+    [attr.aria-label]="
+      'semanticCatalog.draft.connection' | transloco
+    "></mat-progress-bar>
+
+  <div
+    class="draft__none"
+    data-testid="semantic-draft-ai-error"
+    *ngIf="connectionsError">
+    <p>
+      {{
+        (connectionsError === 'forbidden'
+          ? 'semanticCatalog.draft.aiForbidden'
+          : 'semanticCatalog.draft.aiFailed'
+        ) | transloco
+      }}
+    </p>
+    <button
+      *ngIf="connectionsError === 'failed'"
+      mat-stroked-button
+      type="button"
+      (click)="loadConnections()">
+      {{ 'semanticCatalog.actions.retry' | transloco }}
+    </button>
+  </div>
+
+  <div
+    class="draft__none"
+    data-testid="semantic-draft-no-ai"
+    *ngIf="connections && !connections.length && !connectionsError">
+    <p>{{ 'semanticCatalog.draft.noAi' | transloco }}</p>
+    <a
+      mat-flat-button
+      class="save-btn"
+      routerLink="/ai/connections/create"
+      data-testid="semantic-draft-create-ai"
+      (click)="close()">
+      {{ 'semanticCatalog.draft.createAi' | transloco }}
+    </a>
+  </div>
+
+  <div
+    class="draft__form"
+    *ngIf="!report && connections?.length"
+    [class.draft__form--busy]="running"
+    [attr.inert]="running ? '' : null">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{
+        'semanticCatalog.draft.connection' | transloco
+      }}</mat-label>
+      <mat-select
+        name="aiService"
+        data-testid="semantic-draft-ai-service"
+        [(ngModel)]="aiService">
+        <mat-option *ngFor="let c of connections" [value]="c.name">
+          {{ c.label || c.name }}
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <section aria-labelledby="semantic-draft-tables-label">
+      <div class="draft__tables">
+        <h3 id="semantic-draft-tables-label">
+          {{ 'semanticCatalog.draft.tables' | transloco }}
+        </h3>
+        <span
+          class="draft__count"
+          aria-live="polite"
+          data-testid="semantic-draft-tables-picked"
+          [class.draft__count--over]="tooManyTables"
+          >{{ tablesNote }}</span
+        >
+      </div>
+      <df-picker-list
+        *ngIf="tablesKnown"
+        testId="semantic-draft-tables"
+        [items]="tableItems"
+        [selected]="pressed"
+        [pageSize]="needsTables ? maxTables : maxTables + 1"
+        [noun]="'semanticCatalog.draft.tablesNoun' | transloco"
+        (toggle)="toggleTable($event)">
+      </df-picker-list>
+      <mat-form-field
+        *ngIf="!tablesKnown"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-label>{{
+          'semanticCatalog.draft.tablesText' | transloco
+        }}</mat-label>
+        <input
+          matInput
+          name="tablesText"
+          autocomplete="off"
+          spellcheck="false"
+          data-testid="semantic-draft-tables-text"
+          [(ngModel)]="tablesText" />
+      </mat-form-field>
+    </section>
+
+    <mat-checkbox
+      class="draft__samples"
+      name="includeSamples"
+      data-testid="semantic-draft-include-samples"
+      [(ngModel)]="includeSamples">
+      {{
+        'semanticCatalog.draft.samples' | transloco: { name: connectionLabel }
+      }}
+    </mat-checkbox>
+
+    <button
+      mat-button
+      type="button"
+      class="more-options draft__more"
+      data-testid="semantic-draft-options"
+      aria-controls="semantic-draft-options"
+      [attr.aria-expanded]="moreOptions"
+      (click)="moreOptions = !moreOptions">
+      <mat-icon>{{ moreOptions ? 'expand_less' : 'expand_more' }}</mat-icon>
+      {{ 'semanticCatalog.draft.options' | transloco }}
+    </button>
+    <div class="draft__options" id="semantic-draft-options">
+      <ng-container *ngIf="moreOptions">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="draft__model">
+          <mat-label>{{ 'semanticCatalog.draft.model' | transloco }}</mat-label>
+          <input
+            #modelInput
+            matInput
+            name="model"
+            autocomplete="off"
+            spellcheck="false"
+            data-testid="semantic-draft-model"
+            [(ngModel)]="model"
+            (keydown.enter)="run()" />
+        </mat-form-field>
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="draft__max">
+          <mat-label>{{
+            'semanticCatalog.draft.maxEntries' | transloco
+          }}</mat-label>
+          <input
+            matInput
+            type="number"
+            min="1"
+            max="200"
+            name="maxEntries"
+            data-testid="semantic-draft-max"
+            [(ngModel)]="maxEntries"
+            (keydown.enter)="run()" />
+        </mat-form-field>
+      </ng-container>
+    </div>
+  </div>
+
+  <div
+    class="draft__result"
+    data-testid="semantic-draft-result"
+    *ngIf="report as r">
+    <p
+      class="draft__empty"
+      *ngIf="!r.entries.length && !r.rejected.length && !r.failed?.length">
+      {{ 'semanticCatalog.draft.none' | transloco }}
+    </p>
+
+    <section *ngIf="r.entries.length">
+      <h3>
+        {{ 'semanticCatalog.draft.saved' | transloco }}
+        <span class="draft__count">{{ r.entries.length }}</span>
+      </h3>
+      <ul>
+        <li *ngFor="let e of r.entries">
+          <span class="draft__name">{{ e.name }}</span>
+          <span class="draft__kind">{{
+            'semanticCatalog.kinds.' + e.kind + '.one' | transloco
+          }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <ng-container
+      *ngFor="
+        let group of [
+          { label: 'rejected', rows: r.rejected },
+          { label: 'failed', rows: r.failed ?? [] },
+        ]
+      ">
+      <section
+        *ngIf="group.rows.length"
+        [attr.data-testid]="'semantic-draft-' + group.label">
+        <h3>
+          {{ 'semanticCatalog.draft.' + group.label | transloco }}
+          <span class="draft__count">{{ group.rows.length }}</span>
+        </h3>
+        <ul>
+          <li *ngFor="let row of group.rows">
+            <span class="draft__name">{{
+              row.name || ('semanticCatalog.unnamed' | transloco)
+            }}</span>
+            <p class="draft__reason">{{ row.reason }}</p>
+          </li>
+        </ul>
+      </section>
+    </ng-container>
+
+    <p class="draft__note" data-testid="semantic-draft-note" *ngIf="r.note">
+      {{ r.note }}
+    </p>
+    <p
+      class="draft__tokens"
+      *ngIf="r.input_tokens !== null && r.output_tokens !== null">
+      {{
+        'semanticCatalog.draft.tokens'
+          | transloco
+            : {
+                input: number(r.input_tokens),
+                output: number(r.output_tokens),
+              }
+      }}
+    </p>
+  </div>
+</mat-dialog-content>
+
+<!-- Outside the part that scrolls, next to the button it answers. -->
+<p
+  class="problem"
+  role="alert"
+  data-testid="semantic-draft-error"
+  *ngIf="error">
+  {{ error }}
+</p>
+
+<mat-dialog-actions align="end">
+  <mat-progress-bar
+    *ngIf="running"
+    class="draft__progress"
+    aria-hidden="true"
+    mode="indeterminate"></mat-progress-bar>
+  <span
+    class="draft__running"
+    data-testid="semantic-draft-running"
+    *ngIf="running">
+    {{ 'semanticCatalog.draft.running' | transloco }}
+    <span class="draft__clock" aria-hidden="true">{{ clock }}</span>
+  </span>
+  <button
+    #cancelButton
+    mat-flat-button
+    type="button"
+    class="cancel-btn"
+    data-testid="semantic-draft-cancel"
+    (click)="cancel()">
+    {{
+      (report
+        ? 'semanticCatalog.actions.close'
+        : 'semanticCatalog.actions.cancel'
+      ) | transloco
+    }}
+  </button>
+  <button
+    *ngIf="!report && !running && connections?.length"
+    #runButton
+    mat-flat-button
+    type="button"
+    class="save-btn"
+    data-testid="semantic-draft-run"
+    [disabled]="!canRun"
+    (click)="run()">
+    {{ 'semanticCatalog.draft.run' | transloco }}
+  </button>
+</mat-dialog-actions>

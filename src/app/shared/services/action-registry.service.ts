@@ -1,9 +1,11 @@
 import { Injectable, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, forkJoin, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs';
 import { BASE_URL } from '../constants/urls';
 import { ROUTES } from '../types/routes';
+import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
 
 /**
  * The command palette (Cmd/Ctrl-K) and the sidebar should never drift, so
@@ -70,6 +72,8 @@ const GROUP_ORDER: PaletteKind[] = [
   'doc',
 ];
 
+const SEMANTIC_CATALOG_JUMP = 'jump.semantic-catalog';
+
 /** Match tiers, strongest first (see rank()). */
 const TIER_LABEL = 3;
 const TIER_KEYWORD = 2;
@@ -87,6 +91,11 @@ const GROUP_LABEL: Record<PaletteKind, string> = {
 @Injectable({ providedIn: 'root' })
 export class ActionRegistryService {
   private http = inject(HttpClient);
+  /** The Semantic Catalog jump shows only where its nav entry does. */
+  private semanticAvailable = toSignal(
+    inject(SemanticAvailabilityService).available$,
+    { initialValue: false }
+  );
 
   // Objects are cached after the first load so reopening the palette is
   // instant; refresh() re-pulls when the overlay opens to catch new objects.
@@ -245,6 +254,14 @@ export class ActionRegistryService {
       keywords: 'cost spend tokens metering',
     },
     {
+      id: SEMANTIC_CATALOG_JUMP,
+      kind: 'doc',
+      label: 'Semantic Catalog',
+      path: `/${ROUTES.AI}/${ROUTES.AI_SEMANTIC_CATALOG}`,
+      keywords:
+        'glossary dictionary meaning definition definitions term terms metric metrics kpi synonyms vocabulary verified query queries notes ai agent agents mcp',
+    },
+    {
       id: 'jump.event-scripts',
       kind: 'doc',
       label: 'Event Scripts',
@@ -347,7 +364,10 @@ export class ActionRegistryService {
 
   /** Full static + dynamic index. */
   private all(): PaletteItem[] {
-    return [...this.verbs, ...this.objects$.value, ...this.jumps];
+    const jumps = this.semanticAvailable()
+      ? this.jumps
+      : this.jumps.filter(j => j.id !== SEMANTIC_CATALOG_JUMP);
+    return [...this.verbs, ...this.objects$.value, ...jumps];
   }
 
   /**

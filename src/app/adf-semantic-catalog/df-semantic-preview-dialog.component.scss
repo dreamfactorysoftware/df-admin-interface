@@ -1,0 +1,46 @@
+@use './semantic-dialog' as *;
+@include semantic-dialog;
+
+h3 {
+  margin: var(--df-space-5) 0 var(--df-space-2);
+}
+
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--df-space-3);
+}
+
+.code {
+  display: block;
+  box-sizing: border-box;
+  max-height: 52vh;
+  margin: 0;
+  padding: var(--df-space-3);
+  overflow: auto;
+  border-radius: var(--df-radius-sm);
+  background: var(--df-code-bg);
+  color: var(--df-code-text);
+  font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.empty,
+.error {
+  margin: 0;
+  color: var(--df-text-2);
+}
+
+.error {
+  color: var(--df-danger);
+}
+
+@media (max-width: 600px) {
+  .block {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

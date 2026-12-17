@@ -1,0 +1,251 @@
+// Sits at the end of a list row or inside a dialog: it never grows past its
+// host, and only the table scrolls sideways.
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--df-font-size-sm);
+  line-height: var(--df-lh-base);
+  color: var(--df-text);
+}
+
+.run__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--df-space-2) var(--df-space-3);
+}
+
+.run__param {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--df-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.run__param--check {
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--df-space-2);
+  min-height: 32px;
+}
+
+.run__label {
+  color: var(--df-text-2);
+  overflow-wrap: anywhere;
+}
+
+.run__input {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 var(--df-space-2);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius-sm);
+  background: var(--df-surface);
+  color: var(--df-text);
+  font: inherit;
+
+  &[type='text'] {
+    width: 18rem;
+  }
+
+  &[type='number'] {
+    width: 12rem;
+  }
+
+  &[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--df-accent);
+  }
+}
+
+.run__result {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--df-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.run__go,
+.run__copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--df-radius-sm);
+  background: transparent;
+  color: var(--df-accent-strong);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--df-hover);
+  }
+
+  &:disabled {
+    color: var(--df-text-faint);
+    cursor: default;
+  }
+}
+
+.run__go {
+  position: relative;
+  gap: var(--df-space-1);
+  padding: 0 var(--df-space-3) 0 var(--df-space-2);
+  border-color: var(--df-border);
+  font-weight: var(--df-font-weight-medium);
+  overflow: hidden;
+}
+
+// Beside an answer the icon is enough: the answer is the thing to look at.
+.run__go--icon {
+  width: 32px;
+  padding: 0;
+  border-color: transparent;
+}
+
+.run__single {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--df-space-1);
+  min-width: 0;
+}
+
+.run__value {
+  min-width: 0;
+  font-size: 2.2rem;
+  font-weight: var(--df-font-weight-heading);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--df-tracking-tight);
+  line-height: 30px;
+  overflow-wrap: anywhere;
+}
+
+.run__unit {
+  color: var(--df-text-2);
+  font-weight: var(--df-font-weight-body);
+}
+
+// The last result stays, dimmed, until the next one replaces it.
+.run__single--busy {
+  opacity: 0.45;
+}
+
+// Only a run slow enough to notice shows it.
+.run__progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  --mdc-linear-progress-active-indicator-color: var(--df-accent);
+  --mdc-linear-progress-track-color: var(--df-accent-soft);
+  opacity: 0;
+  animation: run-progress 1ms linear 250ms forwards;
+}
+
+@keyframes run-progress {
+  to {
+    opacity: 1;
+  }
+}
+
+.run__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.run__copy {
+  width: 32px;
+  padding: 0;
+  color: var(--df-text-muted);
+
+  .run__icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.run__scroll {
+  max-width: 100%;
+  margin-top: var(--df-space-2);
+  overflow-x: auto;
+}
+
+.run__table {
+  border-collapse: collapse;
+  // Sits on its row like the text around it, also where tables have a tint.
+  background: transparent !important;
+
+  th,
+  td {
+    max-width: 32rem;
+    padding: var(--df-space-1) var(--df-space-5) var(--df-space-1) 0;
+    border-bottom: 1px solid var(--df-border-2);
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-inline-end: 0;
+  }
+
+  th {
+    color: var(--df-text-2);
+    font-weight: var(--df-font-weight-medium);
+  }
+
+  .run__num {
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  .run__null {
+    color: var(--df-text-muted);
+  }
+}
+
+.run__part {
+  margin: var(--df-space-1) 0 0;
+  color: var(--df-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.run__error {
+  margin: var(--df-space-2) 0 0;
+  color: var(--df-danger);
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .run__go,
+  .run__copy,
+  .run__input:not([type='checkbox']) {
+    min-height: 44px;
+  }
+
+  .run__go--icon,
+  .run__copy {
+    min-width: 44px;
+  }
+
+  .run__param--check {
+    min-height: 44px;
+  }
+}
