@@ -5,7 +5,10 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { RouterTestingModule } from '@angular/router/testing';
+import { of, throwError } from 'rxjs';
+import { SemanticCatalogApiService } from 'src/app/adf-semantic-catalog/semantic-catalog-api.service';
+import { SemanticOverviewRow } from 'src/app/adf-semantic-catalog/semantic-catalog';
 import {
   CACHE_SERVICE_TOKEN,
   SERVICES_SERVICE_TOKEN,
@@ -27,6 +30,7 @@ function makeStore(
     lazy?: any;
     allowKey?: boolean;
     type?: 'mcp' | 'system_mcp';
+    scopeTools?: boolean;
   } = {}
 ): McpEditorStore {
   const store = new McpEditorStore();
@@ -39,7 +43,7 @@ function makeStore(
     oauth_client_secret: 'super-secret-value',
     redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
     registered_redirect_uris: ['https://client.example/registered-cb'],
-    scope_tools: true,
+    scope_tools: overrides.scopeTools ?? true,
   };
   if (overrides.toolStyle !== undefined && overrides.toolStyle !== null) {
     config['tool_style'] = overrides.toolStyle;
@@ -77,20 +81,23 @@ describe('DfMcpSettingsComponent', () => {
   const cacheService = {
     delete: jest.fn(() => of({})),
   };
+  const semanticApi = { overview: jest.fn() };
 
   beforeEach(async () => {
     jest.clearAllMocks();
     serviceTypeService.getAll.mockReturnValue(of(listResponse));
     servicesService.getAll.mockReturnValue(of(listResponse));
     cacheService.delete.mockReturnValue(of({}));
+    semanticApi.overview.mockReturnValue(of([]));
     await TestBed.configureTestingModule({
-      imports: [DfMcpSettingsComponent],
+      imports: [DfMcpSettingsComponent, RouterTestingModule],
       providers: [
         provideNoopAnimations(),
         { provide: DfSnackbarService, useValue: snackbar },
         { provide: SERVICE_TYPE_SERVICE_TOKEN, useValue: serviceTypeService },
         { provide: SERVICES_SERVICE_TOKEN, useValue: servicesService },
         { provide: CACHE_SERVICE_TOKEN, useValue: cacheService },
+        { provide: SemanticCatalogApiService, useValue: semanticApi },
       ],
     }).compileComponents();
   });
@@ -219,6 +226,115 @@ describe('DfMcpSettingsComponent', () => {
 
       expect(store.cfg.allowApiKeyAuth).toBe(true);
       expect(store.dirty()).toBe(true);
+    });
+  });
+
+  describe('semantic catalog', () => {
+    const row = (
+      service: string,
+      label: string | null,
+      approved = 0
+    ): SemanticOverviewRow => ({
+      service,
+      label,
+      counts: approved ? { term: { approved, draft: 4 } } : {},
+    });
+
+    const items = () =>
+      Array.from(
+        byTestId('mcp-semantic-databases')?.querySelectorAll('li') ?? []
+      );
+
+    function flip(testId: string): void {
+      (
+        byTestId(testId)!.querySelector(
+          'button[role="switch"], input[type="checkbox"]'
+        ) as HTMLElement
+      ).click();
+      fixture.detectChanges();
+    }
+
+    it('each switch writes its own flag and leaves the other alone', () => {
+      const store = makeStore();
+      create(store);
+      flip('mcp-semantic-catalog-toggle');
+      expect(store.cfg.semanticCatalog).toBe(true);
+      expect(store.cfg.semanticTools).toBe(false);
+      flip('mcp-semantic-tools-toggle');
+      expect(store.cfg.semanticTools).toBe(true);
+      flip('mcp-semantic-tools-toggle');
+      expect(store.cfg.semanticTools).toBe(false);
+      expect(store.cfg.semanticCatalog).toBe(true);
+      expect(store.dirty()).toBe(true);
+    });
+
+    it('the tools need the catalog: without it their switch rests, value kept', () => {
+      const store = makeStore();
+      store.cfg.semanticCatalog = true;
+      store.cfg.semanticTools = true;
+      create(store);
+      const tools = () =>
+        byTestId('mcp-semantic-tools-toggle')!.querySelector(
+          'button[role="switch"]'
+        ) as HTMLButtonElement;
+      expect(tools().disabled).toBe(false);
+      flip('mcp-semantic-catalog-toggle');
+      expect(tools().disabled).toBe(true);
+      expect(tools().getAttribute('aria-checked')).toBe('true');
+      expect(store.cfg.semanticTools).toBe(true);
+      flip('mcp-semantic-catalog-toggle');
+      expect(tools().disabled).toBe(false);
+    });
+
+    it('lists the exposed databases as links, with what is approved', () => {
+      semanticApi.overview.mockReturnValue(
+        of([row('hr', 'HR', 2), row('billing', 'Billing', 3), row('x', 'X')])
+      );
+      const store = makeStore({ exposed: ['Billing'] });
+      create(store);
+      expect(items().map(li => textOf(li).trim())).toEqual([
+        'Billing 3 approved',
+      ]);
+      expect(items()[0].querySelector('a')?.getAttribute('href')).toBe(
+        '/ai/semantic-catalog/billing'
+      );
+      // It follows the picks made on the Tools tab before they are saved.
+      store.cfg.exposedServices = ['billing', 'hr'];
+      fixture.detectChanges();
+      expect(items()).toHaveLength(2);
+    });
+
+    it('covers every database when the server exposes all of them', () => {
+      const rows = Array.from({ length: 12 }, (_, i) => row(`db${i}`, null));
+      semanticApi.overview.mockReturnValue(of([...rows, row('z', 'Zoo', 1)]));
+      create(makeStore({ exposed: [], scopeTools: false }));
+      expect(items()).toHaveLength(10);
+      // What agents get comes first.
+      expect(textOf(items()[0]).trim()).toBe('Zoo 1 approved');
+      (byTestId('mcp-semantic-databases-all') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(items()).toHaveLength(13);
+      expect(byTestId('mcp-semantic-databases-all')).toBeNull();
+    });
+
+    it('exposing nothing lists nothing', () => {
+      semanticApi.overview.mockReturnValue(of([row('hr', 'HR', 2)]));
+      create(makeStore({ exposed: [] }));
+      expect(byTestId('mcp-semantic-databases')).toBeNull();
+    });
+
+    it('keeps just the switches when the catalogs cannot be read', () => {
+      semanticApi.overview.mockReturnValue(throwError(() => ({ status: 404 })));
+      create(makeStore());
+      expect(byTestId('mcp-semantic-databases')).toBeNull();
+      expect(byTestId('mcp-semantic-catalog-toggle')).toBeTruthy();
+      expect(byTestId('mcp-semantic-tools-toggle')).toBeTruthy();
+    });
+
+    it('asks nothing for a system_mcp server, which serves no databases', () => {
+      create(makeStore({ type: 'system_mcp' }));
+      expect(semanticApi.overview).not.toHaveBeenCalled();
+      expect(byTestId('mcp-semantic-catalog-toggle')).toBeNull();
     });
   });
 

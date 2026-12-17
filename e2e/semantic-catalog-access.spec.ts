@@ -1,37 +1,28 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
-import {
-  ADMIN_EMAIL,
-  ADMIN_PASSWORD,
-  loginAsAdmin,
-  waitForAppReady,
-} from './fixtures/admin-login';
+import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
+import { DfApi } from './fixtures/df-api';
 
 /**
- * The Semantic catalog section when the catalog cannot be read, on the demo
- * service `db` with the list call mocked (read-only):
- * - 404 (df-semantic not installed): the section and its jump button are gone;
- * - 403: a neutral "no access" state, no toolbar, no red error.
+ * The semantic catalog when it cannot be read, on one database service
+ * (E2E_SEMANTIC_SERVICE, default `db`) with the catalog calls mocked
+ * (read-only):
+ * - df-semantic not installed (404), or refused altogether (403): no nav entry
+ *   and no link on the service page, and the address says why;
+ * - this one catalog refused (403): a neutral state without any tools;
+ * - no such database, no databases, only one database.
  */
-const SERVICE = 'db';
-let serviceId = 0;
+const SERVICE = process.env['E2E_SEMANTIC_SERVICE'] || 'db';
+const BASE = '/dreamfactory/dist/#';
+const CATALOG = '/ai/semantic-catalog';
 
-async function dbServiceId(request: APIRequestContext): Promise<number> {
-  const login = await request.post('/api/v2/system/admin/session', {
-    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
-  });
-  expect(login.ok()).toBe(true);
-  const token = (await login.json()).session_token;
-  const resp = await request.get(
-    `/api/v2/system/service?filter=${encodeURIComponent(`name=${SERVICE}`)}&fields=id`,
-    { headers: { 'X-DreamFactory-Session-Token': token } }
-  );
-  expect(resp.ok()).toBe(true);
-  return (await resp.json()).resource[0].id;
-}
-
-async function mockList(page: Page, status: number, message: string) {
+async function refuse(
+  page: Page,
+  status: number,
+  message: string,
+  path: RegExp
+) {
   await page.route(
-    url => url.pathname.endsWith(`/api/v2/system/semantic/${SERVICE}`),
+    url => path.test(url.pathname),
     route =>
       route.fulfill({
         status,
@@ -40,53 +31,150 @@ async function mockList(page: Page, status: number, message: string) {
   );
 }
 
-async function openService(page: Page) {
-  await page.goto(
-    `/dreamfactory/dist/#/api-connections/api-types/database/${serviceId}`,
-    { waitUntil: 'domcontentloaded' }
-  );
-  // The Schema button sits beside the catalog's jump button.
+/** Every catalog call: the list of databases and each catalog. */
+const EVERYTHING = /\/api\/v2\/system\/semantic(\/.*)?$/;
+const THIS_CATALOG = new RegExp(`/api/v2/system/semantic/${SERVICE}$`);
+
+async function login(page: Page) {
+  await loginAsAdmin(page);
+  await waitForAppReady(page);
+}
+
+async function openService(page: Page, request: APIRequestContext) {
+  const svc = await (await DfApi.login(request)).getServiceByName(SERVICE);
+  await page.goto(`${BASE}/api-connections/api-types/database/${svc.id}`, {
+    waitUntil: 'domcontentloaded',
+  });
+  // The Schema button sits beside the link to the catalog.
   await expect(
     page.locator('mat-sidenav-content button', { hasText: /^\s*Schema\s*$/ })
   ).toBeVisible({ timeout: 20_000 });
 }
 
+async function expectNoEntryPoints(page: Page, request: APIRequestContext) {
+  const group = page.getByTestId('nav-group-ai');
+  await group.click();
+  await expect(page.getByTestId('nav-ai-mcp')).toBeVisible();
+  await expect(page.getByTestId('nav-ai-semantic-catalog')).toHaveCount(0);
+  await openService(page, request);
+  await expect(page.getByTestId('semantic-jump')).toHaveCount(0);
+}
+
 test.describe('semantic catalog access', () => {
-  test.beforeAll(async ({ request }) => {
-    serviceId = await dbServiceId(request);
-  });
-
-  test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page);
-    await waitForAppReady(page);
-  });
-
-  test('404: the section and the jump button are hidden', async ({ page }) => {
-    await mockList(
+  test('404: not installed, so nothing leads to it', async ({
+    page,
+    request,
+  }) => {
+    await refuse(
       page,
       404,
-      "Resource 'semantic' not found for service 'system'."
+      "Resource 'semantic' not found for service 'system'.",
+      EVERYTHING
     );
-    const listed = page.waitForResponse(r =>
-      r.url().endsWith(`/api/v2/system/semantic/${SERVICE}`)
+    // Asked once per sign-in, so the mocks have to be there before it.
+    await login(page);
+    await expectNoEntryPoints(page, request);
+
+    await page.goto(`${BASE}${CATALOG}`);
+    await expect(page.getByTestId('semantic-index-missing')).toContainText(
+      'not installed'
     );
-    await openService(page);
-    await listed;
-    await expect(page.getByTestId('service-semantic-section')).toBeHidden();
-    await expect(page.getByTestId('semantic-jump')).toHaveCount(0);
+    await page.goto(`${BASE}${CATALOG}/${SERVICE}`);
+    await expect(page.getByTestId('semantic-missing')).toContainText(
+      'not installed'
+    );
   });
 
-  test('403: a neutral no-access state without the toolbar', async ({
+  test('403 on everything: nothing leads to it, and the address says so', async ({
+    page,
+    request,
+  }) => {
+    await refuse(page, 403, 'Forbidden', EVERYTHING);
+    await login(page);
+    await expectNoEntryPoints(page, request);
+    await page.goto(`${BASE}${CATALOG}`);
+    await expect(page.getByTestId('semantic-index-forbidden')).toBeVisible();
+  });
+
+  test('403 on one catalog: a neutral state without any tools', async ({
+    page,
+    request,
+  }) => {
+    await refuse(page, 403, 'Forbidden', THIS_CATALOG);
+    await login(page);
+    await openService(page, request);
+    await page.getByTestId('semantic-jump').click();
+    await expect(page.getByTestId('semantic-forbidden')).toBeVisible();
+    for (const id of [
+      'semantic-error',
+      'semantic-drafts',
+      'semantic-agents',
+      'semantic-add',
+      'semantic-page-menu',
+    ]) {
+      await expect(page.getByTestId(id)).toHaveCount(0);
+    }
+    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+  });
+
+  test('a failed load can be tried again', async ({ page }) => {
+    await refuse(page, 500, 'The catalog is down.', THIS_CATALOG);
+    await login(page);
+    await page.goto(`${BASE}${CATALOG}/${SERVICE}`);
+    const error = page.getByTestId('semantic-error');
+    await expect(error).toContainText('The catalog is down.');
+    await page.unrouteAll();
+    await error.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByTestId('semantic-drafts')).toBeVisible();
+  });
+
+  test('a database that does not exist leads back to all of them', async ({
     page,
   }) => {
-    await mockList(page, 403, 'Forbidden');
-    await openService(page);
-    const section = page.getByTestId('service-semantic-section');
-    await expect(section.getByTestId('semantic-no-access')).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(section.getByTestId('semantic-new-term')).toHaveCount(0);
-    await expect(section.locator('.sem-catalog__banner--error')).toHaveCount(0);
-    await expect(page.getByTestId('semantic-jump')).toBeVisible();
+    await login(page);
+    await page.goto(`${BASE}${CATALOG}/uitest_nowhere`);
+    const state = page.getByTestId('semantic-not-found');
+    await expect(state).toContainText('uitest_nowhere');
+    await state.getByRole('button', { name: 'All databases' }).click();
+    // With a single database it goes on to that one.
+    await expect(page).toHaveURL(
+      new RegExp(`#${CATALOG}(/(?!uitest_nowhere)[^/]+)?$`)
+    );
+  });
+
+  test('no databases offers to create one; a single one opens directly', async ({
+    page,
+  }) => {
+    let databases: string[] = [];
+    await page.route(
+      url => url.pathname.endsWith('/api/v2/system/semantic'),
+      route =>
+        route.fulfill({
+          json: {
+            resource: databases.map(service => ({
+              service,
+              label: service,
+              type: 'sqlite',
+              counts: {},
+            })),
+          },
+        })
+    );
+    await login(page);
+    await page.goto(`${BASE}${CATALOG}`);
+    await expect(page.getByTestId('semantic-index-create')).toHaveAttribute(
+      'href',
+      /#\/api-connections\/api-types\/database\/create$/
+    );
+
+    databases = [SERVICE];
+    await page.goto(`${BASE}/home`);
+    await expect(page.getByTestId('semantic-index-create')).toHaveCount(0);
+    await page.goto(`${BASE}${CATALOG}`);
+    await expect(page).toHaveURL(new RegExp(`#${CATALOG}/${SERVICE}$`));
+    await expect(page.getByTestId('semantic-drafts')).toBeVisible();
+    // Back leaves the catalog instead of being sent forward again.
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/home$/);
   });
 });

@@ -1,0 +1,783 @@
+<h2 mat-dialog-title data-testid="semantic-editor-title">
+  {{
+    'semanticCatalog.editor.' + (entry ? 'editTitle.' : 'newTitle.') + kind
+      | transloco
+  }}
+</h2>
+
+<mat-dialog-content class="editor__body" cdkScrollable>
+  <div class="sheet">
+    <!-- ================= query: the question names it ================= -->
+    <ng-container *ngIf="kind === 'query'">
+      <label class="sheet__label" for="sem-question">{{
+        'semanticCatalog.editor.question' | transloco
+      }}</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <textarea
+          matInput
+          cdkTextareaAutosize
+          required
+          id="sem-question"
+          name="question"
+          data-testid="semantic-editor-question"
+          [errorStateMatcher]="invalid('question')"
+          [ngModel]="question"
+          (ngModelChange)="onQuestionChange($event)"></textarea>
+        <mat-error>{{ errors['question'] }}</mat-error>
+      </mat-form-field>
+    </ng-container>
+
+    <ng-container
+      *ngIf="kind === 'term' || kind === 'metric'"
+      [ngTemplateOutlet]="nameRow"></ng-container>
+
+    <!-- ================= term ================= -->
+    <ng-container *ngIf="kind === 'term'">
+      <label class="sheet__label" for="sem-meaning">{{
+        'semanticCatalog.editor.meaning' | transloco
+      }}</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <textarea
+          matInput
+          cdkTextareaAutosize
+          cdkAutosizeMinRows="2"
+          required
+          id="sem-meaning"
+          name="meaning"
+          data-testid="semantic-editor-meaning"
+          [errorStateMatcher]="invalid('meaning')"
+          [(ngModel)]="meaning"></textarea>
+        <mat-error>{{ errors['meaning'] }}</mat-error>
+      </mat-form-field>
+
+      <label class="sheet__label" for="sem-synonyms">{{
+        'semanticCatalog.editor.synonyms' | transloco
+      }}</label>
+      <ng-container
+        [ngTemplateOutlet]="chips"
+        [ngTemplateOutletContext]="{
+          $implicit: synonyms,
+          id: 'sem-synonyms',
+          testId: 'semantic-editor-synonyms',
+          keys: enterOrComma,
+        }"></ng-container>
+
+      <span class="sheet__label" id="sem-found">{{
+        'semanticCatalog.editor.foundIn' | transloco
+      }}</span>
+      <div class="sheet__group" role="group" aria-labelledby="sem-found">
+        <div class="sheet__pair">
+          <df-semantic-table-picker
+            name="mapTable"
+            testId="semantic-editor-map-table"
+            [label]="'semanticCatalog.editor.table' | transloco"
+            [tables]="tables"
+            [value]="mapTable"
+            [error]="errors['reach'] || ''"
+            (valueChange)="onMapTableChange($event)"></df-semantic-table-picker>
+          <df-semantic-table-picker
+            *ngIf="mapTable"
+            name="mapField"
+            testId="semantic-editor-map-field"
+            [label]="'semanticCatalog.editor.column' | transloco"
+            [tables]="fieldOptions(mapTable, [mapField])"
+            [descriptions]="descriptionsOf(mapTable)"
+            [value]="mapField"
+            [error]="errors['mapField'] || ''"
+            (valueChange)="onMapFieldChange($event)"></df-semantic-table-picker>
+        </div>
+        <ng-container *ngIf="mapTable">
+          <mat-button-toggle-group
+            class="segments"
+            name="mapMode"
+            data-testid="semantic-editor-map-mode"
+            [attr.aria-label]="'semanticCatalog.editor.value' | transloco"
+            [ngModel]="mapMode"
+            (ngModelChange)="setMapMode($event)">
+            <mat-button-toggle value="any">{{
+              'semanticCatalog.editor.anyValue' | transloco
+            }}</mat-button-toggle>
+            <mat-button-toggle value="value">{{
+              'semanticCatalog.editor.oneValue' | transloco
+            }}</mat-button-toggle>
+            <mat-button-toggle value="filter">{{
+              'semanticCatalog.editor.someRows' | transloco
+            }}</mat-button-toggle>
+          </mat-button-toggle-group>
+
+          <ng-container *ngIf="mapMode === 'value'">
+            <mat-form-field
+              *ngIf="mapInput === 'boolean'; else typedValue"
+              class="sheet__half"
+              appearance="outline"
+              subscriptSizing="dynamic">
+              <mat-select
+                name="mapValue"
+                data-testid="semantic-editor-map-value"
+                [aria-label]="'semanticCatalog.editor.value' | transloco"
+                [placeholder]="'semanticCatalog.editor.value' | transloco"
+                [errorStateMatcher]="invalid('mapValue')"
+                [(ngModel)]="mapValue">
+                <mat-option value="true">true</mat-option>
+                <mat-option value="false">false</mat-option>
+              </mat-select>
+              <mat-error>{{ errors['mapValue'] }}</mat-error>
+            </mat-form-field>
+            <ng-template #typedValue>
+              <mat-form-field
+                class="sheet__half"
+                appearance="outline"
+                subscriptSizing="dynamic">
+                <input
+                  matInput
+                  autocomplete="off"
+                  name="mapValue"
+                  data-testid="semantic-editor-map-value"
+                  [type]="mapInput === 'date' ? 'date' : 'text'"
+                  [attr.inputmode]="mapInput === 'decimal' ? 'decimal' : null"
+                  [attr.aria-label]="'semanticCatalog.editor.value' | transloco"
+                  [placeholder]="'semanticCatalog.editor.value' | transloco"
+                  [errorStateMatcher]="invalid('mapValue')"
+                  [(ngModel)]="mapValue" />
+                <mat-error>{{ errors['mapValue'] }}</mat-error>
+              </mat-form-field>
+            </ng-template>
+          </ng-container>
+
+          <df-semantic-conditions
+            *ngIf="showMapFilter"
+            data-testid="semantic-editor-map-filter"
+            [(filter)]="filter"
+            [columns]="fieldOptions(mapTable)"
+            [types]="typesOf(mapTable)"
+            [descriptions]="descriptionsOf(mapTable)"
+            [values]="knownValues(mapTable)"
+            [required]="mapMode === 'filter'"
+            (completeChange)="filterComplete = $event"></df-semantic-conditions>
+        </ng-container>
+      </div>
+    </ng-container>
+
+    <!-- ================= note ================= -->
+    <ng-container *ngIf="kind === 'note'">
+      <mat-button-toggle-group
+        class="segments sheet__wide"
+        name="severity"
+        data-testid="semantic-editor-severity"
+        [attr.aria-label]="'semanticCatalog.editor.noteKind' | transloco"
+        [(ngModel)]="severity">
+        <mat-button-toggle *ngFor="let s of severities" [value]="s">{{
+          'semanticCatalog.editor.severities.' + s | transloco
+        }}</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <label class="sheet__label" for="sem-text">{{
+        'semanticCatalog.editor.' + severity | transloco
+      }}</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <textarea
+          matInput
+          cdkTextareaAutosize
+          cdkAutosizeMinRows="3"
+          required
+          id="sem-text"
+          name="text"
+          data-testid="semantic-editor-text"
+          [errorStateMatcher]="invalid('text')"
+          [ngModel]="text"
+          (ngModelChange)="onTextChange($event)"></textarea>
+        <mat-error>{{ errors['text'] }}</mat-error>
+      </mat-form-field>
+
+      <span class="sheet__label" id="sem-about">{{
+        'semanticCatalog.editor.about' | transloco
+      }}</span>
+      <div
+        class="sheet__group"
+        role="group"
+        aria-labelledby="sem-about"
+        data-testid="semantic-editor-targets">
+        <div
+          class="sheet__pair sheet__pair--removable"
+          *ngFor="let t of targets; let i = index; trackBy: trackByIndex"
+          [attr.data-testid]="'semantic-editor-target-' + i">
+          <df-semantic-table-picker
+            testId="semantic-editor-target-table"
+            [name]="'targetTable' + i"
+            [label]="'semanticCatalog.editor.table' | transloco"
+            [tables]="tables"
+            [value]="t.table"
+            [error]="i === 0 ? errors['reach'] || '' : ''"
+            (valueChange)="onTargetTableChange(t, $event)">
+          </df-semantic-table-picker>
+          <df-semantic-table-picker
+            *ngIf="t.table"
+            testId="semantic-editor-target-field"
+            [name]="'targetField' + i"
+            [label]="'semanticCatalog.editor.column' | transloco"
+            [tables]="fieldOptions(t.table, [t.field || ''])"
+            [descriptions]="descriptionsOf(t.table)"
+            [value]="t.field || ''"
+            (valueChange)="t.field = $event"></df-semantic-table-picker>
+          <button
+            *ngIf="targets.length > 1 || t.table"
+            mat-icon-button
+            type="button"
+            class="sheet__remove"
+            [matTooltip]="
+              removeLabel(t.field ? t.table + '.' + t.field : t.table)
+            "
+            [attr.aria-label]="
+              removeLabel(t.field ? t.table + '.' + t.field : t.table)
+            "
+            (click)="
+              removeTarget(i);
+              focusLast(
+                'semantic-editor-add-target',
+                'semantic-editor-target-table'
+              )
+            ">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <button
+          *ngIf="targets[targets.length - 1].table"
+          mat-button
+          type="button"
+          class="sheet__add"
+          data-testid="semantic-editor-add-target"
+          (click)="addTarget(); focusLast('semantic-editor-target-table')">
+          <mat-icon>add</mat-icon>
+          {{ 'semanticCatalog.editor.addTable' | transloco }}
+        </button>
+      </div>
+    </ng-container>
+
+    <!-- ================= term + note: no table says who may see it ===== -->
+    <mat-checkbox
+      *ngIf="showServiceWide"
+      class="sheet__wide sheet__check"
+      name="serviceWide"
+      data-testid="semantic-editor-service-wide"
+      [(ngModel)]="serviceWide"
+      >{{ 'semanticCatalog.editor.serviceWide' | transloco }}</mat-checkbox
+    >
+
+    <!-- ================= metric ================= -->
+    <ng-container *ngIf="kind === 'metric'">
+      <span class="sheet__label" id="sem-calculate">{{
+        'semanticCatalog.editor.calculate' | transloco
+      }}</span>
+      <div class="sheet__group" role="group" aria-labelledby="sem-calculate">
+        <div
+          class="calc"
+          [class.calc--removable]="aggregates.length > 1"
+          *ngFor="let a of aggregates; let i = index; trackBy: trackByIndex"
+          [attr.data-testid]="'semantic-editor-aggregate-' + i">
+          <mat-form-field
+            class="calc__fn"
+            appearance="outline"
+            subscriptSizing="dynamic">
+            <mat-select
+              data-testid="semantic-editor-agg-function"
+              [name]="'aggFn' + i"
+              [aria-label]="'semanticCatalog.editor.calculate' | transloco"
+              [ngModel]="a.function"
+              (ngModelChange)="onFunctionChange(a, $event)">
+              <mat-option *ngFor="let fn of functions" [value]="fn">{{
+                'semanticCatalog.editor.functions.' + fn | transloco
+              }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <span class="calc__word">{{
+            'semanticCatalog.editor.of' | transloco
+          }}</span>
+          <df-semantic-table-picker
+            class="calc__what"
+            testId="semantic-editor-agg-field"
+            [name]="'aggField' + i"
+            [label]="'semanticCatalog.editor.column' | transloco"
+            [labels]="starLabels"
+            [tables]="aggregateFieldOptions(a)"
+            [descriptions]="descriptionsOf(table)"
+            [value]="a.field"
+            [error]="errors['agg' + i] || ''"
+            (valueChange)="a.field = $event"></df-semantic-table-picker>
+          <ng-container *ngIf="i === 0">
+            <span class="calc__word">{{
+              'semanticCatalog.editor.in' | transloco
+            }}</span>
+            <ng-container [ngTemplateOutlet]="tablePicker"></ng-container>
+          </ng-container>
+          <button
+            *ngIf="aggregates.length > 1"
+            mat-icon-button
+            type="button"
+            class="sheet__remove calc__remove"
+            data-testid="semantic-editor-remove-aggregate"
+            [matTooltip]="removeLabel(calculation(a))"
+            [attr.aria-label]="removeLabel(calculation(a))"
+            (click)="
+              removeAggregate(i); focusLast('semantic-editor-add-aggregate')
+            ">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <button
+          mat-button
+          type="button"
+          class="sheet__add"
+          data-testid="semantic-editor-add-aggregate"
+          (click)="addAggregate(); focusLast('semantic-editor-agg-function')">
+          <mat-icon>add</mat-icon>
+          {{ 'semanticCatalog.editor.addCalculation' | transloco }}
+        </button>
+      </div>
+
+      <ng-container [ngTemplateOutlet]="whereRow"></ng-container>
+
+      <label class="sheet__label" id="sem-split" for="sem-split-by">{{
+        'semanticCatalog.editor.splitBy' | transloco
+      }}</label>
+      <ng-container
+        [ngTemplateOutlet]="columns"
+        [ngTemplateOutletContext]="{
+          $implicit: groupBy,
+          id: 'sem-split-by',
+          labelId: 'sem-split',
+          testId: 'semantic-editor-group-by',
+          empty: 'semanticCatalog.editor.column' | transloco,
+        }"></ng-container>
+    </ng-container>
+
+    <!-- ================= query ================= -->
+    <ng-container *ngIf="kind === 'query'">
+      <label class="sheet__label" for="sem-table">{{
+        'semanticCatalog.editor.lookIn' | transloco
+      }}</label>
+      <ng-container [ngTemplateOutlet]="tablePicker"></ng-container>
+
+      <label class="sheet__label" id="sem-show" for="sem-show-columns">{{
+        'semanticCatalog.editor.show' | transloco
+      }}</label>
+      <ng-container
+        [ngTemplateOutlet]="columns"
+        [ngTemplateOutletContext]="{
+          $implicit: fields,
+          id: 'sem-show-columns',
+          labelId: 'sem-show',
+          testId: 'semantic-editor-fields',
+          empty: 'semanticCatalog.editor.allColumns' | transloco,
+        }"></ng-container>
+
+      <ng-container [ngTemplateOutlet]="whereRow"></ng-container>
+
+      <label class="sheet__label" id="sem-sort" for="sem-order">{{
+        'semanticCatalog.editor.sortBy' | transloco
+      }}</label>
+      <div
+        *ngIf="sorts; else orderText"
+        class="sheet__group"
+        role="group"
+        aria-labelledby="sem-sort">
+        <div
+          class="sort"
+          *ngFor="let s of sorts; let i = index; trackBy: trackByIndex"
+          data-testid="semantic-editor-sort">
+          <df-semantic-table-picker
+            class="sort__column"
+            testId="semantic-editor-sort-column"
+            [name]="'sort' + i"
+            [inputId]="i ? 'sem-order-' + i : 'sem-order'"
+            [label]="'semanticCatalog.editor.sortBy' | transloco"
+            [placeholder]="'semanticCatalog.editor.column' | transloco"
+            [tables]="sortOptions(s.column)"
+            [descriptions]="descriptionsOf(table)"
+            [value]="s.column"
+            (valueChange)="s.column = $event; writeSorts()">
+          </df-semantic-table-picker>
+          <mat-button-toggle-group
+            *ngIf="s.column"
+            class="segments"
+            data-testid="semantic-editor-sort-direction"
+            aria-labelledby="sem-sort"
+            [name]="'direction' + i"
+            [ngModel]="s.desc"
+            (ngModelChange)="s.desc = $event; writeSorts()">
+            <mat-button-toggle [value]="false">{{
+              'semanticCatalog.editor.ascending' | transloco
+            }}</mat-button-toggle>
+            <mat-button-toggle [value]="true">{{
+              'semanticCatalog.editor.descending' | transloco
+            }}</mat-button-toggle>
+          </mat-button-toggle-group>
+          <button
+            *ngIf="sorts.length > 1"
+            mat-icon-button
+            type="button"
+            class="sheet__remove"
+            [matTooltip]="removeLabel(s.column)"
+            [attr.aria-label]="removeLabel(s.column)"
+            (click)="
+              removeSort(i);
+              focusLast(
+                'semantic-editor-add-sort',
+                'semantic-editor-sort-column'
+              )
+            ">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <button
+          *ngIf="sorts[sorts.length - 1]?.column"
+          mat-button
+          type="button"
+          class="sheet__add"
+          data-testid="semantic-editor-add-sort"
+          (click)="addSort(); focusLast('semantic-editor-sort-column')">
+          <mat-icon>add</mat-icon>
+          {{ 'semanticCatalog.editor.addSort' | transloco }}
+        </button>
+      </div>
+      <ng-template #orderText>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            class="editor__code"
+            autocomplete="off"
+            spellcheck="false"
+            id="sem-order"
+            name="order"
+            data-testid="semantic-editor-order"
+            [(ngModel)]="order" />
+        </mat-form-field>
+      </ng-template>
+
+      <label class="sheet__label" for="sem-limit">{{
+        'semanticCatalog.editor.limit' | transloco
+      }}</label>
+      <mat-form-field
+        class="sheet__number"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <input
+          matInput
+          type="number"
+          min="1"
+          max="1000"
+          step="1"
+          id="sem-limit"
+          name="limit"
+          data-testid="semantic-editor-limit"
+          [errorStateMatcher]="invalid('limit')"
+          [(ngModel)]="limit" />
+        <mat-error>{{ errors['limit'] }}</mat-error>
+      </mat-form-field>
+    </ng-container>
+
+    <!-- ================= what most entries do without ================= -->
+    <button
+      mat-button
+      type="button"
+      class="sheet__wide more-options"
+      data-testid="semantic-editor-options"
+      aria-controls="sem-options"
+      [attr.aria-expanded]="optionsOpen"
+      (click)="optionsOpen = !optionsOpen">
+      <mat-icon>{{ optionsOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+      {{ 'semanticCatalog.editor.options' | transloco }}
+    </button>
+  </div>
+
+  <div class="sheet" id="sem-options" [hidden]="!optionsOpen">
+    <ng-container *ngIf="optionsOpen">
+      <ng-container
+        *ngIf="kind === 'note' || kind === 'query'"
+        [ngTemplateOutlet]="nameRow"></ng-container>
+
+      <ng-container *ngIf="kind === 'metric'">
+        <ng-container
+          *ngFor="let a of aggregates; let i = index; trackBy: trackByIndex">
+          <label class="sheet__label" [for]="'sem-alias-' + i">{{
+            aggregates.length > 1
+              ? calculation(a)
+              : ('semanticCatalog.editor.alias' | transloco)
+          }}</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              autocomplete="off"
+              data-testid="semantic-editor-agg-alias"
+              [id]="'sem-alias-' + i"
+              [name]="'aggAlias' + i"
+              [placeholder]="
+                aggregates.length > 1
+                  ? ('semanticCatalog.editor.alias' | transloco)
+                  : ''
+              "
+              [(ngModel)]="a.alias" />
+          </mat-form-field>
+        </ng-container>
+
+        <label class="sheet__label" for="sem-unit">{{
+          'semanticCatalog.editor.unit' | transloco
+        }}</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            autocomplete="off"
+            id="sem-unit"
+            name="unit"
+            data-testid="semantic-editor-unit"
+            [(ngModel)]="unit" />
+        </mat-form-field>
+      </ng-container>
+
+      <ng-container *ngIf="kind === 'query' && relatedOptions().length">
+        <span class="sheet__label" id="sem-include">{{
+          'semanticCatalog.editor.include' | transloco
+        }}</span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select
+            multiple
+            class="editor__code"
+            name="related"
+            data-testid="semantic-editor-related"
+            aria-labelledby="sem-include"
+            [sortComparator]="inPickedOrder"
+            [(ngModel)]="related">
+            <mat-option
+              *ngFor="let r of relatedOptions()"
+              class="editor__code"
+              [value]="r"
+              >{{ r }}</mat-option
+            >
+          </mat-select>
+        </mat-form-field>
+      </ng-container>
+
+      <ng-container *ngIf="kind === 'metric' || kind === 'query'">
+        <label class="sheet__label" for="sem-examples">{{
+          'semanticCatalog.editor.examples' | transloco
+        }}</label>
+        <ng-container
+          [ngTemplateOutlet]="chips"
+          [ngTemplateOutletContext]="{
+            $implicit: examples,
+            id: 'sem-examples',
+            testId: 'semantic-editor-examples',
+            keys: enterOnly,
+          }"></ng-container>
+      </ng-container>
+
+      <ng-container *ngIf="kind !== 'note' || entry?.description">
+        <label class="sheet__label" for="sem-description">{{
+          'semanticCatalog.editor.description' | transloco
+        }}</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <textarea
+            matInput
+            cdkTextareaAutosize
+            id="sem-description"
+            name="description"
+            data-testid="semantic-editor-description"
+            [(ngModel)]="description"></textarea>
+        </mat-form-field>
+      </ng-container>
+    </ng-container>
+  </div>
+</mat-dialog-content>
+
+<df-semantic-run
+  *ngIf="canRun"
+  class="editor__run"
+  [service]="data.service"
+  [target]="run"
+  [params]="params"
+  [unit]="unit"
+  [name]="name || ''"></df-semantic-run>
+
+<div class="editor__foot">
+  <p
+    *ngIf="problem"
+    class="problem"
+    role="alert"
+    data-testid="semantic-editor-error">
+    {{ problem }}
+  </p>
+
+  <mat-dialog-actions align="end">
+    <button
+      mat-flat-button
+      type="button"
+      class="cancel-btn"
+      [disabled]="saving"
+      data-testid="semantic-editor-cancel"
+      (click)="dismiss()">
+      {{ 'semanticCatalog.actions.cancel' | transloco }}
+    </button>
+    <button
+      mat-flat-button
+      type="button"
+      class="cancel-btn"
+      [disabled]="saving"
+      data-testid="semantic-editor-save-draft"
+      (click)="save(false)">
+      {{
+        (isApproved
+          ? 'semanticCatalog.actions.toDrafts'
+          : 'semanticCatalog.actions.saveDraft'
+        ) | transloco
+      }}
+    </button>
+    <button
+      mat-flat-button
+      type="button"
+      class="save-btn"
+      [disabled]="saving"
+      data-testid="semantic-editor-save"
+      (click)="save(true)">
+      {{
+        (isApproved
+          ? 'semanticCatalog.editor.save'
+          : 'semanticCatalog.actions.saveApprove'
+        ) | transloco
+      }}
+    </button>
+  </mat-dialog-actions>
+</div>
+
+<!-- ================= rows used in more than one place ================= -->
+
+<ng-template #nameRow>
+  <label class="sheet__label" for="sem-name">{{
+    'semanticCatalog.editor.' + (kind === 'term' ? 'term' : 'name') | transloco
+  }}</label>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <input
+      matInput
+      required
+      autocomplete="off"
+      id="sem-name"
+      name="name"
+      data-testid="semantic-editor-name"
+      [maxlength]="nameMax"
+      [errorStateMatcher]="invalid('name')"
+      [ngModel]="name"
+      (ngModelChange)="onNameChange($event)" />
+    <mat-error>{{ errors['name'] }}</mat-error>
+  </mat-form-field>
+</ng-template>
+
+<ng-template #tablePicker>
+  <df-semantic-table-picker
+    class="editor__table"
+    name="table"
+    inputId="sem-table"
+    testId="semantic-editor-table"
+    [required]="true"
+    [label]="
+      'semanticCatalog.editor.' + (kind === 'query' ? 'lookIn' : 'table')
+        | transloco
+    "
+    [placeholder]="'semanticCatalog.editor.table' | transloco"
+    [tables]="tables"
+    [value]="table"
+    [error]="errors['table'] || ''"
+    (valueChange)="onTableChange($event)"></df-semantic-table-picker>
+</ng-template>
+
+<ng-template #whereRow>
+  <span class="sheet__label" id="sem-where">{{
+    'semanticCatalog.editor.where' | transloco
+  }}</span>
+  <df-semantic-conditions
+    role="group"
+    aria-labelledby="sem-where"
+    data-testid="semantic-editor-filter"
+    [(filter)]="filter"
+    [(params)]="params"
+    [columns]="fieldOptions(table)"
+    [types]="typesOf(table)"
+    [descriptions]="descriptionsOf(table)"
+    [values]="knownValues(table)"
+    (completeChange)="filterComplete = $event"></df-semantic-conditions>
+</ng-template>
+
+<!-- Several columns: a list to pick from, or typed names when unknown. -->
+<ng-template
+  #columns
+  let-list
+  let-id="id"
+  let-labelId="labelId"
+  let-testId="testId"
+  let-empty="empty">
+  <mat-form-field
+    *ngIf="hasFields(table); else typedColumns"
+    appearance="outline"
+    subscriptSizing="dynamic">
+    <mat-select
+      multiple
+      class="editor__code"
+      [id]="id"
+      [attr.data-testid]="testId"
+      [aria-labelledby]="labelId"
+      [placeholder]="empty"
+      [sortComparator]="inPickedOrder"
+      [ngModel]="list"
+      (ngModelChange)="pickColumns(list, $event)">
+      <mat-option
+        *ngFor="let f of fieldOptions(table, list)"
+        class="editor__code"
+        [value]="f"
+        >{{ f }}</mat-option
+      >
+    </mat-select>
+  </mat-form-field>
+  <ng-template #typedColumns>
+    <ng-container
+      [ngTemplateOutlet]="chips"
+      [ngTemplateOutletContext]="{
+        $implicit: list,
+        id,
+        testId,
+        keys: enterOrComma,
+        empty,
+      }"></ng-container>
+  </ng-template>
+</ng-template>
+
+<ng-template
+  #chips
+  let-list
+  let-id="id"
+  let-testId="testId"
+  let-keys="keys"
+  let-empty="empty">
+  <mat-form-field class="chips" appearance="outline" subscriptSizing="dynamic">
+    <mat-chip-grid #grid>
+      <mat-chip-row
+        *ngFor="let s of list"
+        [title]="s"
+        (removed)="removeChip(list, s)">
+        {{ s }}
+        <button
+          matChipRemove
+          type="button"
+          [attr.aria-label]="
+            ('semanticCatalog.editor.remove' | transloco) + ' ' + s
+          ">
+          <mat-icon>cancel</mat-icon>
+        </button>
+      </mat-chip-row>
+      <input
+        [id]="id"
+        [attr.data-testid]="testId"
+        [placeholder]="list.length ? '' : empty || ''"
+        [matChipInputFor]="grid"
+        [matChipInputSeparatorKeyCodes]="keys"
+        [matChipInputAddOnBlur]="true"
+        (matChipInputTokenEnd)="addChip(list, $event)" />
+    </mat-chip-grid>
+  </mat-form-field>
+</ng-template>

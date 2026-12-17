@@ -1,7 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
+import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
 import { ActionRegistryService, PaletteItem } from './action-registry.service';
+
+/** Servers without df-semantic are the default here. */
+const semanticAvailable$ = new BehaviorSubject(false);
+const semanticProvider = {
+  provide: SemanticAvailabilityService,
+  useValue: { available$: semanticAvailable$ },
+};
 
 /** Command palette: Data Masking and Compliance are found by what admins type. */
 describe('ActionRegistryService palette search', () => {
@@ -9,7 +17,7 @@ describe('ActionRegistryService palette search', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpClient, useValue: {} }],
+      providers: [{ provide: HttpClient, useValue: {} }, semanticProvider],
     });
     registry = TestBed.inject(ActionRegistryService);
   });
@@ -51,6 +59,30 @@ describe('ActionRegistryService palette search', () => {
     expect(docs.items[0].id).toBe('jump.rate-limiting');
   });
 
+  describe('Semantic Catalog', () => {
+    afterEach(() => semanticAvailable$.next(false));
+
+    it.each([
+      'semantic',
+      'glossary',
+      'metric',
+      'definition',
+      'terms',
+      'meaning',
+    ])('"%s" puts it first among pages', q => {
+      semanticAvailable$.next(true);
+      const docs = registry.query(q).find(g => g.kind === 'doc')!;
+      expect(docs.items[0]).toMatchObject({
+        id: 'jump.semantic-catalog',
+        path: '/ai/semantic-catalog',
+      });
+    });
+
+    it('is not offered where the catalog cannot be opened', () => {
+      expect(ids('semantic')).not.toContain('jump.semantic-catalog');
+    });
+  });
+
   describe('ranking with real objects loaded (the GOLD stack)', () => {
     // The objects dmgold lists: services, roles and apps whose names and
     // keywords hold "p…i…i" / "p…c…i" as letters in order, but never the
@@ -75,6 +107,7 @@ describe('ActionRegistryService palette search', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         providers: [
+          semanticProvider,
           {
             provide: HttpClient,
             useValue: {

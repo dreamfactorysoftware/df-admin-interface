@@ -497,6 +497,10 @@
         "nav": "Budgets",
         "header": "AI Budgets"
       },
+      "semantic-catalog": {
+        "nav": "Semantic Catalog",
+        "header": "Semantic Catalog"
+      },
       "mcp": {
         "nav": "MCP",
         "header": "MCP Servers",

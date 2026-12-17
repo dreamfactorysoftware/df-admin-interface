@@ -1003,8 +1003,9 @@ export const routes: Routes = [
       },
       // Order matters: nav is auto-generated from this list. Setup and connections
       // come first because they're the gateway primary; conversations,
-      // usage, and MCP are sibling consumers; chat-services is admin
-      // configuration (rare touch) so it goes last.
+      // usage, and MCP are sibling consumers; the semantic catalog sits right
+      // before MCP, which serves it; chat-services is admin configuration
+      // (rare touch) so it goes last.
       {
         path: ROUTES.AI_CONNECTIONS,
         children: ServiceRoutes,
@@ -1044,6 +1045,27 @@ export const routes: Routes = [
               ),
           },
         ],
+      },
+      {
+        path: ROUTES.AI_SEMANTIC_CATALOG,
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./adf-semantic-catalog/df-semantic-index.component').then(
+                m => m.DfSemanticIndexComponent
+              ),
+          },
+          {
+            path: ':service',
+            loadComponent: () =>
+              import('./adf-semantic-catalog/df-semantic-catalog.component').then(
+                m => m.DfSemanticCatalogComponent
+              ),
+          },
+        ],
+        providers: [provideTranslocoScope('semanticCatalog')],
       },
       {
         path: ROUTES.AI_MCP,

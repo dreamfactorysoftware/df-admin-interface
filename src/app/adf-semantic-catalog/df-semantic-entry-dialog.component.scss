@@ -1,0 +1,382 @@
+@use './semantic-dialog' as *;
+@include semantic-dialog;
+
+// Title, sheet, problem, actions: only the sheet scrolls.
+:host {
+  display: flex;
+  flex-direction: column;
+  max-height: 92vh;
+
+  --editor-field: var(--df-field-height);
+}
+
+// One look for every field here, those of the pickers and conditions included.
+:host ::ng-deep {
+  .mat-mdc-text-field-wrapper.mdc-text-field--outlined
+    .mat-mdc-form-field-infix {
+    min-height: var(--editor-field);
+    padding-top: calc((var(--editor-field) - 2rem) / 2);
+    padding-bottom: calc((var(--editor-field) - 2rem) / 2);
+  }
+
+  .mat-mdc-form-field.chips .mat-mdc-form-field-infix {
+    padding-top: calc((var(--editor-field) - 3.2rem) / 2);
+    padding-bottom: calc((var(--editor-field) - 3.2rem) / 2);
+  }
+
+  .mat-mdc-form-field .mat-mdc-input-element {
+    line-height: 2rem;
+  }
+
+  .mat-mdc-form-field input.mat-mdc-input-element {
+    height: 2rem;
+  }
+
+  .mat-mdc-form-field input.mat-mdc-chip-input {
+    // Not height: Material sets that on fields without a label.
+    min-height: 3.2rem;
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .mat-mdc-form-field .mat-mdc-chip {
+    margin-top: 0.4rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .mat-mdc-chip.mat-mdc-standard-chip {
+    --mdc-chip-elevated-container-color: var(--df-accent-soft);
+    --mdc-chip-label-text-color: var(--df-text);
+    --mdc-chip-with-trailing-icon-trailing-icon-color: var(--df-text-2);
+
+    max-width: 100%;
+  }
+
+  // A long word ends in an ellipsis, with Remove still in reach.
+  .mat-mdc-chip .mdc-evolution-chip__cell--primary,
+  .mat-mdc-chip .mdc-evolution-chip__action--primary {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .mat-mdc-chip .mdc-evolution-chip__text-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mat-mdc-chip .mat-mdc-chip-remove {
+    opacity: 1;
+  }
+
+  .segments.mat-button-toggle-group {
+    --mat-standard-button-toggle-selected-state-text-color: var(--df-text);
+  }
+
+  .segments .mat-button-toggle-label-content {
+    line-height: calc(var(--editor-field) - 2px);
+  }
+
+  @media (max-width: 640px) {
+    .mat-mdc-form-field .mat-mdc-chip {
+      --mdc-chip-container-height: 3.2rem;
+
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    .mat-mdc-chip .mat-mdc-chip-remove {
+      height: 3.2rem;
+      padding: 0 var(--df-space-2);
+
+      .mat-icon {
+        height: 1.8rem;
+      }
+    }
+  }
+
+  .mat-mdc-form-field .mat-mdc-select-trigger {
+    height: 2rem;
+    line-height: 2rem;
+  }
+
+  .mat-mdc-form-field-error-wrapper {
+    padding: var(--df-space-1) 0 0;
+  }
+
+  .mat-mdc-form-field-error {
+    color: var(--df-danger);
+    font-size: var(--df-font-size-xs);
+    line-height: var(--df-lh-base);
+
+    &::before {
+      content: none;
+    }
+  }
+
+  .mat-mdc-button {
+    font-size: var(--df-font-size-sm);
+  }
+
+  .mat-mdc-icon-button.mat-mdc-button-base {
+    --mdc-icon-button-state-layer-size: var(--editor-field);
+
+    width: var(--editor-field);
+    height: var(--editor-field);
+    padding: calc((var(--editor-field) - 2rem) / 2);
+    color: var(--df-text-muted);
+
+    .mat-icon {
+      width: 2rem;
+      height: 2rem;
+      font-size: 2rem;
+    }
+  }
+}
+
+mat-dialog-content.editor__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: var(--df-space-2) var(--df-space-5) var(--df-space-5);
+}
+
+// A definition sheet: what each thing is called, then the thing.
+.sheet {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--df-space-3) var(--df-space-4);
+
+  + .sheet {
+    margin-top: var(--df-space-3);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.sheet__label {
+  padding: calc((var(--editor-field) - 2rem) / 2) 0;
+  color: var(--df-text);
+  font-size: var(--df-font-size-sm);
+  font-weight: var(--df-font-weight-medium);
+  line-height: 2rem;
+  overflow-wrap: anywhere;
+}
+
+.sheet__wide {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.sheet__check {
+  grid-column: 2;
+  margin-left: -8px;
+}
+
+.sheet__group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--df-space-2);
+  min-width: 0;
+
+  > df-semantic-conditions {
+    width: 100%;
+  }
+}
+
+.sheet__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--df-space-2);
+  width: 100%;
+}
+
+.sheet__pair--removable {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 4rem;
+}
+
+.sheet__pair .sheet__remove {
+  grid-column: 3;
+}
+
+.sheet .sheet__half {
+  width: calc(50% - var(--df-space-1));
+}
+
+.sheet .sheet__number {
+  width: 12rem;
+}
+
+// Its text starts where the fields do.
+.sheet__add.mat-mdc-button {
+  --mdc-text-button-label-text-color: var(--df-accent-strong);
+
+  margin-left: -8px;
+}
+
+.segments {
+  font-size: var(--df-font-size-sm);
+}
+
+// Reads as a sentence: Count of rows in members.
+.calc {
+  display: grid;
+  grid-template-columns: 12rem auto minmax(0, 1fr) auto minmax(0, 1.2fr);
+  align-items: start;
+  gap: var(--df-space-2);
+  width: 100%;
+}
+
+.calc__word {
+  width: 1.4rem;
+  line-height: var(--editor-field);
+  text-align: center;
+}
+
+.calc__remove {
+  grid-column: 6;
+}
+
+.sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-2);
+  width: 100%;
+}
+
+.sort__column {
+  flex: 1 1 18rem;
+}
+
+mat-option.editor__code,
+.editor__code ::ng-deep .mat-mdc-select-value-text,
+input.editor__code {
+  font-family: var(--df-font-mono);
+}
+
+// Always in reach, next to the buttons. The form keeps most of the height.
+.editor__run {
+  flex: none;
+  max-height: 40vh;
+  padding: var(--df-space-3) var(--df-space-5) 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--df-border-2);
+
+  + .editor__foot mat-dialog-actions {
+    border-top: 0;
+  }
+}
+
+.editor__foot {
+  flex: none;
+  background: var(--df-surface);
+}
+
+// Too small to hold the form and a result apart: all of it scrolls as one,
+// under buttons that stay.
+@media (max-width: 640px), (max-height: 700px) {
+  :host {
+    overflow-y: auto;
+    scroll-padding: 8rem 0 12rem;
+  }
+
+  mat-dialog-content.editor__body {
+    flex: none;
+    overflow: visible;
+  }
+
+  .editor__run {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .editor__foot {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+  }
+
+  .editor__run + .editor__foot {
+    margin-top: var(--df-space-3);
+
+    mat-dialog-actions {
+      border-top: 1px solid var(--df-border-2);
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  :host {
+    --editor-field: 44px;
+  }
+
+  mat-dialog-content.editor__body,
+  .editor__run {
+    padding-right: var(--df-space-4);
+    padding-left: var(--df-space-4);
+  }
+
+  .sheet {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--df-space-1);
+  }
+
+  .sheet__label {
+    padding: var(--df-space-2) 0 0;
+  }
+
+  .sheet__check {
+    grid-column: 1;
+  }
+
+  .sheet__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sheet__pair--removable {
+    grid-template-columns: minmax(0, 1fr) 4.4rem;
+
+    .sheet__remove {
+      grid-row: 1;
+      grid-column: 2;
+    }
+  }
+
+  .sheet__add {
+    min-height: 44px;
+  }
+
+  .sheet .sheet__half {
+    width: 100%;
+  }
+
+  .calc {
+    grid-template-columns: auto minmax(0, 1fr) 4.4rem;
+  }
+
+  .calc__fn {
+    grid-column: 1 / -1;
+  }
+
+  .calc--removable .calc__fn {
+    grid-column: 1 / 3;
+  }
+
+  .calc__what,
+  .calc .editor__table {
+    grid-column: 2 / 4;
+  }
+
+  .calc__remove {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}

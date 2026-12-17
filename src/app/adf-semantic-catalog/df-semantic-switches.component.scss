@@ -1,0 +1,36 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-2) var(--df-space-4);
+}
+
+mat-slide-toggle {
+  // The label is the server's name: body size, and it may wrap.
+  --mdc-theme-text-primary-on-background: var(--df-text);
+
+  max-width: 100%;
+  color: var(--df-text);
+  font-size: var(--df-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  a,
+  button {
+    min-height: 44px;
+  }
+
+  // The name and the switch are one target, as tall as a finger needs.
+  mat-slide-toggle ::ng-deep {
+    label {
+      padding-block: 1.3rem;
+    }
+
+    .mdc-switch::after {
+      position: absolute;
+      inset: -1.5rem 0;
+      content: '';
+    }
+  }
+}

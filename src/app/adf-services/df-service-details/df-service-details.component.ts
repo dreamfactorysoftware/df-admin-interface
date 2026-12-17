@@ -25,7 +25,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTabsModule } from '@angular/material/tabs';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { DfArrayFieldComponent } from 'src/app/shared/components/df-field-array/df-array-field.component';
 import { DfDynamicFieldComponent } from 'src/app/shared/components/df-dynamic-field/df-dynamic-field.component';
@@ -66,6 +66,7 @@ import {
 } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { Service } from 'src/app/shared/types/files';
+import { ROUTES } from 'src/app/shared/types/routes';
 import { AceEditorMode } from 'src/app/shared/types/scripts';
 import { DfScriptEditorComponent } from 'src/app/shared/components/df-script-editor/df-script-editor.component';
 import { DfLinkServiceComponent } from 'src/app/shared/components/df-link-service/df-link-service.component';
@@ -127,7 +128,7 @@ import { DfServiceHealthPanelComponent } from '../df-service-health-panel/df-ser
 import { DfPipelineStripComponent } from 'src/app/shared/components/df-pipeline-strip/df-pipeline-strip.component';
 import { ScopeVerb } from 'src/app/shared/services/df-scope.service';
 import { DfServiceRoleScopeDialogComponent } from './df-service-role-scope-dialog.component';
-import { DfSemanticCatalogComponent } from '../df-semantic-catalog/df-semantic-catalog.component';
+import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
 import { DfCurlImportDialogComponent } from 'src/app/shared/components/df-curl-import-dialog/df-curl-import-dialog.component';
 import { ParsedCurl } from 'src/app/shared/utilities/curl-parser';
 import {
@@ -218,7 +219,7 @@ interface ServiceResponse {
     DfScopeMatrixComponent,
     DfPipelineStripComponent,
     DfServiceHealthPanelComponent,
-    DfSemanticCatalogComponent,
+    RouterLink,
   ],
 })
 export class DfServiceDetailsComponent implements OnInit {
@@ -229,6 +230,8 @@ export class DfServiceDetailsComponent implements OnInit {
   accessCounts: { granted: number; total: number } | null = null;
   private readonly scope = inject(DfScopeService);
   private readonly transloco = inject(TranslocoService);
+  readonly semanticAvailable$ = inject(SemanticAvailabilityService).available$;
+  readonly semanticCatalogPath = `/${ROUTES.AI}/${ROUTES.AI_SEMANTIC_CATALOG}`;
   /** DreamFactory Platform APIs route (data.system). Those services are not
    * role-governed the way a user service is, so they are not health-scored. */
   isPlatformService = false;
@@ -2353,15 +2356,6 @@ export class DfServiceDetailsComponent implements OnInit {
   gotoSchema() {
     const data = this.serviceForm.getRawValue();
     this.router.navigate([`/admin-settings/schema/${data.name}`]);
-  }
-
-  /** False once the catalog's list call 404s (df-semantic not installed). */
-  semanticAvailable = true;
-
-  gotoSemanticCatalog() {
-    document
-      .getElementById('semantic-catalog')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   gotoAPIDocs() {

@@ -1,0 +1,142 @@
+:host {
+  display: block;
+}
+
+.catalog {
+  // The sides stack by the room they have, whatever the sidebar takes.
+  container-type: inline-size;
+}
+
+.catalog__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-3);
+  color: var(--df-danger);
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--df-space-3);
+  margin-bottom: var(--df-space-5);
+}
+
+.bar__search {
+  flex: 0 1 36rem;
+  min-width: 0;
+
+  // The field's own outline shows the focus; the ring inside it is a second.
+  input:focus-visible {
+    box-shadow: none;
+  }
+}
+
+.sides {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  // A catalog with a few entries still reads as two sides.
+  min-height: 36rem;
+}
+
+.sides__working {
+  position: absolute;
+  inset: -8px 0 auto;
+}
+
+.side {
+  min-width: 0;
+  padding: var(--df-space-4) var(--df-space-5) var(--df-space-5) 0;
+}
+
+// The one bold thing here: what is right of this line reaches agents, and the
+// ground is tinted while it really does.
+.side--agents {
+  padding-right: var(--df-space-5);
+  padding-left: var(--df-space-5);
+  border-left: 3px solid var(--df-accent);
+  transition: background-color var(--df-duration-standard)
+    var(--df-ease-standard);
+}
+
+.side--live {
+  background: var(--df-accent-soft);
+}
+
+// Accent text (Run) keeps 4.5:1 on the tint; the dark accent is the dimmest.
+:host-context(.dark-theme:not(.phosphor-theme)) .side--live {
+  background: color-mix(in srgb, var(--df-accent-soft) 65%, transparent);
+}
+
+.side__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--df-space-2) var(--df-space-4);
+  margin-bottom: var(--df-space-4);
+
+  h2 {
+    // As tall as a button, so both headings sit on one line whatever is
+    // beside or under them.
+    margin: 0;
+    padding: 1rem 0;
+    color: var(--df-text);
+    font-size: var(--df-font-size-lg);
+    font-weight: var(--df-font-weight-heading);
+    line-height: 2rem;
+    border-radius: 2px;
+  }
+}
+
+.side__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-2);
+}
+
+.side__none {
+  margin: 0;
+  color: var(--df-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.count {
+  color: var(--df-text-muted);
+  font-weight: var(--df-font-weight-body);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .side__tools button {
+    min-height: 44px;
+  }
+
+  button.bar__menu {
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+  }
+}
+
+@container (max-width: 900px) {
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .side {
+    padding-right: 0;
+  }
+
+  .side--agents {
+    padding-right: var(--df-space-4);
+    padding-left: var(--df-space-4);
+    border-top: 3px solid var(--df-accent);
+    border-left: 0;
+  }
+}
