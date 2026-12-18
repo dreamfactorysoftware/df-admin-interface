@@ -89,6 +89,10 @@
         {{ 'licenseExpired.subHeader' | transloco }}</span
       >
     </div>
+    <div class="app-role-missing" role="alert" *ngIf="noAdminAppRole$ | async">
+      <span>{{ 'appRoleMissing.header' | transloco }}</span>
+      <span>{{ 'appRoleMissing.subHeader' | transloco }}</span>
+    </div>
   </ng-container>
   <mat-sidenav-container class="sidenav-container" autosize>
     <mat-sidenav
