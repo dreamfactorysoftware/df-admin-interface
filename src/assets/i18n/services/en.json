@@ -431,5 +431,12 @@
       "message": "Each of the {{count}} drafts waiting for review is checked against the schema and approved, one at a time. Approved entries reach agents right away. Drafts that fail the check stay drafts and show why.",
       "progress": "Approving {{done}} / {{total}}…"
     }
+  },
+  "scriptEngineOff": {
+    "edit": "The {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE), so calls to this service answer 503. Its script is shown read only and is kept as it is. You can still switch the service off, change its label and description, or delete it.",
+    "createNone": "Scripting is turned off on this instance (DF_SCRIPTING_DISABLE), so scripted services cannot be created.",
+    "createSome": "Script types whose engine is turned off on this instance (DF_SCRIPTING_DISABLE) are not listed.",
+    "refused": "Not saved: the {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE).",
+    "refusedAll": "Not saved: scripting is turned off on this instance (DF_SCRIPTING_DISABLE)."
   }
 }
