@@ -878,6 +878,10 @@
     "header": "Your DreamFactory subscription has expired.",
     "subHeader": "Please contact sales@dreamfactory.com to renew your subscription."
   },
+  "appRoleMissing": {
+    "header": "No role is assigned to you for the admin app ('admin'), and the app has no default role, so pages here cannot load data.",
+    "subHeader": "An administrator can assign you a role for the 'admin' app under Users (your Roles list), or, if you sign in through a sign-in service, in that service's Role per App list."
+  },
   "paywall": {
     "header": "Access to this feature is available via our commercial product.",
     "subheader": "Gain access to the features you want now.",

@@ -8,6 +8,8 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { ROUTES } from '../../types/routes';
+import { DfUserDataService } from '../../services/df-user-data.service';
+import { UserSession } from '../../types/user';
 
 describe('DfSideNavComponent', () => {
   let component: DfSideNavComponent;
@@ -81,5 +83,27 @@ describe('DfSideNavComponent', () => {
     component.handleNavClick(nav);
 
     expect(navigateSpy).toHaveBeenCalledWith(['/ai']);
+  });
+
+  describe('missing admin app role notice', () => {
+    const signIn = (over: Partial<UserSession>) => {
+      TestBed.inject(DfUserDataService).userData = {
+        id: 7,
+        name: 'Pat',
+        sessionToken: 'tok',
+        ...over,
+      } as UserSession;
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.app-role-missing');
+    };
+
+    it('is shown to a non-admin user without a role', () => {
+      expect(signIn({ isSysAdmin: false })).not.toBeNull();
+    });
+
+    it('is not shown to a user with a role or to an admin', () => {
+      expect(signIn({ isSysAdmin: false, roleId: 3 })).toBeNull();
+      expect(signIn({ isSysAdmin: true })).toBeNull();
+    });
   });
 });

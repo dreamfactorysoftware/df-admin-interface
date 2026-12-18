@@ -33,6 +33,7 @@ import {
 import { Nav } from '../../types/nav';
 import { ROUTES } from '../../types/routes';
 import { canViewAdmins } from '../../utilities/admins-access';
+import { hasNoAdminAppRole } from '../../utilities/app-role';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { AsyncPipe, NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { DfErrorService } from 'src/app/shared/services/df-error.service';
@@ -96,6 +97,8 @@ export class DfSideNavComponent implements OnInit {
   isSmallScreen = this.breakpointService.isSmallScreen;
   isLoggedIn$ = this.userDataService.isLoggedIn$;
   userData$ = this.userDataService.userData$;
+  /** Signed-in non-admin without a role for the admin app: pages cannot load data. */
+  noAdminAppRole$ = this.userData$.pipe(map(hasNoAdminAppRole));
   faAngleDown = faAngleDown;
   faBars = faBars;
   hasError$ = this.errorService.hasError$;
