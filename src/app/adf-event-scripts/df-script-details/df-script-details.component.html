@@ -136,14 +136,48 @@
       <input matInput disabled [value]="this.completeScriptName" />
     </mat-form-field>
   </ng-template>
+  <!-- Engines turned off with DF_SCRIPTING_DISABLE: the select offers only
+       available ones; a script of a turned-off engine keeps its type. -->
+  <df-alert
+    class="full-width"
+    alertType="warning"
+    data-testid="script-engine-off"
+    [showAlert]="!saveRefused && (scriptingOff || engineOff)"
+    [dismissible]="false">
+    {{
+      scriptingOff
+        ? ('scripts.engineOff.all' | transloco)
+        : ('scripts.engineOff.one'
+          | transloco: { engine: engineLabel(scriptForm.getRawValue().type) })
+    }}
+  </df-alert>
+  <df-alert
+    class="full-width"
+    alertType="error"
+    data-testid="script-save-refused"
+    [showAlert]="!!saveRefused"
+    (alertClosed)="saveRefused = null">
+    {{
+      saveRefused?.engine
+        ? ('scripts.engineOff.refused'
+          | transloco: { engine: engineLabel(saveRefused?.engine) })
+        : ('scripts.engineOff.refusedAll' | transloco)
+    }}
+  </df-alert>
   <mat-form-field
     appearance="outline"
     class="full-width"
     subscriptSizing="dynamic">
     <mat-label>{{ 'scriptType' | transloco }}</mat-label>
     <mat-select formControlName="type">
-      <mat-option *ngFor="let type of types" [value]="type.value">
+      <mat-option
+        *ngFor="let type of types"
+        [value]="type.value"
+        [disabled]="type.unavailable">
         {{ type.label }}
+        <ng-container *ngIf="type.unavailable">
+          ({{ 'scripts.engineOff.option' | transloco }})
+        </ng-container>
       </mat-option>
     </mat-select>
   </mat-form-field>

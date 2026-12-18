@@ -15,8 +15,10 @@ export const caseInterceptor: HttpInterceptorFn = (
   next: HttpHandlerFn
 ) => {
   // Skip case transformation for API docs endpoint - OpenAPI specs have specific
-  // property names that must not be transformed or Swagger UI won't parse them correctly
-  const isApiDocsRequest = req.url.includes('/api_docs');
+  // property names that must not be transformed or Swagger UI won't parse them correctly.
+  // Only the api_docs service itself: records named after it, such as the event
+  // script system/event_script/api_docs.get.post_process, are converted as usual.
+  const isApiDocsRequest = /^\/api\/v2\/api_docs(\/|\?|$)/.test(req.url);
 
   // Skip case transformation for /system/event responses. The response keys are
   // event names (e.g. "test_underscore._schema") that the backend uses verbatim
