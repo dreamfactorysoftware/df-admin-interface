@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { routes as appRoutes } from 'src/app/routes';
 import { ROUTES } from '../types/routes';
 import {
   accessibleRoutes,
@@ -81,6 +82,22 @@ describe('Route Utilities', () => {
     const result = generateBreadcrumb(routes, '/test/26?created=1');
 
     expect(result[1]).toEqual({ label: '26' });
+  });
+
+  it('names the semantic catalog index and keeps a database name whole', () => {
+    expect(generateBreadcrumb(appRoutes, '/ai/semantic-catalog')).toEqual([
+      { label: 'ai', path: 'ai', translationKey: 'nav.ai.header' },
+      {
+        label: 'semantic-catalog',
+        translationKey: 'nav.ai.semantic-catalog.header',
+      },
+    ]);
+    const [, index, database] = generateBreadcrumb(
+      appRoutes,
+      '/ai/semantic-catalog/my-claims'
+    );
+    expect(index.path).toBe('ai/semantic-catalog');
+    expect(database).toEqual({ label: 'my-claims' });
   });
 
   describe('recordLabelFromRouteData', () => {

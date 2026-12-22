@@ -292,6 +292,24 @@ describe('effectiveTools', () => {
     expect(e.total).toBe(31 + 5 + 5 + 5);
   });
 
+  it('counts get_semantics while the semantic catalog is on', () => {
+    const at = (toolStyle: 'merged' | 'prefixed', semanticCatalog: boolean) =>
+      effectiveTools(
+        cfgWith({
+          exposedServices: ['crm', 'hr', 's3'],
+          toolStyle,
+          semanticCatalog,
+          disabledTools: new Set(['hr_create_records']),
+        }),
+        services
+      );
+    // One shared tool, or one per database; file services have none.
+    expect(at('merged', true).total - at('merged', false).total).toBe(1);
+    expect(at('prefixed', true).total - at('prefixed', false).total).toBe(2);
+    expect(at('merged', true).writeVerbs).toBe(at('merged', false).writeVerbs);
+    expect(keyBelongsTo('crm_get_semantics', 'crm', 'db')).toBe(true);
+  });
+
   it('merged: counts distinct verbs enabled in at least one exposed db', () => {
     const cfg = cfgWith({
       exposedServices: ['crm', 'hr'],

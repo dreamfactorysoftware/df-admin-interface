@@ -6,10 +6,12 @@ import { TranslocoHttpLoader } from 'src/transloco-loader';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { of } from 'rxjs';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { ROUTES } from '../../types/routes';
 import { DfUserDataService } from '../../services/df-user-data.service';
 import { UserSession } from '../../types/user';
+import { DfSnackbarService } from '../../services/df-snackbar.service';
 
 describe('DfSideNavComponent', () => {
   let component: DfSideNavComponent;
@@ -83,6 +85,43 @@ describe('DfSideNavComponent', () => {
     component.handleNavClick(nav);
 
     expect(navigateSpy).toHaveBeenCalledWith(['/ai']);
+  });
+
+  describe('breadcrumb of a record no resolver names', () => {
+    const url = '/ai/semantic-catalog/clm_prd';
+    let data: Record<string, unknown>;
+    const last = () => {
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      return [
+        el.querySelector('.breadcrumb-current')?.textContent?.trim(),
+        el.querySelector('h1.page-header')?.textContent?.trim(),
+      ];
+    };
+
+    beforeEach(() => {
+      data = {};
+      const router = TestBed.inject(Router);
+      jest.spyOn(router, 'url', 'get').mockReturnValue(url);
+      Object.defineProperty(router, 'routerState', {
+        value: {
+          snapshot: { root: { params: { service: 'clm_prd' }, data } },
+        },
+      });
+      component.isLoggedIn$ = of(true);
+    });
+
+    it('reads the same as the title once the page publishes its label', () => {
+      expect(last()).toEqual(['clm_prd', 'clm_prd']);
+      TestBed.inject(DfSnackbarService).setPageLabel(url, 'Claims');
+      expect(last()).toEqual(['Claims', 'Claims']);
+    });
+
+    it('leaves a crumb the resolver named alone', () => {
+      data['data'] = { name: 'claims_db' };
+      TestBed.inject(DfSnackbarService).setPageLabel(url, 'Claims');
+      expect(last()).toEqual(['claims_db', 'Claims']);
+    });
   });
 
   describe('missing admin app role notice', () => {

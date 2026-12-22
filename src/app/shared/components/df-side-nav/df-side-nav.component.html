@@ -30,7 +30,9 @@
               <span>{{ breadcrumb.translationKey | transloco }}</span>
             </ng-container>
             <ng-template #topLabel>
-              <span>{{ breadcrumb.label }}</span>
+              <span>{{
+                breadcrumb.path ? breadcrumb.label : currentCrumbLabel
+              }}</span>
             </ng-template>
           </ng-template>
           <span class="breadcrumb-sep" *ngIf="i !== breadCrumbs.length - 1"

@@ -187,6 +187,14 @@ export const FILE_VERB_GROUPS: readonly McpVerbGroup[] = [
   },
 ];
 
+/** Per-database tool, registered only while semantic_catalog is on. */
+export const SEMANTICS_TOOL: McpToolDef = {
+  verb: 'get_semantics',
+  title: 'Get Semantics',
+  description:
+    'Get the approved business terms, metrics, verified queries and notes',
+};
+
 /** Always-served cross-service tools. */
 export const GLOBAL_TOOLS: readonly McpToolDef[] = [
   {

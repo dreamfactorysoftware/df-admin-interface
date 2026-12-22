@@ -41,6 +41,7 @@ import {
   ExposedRow,
   GroupState,
   McpBackendService,
+  dbVerbs,
   emittedDbToolName,
   formatKb,
   formatTokens,
@@ -901,14 +902,14 @@ export class DfMcpToolsComponent implements OnChanges {
       if (!disabled.has(t.verb)) names.push(t.verb);
     }
     if (style === 'merged') {
-      for (const v of verbsFor('db')) {
+      for (const v of dbVerbs(this.store.cfg)) {
         if (dbs.some(d => isVerbServed(this.store.cfg, d.name, v.verb))) {
           names.push(v.verb);
         }
       }
     } else {
       for (const d of dbs) {
-        for (const v of verbsFor('db')) {
+        for (const v of dbVerbs(this.store.cfg)) {
           if (isVerbServed(this.store.cfg, d.name, v.verb)) {
             names.push(toolKey(d.name, v.verb));
           }
@@ -948,7 +949,7 @@ export class DfMcpToolsComponent implements OnChanges {
 
   reachList(): Array<{ verb: string; on: number; total: number }> {
     return this.memoized('reachList', String(this.store.version), () =>
-      verbsFor('db').map(v => {
+      dbVerbs(this.store.cfg).map(v => {
         const r = verbReach(v.verb, this.store.cfg, this.store.backendServices);
         return { verb: v.verb, on: r.on.length, total: r.total };
       })

@@ -233,50 +233,52 @@
     </ng-container>
 
     <!-- system_mcp serves no databases: no semantic catalog, no data results.
-         All three are opt-in; off, the tools are exactly the stock ones. -->
+         All three are opt-in; off, the tools are exactly the stock ones. The
+         second works only with the first, and keeps its value meanwhile. -->
     <ng-container *ngIf="!store.isSystemMcp">
       <h3 class="mcp-sub-title">Semantic catalog</h3>
-      <mat-slide-toggle
-        color="primary"
-        [checked]="store.cfg.semanticCatalog"
-        (change)="setSemanticCatalog($event)"
-        data-testid="mcp-semantic-catalog-toggle">
-        Give agents the semantic catalog
-      </mat-slide-toggle>
-      <p class="mcp-hint">
-        <ng-container *ngIf="store.cfg.semanticCatalog; else catalogOff">
-          Agents get a get_semantics tool (the business terms, metrics, verified
-          queries and warnings approved in each exposed database's catalog), are
-          told to call it first, and get_data_model returns the catalog-aware
-          model. Clients must reconnect to pick up a change.
+      <div class="mcp-semantic">
+        <mat-slide-toggle
+          color="primary"
+          [checked]="store.cfg.semanticCatalog"
+          (change)="setSemanticCatalog($event)"
+          data-testid="mcp-semantic-catalog-toggle">
+          Send the semantic catalog
+        </mat-slide-toggle>
+        <mat-slide-toggle
+          color="primary"
+          [checked]="store.cfg.semanticTools"
+          [disabled]="!store.cfg.semanticCatalog"
+          (change)="setSemanticTools($event)"
+          data-testid="mcp-semantic-tools-toggle">
+          Offer its metrics and queries as tools
+        </mat-slide-toggle>
+        <ng-container *ngIf="catalogs as list">
+          <ul
+            class="mcp-catalogs"
+            *ngIf="list.length"
+            data-testid="mcp-semantic-databases">
+            <li
+              *ngFor="
+                let c of allCatalogs ? list : list.slice(0, catalogLimit);
+                trackBy: trackByCatalog
+              ">
+              <a [routerLink]="['/ai/semantic-catalog', c.service]">{{
+                c.label
+              }}</a
+              >&ngsp;<span>{{ c.approved }} approved</span>
+            </li>
+          </ul>
+          <button
+            *ngIf="!allCatalogs && list.length > catalogLimit"
+            mat-button
+            type="button"
+            (click)="allCatalogs = true"
+            data-testid="mcp-semantic-databases-all">
+            Show all {{ list.length }}
+          </button>
         </ng-container>
-        <ng-template #catalogOff>
-          Off: no get_semantics tool, and get_data_model returns the plain
-          schema model. Approved entries are kept, just not served.
-        </ng-template>
-      </p>
-
-      <h3 class="mcp-sub-title">Semantic tools</h3>
-      <mat-slide-toggle
-        color="primary"
-        [checked]="store.cfg.semanticTools"
-        (change)="setSemanticTools($event)"
-        data-testid="mcp-semantic-tools-toggle">
-        Offer approved metrics and queries as tools
-      </mat-slide-toggle>
-      <p class="mcp-hint">
-        <ng-container *ngIf="store.cfg.semanticTools; else semanticOff">
-          Every approved metric and verified query in an exposed database's
-          semantic catalog is also offered as its own tool (metric_…, query_…),
-          run under the caller's role. They stay listed when on-demand delivery
-          is active and follow approvals within about 30 seconds; the preview
-          does not list them yet.
-        </ng-container>
-        <ng-template #semanticOff>
-          Off: approved metrics and queries are not offered as tools of their
-          own.
-        </ng-template>
-      </p>
+      </div>
 
       <h3 class="mcp-sub-title">Compact results</h3>
       <mat-slide-toggle
