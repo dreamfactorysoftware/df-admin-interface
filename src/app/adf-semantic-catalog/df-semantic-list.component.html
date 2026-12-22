@@ -1,0 +1,62 @@
+<section
+  class="group"
+  *ngFor="let g of groups; trackBy: trackByKey"
+  [attr.data-testid]="'semantic-group-' + g.key">
+  <h3 class="group__title">
+    {{ 'semanticCatalog.' + g.heading | transloco }}
+  </h3>
+  <ul class="group__list">
+    <li *ngFor="let v of g.shown; trackBy: trackById">
+      <df-semantic-entry
+        [service]="service"
+        [view]="v"
+        [menu]="menu"
+        [pending]="pending"
+        [busy]="busy.has(v.id)"
+        [locked]="locked"
+        [problem]="problems[v.id] || null"
+        [fresh]="fresh.has(v.id)"
+        (edit)="action.emit({ type: 'edit', view: v })"
+        (approve)="action.emit({ type: 'approve', view: v })">
+      </df-semantic-entry>
+    </li>
+  </ul>
+  <button
+    *ngIf="g.shown.length < g.views.length"
+    mat-stroked-button
+    type="button"
+    class="group__all"
+    data-testid="semantic-show-all"
+    (click)="showAll(g)">
+    {{
+      'semanticCatalog.actions.showAll' | transloco: { count: g.views.length }
+    }}
+  </button>
+</section>
+
+<mat-menu #menu="matMenu" xPosition="before">
+  <ng-template matMenuContent let-view="view">
+    <button
+      mat-menu-item
+      type="button"
+      data-testid="semantic-menu-edit"
+      (click)="action.emit({ type: 'edit', view })">
+      {{ 'semanticCatalog.actions.edit' | transloco }}
+    </button>
+    <button
+      *ngIf="!pending"
+      mat-menu-item
+      type="button"
+      data-testid="semantic-unapprove"
+      (click)="action.emit({ type: 'toDrafts', view })">
+      {{ 'semanticCatalog.actions.toDrafts' | transloco }}
+    </button>
+    <button
+      mat-menu-item
+      type="button"
+      data-testid="semantic-delete"
+      (click)="action.emit({ type: 'delete', view })">
+      {{ 'semanticCatalog.actions.delete' | transloco }}
+    </button>
+  </ng-template>
+</mat-menu>

@@ -1,0 +1,271 @@
+<ul
+  class="conds"
+  [class.conds--joined]="rows.length > 1"
+  *ngIf="!asText && rows.length">
+  <li
+    class="cond"
+    *ngFor="let r of rows; let i = index; trackBy: byId"
+    data-testid="semantic-condition">
+    <div class="cond__join" *ngIf="i > 0">
+      <mat-form-field
+        *ngIf="i === 1; else sameJoin"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-select
+          data-testid="semantic-condition-join"
+          [aria-label]="'semanticCatalog.conditions.join' | transloco"
+          [ngModel]="join"
+          (ngModelChange)="setJoin($event)">
+          <mat-option *ngFor="let j of joins" [value]="j">{{
+            'semanticCatalog.conditions.' + j | transloco
+          }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <ng-template #sameJoin>
+        <span>{{ 'semanticCatalog.conditions.' + join | transloco }}</span>
+      </ng-template>
+    </div>
+
+    <df-semantic-table-picker
+      class="cond__column"
+      testId="semantic-condition-column"
+      [label]="'semanticCatalog.conditions.column' | transloco"
+      [tables]="columns"
+      [descriptions]="descriptions"
+      [value]="r.column"
+      [error]="r.columnError"
+      (valueChange)="setColumn(r, $event)"></df-semantic-table-picker>
+
+    <mat-form-field
+      class="cond__op"
+      appearance="outline"
+      subscriptSizing="dynamic">
+      <mat-select
+        data-testid="semantic-condition-operator"
+        [aria-label]="'semanticCatalog.conditions.operator' | transloco"
+        [ngModel]="r.op"
+        (ngModelChange)="setOp(r, $event)">
+        <mat-option *ngFor="let op of operators(r)" [value]="op">{{
+          'semanticCatalog.conditions.' + opKey(r, op) | transloco
+        }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <div class="cond__value" *ngIf="!isNullOp(r.op)">
+      <mat-form-field
+        *ngIf="asks(r); else fixed"
+        appearance="outline"
+        subscriptSizing="dynamic"
+        floatLabel="always">
+        <mat-label>{{
+          'semanticCatalog.conditions.askName' | transloco
+        }}</mat-label>
+        <input
+          #nameInput
+          matInput
+          class="conds__code"
+          autocomplete="off"
+          spellcheck="false"
+          data-testid="semantic-condition-param"
+          [value]="r.nameText"
+          (input)="rename(r, nameInput.value)"
+          (blur)="renamed(r, nameInput)" />
+      </mat-form-field>
+
+      <ng-template #fixed>
+        <mat-form-field
+          *ngIf="isListOp(r.op); else single"
+          class="chips"
+          appearance="outline"
+          subscriptSizing="dynamic">
+          <mat-chip-grid
+            #grid
+            [errorStateMatcher]="r.invalid"
+            [attr.aria-label]="'semanticCatalog.conditions.value' | transloco">
+            <mat-chip-row
+              *ngFor="let v of r.values"
+              [title]="v"
+              (removed)="removeValue(r, v)">
+              {{ v }}
+              <button
+                matChipRemove
+                type="button"
+                [attr.aria-label]="
+                  ('semanticCatalog.editor.remove' | transloco) + ' ' + v
+                ">
+                <mat-icon>cancel</mat-icon>
+              </button>
+            </mat-chip-row>
+            <input
+              data-testid="semantic-condition-values"
+              [attr.aria-label]="'semanticCatalog.conditions.value' | transloco"
+              [matChipInputFor]="grid"
+              [matChipInputSeparatorKeyCodes]="separatorKeys"
+              [matChipInputAddOnBlur]="true"
+              (matChipInputTokenEnd)="addValue(r, $event)" />
+          </mat-chip-grid>
+          <mat-error *ngIf="r.valueError">{{ r.valueError }}</mat-error>
+        </mat-form-field>
+      </ng-template>
+
+      <ng-template #single>
+        <mat-form-field
+          *ngIf="r.input === 'boolean'; else typed"
+          appearance="outline"
+          subscriptSizing="dynamic">
+          <mat-select
+            data-testid="semantic-condition-value"
+            [aria-label]="'semanticCatalog.conditions.value' | transloco"
+            [placeholder]="'semanticCatalog.conditions.value' | transloco"
+            [errorStateMatcher]="r.invalid"
+            [ngModel]="r.value"
+            (ngModelChange)="edit(r, { value: $event })">
+            <mat-option value="true">true</mat-option>
+            <mat-option value="false">false</mat-option>
+          </mat-select>
+          <mat-error *ngIf="r.valueError">{{ r.valueError }}</mat-error>
+        </mat-form-field>
+      </ng-template>
+
+      <ng-template #typed>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            autocomplete="off"
+            data-testid="semantic-condition-value"
+            [type]="r.input === 'date' ? 'date' : 'text'"
+            [attr.inputmode]="r.input === 'decimal' ? 'decimal' : null"
+            [attr.aria-label]="'semanticCatalog.conditions.value' | transloco"
+            [placeholder]="'semanticCatalog.conditions.value' | transloco"
+            [errorStateMatcher]="r.invalid"
+            [matAutocomplete]="known"
+            [matAutocompleteDisabled]="
+              r.input === 'date' || !suggestions(r).length
+            "
+            [ngModel]="r.value"
+            (ngModelChange)="edit(r, { value: $event })" />
+          <mat-autocomplete #known="matAutocomplete">
+            <mat-option *ngFor="let v of suggestions(r)" [value]="v.value"
+              ><span class="conds__code">{{ v.value }}</span
+              >&ngsp;
+              <span class="conds__meaning">{{ v.name }}</span></mat-option
+            >
+          </mat-autocomplete>
+          <mat-error *ngIf="r.valueError">{{ r.valueError }}</mat-error>
+        </mat-form-field>
+      </ng-template>
+    </div>
+
+    <button
+      *ngIf="!required || rows.length > 1 || r.column"
+      mat-icon-button
+      type="button"
+      class="cond__remove"
+      data-testid="semantic-condition-remove"
+      [matTooltip]="removeLabel(r)"
+      [attr.aria-label]="removeLabel(r)"
+      (click)="remove(i)">
+      <mat-icon>close</mat-icon>
+    </button>
+
+    <div class="cond__ask" *ngIf="params && !isNullOp(r.op) && !isListOp(r.op)">
+      <mat-checkbox
+        data-testid="semantic-condition-ask"
+        [ngModel]="asks(r)"
+        (ngModelChange)="ask(r, $event)"
+        >{{ 'semanticCatalog.conditions.ask' | transloco }}</mat-checkbox
+      >
+      <ng-container
+        *ngIf="asks(r)"
+        [ngTemplateOutlet]="details"
+        [ngTemplateOutletContext]="{ $implicit: param(r.param) }">
+      </ng-container>
+    </div>
+  </li>
+</ul>
+
+<div class="conds__text" *ngIf="asText">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <textarea
+      matInput
+      cdkTextareaAutosize
+      class="conds__code"
+      spellcheck="false"
+      data-testid="semantic-conditions-text"
+      [attr.aria-label]="'semanticCatalog.conditions.text' | transloco"
+      [errorStateMatcher]="textInvalid"
+      [ngModel]="filter"
+      (ngModelChange)="setText($event)"></textarea>
+    <mat-error *ngIf="textError">{{ textError }}</mat-error>
+  </mat-form-field>
+  <div
+    class="conds__param"
+    *ngFor="let p of params; trackBy: byName"
+    data-testid="semantic-conditions-param">
+    <span class="conds__code">{{ p.name }}</span>
+    <ng-container
+      [ngTemplateOutlet]="details"
+      [ngTemplateOutletContext]="{ $implicit: p }">
+    </ng-container>
+  </div>
+</div>
+
+<!-- What an agent is told about a value it fills in. -->
+<ng-template #details let-p>
+  <mat-form-field
+    class="conds__type"
+    appearance="outline"
+    subscriptSizing="dynamic">
+    <mat-select
+      data-testid="semantic-condition-param-type"
+      [aria-label]="'semanticCatalog.conditions.askType' | transloco"
+      [ngModel]="p.type"
+      (ngModelChange)="editParam(p.name, { type: $event })">
+      <mat-option *ngFor="let type of paramTypes" [value]="type">{{
+        'semanticCatalog.conditions.types.' + type | transloco
+      }}</mat-option>
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field
+    class="conds__description"
+    appearance="outline"
+    subscriptSizing="dynamic">
+    <input
+      matInput
+      autocomplete="off"
+      data-testid="semantic-condition-param-description"
+      [attr.aria-label]="
+        'semanticCatalog.conditions.askDescription' | transloco
+      "
+      [placeholder]="'semanticCatalog.conditions.askDescription' | transloco"
+      [ngModel]="p.description"
+      (ngModelChange)="editParam(p.name, { description: $event })" />
+  </mat-form-field>
+</ng-template>
+
+<div class="conds__actions">
+  <button
+    *ngIf="!asText"
+    mat-button
+    type="button"
+    class="conds__add"
+    data-testid="semantic-conditions-add"
+    (click)="add()">
+    <mat-icon>add</mat-icon>
+    {{ 'semanticCatalog.conditions.add' | transloco }}
+  </button>
+  <button
+    *ngIf="!asText || fitsRows"
+    mat-button
+    type="button"
+    class="conds__mode"
+    data-testid="semantic-conditions-mode"
+    (click)="toggleText()">
+    {{
+      (asText
+        ? 'semanticCatalog.conditions.asRows'
+        : 'semanticCatalog.conditions.asText'
+      ) | transloco
+    }}
+  </button>
+</div>

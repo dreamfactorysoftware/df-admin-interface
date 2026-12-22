@@ -31,7 +31,14 @@ import {
   MatSlideToggleModule,
 } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { forkJoin } from 'rxjs';
+import { SemanticCatalogApiService } from 'src/app/adf-semantic-catalog/semantic-catalog-api.service';
+import {
+  exposesService,
+  overviewTotals,
+} from 'src/app/adf-semantic-catalog/semantic-catalog';
 import {
   CACHE_SERVICE_TOKEN,
   SERVICES_SERVICE_TOKEN,
@@ -57,6 +64,13 @@ interface OAuthServiceOption {
   label: string;
 }
 
+/** A database's semantic catalog, as the list under the switches shows it. */
+interface CatalogRow {
+  service: string;
+  label: string;
+  approved: number;
+}
+
 const SECRET_MASK = '••••••••';
 
 function randomHex64(): string {
@@ -72,6 +86,7 @@ function randomHex64(): string {
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
+@UntilDestroy()
 @Component({
   selector: 'df-mcp-settings',
   standalone: true,
@@ -88,6 +103,7 @@ function randomHex64(): string {
     MatSelectModule,
     MatSlideToggleModule,
     MatTooltipModule,
+    RouterLink,
   ],
 })
 export class DfMcpSettingsComponent implements OnInit, OnChanges {
@@ -98,12 +114,18 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['store'] && !changes['store'].firstChange) {
       this.newRedirectUri = '';
+      this.allCatalogs = false;
     }
   }
 
   /** OAuth-group services on this instance, for the Auto OAuth picker. */
   oauthServices: OAuthServiceOption[] = [];
   oauthLoaded = false;
+
+  /** Every database's catalog; empty when there is none to open. */
+  private overview: CatalogRow[] = [];
+  readonly catalogLimit = 10;
+  allCatalogs = false;
 
   newRedirectUri = '';
   flushingCache = false;
@@ -114,11 +136,38 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     @Inject(SERVICES_SERVICE_TOKEN) private servicesService: DfBaseCrudService,
     @Inject(CACHE_SERVICE_TOKEN) private cacheService: DfBaseCrudService,
     private snackbarService: DfSnackbarService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private semanticApi: SemanticCatalogApiService
   ) {}
 
   ngOnInit(): void {
     this.loadOauthServices();
+    this.loadCatalogs();
+  }
+
+  private loadCatalogs(): void {
+    if (this.store.isSystemMcp) return;
+    this.semanticApi
+      .overview()
+      .pipe(untilDestroyed(this))
+      .subscribe({
+        next: rows => {
+          this.overview = rows
+            .map(row => ({
+              service: row.service,
+              label: row.label || row.service,
+              approved: overviewTotals(row).approved,
+            }))
+            // What agents get first, then by name.
+            .sort(
+              (a, b) =>
+                Number(b.approved > 0) - Number(a.approved > 0) ||
+                a.label.localeCompare(b.label)
+            );
+        },
+        // Not installed, or not for this user: the switches stand alone.
+        error: () => undefined,
+      });
   }
 
   /** Fetch types in group 'OAuth', then the services of those types. */
@@ -240,6 +289,16 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     this.store.cfg.semanticCatalog = event.checked;
     this.store.touch();
   }
+
+  /** The catalogs this server covers, following unsaved picks on the Tools tab. */
+  get catalogs(): CatalogRow[] {
+    const names = this.store.cfg.exposedServices.map(n => n.toLowerCase());
+    // An empty list with scoping turned off serves every database.
+    const exposes = names.length || this.scopeToolsOn ? names : null;
+    return this.overview.filter(c => exposesService({ exposes }, c.service));
+  }
+
+  trackByCatalog = (_: number, c: CatalogRow) => c.service;
 
   setCompactResults(event: MatSlideToggleChange): void {
     this.store.cfg.compactResults = event.checked;

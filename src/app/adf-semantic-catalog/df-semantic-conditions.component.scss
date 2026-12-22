@@ -1,0 +1,184 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--df-space-2);
+  min-width: 0;
+}
+
+.conds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--df-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// One sentence per row: column, operator, value.
+.cond {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14rem minmax(0, 1fr) 4rem;
+  align-items: start;
+  gap: var(--df-space-1) var(--df-space-2);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.cond__column {
+  grid-column: 1;
+}
+
+.cond__remove {
+  grid-column: 4;
+}
+
+.cond__ask {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--df-space-1) var(--df-space-2);
+
+  mat-checkbox {
+    // The box lines up with the fields above it.
+    margin-left: -8px;
+  }
+}
+
+// The and / or between the rows gets a column of its own.
+.conds--joined .cond {
+  grid-template-columns: 8rem minmax(0, 1fr) 13rem minmax(0, 1fr) 4rem;
+
+  .cond__column {
+    grid-column: 2;
+  }
+
+  // Nothing to join the first one to, so it starts where the others do.
+  &:first-child .cond__column {
+    grid-column: 1 / 3;
+  }
+
+  &:first-child .cond__ask {
+    grid-column: 1 / -1;
+  }
+
+  .cond__remove {
+    grid-column: 5;
+  }
+
+  .cond__ask {
+    grid-column: 2 / -1;
+  }
+}
+
+.cond__join {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  min-height: var(--df-field-height);
+  color: var(--df-text);
+  font-size: var(--df-font-size-sm);
+
+  > span {
+    padding-left: var(--df-space-4);
+  }
+}
+
+.cond .conds__type,
+.conds__param .conds__type {
+  flex: 0 0 14rem;
+  width: 14rem;
+}
+
+.conds__description {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.conds__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--df-space-2);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.conds__param {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-2);
+
+  > .conds__code {
+    flex: 0 1 12rem;
+    overflow-wrap: anywhere;
+    font-size: var(--df-font-size-sm);
+  }
+}
+
+.conds__code {
+  font-family: var(--df-font-mono);
+}
+
+.conds__meaning {
+  color: var(--df-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.conds__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: var(--df-field-height);
+  // The button text starts where the fields do.
+  margin-left: -8px;
+}
+
+.conds__add.mat-mdc-button {
+  --mdc-text-button-label-text-color: var(--df-accent-strong);
+}
+
+.conds__mode.mat-mdc-button {
+  --mdc-text-button-label-text-color: var(--df-text-2);
+}
+
+@media (max-width: 640px) {
+  .cond,
+  .conds--joined .cond {
+    grid-template-columns: minmax(0, 1fr) 4.4rem;
+
+    &:first-child .cond__ask,
+    .cond__join,
+    .cond__op,
+    .cond__value,
+    .cond__ask {
+      grid-column: 1 / -1;
+    }
+
+    &:first-child .cond__column,
+    .cond__column {
+      grid-column: 1;
+    }
+
+    .cond__remove {
+      grid-row: 1;
+      grid-column: 2;
+    }
+  }
+
+  .conds--joined .cond:not(:first-child) .cond__remove {
+    grid-row: 2;
+  }
+
+  .cond__join {
+    max-width: 9rem;
+  }
+
+  .conds__actions button {
+    min-height: 44px;
+  }
+}

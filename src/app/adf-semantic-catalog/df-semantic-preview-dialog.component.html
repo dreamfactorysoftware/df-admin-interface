@@ -1,0 +1,71 @@
+<h2 mat-dialog-title>{{ 'semanticCatalog.json.title' | transloco }}</h2>
+
+<mat-dialog-content data-testid="semantic-json">
+  <df-skeleton *ngIf="loading" variant="line" [count]="8"></df-skeleton>
+
+  <div class="error" role="alert" *ngIf="error">
+    {{ error }}
+    <button mat-stroked-button type="button" (click)="load()">
+      {{ 'semanticCatalog.actions.retry' | transloco }}
+    </button>
+  </div>
+
+  <ng-container *ngIf="!loading && !error">
+    <p class="empty" *ngIf="!json; else block">
+      {{ 'semanticCatalog.json.empty' | transloco }}
+    </p>
+    <ng-template #block>
+      <div class="block">
+        <pre
+          class="code"
+          tabindex="0"
+          role="region"
+          data-testid="semantic-json-block"
+          [attr.aria-label]="'semanticCatalog.json.title' | transloco"
+          >{{ json }}</pre
+        >
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="semantic-json-copy"
+          (click)="copy('json')">
+          <mat-icon>{{
+            copied === 'json' ? 'check' : 'content_copy'
+          }}</mat-icon>
+          <span aria-live="polite">{{
+            (copied === 'json'
+              ? 'semanticCatalog.json.copied'
+              : 'semanticCatalog.actions.copy'
+            ) | transloco
+          }}</span>
+        </button>
+      </div>
+    </ng-template>
+
+    <h3>{{ 'semanticCatalog.json.request' | transloco }}</h3>
+    <div class="block">
+      <code class="code" data-testid="semantic-json-request"
+        >GET {{ url }}</code
+      >
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="semantic-json-copy-request"
+        (click)="copy('url')">
+        <mat-icon>{{ copied === 'url' ? 'check' : 'content_copy' }}</mat-icon>
+        <span aria-live="polite">{{
+          (copied === 'url'
+            ? 'semanticCatalog.json.copied'
+            : 'semanticCatalog.actions.copy'
+          ) | transloco
+        }}</span>
+      </button>
+    </div>
+  </ng-container>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-flat-button type="button" class="cancel-btn" mat-dialog-close>
+    {{ 'semanticCatalog.actions.close' | transloco }}
+  </button>
+</mat-dialog-actions>

@@ -1,0 +1,236 @@
+<div class="catalog" data-testid="semantic-catalog" [ngSwitch]="state()">
+  <df-skeleton *ngSwitchCase="'loading'" variant="table-row" [count]="8">
+  </df-skeleton>
+
+  <div
+    *ngSwitchCase="'error'"
+    class="catalog__error"
+    role="alert"
+    data-testid="semantic-error">
+    {{ loadError() }}
+    <button mat-stroked-button type="button" (click)="retry()">
+      {{ 'semanticCatalog.actions.retry' | transloco }}
+    </button>
+  </div>
+
+  <df-empty-state
+    *ngSwitchCase="'forbidden'"
+    data-testid="semantic-forbidden"
+    icon="lock"
+    [title]="'semanticCatalog.page.forbidden.title' | transloco">
+  </df-empty-state>
+
+  <df-empty-state
+    *ngSwitchCase="'missing'"
+    data-testid="semantic-missing"
+    icon="extension_off"
+    [title]="'semanticCatalog.page.missing.title' | transloco">
+  </df-empty-state>
+
+  <df-empty-state
+    *ngSwitchCase="'notFound'"
+    data-testid="semantic-not-found"
+    icon="search_off"
+    [title]="
+      'semanticCatalog.page.notFound.title' | transloco: { service: service() }
+    "
+    [actionLabel]="'semanticCatalog.page.notFound.back' | transloco"
+    (action)="openIndex()">
+  </df-empty-state>
+
+  <ng-container *ngSwitchCase="'ready'">
+    <div class="bar" *ngIf="entries().length">
+      <mat-form-field
+        appearance="outline"
+        subscriptSizing="dynamic"
+        class="bar__search">
+        <mat-icon matPrefix>search</mat-icon>
+        <mat-label>{{ 'semanticCatalog.page.search' | transloco }}</mat-label>
+        <input
+          matInput
+          type="search"
+          autocomplete="off"
+          data-testid="semantic-search"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)" />
+      </mat-form-field>
+      <button
+        mat-icon-button
+        type="button"
+        class="bar__menu"
+        data-testid="semantic-page-menu"
+        [matMenuTriggerFor]="pageMenu"
+        [attr.aria-label]="'semanticCatalog.actions.more' | transloco"
+        [matTooltip]="'semanticCatalog.actions.more' | transloco">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #pageMenu="matMenu" xPosition="before">
+        <button
+          mat-menu-item
+          type="button"
+          data-testid="semantic-check"
+          [disabled]="!approved().length"
+          (click)="checkSchema()">
+          {{ 'semanticCatalog.page.menu.check' | transloco }}
+        </button>
+        <button
+          mat-menu-item
+          type="button"
+          data-testid="semantic-json-open"
+          (click)="openJson()">
+          {{ 'semanticCatalog.json.title' | transloco }}
+        </button>
+        <button
+          mat-menu-item
+          type="button"
+          data-testid="semantic-export"
+          (click)="exportJson()">
+          {{ 'semanticCatalog.page.menu.export' | transloco }}
+        </button>
+      </mat-menu>
+    </div>
+
+    <p class="cdk-visually-hidden" role="status">
+      <ng-container *ngIf="needle()">{{
+        'semanticCatalog.page.progress'
+          | transloco
+            : {
+                done: draftsShown().length + approvedShown().length,
+                total: entries().length,
+              }
+      }}</ng-container>
+    </p>
+
+    <div class="sides">
+      <mat-progress-bar
+        *ngIf="working()"
+        class="sides__working"
+        mode="indeterminate"
+        [attr.aria-label]="'skeleton.loading' | transloco">
+      </mat-progress-bar>
+
+      <section
+        class="side"
+        aria-labelledby="semantic-drafts"
+        data-testid="semantic-drafts">
+        <header class="side__head">
+          <h2 id="semantic-drafts" tabindex="-1">
+            {{ 'semanticCatalog.' + draftsTitle() | transloco }}
+            <span class="count" *ngIf="drafts().length">{{
+              drafts().length
+            }}</span>
+          </h2>
+          <div class="side__tools" *ngIf="drafts().length">
+            <ng-container *ngIf="bulk() as b; else idle">
+              <span
+                class="count"
+                role="status"
+                data-testid="semantic-approve-all-progress">
+                {{ 'semanticCatalog.page.progress' | transloco: b }}
+              </span>
+              <button
+                mat-stroked-button
+                type="button"
+                data-testid="semantic-approve-all-stop"
+                (click)="stopApproveAll()">
+                {{ 'semanticCatalog.actions.stop' | transloco }}
+              </button>
+            </ng-container>
+            <ng-template #idle>
+              <button
+                *ngIf="deletable().length > 1 && !needle()"
+                mat-button
+                type="button"
+                data-testid="semantic-delete-all"
+                (click)="deleteAll()">
+                {{ 'semanticCatalog.actions.deleteAll' | transloco }}
+              </button>
+              <button
+                *ngIf="drafts().length > 1 && !needle()"
+                mat-stroked-button
+                type="button"
+                data-testid="semantic-approve-all"
+                (click)="approveAll()">
+                {{
+                  'semanticCatalog.actions.approveAll'
+                    | transloco: { count: drafts().length }
+                }}
+              </button>
+              <df-semantic-add [seeding]="seeding()" (add)="add($event)">
+              </df-semantic-add>
+            </ng-template>
+          </div>
+        </header>
+
+        <df-semantic-list
+          *ngIf="draftsShown().length"
+          [pending]="true"
+          [service]="service()"
+          [views]="draftsShown()"
+          [search]="needle()"
+          [busy]="busy()"
+          [locked]="!!bulk()"
+          [problems]="problems()"
+          [fresh]="fresh()"
+          (action)="act($event.type, $event.view)">
+        </df-semantic-list>
+        <p
+          class="side__none"
+          data-testid="semantic-no-match"
+          *ngIf="drafts().length && !draftsShown().length">
+          {{ 'semanticCatalog.page.noMatch' | transloco: { query: query() } }}
+        </p>
+
+        <ng-container *ngIf="!drafts().length">
+          <df-semantic-add
+            layout="rows"
+            [comments]="comments()"
+            [seeding]="seeding()"
+            (add)="add($event)">
+          </df-semantic-add>
+        </ng-container>
+      </section>
+
+      <section
+        class="side side--agents"
+        aria-labelledby="semantic-agents"
+        data-testid="semantic-agents"
+        [class.side--live]="sending() && approved().length">
+        <header class="side__head">
+          <h2 id="semantic-agents" tabindex="-1">
+            {{ 'semanticCatalog.' + agentsTitle() | transloco }}
+            <span class="count" *ngIf="approved().length">{{
+              approved().length
+            }}</span>
+          </h2>
+          <df-semantic-switches
+            *ngIf="serving() as servers"
+            role="group"
+            aria-labelledby="semantic-agents"
+            [service]="service()"
+            [servers]="servers"
+            (switched)="switched($event)">
+          </df-semantic-switches>
+        </header>
+
+        <df-semantic-list
+          *ngIf="approvedShown().length"
+          [service]="service()"
+          [views]="approvedShown()"
+          [search]="needle()"
+          [busy]="busy()"
+          [locked]="!!bulk()"
+          [problems]="problems()"
+          [fresh]="fresh()"
+          (action)="act($event.type, $event.view)">
+        </df-semantic-list>
+        <p
+          class="side__none"
+          data-testid="semantic-no-match"
+          *ngIf="approved().length && !approvedShown().length">
+          {{ 'semanticCatalog.page.noMatch' | transloco: { query: query() } }}
+        </p>
+      </section>
+    </div>
+  </ng-container>
+</div>

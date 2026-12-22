@@ -1,0 +1,45 @@
+:host {
+  display: block;
+}
+
+.group + .group {
+  margin-top: var(--df-space-5);
+}
+
+.group__title {
+  margin: 0;
+  color: var(--df-text-muted);
+  font-size: var(--df-font-size-sm);
+  font-weight: var(--df-font-weight-medium);
+  letter-spacing: 0;
+}
+
+.group__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  // "Show all" can mean a thousand rows: those out of view cost nothing. That
+  // clips at the edge of the row, so the edge leaves room for focus rings and
+  // for the menu button, which hangs out to line up its dots.
+  li {
+    margin: 0 -1.2rem;
+    padding: 0 1.2rem;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 8rem;
+  }
+
+  li + li df-semantic-entry {
+    border-top: 1px solid var(--df-border-2);
+  }
+}
+
+.group__all {
+  margin-top: var(--df-space-2);
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .group__all {
+    min-height: 44px;
+  }
+}

@@ -11,103 +11,185 @@ import {
   loginAsAdmin,
   waitForAppReady,
 } from './fixtures/admin-login';
+import { DfApi } from './fixtures/df-api';
 
 /**
- * Semantic catalog tab on a database service (df-semantic).
+ * The semantic catalog (df-semantic) at /ai/semantic-catalog and
+ * /ai/semantic-catalog/:service.
  *
- * Drives the real UI against the SQLite demo service `db`: creates a term, a
- * metric and a verified query, approves them, checks the agent preview, shows
- * a server 400 inline, then deletes everything through the UI.
+ * Drives the real UI against one SQL database service (E2E_SEMANTIC_SERVICE,
+ * default `db`): create, approve, run, switch, check, import, export, delete.
  *
- * Non-destructive: every entry this suite creates is named `uitest ...`, and
- * only those are cleaned up (before and after), via the system API.
+ * Non-destructive: entries are named `uitest ...`, the tables are
+ * uitest_orders and uitest_scratch, and the MCP server is uitest_semantic_mcp.
+ * They are removed before and after. A uitest_orders table that was already
+ * there is used as it is and kept. "Approve all" only ever sees what this
+ * suite made (see onlyOurs).
  *
  * Screenshots (light and dark) are written only when SEM_SCREENS_DIR is set.
  */
 
-const SERVICE = 'db';
+const SERVICE = process.env['E2E_SEMANTIC_SERVICE'] || 'db';
+const SCREENS = process.env['SEM_SCREENS_DIR'];
+const BASE = '/dreamfactory/dist/#';
+const CATALOG = '/ai/semantic-catalog';
+
 const PREFIX = 'uitest ';
 const TERM = `${PREFIX}open order`;
 const METRIC = `${PREFIX}revenue`;
 const QUERY = `${PREFIX}orders for a customer`;
+const QUESTION = 'What are the orders for customer X?';
 const BAD = `${PREFIX}bad metric`;
 const NOTE = `${PREFIX}zero totals`;
+const NOTE_TEXT = 'Orders with total_amount = 0 are test rows; exclude them.';
 const IMPORTED = `${PREFIX}imported term`;
-const SCREENS = process.env['SEM_SCREENS_DIR'];
+const REFUSED = `${PREFIX}refused metric`;
+const UNTOUCHED = `${PREFIX}untouched filter`;
+const SEEDED = `${PREFIX}order status`;
 
-async function apiToken(request: APIRequestContext): Promise<string> {
+const ORDERS = 'uitest_orders';
+const SCRATCH = 'uitest_scratch';
+const MCP = 'uitest_semantic_mcp';
+const MCP_LABEL = 'uitest semantic agent';
+
+interface Order {
+  status: string;
+  total_amount: number;
+  order_date: string;
+  customer_id: number;
+}
+const ROWS: Order[] = [
+  {
+    status: 'pending',
+    total_amount: 12.5,
+    order_date: '2026-01-03',
+    customer_id: 1,
+  },
+  {
+    status: 'processing',
+    total_amount: 30,
+    order_date: '2026-01-05',
+    customer_id: 2,
+  },
+  {
+    status: 'shipped',
+    total_amount: 1000.25,
+    order_date: '2026-01-09',
+    customer_id: 1,
+  },
+  {
+    status: 'cancelled',
+    total_amount: 7,
+    order_date: '2026-01-11',
+    customer_id: 3,
+  },
+];
+
+const FIELDS = [
+  { name: 'id', type: 'id' },
+  {
+    name: 'status',
+    type: 'string',
+    label: SEEDED,
+    description: 'Order status: pending, processing, shipped or cancelled.',
+  },
+  { name: 'total_amount', type: 'decimal', precision: 10, scale: 2 },
+  { name: 'order_date', type: 'date' },
+  { name: 'customer_id', type: 'integer' },
+];
+
+interface Entry {
+  id: number;
+  kind: string;
+  name: string;
+  status: string;
+  source: string;
+  description: string | null;
+  definition: any;
+}
+
+// ----- the API, for setup, cleanup and checking what was stored -----
+
+/** Session token of the running suite; every test file run logs in once. */
+let token = '';
+/** What uitest_orders holds: the numbers Run has to show. */
+let orders: Order[] = [];
+let keepOrders = false;
+
+async function login(request: APIRequestContext) {
   const resp = await request.post('/api/v2/system/admin/session', {
     data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
   });
   expect(resp.ok(), `admin API login HTTP ${resp.status()}`).toBe(true);
-  return (await resp.json()).session_token;
+  token = (await resp.json()).session_token;
 }
 
-/**
- * What this suite changed that is not named `uitest ...`: the entries the seed
- * test created (ids diffed around its seed click), drafts that already existed
- * and that bulk approve approved, and the orders.status description and label
- * it records (restored to what they were). Everything else on the service is
- * left alone, so the suite can run against a catalog other people use.
- */
-const created = new Set<number>();
-const approvedByUs = new Set<number>();
-let statusMeta: { description: string; label: string } | null = null;
-
-async function authHeaders(request: APIRequestContext) {
-  return { 'X-DreamFactory-Session-Token': await apiToken(request) };
-}
-
-async function listEntries(
+async function call(
   request: APIRequestContext,
-  headers: Record<string, string>
-): Promise<
-  Array<{ id: number; name: string; status: string; source: string }>
-> {
-  const resp = await request.get(`/api/v2/system/semantic/${SERVICE}`, {
-    headers,
+  method: string,
+  path: string,
+  data?: unknown
+) {
+  const resp = await request.fetch(`/api/v2/${path}`, {
+    method,
+    headers: { 'X-DreamFactory-Session-Token': token },
+    ...(data === undefined ? {} : { data }),
   });
-  expect(resp.ok()).toBe(true);
-  return (await resp.json()).resource ?? [];
+  expect(
+    resp.ok(),
+    `${method} ${path} -> HTTP ${resp.status()}: ${await resp.text()}`
+  ).toBe(true);
+  return resp.json();
+}
+
+async function listEntries(request: APIRequestContext): Promise<Entry[]> {
+  return (
+    (await call(request, 'GET', `system/semantic/${SERVICE}`)).resource ?? []
+  );
+}
+
+async function stored(request: APIRequestContext, name: string) {
+  const found = (await listEntries(request)).find(e => e.name === name);
+  expect(found, `${name} is stored`).toBeTruthy();
+  return found!;
+}
+
+async function createEntry(
+  request: APIRequestContext,
+  entry: Pick<Entry, 'kind' | 'name' | 'definition'>
+): Promise<Entry> {
+  return (await call(request, 'POST', `system/semantic/${SERVICE}`, entry))
+    .resource[0];
+}
+
+async function tableNames(request: APIRequestContext): Promise<string[]> {
+  const list = await call(request, 'GET', `${SERVICE}/_schema?fields=name`);
+  return (list.resource ?? []).map((t: { name: string }) => t.name);
+}
+
+async function createTable(request: APIRequestContext, name: string) {
+  await call(request, 'POST', `${SERVICE}/_schema`, {
+    resource: [{ name, field: FIELDS }],
+  });
+}
+
+async function dropTable(request: APIRequestContext, name: string) {
+  if ((await tableNames(request)).includes(name)) {
+    await call(request, 'DELETE', `${SERVICE}/_schema/${name}`);
+  }
 }
 
 async function cleanup(request: APIRequestContext) {
-  const headers = await authHeaders(request);
-  for (const e of await listEntries(request, headers)) {
-    if (
-      (typeof e.name === 'string' && e.name.startsWith(PREFIX)) ||
-      created.has(e.id)
-    ) {
-      await request.delete(`/api/v2/system/semantic/${SERVICE}/${e.id}`, {
-        headers,
-      });
-    } else if (approvedByUs.has(e.id) && e.status === 'approved') {
-      await request.post(
-        `/api/v2/system/semantic/${SERVICE}/${e.id}/unapprove`,
-        { headers, data: {} }
-      );
+  for (const e of await listEntries(request)) {
+    if (e.name.startsWith(PREFIX)) {
+      await call(request, 'DELETE', `system/semantic/${SERVICE}/${e.id}`);
     }
   }
-  created.clear();
-  approvedByUs.clear();
-  if (statusMeta) {
-    await request.patch(`/api/v2/${SERVICE}/_schema/orders/_field/status`, {
-      headers,
-      data: statusMeta,
-    });
-    statusMeta = null;
-  }
+  await (await DfApi.login(request)).deleteByNamePrefix(MCP);
+  await dropTable(request, SCRATCH);
 }
 
-async function dbServiceId(request: APIRequestContext): Promise<number> {
-  const token = await apiToken(request);
-  const resp = await request.get(
-    `/api/v2/system/service?filter=${encodeURIComponent(`name=${SERVICE}`)}&fields=id`,
-    { headers: { 'X-DreamFactory-Session-Token': token } }
-  );
-  expect(resp.ok()).toBe(true);
-  return (await resp.json()).resource[0].id;
-}
+// ----- the UI -----
 
 async function shot(page: Page, name: string, target?: Locator) {
   if (!SCREENS) return;
@@ -116,480 +198,785 @@ async function shot(page: Page, name: string, target?: Locator) {
   else await page.screenshot({ path });
 }
 
-/** Choose option(s) in a mat-select inside the open dialog. */
-async function pick(page: Page, testId: string, ...options: string[]) {
-  await choose(page, testId, false, options);
+const dialogOf = (page: Page) => page.locator('mat-dialog-container');
+const drafts = (page: Page) => page.getByTestId('semantic-drafts');
+const agents = (page: Page) => page.getByTestId('semantic-agents');
+
+/** An entry's row, on whichever side it is. */
+function row(scope: Page | Locator, name: string) {
+  return scope.locator(`[data-testid="semantic-row"][data-name="${name}"]`);
 }
 
-/**
- * Type into a table picker (an autocomplete that renders a bounded list of
- * matches) and choose the exact name.
- */
-async function pickTable(page: Page, testId: string, name: string) {
-  const input = page.locator('mat-dialog-container').getByTestId(testId);
+async function toast(page: Page, text: string | RegExp) {
+  await expect(
+    page.locator('mat-snack-bar-container').filter({ hasText: text })
+  ).toBeVisible();
+}
+
+const exactly = (text: string) =>
+  new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+
+/** A column's option may also say what the column holds. */
+const option = (page: Page, name: string) =>
+  page
+    .locator('.cdk-overlay-pane mat-option')
+    .filter({ has: page.locator('span', { hasText: exactly(name) }) });
+
+/** Type into a table or column picker and choose the exact name. */
+async function pick(page: Page, input: Locator, name: string) {
   await input.click();
   await input.fill(name);
-  await page
-    .locator('.cdk-overlay-pane mat-option')
-    .filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) })
-    .first()
-    .click();
+  await option(page, name).first().click();
   await expect(input).toHaveValue(name);
   await expect(page.locator('.mat-mdc-autocomplete-panel')).toHaveCount(0);
 }
 
-async function pickMany(page: Page, testId: string, ...options: string[]) {
-  await choose(page, testId, true, options);
-}
-
-async function choose(
-  page: Page,
-  testId: string,
-  multi: boolean,
-  options: string[]
-) {
-  const dialog = page.locator('mat-dialog-container');
-  const option = (o: string) =>
-    page
-      .locator('.cdk-overlay-pane mat-option')
-      .filter({ hasText: new RegExp(`^\\s*${o.replace('*', '\\*')}\\s*$`) });
+/** Choose option(s) in a mat-select. */
+async function choose(page: Page, select: Locator, ...names: string[]) {
   const panel = page.locator('.mat-mdc-select-panel');
-  // A previous select's transparent backdrop fades out after its panel closes;
-  // a trigger click that lands on it opens nothing.
-  await expect(page.locator('.cdk-overlay-transparent-backdrop')).toHaveCount(
-    0
-  );
-  const trigger = dialog.getByTestId(testId);
-  // Right after a dialog re-renders, the first click on a trigger sometimes
-  // focuses the select without opening it; a second click toggles it open.
-  for (let attempt = 0; ; attempt++) {
-    await trigger.click();
-    try {
-      await expect(panel).toBeVisible({ timeout: 2000 });
-      break;
-    } catch (err) {
-      if (attempt === 2) throw err;
-    }
-  }
-  // Column options arrive after the panel opened (the schema loads lazily), so
-  // the overlay was positioned for a near-empty list and the grown panel can
-  // hang off-screen, where a real click never lands. Wait for the option, then
-  // select it with a dispatched click: mat-option handles it the same way.
-  for (const o of options) {
-    await expect(option(o)).toBeAttached();
-    await option(o).dispatchEvent('click');
-  }
-  if (!multi) await expect(panel).toHaveCount(0);
+  await select.click();
+  await expect(panel).toBeVisible();
+  for (const name of names) await option(page, name).click();
   // A multi-select stays open; close only its panel, never the dialog.
-  if (multi) {
+  if (
+    await select.evaluate(el =>
+      el.classList.contains('mat-mdc-select-multiple')
+    )
+  )
     await page.keyboard.press('Escape');
-    await expect(page.locator('.mat-mdc-select-panel')).toHaveCount(0);
-  }
+  await expect(panel).toHaveCount(0);
 }
 
-function row(page: Page, name: string) {
-  return page.locator(`[data-testid="semantic-row"][data-name="${name}"]`);
+async function openCatalog(page: Page) {
+  await page.goto(`${BASE}${CATALOG}/${SERVICE}`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await expect(drafts(page)).toBeVisible({ timeout: 20_000 });
+  return page.getByTestId('semantic-catalog');
 }
 
-let serviceId = 0;
+/** Add something, from the rows of an empty side or from the Add menu. */
+async function add(page: Page, way: string) {
+  const menu = drafts(page).getByTestId('semantic-add');
+  const item = page.getByTestId(`semantic-add-${way}`);
+  // The rows wait for the column comment count, so one or the other shows.
+  await expect(menu.or(item)).toBeVisible();
+  if (await menu.isVisible()) await menu.click();
+  await item.click();
+  await expect(dialogOf(page)).toBeVisible();
+}
+
+async function pageMenu(page: Page, item: string) {
+  await page.getByTestId('semantic-page-menu').click();
+  await page.getByTestId(item).click();
+}
+
+async function entryMenu(page: Page, name: string, item: string) {
+  await row(page, name).getByTestId('semantic-more').click();
+  await page.getByTestId(item).click();
+}
+
+async function approve(page: Page, name: string) {
+  await row(drafts(page), name).getByTestId('semantic-approve').click();
+  await expect(row(agents(page), name)).toBeVisible();
+  await expect(row(drafts(page), name)).toHaveCount(0);
+}
+
+/** The block agents receive, as the page shows it. */
+async function openJson(page: Page): Promise<any> {
+  await pageMenu(page, 'semantic-json-open');
+  const block = dialogOf(page).getByTestId('semantic-json-block');
+  await expect(block).toBeVisible();
+  return JSON.parse((await block.textContent())!).semantics;
+}
+
+async function closeDialog(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(dialogOf(page)).toHaveCount(0);
+}
+
+const numberOf = (text: string | null) =>
+  Number((text ?? '').replace(/[^\d.-]/g, ''));
+
+/**
+ * Show the page only entries made since `known` was taken, so that approving
+ * all of them cannot approve a draft somebody else left on this service.
+ */
+async function onlyOurs(page: Page, known: Set<number>) {
+  await page.route(
+    url => url.pathname.endsWith(`/api/v2/system/semantic/${SERVICE}`),
+    async route => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({
+        response,
+        json: {
+          ...body,
+          resource: body.resource.filter((e: Entry) => !known.has(e.id)),
+        },
+      });
+    }
+  );
+}
 
 /**
  * Make the column picker offer a column the database does not have, as a
  * stale schema cache would, so the server's 400 can be exercised from the UI.
  */
 async function injectUnknownColumn(page: Page) {
-  await page.route(`**/api/v2/${SERVICE}/_schema/orders`, async route => {
-    const resp = await route.fetch();
-    const body = await resp.json();
+  await page.route(`**/api/v2/${SERVICE}/_schema/${ORDERS}`, async route => {
+    const response = await route.fetch();
+    const body = await response.json();
     body.field = [...(body.field ?? []), { name: 'amount' }];
-    await route.fulfill({ response: resp, json: body });
+    await route.fulfill({ response, json: body });
   });
-}
-
-async function openCatalog(page: Page) {
-  await page.goto(
-    `/dreamfactory/dist/#/api-connections/api-types/database/${serviceId}`,
-    { waitUntil: 'domcontentloaded' }
-  );
-  const section = page.getByTestId('semantic-catalog');
-  await expect(section).toBeVisible({ timeout: 20_000 });
-  await section.scrollIntoViewIfNeeded();
-  // The list pages at 25; on a busy catalog show 100 so the rows this suite
-  // looks up by name are on screen.
-  await expect(
-    section
-      .getByTestId('semantic-kind-filter')
-      .or(section.getByTestId('semantic-empty'))
-  ).toBeVisible({ timeout: 20_000 });
-  const paginator = section.getByTestId('semantic-paginator');
-  if (await paginator.count()) {
-    await paginator.locator('mat-select').click();
-    await page.locator('mat-option', { hasText: /^\s*100\s*$/ }).click();
-  }
-  return section;
 }
 
 test.describe.serial('semantic catalog', () => {
+  // Each test signs in and goes through several dialogs.
+  test.describe.configure({ timeout: 90_000 });
+
+  let jsErrors: string[] = [];
+  /** Entries this suite did not make. */
+  let known = new Set<number>();
+
   test.beforeAll(async ({ request }) => {
-    serviceId = await dbServiceId(request);
+    await login(request);
     await cleanup(request);
+    known = new Set((await listEntries(request)).map(e => e.id));
+
+    keepOrders = (await tableNames(request)).includes(ORDERS);
+    if (!keepOrders) {
+      await createTable(request, ORDERS);
+      await call(request, 'POST', `${SERVICE}/_table/${ORDERS}`, {
+        resource: ROWS,
+      });
+    }
+    orders = (await call(request, 'GET', `${SERVICE}/_table/${ORDERS}`))
+      .resource;
+    expect(orders.length, `${ORDERS} has rows`).toBeGreaterThan(0);
+
+    // A server of our own: no live one has its switch turned.
+    await (
+      await DfApi.login(request)
+    ).createServices([
+      {
+        name: MCP,
+        label: MCP_LABEL,
+        type: 'mcp',
+        is_active: true,
+        config: { exposed_services: [SERVICE], semantic_catalog: false },
+      },
+    ]);
   });
 
   test.afterAll(async ({ request }) => {
+    await login(request);
+    // The terms "Use column comments" made from tables that are not ours.
+    for (const id of seededIds) {
+      if ((await listEntries(request)).some(e => e.id === id)) {
+        await call(request, 'DELETE', `system/semantic/${SERVICE}/${id}`);
+      }
+    }
     await cleanup(request);
+    if (!keepOrders) await dropTable(request, ORDERS);
   });
 
+  const seededIds = new Set<number>();
+
   test.beforeEach(async ({ page }) => {
+    jsErrors = [];
+    page.on('pageerror', e => jsErrors.push(e.message));
     await loginAsAdmin(page);
     await waitForAppReady(page);
   });
 
-  test('create a term, a metric and a query, approve, preview', async ({
+  test.afterEach(() => {
+    expect(jsErrors, 'uncaught JS exceptions').toEqual([]);
+  });
+
+  test('the AI nav leads to the databases, and a database to its catalog', async ({
     page,
+    request,
+  }) => {
+    const overview: Array<{ service: string; label: string }> = (
+      await call(request, 'GET', 'system/semantic?all=true')
+    ).resource;
+    const label = overview.find(r => r.service === SERVICE)!.label || SERVICE;
+
+    await page.getByTestId('nav-group-ai').click();
+    const link = page.getByTestId('nav-ai-semantic-catalog');
+    await expect(link).toHaveText(/Semantic Catalog/);
+    await link.click();
+
+    // A server with one database opens it directly.
+    if (overview.length > 1) {
+      await expect(page).toHaveURL(new RegExp(`#${CATALOG}$`));
+      await expect(page.getByTestId('semantic-index-row')).toHaveCount(
+        overview.length
+      );
+      await shot(page, 'light-index');
+      await page
+        .locator(
+          `[data-testid="semantic-index-row"][data-service="${SERVICE}"]`
+        )
+        .getByRole('link')
+        .click();
+    }
+    await expect(page).toHaveURL(new RegExp(`#${CATALOG}/${SERVICE}$`));
+    await expect(drafts(page)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(label);
+  });
+
+  test('the database service page links to its catalog', async ({
+    page,
+    request,
+  }) => {
+    const services = await call(
+      request,
+      'GET',
+      `system/service?filter=${encodeURIComponent(`name=${SERVICE}`)}&fields=id`
+    );
+    await page.goto(
+      `${BASE}/api-connections/api-types/database/${services.resource[0].id}`
+    );
+    const link = page.getByTestId('semantic-jump');
+    await expect(link).toHaveAttribute(
+      'href',
+      new RegExp(`#${CATALOG}/${SERVICE}$`)
+    );
+    // The catalog itself is no longer on this page.
+    await expect(page.getByTestId('semantic-catalog')).toHaveCount(0);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`#${CATALOG}/${SERVICE}$`));
+    await expect(drafts(page)).toBeVisible();
+  });
+
+  test('create a term, a metric and a query; approving moves them across', async ({
+    page,
+    request,
   }) => {
     test.setTimeout(120_000);
-    const jsErrors: string[] = [];
-    page.on('pageerror', e => jsErrors.push(e.message));
-    const section = await openCatalog(page);
-    const dialog = page.locator('mat-dialog-container');
+    await openCatalog(page);
+    const dialog = dialogOf(page);
 
     // ---- term ----
-    await section.getByTestId('semantic-new-term').click();
+    await add(page, 'term');
     await expect(dialog.getByTestId('semantic-editor-title')).toHaveText(
-      /New term/i
+      /New term/
     );
     await dialog.getByTestId('semantic-editor-name').fill(TERM);
     await dialog
       .getByTestId('semantic-editor-meaning')
       .fill('An order that has not shipped yet: pending or processing.');
-    const syn = dialog.getByTestId('semantic-editor-synonyms');
-    await syn.fill('open');
-    await syn.press('Enter');
-    await syn.fill('in-flight order');
-    await syn.press('Enter');
+    const synonyms = dialog.getByTestId('semantic-editor-synonyms');
+    for (const s of ['open', 'in-flight order']) {
+      await synonyms.fill(s);
+      await synonyms.press('Enter');
+    }
+    await pick(page, dialog.getByTestId('semantic-editor-map-table'), ORDERS);
+    await pick(page, dialog.getByTestId('semantic-editor-map-field'), 'status');
     await dialog
-      .getByRole('checkbox', { name: /Maps to a table or column/i })
-      .check();
-    await pickTable(page, 'semantic-editor-map-table', 'orders');
-    await pick(page, 'semantic-editor-map-field', 'status');
-    await dialog.getByRole('radio', { name: /A filter/i }).check();
-    await dialog
-      .getByTestId('semantic-editor-map-filter')
-      .fill("status in ('pending','processing')");
-    await shot(page, 'light-editor-term', dialog);
-    await dialog.getByTestId('semantic-editor-save').click();
-    await expect(dialog).toHaveCount(0);
-    await expect(row(page, TERM)).toBeVisible();
-    await expect(row(page, TERM).getByTestId('semantic-status')).toHaveText(
-      /Draft/
+      .getByTestId('semantic-editor-map-mode')
+      .getByText('Some rows')
+      .click();
+    const where = dialog.getByTestId('semantic-condition');
+    await pick(page, where.getByTestId('semantic-condition-column'), 'status');
+    await choose(
+      page,
+      where.getByTestId('semantic-condition-operator'),
+      'is one of'
     );
+    const values = where.getByTestId('semantic-condition-values');
+    for (const s of ['pending', 'processing']) {
+      await values.fill(s);
+      await values.press('Enter');
+    }
+    await shot(page, 'light-editor-term', dialog);
+    await dialog.getByTestId('semantic-editor-save-draft').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row(drafts(page), TERM)).toHaveAttribute(
+      'data-status',
+      'draft'
+    );
+    expect((await stored(request, TERM)).definition).toMatchObject({
+      synonyms: ['open', 'in-flight order'],
+      maps_to: {
+        table: ORDERS,
+        field: 'status',
+        filter: expect.stringMatching(
+          /^\(?status in \('pending', ?'processing'\)\)?$/i
+        ),
+      },
+    });
 
     // ---- metric ----
-    await section.getByTestId('semantic-new-metric').click();
+    await add(page, 'metric');
     await dialog.getByTestId('semantic-editor-name').fill(METRIC);
-    await pickTable(page, 'semantic-editor-table', 'orders');
-    // default function is SUM; the field picker lists the table's columns
-    await pick(page, 'semantic-editor-agg-field', 'total_amount');
+    await pick(page, dialog.getByTestId('semantic-editor-table'), ORDERS);
+    await choose(
+      page,
+      dialog.getByTestId('semantic-editor-agg-function'),
+      'Sum'
+    );
+    await pick(
+      page,
+      dialog.getByTestId('semantic-editor-agg-field'),
+      'total_amount'
+    );
+    await choose(
+      page,
+      dialog.getByTestId('semantic-editor-group-by'),
+      'status'
+    );
+    await dialog.getByTestId('semantic-editor-options').click();
     await dialog.getByTestId('semantic-editor-agg-alias').fill('revenue');
-    await pickMany(page, 'semantic-editor-group-by', 'status');
     await dialog.getByTestId('semantic-editor-unit').fill('USD');
     await shot(page, 'light-editor-metric', dialog);
-    await dialog.getByTestId('semantic-editor-save').click();
+    await dialog.getByTestId('semantic-editor-save-draft').click();
     await expect(dialog).toHaveCount(0);
-    await expect(row(page, METRIC)).toContainText(
-      'SUM(total_amount) on orders by status'
-    );
+    await expect(row(drafts(page), METRIC)).toContainText(ORDERS);
+    expect((await stored(request, METRIC)).definition).toMatchObject({
+      table: ORDERS,
+      aggregates: [
+        { function: 'SUM', field: 'total_amount', alias: 'revenue' },
+      ],
+      group_by: ['status'],
+      unit: 'USD',
+    });
 
-    // ---- query (with a placeholder the UI flags until it is declared) ----
-    await section.getByTestId('semantic-new-query').click();
+    // ---- query, with a value the agent fills in ----
+    await add(page, 'query');
+    await dialog.getByTestId('semantic-editor-question').fill(QUESTION);
+    await dialog.getByTestId('semantic-editor-options').click();
+    // The question names it until somebody types a name.
+    await expect(dialog.getByTestId('semantic-editor-name')).toHaveValue(
+      QUESTION
+    );
     await dialog.getByTestId('semantic-editor-name').fill(QUERY);
-    await dialog
-      .getByTestId('semantic-editor-question')
-      .fill('What are the orders for customer X?');
-    await pickTable(page, 'semantic-editor-table', 'orders');
-    await pickMany(
+    await pick(page, dialog.getByTestId('semantic-editor-table'), ORDERS);
+    await choose(
       page,
-      'semantic-editor-fields',
+      dialog.getByTestId('semantic-editor-fields'),
       'id',
       'order_date',
       'status',
       'total_amount'
     );
+    await dialog.getByTestId('semantic-conditions-add').click();
+    await pick(
+      page,
+      where.getByTestId('semantic-condition-column'),
+      'customer_id'
+    );
+    await where.getByRole('checkbox', { name: 'Agent fills in' }).check();
+    await expect(where.getByTestId('semantic-condition-param')).toHaveValue(
+      'customer_id'
+    );
+    // The type follows the column; nobody has to pick it.
+    await expect(
+      where.getByTestId('semantic-condition-param-type')
+    ).toContainText('Whole number');
+    await where
+      .getByTestId('semantic-condition-param-description')
+      .fill('Customer number');
+    await pick(
+      page,
+      dialog.getByTestId('semantic-editor-sort-column'),
+      'order_date'
+    );
     await dialog
-      .getByTestId('semantic-editor-filter')
-      .fill('customer_id = {customer_id}');
-    const warning = dialog.getByTestId('semantic-editor-param-warning');
-    await expect(warning).toContainText('customer_id');
-    await warning.getByRole('button', { name: /Declare/i }).click();
-    await expect(warning).toHaveCount(0);
-    await pick(page, 'semantic-editor-param-type', 'integer');
-    await dialog.getByTestId('semantic-editor-order').fill('order_date DESC');
+      .getByTestId('semantic-editor-sort-direction')
+      .getByText('Descending')
+      .click();
     await dialog.getByTestId('semantic-editor-limit').fill('20');
     await shot(page, 'light-editor-query', dialog);
-    await dialog.getByTestId('semantic-editor-save').click();
+    await dialog.getByTestId('semantic-editor-save-draft').click();
     await expect(dialog).toHaveCount(0);
-    await expect(row(page, QUERY)).toBeVisible();
+    // A query is recognised by its question.
+    await expect(
+      row(drafts(page), QUERY).getByTestId('semantic-edit')
+    ).toHaveText(QUESTION);
+    expect((await stored(request, QUERY)).definition).toMatchObject({
+      question: QUESTION,
+      table: ORDERS,
+      fields: ['id', 'order_date', 'status', 'total_amount'],
+      filter: expect.stringMatching(/^\(?customer_id = \{customer_id\}\)?$/),
+      order: expect.stringMatching(/^order_date desc$/i),
+      limit: 20,
+      params: [
+        {
+          name: 'customer_id',
+          type: 'integer',
+          description: 'Customer number',
+        },
+      ],
+    });
 
-    // ---- approve all three ----
+    // ---- approving moves each one to the agents' side ----
     for (const name of [TERM, METRIC, QUERY]) {
-      await row(page, name).getByTestId('semantic-approve').click();
-      await expect(row(page, name).getByTestId('semantic-status')).toHaveText(
-        /Approved/
+      await expect(row(agents(page), name)).toHaveCount(0);
+      await approve(page, name);
+      await toast(page, `${name} approved`);
+    }
+    await shot(page, 'light-page');
+
+    // ---- and back ----
+    await entryMenu(page, METRIC, 'semantic-unapprove');
+    await expect(row(drafts(page), METRIC)).toBeVisible();
+    await expect(row(agents(page), METRIC)).toHaveCount(0);
+    expect((await stored(request, METRIC)).status).toBe('draft');
+    await approve(page, METRIC);
+    expect((await stored(request, METRIC)).status).toBe('approved');
+
+    // ---- everything still matches the schema ----
+    await pageMenu(page, 'semantic-check');
+    await toast(page, 'Everything still matches the database');
+  });
+
+  test('Run shows the real numbers, and asks for what an agent would fill in', async ({
+    page,
+  }) => {
+    await openCatalog(page);
+    const dialog = dialogOf(page);
+    const sum = orders.reduce((s, o) => s + Number(o.total_amount), 0);
+
+    // A term counts its rows.
+    const term = row(page, TERM);
+    await term.getByTestId('semantic-run').click();
+    await expect(term.getByTestId('semantic-run-value')).toHaveText(/\d/);
+    expect(
+      numberOf(await term.getByTestId('semantic-run-value').textContent())
+    ).toBe(
+      orders.filter(o => ['pending', 'processing'].includes(o.status)).length
+    );
+
+    // A metric split by a column is a table with one row per value.
+    const metric = row(page, METRIC);
+    await metric.getByTestId('semantic-run').click();
+    const table = metric.getByTestId('semantic-run-table');
+    await expect(table.locator('thead')).toContainText('revenue (USD)');
+    const byStatus = new Map<string, number>();
+    for (const o of orders) {
+      byStatus.set(
+        o.status,
+        (byStatus.get(o.status) ?? 0) + Number(o.total_amount)
       );
     }
-    await shot(page, 'light-list', section);
+    await expect(table.locator('tbody tr')).toHaveCount(
+      Math.min(5, byStatus.size)
+    );
+    for (const tr of await table.locator('tbody tr').all()) {
+      const [status, amount] = await tr.locator('td').allTextContents();
+      expect(numberOf(amount), status.trim()).toBeCloseTo(
+        byStatus.get(status.trim())!,
+        2
+      );
+    }
 
-    // ---- check against schema: all three still match ----
-    await section.getByTestId('semantic-validate').click();
-    await expect(section.getByTestId('semantic-validate-result')).toContainText(
-      /All still match/
+    // A query asks for the value first, then shows the rows.
+    const query = row(page, QUERY);
+    const customer = orders[0].customer_id;
+    await query.getByTestId('semantic-run').click();
+    const param = query.getByTestId('semantic-run-param');
+    await expect(param).toBeFocused();
+    await param.fill(String(customer));
+    await param.press('Enter');
+    const result = query.getByTestId('semantic-run-table').locator('tbody tr');
+    await expect(result).toHaveCount(
+      Math.min(5, orders.filter(o => o.customer_id === customer).length)
+    );
+    await shot(page, 'light-ran');
+
+    // The editor runs what is on screen: without the split, one number.
+    await metric.getByTestId('semantic-edit').click();
+    await choose(
+      page,
+      dialog.getByTestId('semantic-editor-group-by'),
+      'status'
+    );
+    await dialog.getByTestId('semantic-run').click();
+    const value = dialog.getByTestId('semantic-run-value');
+    await expect(value).toHaveText(/\d/);
+    expect(numberOf(await value.textContent())).toBeCloseTo(sum, 2);
+    await expect(dialog.getByTestId('semantic-run-single')).toContainText(
+      'USD'
     );
 
-    // ---- preview shows exactly the approved block ----
-    await section.getByTestId('semantic-preview-open').click();
-    const preview = dialog.getByTestId('semantic-preview');
-    await expect(
-      preview.getByTestId('semantic-preview-glossary')
-    ).toContainText(TERM);
-    const metrics = preview.getByTestId('semantic-preview-metrics');
-    await expect(metrics).toContainText(METRIC);
-    await expect(metrics).toContainText('aggregate_data');
-    await expect(metrics).toContainText('"table_name": "orders"');
-    const queries = preview.getByTestId('semantic-preview-queries');
-    await expect(queries).toContainText('What are the orders for customer X?');
-    await expect(queries).toContainText('get_table_data');
-    await expect(queries).toContainText('{customer_id}');
-    await shot(page, 'light-preview', dialog);
-    await preview.getByTestId('semantic-preview-raw').click();
-    await expect(preview.getByTestId('semantic-preview-raw')).toContainText(
-      '"verified_queries"'
-    );
+    // Leaving it asks before the change is thrown away.
     await page.keyboard.press('Escape');
+    await page.getByTestId('semantic-confirm').click();
     await expect(dialog).toHaveCount(0);
-
-    // ---- back to draft takes it out of the preview state ----
-    await row(page, METRIC).getByTestId('semantic-unapprove').click();
-    await expect(row(page, METRIC).getByTestId('semantic-status')).toHaveText(
-      /Draft/
-    );
-    await row(page, METRIC).getByTestId('semantic-approve').click();
-    await expect(row(page, METRIC).getByTestId('semantic-status')).toHaveText(
-      /Approved/
-    );
-
-    expect(jsErrors).toEqual([]);
+    await expect(row(agents(page), METRIC)).toBeVisible();
   });
 
-  test('a note becomes a warning ahead of the metrics', async ({ page }) => {
-    const jsErrors: string[] = [];
-    page.on('pageerror', e => jsErrors.push(e.message));
-    const section = await openCatalog(page);
-    const dialog = page.locator('mat-dialog-container');
+  test('What agents receive', async ({ page }) => {
+    await page
+      .context()
+      .grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openCatalog(page);
+    const dialog = dialogOf(page);
+    const json = await openJson(page);
+    await shot(page, 'light-json', dialog);
 
-    await section.getByTestId('semantic-new-note').click();
+    expect(json.glossary).toContainEqual(
+      expect.objectContaining({
+        term: TERM,
+        synonyms: ['open', 'in-flight order'],
+        table: ORDERS,
+      })
+    );
+    const named = (list: any[], name: string) =>
+      list.find(e => e.name === name);
+    expect(named(json.metrics, METRIC)).toMatchObject({
+      unit: 'USD',
+      run_with: {
+        tool: 'aggregate_data',
+        arguments: { table_name: ORDERS, group_by: expect.anything() },
+      },
+    });
+    expect(named(json.verified_queries, QUERY)).toMatchObject({
+      question: QUESTION,
+      params: [{ name: 'customer_id', type: 'integer' }],
+      run_with: {
+        tool: 'get_table_data',
+        arguments: {
+          table_name: ORDERS,
+          filter: expect.stringContaining('{customer_id}'),
+        },
+      },
+    });
+
+    await expect(dialog.getByTestId('semantic-json-request')).toContainText(
+      `/api/v2/${SERVICE}/_spec?model=semantics`
+    );
+    const copy = dialog.getByTestId('semantic-json-copy');
+    await copy.click();
+    await expect(copy).toContainText('Copied');
+    await closeDialog(page);
+  });
+
+  test('a note becomes a warning ahead of the glossary, or a plain note', async ({
+    page,
+  }) => {
+    await openCatalog(page);
+    const dialog = dialogOf(page);
+
+    await add(page, 'note');
     await expect(dialog.getByTestId('semantic-editor-title')).toHaveText(
-      /New note/i
+      /New note/
     );
+    await dialog.getByTestId('semantic-editor-text').fill(NOTE_TEXT);
+    await dialog.getByTestId('semantic-editor-options').click();
     await dialog.getByTestId('semantic-editor-name').fill(NOTE);
-    await dialog
-      .getByTestId('semantic-editor-text')
-      .fill('Orders with total_amount = 0 are test rows; exclude them.');
-    await dialog.getByTestId('semantic-editor-add-target').click();
-    await pickTable(page, 'semantic-editor-target-table', 'orders');
-    await pick(page, 'semantic-editor-target-field', 'total_amount');
+    await pick(
+      page,
+      dialog.getByTestId('semantic-editor-target-table'),
+      ORDERS
+    );
+    await pick(
+      page,
+      dialog.getByTestId('semantic-editor-target-field'),
+      'total_amount'
+    );
     await shot(page, 'light-editor-note', dialog);
-    await dialog.getByTestId('semantic-editor-save').click();
+    await dialog.getByTestId('semantic-editor-save-draft').click();
     await expect(dialog).toHaveCount(0);
-    await expect(row(page, NOTE)).toBeVisible();
-    await expect(row(page, NOTE)).toContainText(
-      'orders.total_amount: Orders with total_amount = 0'
+    await expect(row(drafts(page), NOTE)).toContainText(NOTE_TEXT);
+    await expect(row(drafts(page), NOTE)).toContainText(
+      `${ORDERS}.total_amount`
     );
+    await approve(page, NOTE);
 
-    await row(page, NOTE).getByTestId('semantic-approve').click();
-    await expect(row(page, NOTE).getByTestId('semantic-status')).toHaveText(
-      /Approved/
-    );
+    let json = await openJson(page);
+    const said = `${NOTE} (${ORDERS}.total_amount): ${NOTE_TEXT}`;
+    expect(json.warnings).toContain(said);
+    const keys = Object.keys(json);
+    expect(keys.indexOf('warnings')).toBeLessThan(keys.indexOf('glossary'));
+    await closeDialog(page);
 
-    await section.getByTestId('semantic-preview-open').click();
-    const preview = dialog.getByTestId('semantic-preview');
-    const warnings = preview.getByTestId('semantic-preview-warnings');
-    await expect(warnings).toContainText(
-      `${NOTE} (orders.total_amount): Orders with total_amount = 0 are test rows; exclude them.`
-    );
-    // Warnings render before the glossary, as the agent receives them.
-    const order = await preview
-      .locator('[data-testid^="semantic-preview-"]')
-      .evaluateAll(els => els.map(e => e.getAttribute('data-testid')));
-    expect(order.indexOf('semantic-preview-warnings')).toBeLessThan(
-      order.indexOf('semantic-preview-glossary')
-    );
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-
-    // Edit: switch to info and the preview moves it to the notes section.
+    // Saving an approved entry sends it back to the drafts.
     await row(page, NOTE).getByTestId('semantic-edit').click();
-    await pick(page, 'semantic-editor-severity', 'Info');
-    await dialog.getByTestId('semantic-editor-save').click();
+    await dialog
+      .getByTestId('semantic-editor-severity')
+      .getByText('Info')
+      .click();
+    await dialog.getByTestId('semantic-editor-save-draft').click();
     await expect(dialog).toHaveCount(0);
-    await expect(row(page, NOTE).getByTestId('semantic-status')).toHaveText(
-      /Draft/
-    );
-    await row(page, NOTE).getByTestId('semantic-approve').click();
-    await expect(row(page, NOTE).getByTestId('semantic-status')).toHaveText(
-      /Approved/
-    );
-    await section.getByTestId('semantic-preview-open').click();
-    await expect(preview.getByTestId('semantic-preview-notes')).toContainText(
-      NOTE
-    );
-    await expect(preview.getByTestId('semantic-preview-warnings')).toHaveCount(
-      0
-    );
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
+    await expect(row(drafts(page), NOTE)).toBeVisible();
+    await approve(page, NOTE);
 
-    expect(jsErrors).toEqual([]);
+    json = await openJson(page);
+    expect(json.notes).toContain(said);
+    expect(json.warnings ?? []).not.toContain(said);
+    await closeDialog(page);
   });
 
-  test('seed, review and bulk-approve; draft with AI (mocked); import', async ({
+  test('a filter nobody edited is stored byte for byte', async ({
+    page,
+    request,
+  }) => {
+    // Spacing, redundant brackets and case the rows would write differently,
+    // and nesting they cannot express at all.
+    const filters = [
+      `( status='pending' )  OR ((status  =  'shipped'))`,
+      `((status = 'pending') or (status = 'shipped')) and (total_amount>0)`,
+    ];
+    for (const filter of filters) {
+      const { id } = await createEntry(request, {
+        kind: 'metric',
+        name: UNTOUCHED,
+        definition: {
+          table: ORDERS,
+          aggregates: [{ function: 'COUNT', field: '*' }],
+          filter,
+        },
+      });
+      expect((await stored(request, UNTOUCHED)).definition.filter).toBe(filter);
+
+      await openCatalog(page);
+      // openCatalog on the page already open does not load it again.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      const dialog = dialogOf(page);
+
+      // Another part of the definition changes, so all of it is sent.
+      await row(page, UNTOUCHED).getByTestId('semantic-edit').click();
+      await dialog.getByTestId('semantic-editor-options').click();
+      await dialog.getByTestId('semantic-editor-unit').fill('orders');
+      await dialog.getByTestId('semantic-editor-save-draft').click();
+      await expect(dialog).toHaveCount(0);
+      let now = await stored(request, UNTOUCHED);
+      expect(now.definition.unit).toBe('orders');
+      expect(now.definition.filter).toBe(filter);
+
+      // Only the description changes: the definition is not sent at all.
+      await row(page, UNTOUCHED).getByTestId('semantic-edit').click();
+      await dialog
+        .getByTestId('semantic-editor-description')
+        .fill('Orders that count.');
+      const patch = page.waitForRequest(r => r.method() === 'PATCH');
+      await dialog.getByTestId('semantic-editor-save-draft').click();
+      expect((await patch).postDataJSON()).toEqual({
+        description: 'Orders that count.',
+      });
+      await expect(dialog).toHaveCount(0);
+      now = await stored(request, UNTOUCHED);
+      expect(now.description).toBe('Orders that count.');
+      expect(now.definition.filter).toBe(filter);
+
+      await call(request, 'DELETE', `system/semantic/${SERVICE}/${id}`);
+    }
+  });
+
+  test('use column comments, approve all; draft with AI (mocked); import; export', async ({
     page,
     request,
   }) => {
     test.setTimeout(120_000);
-    const jsErrors: string[] = [];
-    page.on('pageerror', e => jsErrors.push(e.message));
+    await onlyOurs(page, known);
+    await openCatalog(page);
+    const dialog = dialogOf(page);
+    const before = new Set((await listEntries(request)).map(e => e.id));
 
-    // A description to seed from, recorded through the schema API; the
-    // current one is kept so cleanup can put it back.
-    const headers = await authHeaders(request);
-    const field = await request.get(
-      `/api/v2/${SERVICE}/_schema/orders/_field/status`,
-      { headers }
+    // ---- the comments of the columns become drafts ----
+    const menu = drafts(page).getByTestId('semantic-add');
+    const comments = page.getByTestId('semantic-add-comments');
+    await expect(menu.or(comments)).toBeVisible();
+    if (await menu.isVisible()) await menu.click();
+    const answered = page.waitForResponse(
+      r => r.url().includes('/_seed') && !r.url().includes('dry_run')
     );
-    expect(field.ok()).toBe(true);
-    const before = await field.json();
-    statusMeta = {
-      description: before.description ?? '',
-      label: before.label ?? '',
-    };
-    const patched = await request.patch(
-      `/api/v2/${SERVICE}/_schema/orders/_field/status`,
-      {
-        headers,
-        data: {
-          description:
-            'Order status: pending, processing, shipped or cancelled.',
-          label: 'Order status',
-        },
-      }
-    );
-    expect(patched.ok()).toBe(true);
-
-    const section = await openCatalog(page);
-    const dialog = page.locator('mat-dialog-container');
-
-    // ---- seed ----
-    const idsBefore = new Set(
-      (await listEntries(request, headers)).map(e => e.id)
-    );
-    await section.getByTestId('semantic-fill-menu').click();
-    await page.getByTestId('semantic-seed').click();
-    const banner = section.getByTestId('semantic-action-banner');
-    await expect(banner).toContainText(/Seeded \d+ draft terms/);
-    const afterSeed = await listEntries(request, headers);
-    for (const e of afterSeed) if (!idsBefore.has(e.id)) created.add(e.id);
-    // Drafts that were already waiting get approved by "approve all" too;
-    // cleanup sends them back to draft.
-    for (const e of afterSeed) {
-      if (
-        !created.has(e.id) &&
-        !e.name.startsWith(PREFIX) &&
-        e.status === 'draft' &&
-        e.source !== 'manual'
-      ) {
-        approvedByUs.add(e.id);
-      }
+    await comments.click();
+    await answered;
+    for (const e of await listEntries(request)) {
+      if (!before.has(e.id)) seededIds.add(e.id);
     }
-    const seeded = row(page, 'Order status');
-    await expect(seeded).toBeVisible();
-    await expect(seeded.getByTestId('semantic-source')).toHaveText(/Seeded/);
-    await expect(seeded.getByTestId('semantic-status')).toHaveText(/Draft/);
-
-    // ---- review mode lists only the automated drafts, bulk approve clears it ----
-    const review = section.getByTestId('semantic-review-banner');
-    await expect(review).toContainText(/waiting for review/);
-    await review.getByTestId('semantic-review-start').click();
-    await expect(review).toContainText(/Reviewing/);
-    await expect(row(page, TERM)).toHaveCount(0);
-    await expect(seeded).toBeVisible();
-    await shot(page, 'light-review', section);
-    const approveAll = review.getByTestId('semantic-approve-all');
-    await expect(approveAll).toContainText(/Approve all \d+ waiting drafts/);
-    await approveAll.click();
-    await expect(page.locator('mat-dialog-container')).toContainText(
-      /Approve \d+ drafts\?/
-    );
-    await page.getByTestId('confirm-dialog-confirm').click();
-    await expect(banner).toContainText(/Approved \d+ of \d+ drafts/);
-    await expect(seeded.getByTestId('semantic-status')).toHaveText(/Approved/);
-    await expect(review).toHaveCount(0);
-    await expect(row(page, TERM)).toBeVisible();
-
-    // ---- draft with AI: the backend is exercised by the package's own tests; here the dialog ----
-    await page.route('**/api/v2/system/service?*', async route => {
-      if (route.request().url().includes('ai_connection')) {
-        await route.fulfill({
-          json: { resource: [{ id: 1, name: 'mock_ai', label: 'Mock AI' }] },
-        });
-      } else {
-        await route.continue();
-      }
+    await toast(page, `${seededIds.size} added to drafts`);
+    await expect(row(drafts(page), SEEDED)).toBeVisible();
+    expect(await stored(request, SEEDED)).toMatchObject({
+      source: 'seeded',
+      status: 'draft',
+      definition: { maps_to: { table: ORDERS, field: 'status' } },
     });
-    await page.route(`**/api/v2/system/semantic/${SERVICE}/_draft`, route =>
-      route.fulfill({
-        json: {
-          ai_service: 'mock_ai',
-          model: 'mock-1',
-          input_tokens: 1200,
-          output_tokens: 300,
-          proposed: 2,
-          created: 0,
-          rejected: [
-            {
-              index: 1,
-              kind: 'metric',
-              name: 'bogus',
-              reason: 'column orders.amount does not exist',
-            },
-          ],
-          entries: [],
-        },
-      })
+
+    // ---- approve everything that waits, at once ----
+    await createEntry(request, {
+      kind: 'term',
+      name: UNTOUCHED,
+      definition: { meaning: 'A second draft', maps_to: { table: ORDERS } },
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(row(drafts(page), UNTOUCHED)).toBeVisible();
+    const waiting = seededIds.size + 1;
+    await drafts(page).getByTestId('semantic-approve-all').click();
+    await expect(dialog).toContainText(`Approve ${waiting} drafts?`);
+    await shot(page, 'light-approve-all');
+    await page.getByTestId('semantic-confirm').click();
+    await toast(page, `${waiting} approved`);
+    await expect(drafts(page).getByTestId('semantic-row')).toHaveCount(0);
+    await expect(drafts(page)).toContainText('Nothing to review');
+    await expect(row(agents(page), SEEDED)).toBeVisible();
+
+    // ---- draft with AI: the backend has its own tests; here the dialog ----
+    await page.route(
+      url =>
+        url.pathname.endsWith('/api/v2/system/service') &&
+        url.search.includes('ai_connection'),
+      route =>
+        route.fulfill({
+          json: { resource: [{ id: 1, name: 'mock_ai', label: 'Mock AI' }] },
+        })
     );
-    await section.getByTestId('semantic-fill-menu').click();
-    await page.getByTestId('semantic-draft-open').click();
+    let sent: any = null;
+    await page.route(
+      url => url.pathname.endsWith(`/system/semantic/${SERVICE}/_draft`),
+      route => {
+        sent = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            ai_service: 'mock_ai',
+            model: 'mock-1',
+            input_tokens: 1200,
+            output_tokens: 300,
+            proposed: 2,
+            created: 0,
+            rejected: [
+              {
+                index: 1,
+                kind: 'metric',
+                name: 'bogus',
+                reason: `column ${ORDERS}.amount does not exist`,
+              },
+            ],
+            entries: [],
+          },
+        });
+      }
+    );
+    await add(page, 'ai');
     await expect(dialog.getByTestId('semantic-draft-title')).toHaveText(
       /Draft with AI/
     );
     await expect(dialog.getByTestId('semantic-draft-ai-service')).toContainText(
       'Mock AI'
     );
+    // Rows leave the database only when somebody says so.
+    await expect(
+      dialog.getByTestId('semantic-draft-include-samples').getByRole('checkbox')
+    ).not.toBeChecked();
     await shot(page, 'light-draft', dialog);
     await dialog.getByTestId('semantic-draft-run').click();
-    await expect(dialog.getByTestId('semantic-draft-result')).toContainText(
-      /proposed 2 entries/
-    );
     await expect(dialog.getByTestId('semantic-draft-rejected')).toContainText(
-      'orders.amount does not exist'
+      `${ORDERS}.amount does not exist`
     );
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await page.unroute(`**/api/v2/system/semantic/${SERVICE}/_draft`);
-    await page.unroute('**/api/v2/system/service?*');
+    expect(sent.ai_service).toBe('mock_ai');
+    expect(sent.include_samples ?? false).toBe(false);
+    await closeDialog(page);
+    await toast(page, '0 added to drafts, 1 rejected');
 
     // ---- import a document, approving what it marks approved ----
-    await section.getByTestId('semantic-fill-menu').click();
-    await page.getByTestId('semantic-import-open').click();
+    await add(page, 'import');
     await dialog.getByTestId('semantic-import-json').fill(
       JSON.stringify({
         entries: [
@@ -600,87 +987,228 @@ test.describe.serial('semantic catalog', () => {
             status: 'approved',
             definition: {
               meaning: 'A term that arrived by import',
-              maps_to: { table: 'orders' },
+              maps_to: { table: ORDERS },
             },
           },
         ],
       })
     );
+    const approveToo = dialog
+      .getByTestId('semantic-import-approve')
+      .getByRole('checkbox');
+    await approveToo.check();
     await dialog.getByTestId('semantic-import-run').click();
-    await expect(dialog.getByTestId('semantic-import-result')).toContainText(
-      /1 created/
-    );
-    await expect(dialog.getByTestId('semantic-import-result')).toContainText(
-      /1 approved/
-    );
+    await toast(page, '1 added, 1 approved');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    const imported = row(page, IMPORTED);
-    await expect(imported).toBeVisible();
-    await expect(imported.getByTestId('semantic-source')).toHaveText(
-      /Imported/
+    await expect(row(agents(page), IMPORTED)).toBeVisible();
+    expect(await stored(request, IMPORTED)).toMatchObject({
+      source: 'imported',
+      status: 'approved',
+    });
+
+    // ---- what is not a catalog is refused before anything is sent ----
+    await add(page, 'import');
+    await dialog.getByTestId('semantic-import-json').fill('{"not": "one"}');
+    await dialog.getByTestId('semantic-import-run').click();
+    await expect(dialog.getByTestId('semantic-import-error')).toContainText(
+      'not a catalog export'
     );
-    await expect(imported.getByTestId('semantic-status')).toHaveText(
-      /Approved/
-    );
+    await closeDialog(page);
 
     // ---- export downloads the document ----
-    await section.getByTestId('semantic-fill-menu').click();
     const download = page.waitForEvent('download');
-    await page.getByTestId('semantic-export').click();
+    await pageMenu(page, 'semantic-export');
     expect((await download).suggestedFilename()).toBe(
       `semantic-${SERVICE}.json`
     );
-
-    expect(jsErrors).toEqual([]);
   });
 
-  test('a server 400 (unknown column) is shown inline', async ({ page }) => {
-    // The server must reject the unknown column and the editor show its message.
-    await injectUnknownColumn(page);
-    const section = await openCatalog(page);
-    const dialog = page.locator('mat-dialog-container');
-    await section.getByTestId('semantic-new-metric').click();
-    await dialog.getByTestId('semantic-editor-name').fill(BAD);
-    // Picking the table fetches its columns; wait for that (patched) response
-    // before opening the column picker, which can otherwise open on the list
-    // from before the columns arrived.
-    const columns = page.waitForResponse(r =>
-      r.url().includes(`/api/v2/${SERVICE}/_schema/orders`)
+  test('one search filters both sides', async ({ page, request }) => {
+    await createEntry(request, {
+      kind: 'note',
+      name: BAD,
+      definition: {
+        text: 'Nothing about revenue here.',
+        severity: 'info',
+        applies_to: [{ table: ORDERS }],
+      },
+    });
+    await openCatalog(page);
+    const search = page.getByTestId('semantic-search');
+    await search.fill('REVENUE');
+    await expect(row(drafts(page), BAD)).toBeVisible();
+    await expect(row(agents(page), METRIC)).toBeVisible();
+    await expect(row(page, TERM)).toHaveCount(0);
+    // Synonyms are searched too.
+    await search.fill('in-flight');
+    await expect(row(agents(page), TERM)).toBeVisible();
+    await expect(drafts(page).getByTestId('semantic-no-match')).toContainText(
+      'in-flight'
     );
-    await pickTable(page, 'semantic-editor-table', 'orders');
-    await columns;
-    await pick(page, 'semantic-editor-agg-field', 'amount');
+    await search.fill('');
+    await expect(row(page, METRIC)).toBeVisible();
+    await call(
+      request,
+      'DELETE',
+      `system/semantic/${SERVICE}/${(await stored(request, BAD)).id}`
+    );
+  });
+
+  test('a server 400 (unknown column) is shown in the editor', async ({
+    page,
+  }) => {
+    await injectUnknownColumn(page);
+    await openCatalog(page);
+    const dialog = dialogOf(page);
+    await add(page, 'metric');
+    await dialog.getByTestId('semantic-editor-name').fill(BAD);
+
+    // Checked here first: what is missing is said next to its field.
     await dialog.getByTestId('semantic-editor-save').click();
-    const err = dialog.getByTestId('semantic-editor-error');
-    await expect(err).toContainText('column orders.amount does not exist');
-    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Pick a table.');
+    await expect(dialog.getByTestId('semantic-editor-table')).toBeFocused();
+
+    const columns = page.waitForResponse(r =>
+      r.url().includes(`/api/v2/${SERVICE}/_schema/${ORDERS}`)
+    );
+    await pick(page, dialog.getByTestId('semantic-editor-table'), ORDERS);
+    await columns;
+    const fn = dialog.getByTestId('semantic-editor-agg-function');
+    const field = dialog.getByTestId('semantic-editor-agg-field');
+    await choose(page, fn, 'Sum');
+    await pick(page, field, 'amount');
+    await dialog.getByTestId('semantic-editor-save').click();
+    await expect(dialog.getByTestId('semantic-editor-error')).toContainText(
+      `${ORDERS}.amount does not exist`
+    );
     await shot(page, 'light-validation-error', dialog);
 
-    // Client-side mirror: * only with COUNT, before any request.
-    await pick(page, 'semantic-editor-agg-function', 'COUNT');
-    await pick(page, 'semantic-editor-agg-field', '*');
-    await pick(page, 'semantic-editor-agg-function', 'AVG');
+    // "rows" goes with Count only, so another function needs a column again.
+    await choose(page, fn, 'Count');
+    await pick(page, field, 'rows');
+    await choose(page, fn, 'Average');
+    await expect(field).toHaveValue('');
     await dialog.getByTestId('semantic-editor-save').click();
-    await expect(
-      dialog.getByTestId('semantic-editor-client-errors')
-    ).toContainText('needs a field');
+    await expect(dialog).toContainText('Pick a column.');
+    await expect(field).toBeFocused();
+
+    // The list stays closed, so it does not cover what is wrong.
+    await expect(page.locator('.mat-mdc-autocomplete-panel')).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await page.getByTestId('semantic-confirm').click();
     await expect(dialog).toHaveCount(0);
     await expect(row(page, BAD)).toHaveCount(0);
   });
 
-  test('dark theme renders list, editors and preview', async ({ page }) => {
-    test.skip(!SCREENS, 'screenshots only');
-    await injectUnknownColumn(page);
-    const section = await openCatalog(page);
-    await page.evaluate(() => {
-      localStorage.setItem('isDarkMode', 'true');
-      document.body.classList.add('dark-theme');
+  test('Save and approve: a refused approval keeps the draft and the editor', async ({
+    page,
+    request,
+  }) => {
+    await dropTable(request, SCRATCH);
+    await createTable(request, SCRATCH);
+    await openCatalog(page);
+    const dialog = dialogOf(page);
+
+    // The table goes away between the save and the approval.
+    await page.route('**/api/v2/system/semantic/*/*/approve', async route => {
+      await dropTable(request, SCRATCH);
+      await route.continue();
     });
-    const dialog = page.locator('mat-dialog-container');
-    await section.scrollIntoViewIfNeeded();
-    await shot(page, 'dark-list', section);
+    await add(page, 'metric');
+    await dialog.getByTestId('semantic-editor-name').fill(REFUSED);
+    await pick(page, dialog.getByTestId('semantic-editor-table'), SCRATCH);
+    await dialog.getByTestId('semantic-editor-save').click();
+    const error = dialog.getByTestId('semantic-editor-error');
+    await expect(error).toContainText('Saved as a draft.');
+    await expect(error).toContainText(SCRATCH);
+    await shot(page, 'light-refused', dialog);
+    expect((await stored(request, REFUSED)).status).toBe('draft');
+
+    // Cancel closes it; the stored draft is on the page.
+    await dialog.getByTestId('semantic-editor-cancel').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row(drafts(page), REFUSED)).toBeVisible();
+    await expect(row(agents(page), REFUSED)).toHaveCount(0);
+
+    // From the list the refusal is shown on its row.
+    await row(page, REFUSED).getByTestId('semantic-approve').click();
+    await expect(
+      row(drafts(page), REFUSED).getByTestId('semantic-problem')
+    ).toContainText(SCRATCH);
+    await page.unroute('**/api/v2/system/semantic/*/*/approve');
+
+    // With the table back, Save and approve stores one entry and approves it.
+    await createTable(request, SCRATCH);
+    await row(page, REFUSED).getByTestId('semantic-edit').click();
+    await dialog.getByTestId('semantic-editor-save').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row(agents(page), REFUSED)).toBeVisible();
+    expect(
+      (await listEntries(request)).filter(e => e.name === REFUSED)
+    ).toHaveLength(1);
+  });
+
+  test('a schema change takes an approved entry back, with the reason', async ({
+    page,
+    request,
+  }) => {
+    await openCatalog(page);
+    await expect(row(agents(page), REFUSED)).toBeVisible();
+    await dropTable(request, SCRATCH);
+    await pageMenu(page, 'semantic-check');
+    await toast(page, '1 out of date');
+    const gone = row(drafts(page), REFUSED);
+    await expect(gone).toHaveAttribute('data-status', 'stale');
+    await expect(gone.getByTestId('semantic-problem')).toContainText(SCRATCH);
+    await expect(
+      drafts(page).getByTestId('semantic-group-stale')
+    ).toContainText(REFUSED);
+    await expect(row(agents(page), REFUSED)).toHaveCount(0);
+    await shot(page, 'light-stale');
+  });
+
+  test('the MCP switch sends the catalog, and stops', async ({
+    page,
+    request,
+  }) => {
+    const api = await DfApi.login(request);
+    const { id, config } = await api.getServiceByName(MCP);
+    await openCatalog(page);
+    const toggle = agents(page).getByRole('switch', {
+      name: `Send to ${MCP_LABEL}`,
+    });
+    await expect(toggle).not.toBeChecked();
+
+    await toggle.click();
+    await toast(page, `${MCP_LABEL} now gets this catalog`);
+    await expect(toggle).toBeChecked();
+    await expect(agents(page).getByRole('heading', { level: 2 })).toHaveText(
+      /Agents see\s*\d+/
+    );
+    const on = (await api.getService(id)).config;
+    expect(on.semantic_catalog).toBe(true);
+    // Nothing else about the server changes.
+    const rest = ({ updated_at, semantic_catalog, ...c }: any) => c;
+    expect(rest(on)).toEqual(rest(config));
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await toast(page, `${MCP_LABEL} no longer gets this catalog`);
+    expect((await api.getService(id)).config.semantic_catalog).toBe(false);
+  });
+
+  test('dark theme renders the page, the editors and the JSON', async ({
+    page,
+  }) => {
+    test.skip(!SCREENS, 'screenshots only');
+    await page.evaluate(() => localStorage.setItem('isDarkMode', 'true'));
+    await page.reload();
+    await injectUnknownColumn(page);
+    await openCatalog(page);
+    const dialog = dialogOf(page);
+    await shot(page, 'dark-page');
     for (const [name, kind] of [
       [TERM, 'term'],
       [METRIC, 'metric'],
@@ -691,54 +1219,44 @@ test.describe.serial('semantic catalog', () => {
         name
       );
       await shot(page, `dark-editor-${kind}`, dialog);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toHaveCount(0);
+      await closeDialog(page);
     }
-    await section.getByTestId('semantic-preview-open').click();
-    await expect(dialog.getByTestId('semantic-preview-metrics')).toBeVisible();
-    await shot(page, 'dark-preview', dialog);
-    await page.keyboard.press('Escape');
+    await openJson(page);
+    await shot(page, 'dark-json', dialog);
+    await closeDialog(page);
 
-    await section.getByTestId('semantic-new-metric').click();
+    await add(page, 'metric');
     await dialog.getByTestId('semantic-editor-name').fill(BAD);
-    // Picking the table fetches its columns; wait for that (patched) response
-    // before opening the column picker, which can otherwise open on the list
-    // from before the columns arrived.
-    const columns = page.waitForResponse(r =>
-      r.url().includes(`/api/v2/${SERVICE}/_schema/orders`)
+    await pick(page, dialog.getByTestId('semantic-editor-table'), ORDERS);
+    await choose(
+      page,
+      dialog.getByTestId('semantic-editor-agg-function'),
+      'Sum'
     );
-    await pickTable(page, 'semantic-editor-table', 'orders');
-    await columns;
-    await pick(page, 'semantic-editor-agg-field', 'amount');
+    await pick(page, dialog.getByTestId('semantic-editor-agg-field'), 'amount');
     await dialog.getByTestId('semantic-editor-save').click();
     await expect(dialog.getByTestId('semantic-editor-error')).toBeVisible();
     await shot(page, 'dark-validation-error', dialog);
-    await page.keyboard.press('Escape');
-    await page.evaluate(() => {
-      localStorage.setItem('isDarkMode', 'false');
-      document.body.classList.remove('dark-theme');
-    });
   });
 
-  test('delete removes the entries', async ({ page }) => {
-    const section = await openCatalog(page);
-    for (const name of [TERM, METRIC, QUERY, NOTE, IMPORTED]) {
-      await row(page, name).getByTestId('semantic-delete').click();
-      await page.getByTestId('confirm-dialog-confirm').click();
+  test('delete asks, then removes the entries', async ({ page, request }) => {
+    await openCatalog(page);
+    const names = [TERM, METRIC, QUERY, NOTE, IMPORTED, REFUSED];
+
+    await entryMenu(page, TERM, 'semantic-delete');
+    await expect(dialogOf(page)).toContainText(`Delete “${TERM}”?`);
+    await page.getByTestId('semantic-confirm-cancel').click();
+    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(row(page, TERM)).toBeVisible();
+
+    for (const name of names) {
+      await entryMenu(page, name, 'semantic-delete');
+      await page.getByTestId('semantic-confirm').click();
+      await expect(dialogOf(page)).toHaveCount(0);
       await expect(row(page, name)).toHaveCount(0);
     }
-    // Nothing named uitest is left server-side either.
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(
-      page
-        .getByTestId('semantic-empty')
-        .or(page.getByTestId('semantic-kind-filter'))
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(
-      section.locator('[data-testid="semantic-row"][data-name^="uitest "]')
-    ).toHaveCount(0);
-    if (await page.getByTestId('semantic-empty').isVisible()) {
-      await shot(page, 'light-empty', page.getByTestId('semantic-catalog'));
-    }
+    const left = (await listEntries(request)).map(e => e.name);
+    for (const name of names) expect(left).not.toContain(name);
+    await shot(page, 'light-deleted');
   });
 });

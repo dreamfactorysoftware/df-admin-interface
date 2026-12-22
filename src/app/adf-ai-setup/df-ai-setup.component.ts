@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { map } from 'rxjs';
 import {
   DfSectionLandingComponent,
   SectionLandingAction,
@@ -8,6 +9,9 @@ import {
 } from '../shared/components/df-section-landing/df-section-landing.component';
 import { ROUTES } from '../shared/types/routes';
 import { DfAiAliasesComponent } from '../adf-ai-budgets/df-ai-aliases.component';
+import { SemanticAvailabilityService } from '../adf-semantic-catalog/semantic-availability.service';
+
+const SEMANTIC_CATALOG = `/${ROUTES.AI}/${ROUTES.AI_SEMANTIC_CATALOG}`;
 
 @Component({
   selector: 'df-ai-setup',
@@ -33,7 +37,7 @@ export class DfAiSetupComponent {
     },
   ];
 
-  readonly groups: SectionLandingGroup[] = [
+  private readonly groups: SectionLandingGroup[] = [
     {
       title: 'AI gateway setup',
       cards: [
@@ -70,6 +74,14 @@ export class DfAiSetupComponent {
           category: 'ai',
         },
         {
+          icon: 'menu_book',
+          title: 'Semantic Catalog',
+          text: 'Tell agents what your data means.',
+          route: SEMANTIC_CATALOG,
+          action: 'Open catalog',
+          category: 'ai',
+        },
+        {
           icon: 'account_tree',
           title: 'MCP',
           text: 'Expose governed DreamFactory tools to external AI clients when agent workflows need controlled data access.',
@@ -88,6 +100,18 @@ export class DfAiSetupComponent {
       ],
     },
   ];
+
+  /** The catalog's card shows only where its nav entry does. */
+  readonly groups$ = inject(SemanticAvailabilityService).available$.pipe(
+    map(available =>
+      available
+        ? this.groups
+        : this.groups.map(group => ({
+            ...group,
+            cards: group.cards.filter(card => card.route !== SEMANTIC_CATALOG),
+          }))
+    )
+  );
 
   readonly notes: SectionLandingNote[] = [
     {

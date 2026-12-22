@@ -72,9 +72,10 @@ for (const sw of SWITCHES) {
       await saveAndWait(page, id);
       expect((await api.getService(id)).config[sw.column]).toBe(initial);
     } finally {
-      // Whatever failed above, leave the stored flag as it was.
-      const now = (await api.getService(id)).config?.[sw.column] === true;
-      if (now !== initial) await api.restoreService(snapshot);
+      // A save from the page also writes defaults the record did not have
+      // (disabled_tools null becomes []), so put the whole record back.
+      await api.restoreService(snapshot);
+      await api.expectConfigRestored(snapshot);
     }
   });
 }

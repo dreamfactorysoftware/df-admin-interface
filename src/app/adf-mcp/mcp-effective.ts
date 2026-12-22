@@ -14,7 +14,9 @@ import {
   LAZY_FACADE_TOOLS,
   LAZY_THRESHOLD_BYTES,
   McpServiceKind,
+  McpToolDef,
   McpVerbGroup,
+  SEMANTICS_TOOL,
   WRITE_GROUP_KEYS,
   WRITE_VERBS,
   serviceKindOf,
@@ -378,6 +380,15 @@ export function isVerbServed(
   return !cfg.disabledTools.has(toolKey(serviceName, verb));
 }
 
+/** The database verbs this config registers: the catalog, plus opt-ins. */
+export function dbVerbs(
+  cfg: Pick<McpConfig, 'semanticCatalog'>
+): readonly McpToolDef[] {
+  return cfg.semanticCatalog
+    ? [SEMANTICS_TOOL, ...verbsFor('db')]
+    : verbsFor('db');
+}
+
 /* ------------------------------------------------------------------ */
 /* Custom tools                                                         */
 /* ------------------------------------------------------------------ */
@@ -413,9 +424,10 @@ export function isWriteCapableCustomTool(t: any): boolean {
 /* Key ownership                                                        */
 /* ------------------------------------------------------------------ */
 
-const DB_VERB_SET: ReadonlySet<string> = new Set(
-  verbsFor('db').map(v => v.verb)
-);
+const DB_VERB_SET: ReadonlySet<string> = new Set([
+  ...verbsFor('db').map(v => v.verb),
+  SEMANTICS_TOOL.verb,
+]);
 const FILE_VERB_SET: ReadonlySet<string> = new Set(
   verbsFor('file').map(v => v.verb)
 );
@@ -510,11 +522,13 @@ export function effectiveTools(
   const disabled = cfg.disabledTools;
 
   const served = (s: McpBackendService) =>
-    verbsFor(s.kind).filter(v => isVerbServed(cfg, s.name, v.verb)).length;
+    (s.kind === 'db' ? dbVerbs(cfg) : verbsFor(s.kind)).filter(v =>
+      isVerbServed(cfg, s.name, v.verb)
+    ).length;
   let dbTools = 0;
   if (dbs.length) {
     if (style === 'merged') {
-      for (const v of verbsFor('db')) {
+      for (const v of dbVerbs(cfg)) {
         if (dbs.some(d => isVerbServed(cfg, d.name, v.verb))) dbTools++;
       }
     } else {

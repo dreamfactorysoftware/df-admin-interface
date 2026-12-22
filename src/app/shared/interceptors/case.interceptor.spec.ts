@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import {
   HttpClient,
+  HttpContext,
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
@@ -8,6 +9,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { VERBATIM_KEYS } from 'src/app/shared/utilities/http-contexts';
 import { caseInterceptor } from './case.interceptor';
 
 describe('caseInterceptor', () => {
@@ -129,6 +131,33 @@ describe('caseInterceptor', () => {
       definition: { group_by: ['status'], keptAsIs: 1 },
     });
     req.flush(entry, { headers: { 'Content-Type': 'application/json' } });
+  });
+
+  it('VERBATIM_KEYS leaves the response as sent, and only the response', done => {
+    const rows = { resource: [{ plan_code: 'G', 'Sent On': null }] };
+    const context = new HttpContext().set(VERBATIM_KEYS, true);
+    http
+      .post('/api/v2/claims/_table/members', { planCode: 'G' }, { context })
+      .subscribe(body => {
+        expect(body).toEqual(rows);
+        done();
+      });
+    const req = httpMock.expectOne('/api/v2/claims/_table/members');
+    expect(req.request.body).toEqual({ plan_code: 'G' });
+    req.flush(rows, { headers: { 'Content-Type': 'application/json' } });
+  });
+
+  it('table rows are still camelCased without VERBATIM_KEYS', done => {
+    http.get('/api/v2/claims/_table/members').subscribe(body => {
+      expect(body).toEqual({ resource: [{ planCode: 'G' }] });
+      done();
+    });
+    httpMock
+      .expectOne('/api/v2/claims/_table/members')
+      .flush(
+        { resource: [{ plan_code: 'G' }] },
+        { headers: { 'Content-Type': 'application/json' } }
+      );
   });
 
   it('does not transform requests that fall outside /api', () => {

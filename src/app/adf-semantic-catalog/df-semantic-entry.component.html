@@ -1,0 +1,101 @@
+<div
+  class="entry"
+  data-testid="semantic-row"
+  [class.entry--fresh]="fresh"
+  [attr.data-entry]="view.id"
+  [attr.data-name]="view.entry.name"
+  [attr.data-status]="view.entry.status"
+  [attr.aria-busy]="busy || null">
+  <div class="entry__text">
+    <div class="entry__head">
+      <button
+        type="button"
+        class="entry__name"
+        data-testid="semantic-edit"
+        [id]="'semantic-name-' + view.id"
+        [disabled]="busy || locked"
+        (click)="edit.emit()">
+        {{ view.title }}
+      </button>
+      <mat-icon
+        *ngIf="view.aiDraft"
+        class="entry__ai"
+        aria-hidden="false"
+        data-testid="semantic-ai"
+        [attr.aria-label]="'semanticCatalog.page.aiDraft' | transloco"
+        >auto_awesome</mat-icon
+      >
+      <mat-icon
+        *ngIf="view.warning"
+        class="entry__warning"
+        aria-hidden="false"
+        data-testid="semantic-warning"
+        [attr.aria-label]="'semanticCatalog.page.warning' | transloco"
+        >warning_amber</mat-icon
+      >
+    </div>
+    <p class="entry__says" *ngIf="view.says">{{ view.says }}</p>
+    <p class="entry__says" *ngIf="view.description">
+      {{ view.description }}
+    </p>
+    <code class="entry__code" *ngIf="view.code">{{ view.code }}</code>
+    <p
+      class="entry__problem"
+      data-testid="semantic-problem"
+      *ngIf="problem; else outOfDate"
+      [attr.role]="problem.quiet ? null : 'alert'">
+      {{ problem.text }}
+    </p>
+    <ng-template #outOfDate>
+      <p
+        class="entry__problem"
+        data-testid="semantic-problem"
+        *ngIf="view.entry.stale_reason">
+        {{ view.entry.stale_reason }}
+      </p>
+    </ng-template>
+  </div>
+
+  <df-semantic-run
+    *ngIf="view.run"
+    class="entry__run"
+    [service]="service"
+    [target]="view.run"
+    [kind]="view.entry.kind"
+    [params]="view.params"
+    [unit]="view.unit"
+    [name]="view.title"></df-semantic-run>
+
+  <div class="entry__actions">
+    <button
+      *ngIf="pending"
+      mat-stroked-button
+      type="button"
+      class="entry__approve"
+      data-testid="semantic-approve"
+      [id]="'semantic-approve-' + view.id"
+      [attr.aria-labelledby]="
+        'semantic-approve-' + view.id + ' semantic-name-' + view.id
+      "
+      [disabled]="busy || locked"
+      (click)="approve.emit()">
+      {{ 'semanticCatalog.actions.approve' | transloco }}
+    </button>
+    <button
+      mat-icon-button
+      type="button"
+      class="entry__more"
+      data-testid="semantic-more"
+      [matMenuTriggerFor]="menu"
+      [matMenuTriggerData]="menuData"
+      [disabled]="busy || locked"
+      [attr.aria-label]="
+        'semanticCatalog.actions.moreFor' | transloco: { name: view.title }
+      "
+      [matTooltip]="
+        'semanticCatalog.actions.moreFor' | transloco: { name: view.title }
+      ">
+      <mat-icon>more_vert</mat-icon>
+    </button>
+  </div>
+</div>
