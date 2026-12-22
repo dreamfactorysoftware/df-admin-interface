@@ -118,6 +118,15 @@ import { DfPaywallModal } from 'src/app/shared/components/df-paywall-modal/df-pa
 import { DfAnalyticsService } from 'src/app/shared/services/df-analytics.service';
 import { DfArtifactResolverService } from 'src/app/shared/services/df-artifact-resolver.service';
 import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfScriptEnginesService } from 'src/app/shared/services/df-script-engines.service';
+import {
+  SCRIPT_SERVICE_GROUP,
+  ScriptingOff,
+  isEngineAvailable,
+  offeredServiceTypes,
+  scriptingOffError,
+} from 'src/app/shared/utilities/script-engines';
 import {
   DfArtifactCardComponent,
   ArtifactKeyOption,
@@ -219,6 +228,7 @@ interface ServiceResponse {
     DfScopeMatrixComponent,
     DfPipelineStripComponent,
     DfServiceHealthPanelComponent,
+    DfAlertComponent,
     RouterLink,
   ],
 })
@@ -230,6 +240,19 @@ export class DfServiceDetailsComponent implements OnInit {
   accessCounts: { granted: number; total: number } | null = null;
   private readonly scope = inject(DfScopeService);
   private readonly transloco = inject(TranslocoService);
+  private readonly scriptEngines = inject(DfScriptEnginesService);
+  /** Script engines available on this instance (scripted services only);
+   *  null until read, or when the list cannot be read. */
+  availableEngines: string[] | null = null;
+  /** Creating: some scripted service types are not offered because their
+   *  engine is turned off. */
+  scriptTypesLeftOut = false;
+  /** Set when the server refused a save because an engine is turned off. */
+  scriptSaveRefused: ScriptingOff | null = null;
+  /** Labels of the scripted service types, including those not offered. */
+  private scriptTypeLabels: Record<string, string> = {};
+  /** Service types of the route, before engines are taken into account. */
+  private scriptRouteServiceTypes: Array<ServiceType> = [];
   readonly semanticAvailable$ = inject(SemanticAvailabilityService).available$;
   readonly semanticCatalogPath = `/${ROUTES.AI}/${ROUTES.AI_SEMANTIC_CATALOG}`;
   /** DreamFactory Platform APIs route (data.system). Those services are not
@@ -542,6 +565,11 @@ export class DfServiceDetailsComponent implements OnInit {
               ...GOLD_SERVICES.filter(s => groups.includes(s.group))
             );
           }
+        }
+        if (this.isScriptService) {
+          this.scriptRouteServiceTypes = this.serviceTypes;
+          this.offerAvailableScriptTypes();
+          this.loadScriptEngines();
         }
         if (data?.serviceDocByServiceId) {
           // For network services, keep the old behavior
@@ -1603,6 +1631,78 @@ export class DfServiceDetailsComponent implements OnInit {
     });
   }
 
+  /**
+   * Reads the engines available on this instance. Creating, only those are
+   * offered; editing a service of a turned-off engine shows its script read
+   * only (see scriptEngineOff).
+   */
+  loadScriptEngines(): void {
+    this.scriptEngines.available().subscribe(available => {
+      this.availableEngines = available;
+      this.offerAvailableScriptTypes();
+    });
+  }
+
+  /**
+   * Creating, offers the route's service types whose engine is available.
+   * Filtered from the route's list each time, so engines turned back on are
+   * offered again when the engines are read again.
+   */
+  private offerAvailableScriptTypes(): void {
+    const types = this.scriptRouteServiceTypes;
+    types
+      .filter(type => type.group === SCRIPT_SERVICE_GROUP)
+      .forEach(type => (this.scriptTypeLabels[type.name] = type.label));
+    if (this.edit || !this.isScriptService) {
+      return;
+    }
+    const offered = offeredServiceTypes(types, this.availableEngines);
+    this.scriptTypesLeftOut = offered.length !== types.length;
+    this.serviceTypes = offered;
+  }
+
+  /** Creating a scripted service while every engine is turned off. */
+  get scriptingOff(): boolean {
+    return (
+      !this.edit &&
+      this.isScriptService &&
+      !!this.availableEngines &&
+      this.availableEngines.length === 0
+    );
+  }
+
+  /**
+   * Editing a scripted service whose engine is turned off. Its script cannot
+   * be saved then; the service can still be switched off, relabeled or
+   * deleted, so a save leaves the script settings out.
+   */
+  get scriptEngineOff(): boolean {
+    const type = this.serviceData?.type;
+    return (
+      this.edit &&
+      this.isScriptService &&
+      !!type &&
+      !isEngineAvailable(this.availableEngines, type)
+    );
+  }
+
+  /** Label of a scripted service type, e.g. "PHP" for php. */
+  scriptTypeLabel(type: string | null | undefined): string {
+    const name = type ?? this.serviceData?.type ?? '';
+    return this.scriptTypeLabels[name] ?? name;
+  }
+
+  private onScriptSaveError(error: unknown): void {
+    if (!this.isScriptService) {
+      return;
+    }
+    this.scriptSaveRefused = scriptingOffError(error);
+    if (this.scriptSaveRefused) {
+      // The setting may have changed since the page opened.
+      this.loadScriptEngines();
+    }
+  }
+
   get subscriptionRequired() {
     const serviceType = this.serviceForm.controls['type'].value;
     // Local email service is open source and should not require subscription
@@ -2149,6 +2249,7 @@ export class DfServiceDetailsComponent implements OnInit {
         id: this.edit ? this.serviceData.id : null,
       };
     }
+    this.scriptSaveRefused = null;
     if (this.edit) {
       let editPayload: any;
 
@@ -2222,10 +2323,18 @@ export class DfServiceDetailsComponent implements OnInit {
           delete editPayload.config.customTools;
         }
       }
+      if (this.scriptEngineOff) {
+        // Saved without its script settings, which the server refuses while
+        // the engine is turned off (they are shown read only).
+        delete editPayload.config;
+        delete editPayload.service_doc_by_service_id;
+        delete editPayload.serviceDocByServiceId;
+      }
       this.servicesService
         .update(this.serviceData.id, editPayload, {
           snackbarSuccess: 'services.updateSuccessMsg',
         })
+        .pipe(tap({ error: error => this.onScriptSaveError(error) }))
         .subscribe(() => {
           if (data.type.toLowerCase().includes('saml')) {
             this.router.navigate(['../'], { relativeTo: this.activatedRoute });
@@ -2323,6 +2432,7 @@ export class DfServiceDetailsComponent implements OnInit {
             }
           },
           error: error => {
+            this.onScriptSaveError(error);
             // Kept deliberately: the interceptor toast covers the raw HTTP
             // failure, but this path also surfaces the local rollback error
             // thrown after a failed database connection test above.

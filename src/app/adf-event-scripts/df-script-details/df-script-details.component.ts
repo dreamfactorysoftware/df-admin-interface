@@ -37,6 +37,15 @@ import { ScriptEventResponse } from 'src/app/shared/types/scripts';
 import { CommonModule } from '@angular/common';
 import { DfThemeService } from 'src/app/shared/services/df-theme.service';
 import { DfLinkServiceComponent } from 'src/app/shared/components/df-link-service/df-link-service.component';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfScriptEnginesService } from 'src/app/shared/services/df-script-engines.service';
+import {
+  ScriptTypeChoice,
+  ScriptingOff,
+  isEngineAvailable,
+  scriptTypeChoices,
+  scriptingOffError,
+} from 'src/app/shared/utilities/script-engines';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -61,11 +70,18 @@ import { DfLinkServiceComponent } from 'src/app/shared/components/df-link-servic
     AsyncPipe,
     CommonModule,
     DfLinkServiceComponent,
+    DfAlertComponent,
   ],
 })
 export class DfScriptDetailsComponent implements OnInit {
   scriptDetails: ScriptObject;
-  types = SCRIPT_TYPES;
+  /** Script types offered in the type select, see loadEngines(). */
+  types: ScriptTypeChoice[] = SCRIPT_TYPES;
+  /** Engines available on this instance; null until read, or when the list
+   *  cannot be read (every type is offered then). */
+  availableEngines: string[] | null = null;
+  /** Set when the server refused a save because an engine is turned off. */
+  saveRefused: ScriptingOff | null = null;
   scriptForm: FormGroup;
   type: 'create' | 'edit' = 'create';
   scriptEvents: Array<ScriptEvent>;
@@ -94,7 +110,8 @@ export class DfScriptDetailsComponent implements OnInit {
     private eventScriptService: DfBaseCrudService,
     @Inject(EVENTS_SERVICE_TOKEN)
     private eventsService: DfBaseCrudService,
-    private themeService: DfThemeService
+    private themeService: DfThemeService,
+    private scriptEngines: DfScriptEnginesService
   ) {
     this.storeServiceArray = [];
     this.ungroupedEventItems = [];
@@ -132,7 +149,56 @@ export class DfScriptDetailsComponent implements OnInit {
       startWith(''),
       map(value => this.filterGroup(value))
     );
+    this.loadEngines();
     this.loaded = true;
+  }
+
+  /**
+   * Offers the script types whose engine is available on this instance. An
+   * existing script keeps its type in the list, marked as turned off, so it
+   * can still be opened, switched off or deleted.
+   */
+  loadEngines(): void {
+    this.scriptEngines.available().subscribe(available => {
+      this.availableEngines = available;
+      this.types = scriptTypeChoices(
+        SCRIPT_TYPES,
+        available,
+        this.type === 'edit' ? this.scriptDetails?.type : null
+      );
+      const typeControl = this.scriptForm.controls['type'];
+      if (
+        this.type !== 'edit' &&
+        !this.types.some(type => type.value === typeControl.value)
+      ) {
+        typeControl.setValue(this.types[0]?.value ?? '');
+      }
+    });
+  }
+
+  /** Every script engine is turned off on this instance. */
+  get scriptingOff(): boolean {
+    return !!this.availableEngines && this.availableEngines.length === 0;
+  }
+
+  /** The engine of the selected script type is turned off. */
+  get engineOff(): boolean {
+    const type = this.scriptForm.controls['type'].value;
+    return !!type && !isEngineAvailable(this.availableEngines, type);
+  }
+
+  /** Display name of an engine, e.g. "Node.js" for nodejs. */
+  engineLabel(engine: string | null | undefined): string {
+    const value = engine ?? this.scriptForm.controls['type'].value;
+    return SCRIPT_TYPES.find(type => type.value === value)?.label ?? value;
+  }
+
+  private onSaveError(error: unknown): void {
+    this.saveRefused = scriptingOffError(error);
+    if (this.saveRefused) {
+      // The setting may have changed since the page opened.
+      this.loadEngines();
+    }
   }
 
   getControl(name: string) {
@@ -161,16 +227,25 @@ export class DfScriptDetailsComponent implements OnInit {
       name: this.completeScriptName || this.selectedRouteItem,
     };
 
+    this.saveRefused = null;
     if (this.type === 'edit') {
-      this.scriptDetails = { ...this.scriptDetails, ...scriptItem };
-      this.eventScriptService
-        .update(scriptItem.name, scriptItem)
-        .subscribe(() => this.goBack());
+      this.eventScriptService.update(scriptItem.name, scriptItem).subscribe({
+        next: () => {
+          this.scriptDetails = { ...this.scriptDetails, ...scriptItem };
+          this.goBack();
+        },
+        error: error => this.onSaveError(error),
+      });
     } else {
-      this.scriptDetails = scriptItem;
       this.eventScriptService
         .create(scriptItem, undefined, scriptItem.name)
-        .subscribe(() => this.goBack());
+        .subscribe({
+          next: () => {
+            this.scriptDetails = scriptItem;
+            this.goBack();
+          },
+          error: error => this.onSaveError(error),
+        });
     }
   }
 

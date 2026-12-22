@@ -515,6 +515,44 @@
       </df-artifact-card>
     </df-disclosure>
 
+    <!-- Script engines turned off with DF_SCRIPTING_DISABLE. -->
+    <ng-container *ngIf="this.isScriptService">
+      <df-alert
+        class="full-width"
+        alertType="error"
+        data-testid="service-save-refused"
+        [showAlert]="!!scriptSaveRefused"
+        (alertClosed)="scriptSaveRefused = null">
+        {{
+          scriptSaveRefused?.engine
+            ? ('services.scriptEngineOff.refused'
+              | transloco
+                : { engine: scriptTypeLabel(scriptSaveRefused?.engine) })
+            : ('services.scriptEngineOff.refusedAll' | transloco)
+        }}
+      </df-alert>
+      <df-alert
+        class="full-width"
+        alertType="warning"
+        data-testid="service-engine-off"
+        [showAlert]="scriptEngineOff || scriptingOff"
+        [dismissible]="false">
+        {{
+          scriptEngineOff
+            ? ('services.scriptEngineOff.edit'
+              | transloco: { engine: scriptTypeLabel(serviceData.type) })
+            : ('services.scriptEngineOff.createNone' | transloco)
+        }}
+      </df-alert>
+      <df-alert
+        class="full-width"
+        alertType="info"
+        data-testid="service-engines-left-out"
+        [showAlert]="!edit && scriptTypesLeftOut && !scriptingOff"
+        [dismissible]="false">
+        {{ 'services.scriptEngineOff.createSome' | transloco }}
+      </df-alert>
+    </ng-container>
     <mat-form-field
       subscriptSizing="dynamic"
       class="dynamic-width"
@@ -826,8 +864,19 @@
           </mat-accordion>
         </ng-container>
 
+        <!-- Script service whose engine is turned off: the script is shown
+             read only and left out of saves (see scriptEngineOff). -->
+        <ng-container *ngIf="this.isScriptService && scriptEngineOff">
+          <df-ace-editor
+            class="full-width"
+            data-testid="service-script-read-only"
+            [value]="content"
+            [mode]="scriptMode"
+            [readonly]="true"></df-ace-editor>
+        </ng-container>
+
         <!-- Script Service Configuration -->
-        <ng-container *ngIf="this.isScriptService">
+        <ng-container *ngIf="this.isScriptService && !scriptEngineOff">
           <!-- Script Content - Always visible -->
           <ng-container *ngIf="getConfigControl('storageServiceId')">
             <df-link-service

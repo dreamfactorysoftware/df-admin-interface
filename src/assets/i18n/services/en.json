@@ -141,5 +141,12 @@
     "incomplete": "A token URL is set. Also fill in: {{fields}}.",
     "saveBlocked": "Backend Authentication is incomplete. A token URL is set. Also fill in: {{fields}}."
   },
-  "semanticCatalog": "Semantic catalog"
+  "semanticCatalog": "Semantic catalog",
+  "scriptEngineOff": {
+    "edit": "The {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE), so calls to this service answer 503. Its script is shown read only and is kept as it is. You can still switch the service off, change its label and description, or delete it.",
+    "createNone": "Scripting is turned off on this instance (DF_SCRIPTING_DISABLE), so scripted services cannot be created.",
+    "createSome": "Script types whose engine is turned off on this instance (DF_SCRIPTING_DISABLE) are not listed.",
+    "refused": "Not saved: the {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE).",
+    "refusedAll": "Not saved: scripting is turned off on this instance (DF_SCRIPTING_DISABLE)."
+  }
 }

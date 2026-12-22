@@ -31,5 +31,12 @@
   },
   "errors": {
     "githubImport": "Error: Invalid file format. Only js, php, py, txt file format(s) allowed"
+  },
+  "engineOff": {
+    "option": "turned off",
+    "one": "The {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE). While this script is active, API calls that trigger it answer 503. Save it with Active switched off, move it to an available script type, or delete it.",
+    "all": "Scripting is turned off on this instance (DF_SCRIPTING_DISABLE). While an event script is active, API calls that trigger it answer 503. Existing scripts can be saved with Active switched off, or deleted.",
+    "refused": "Not saved: the {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE). Switch Active off to save this script, or choose an available script type.",
+    "refusedAll": "Not saved: scripting is turned off on this instance (DF_SCRIPTING_DISABLE). Switch Active off to save this script."
   }
 }

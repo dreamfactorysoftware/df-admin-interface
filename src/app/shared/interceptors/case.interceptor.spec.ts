@@ -72,6 +72,38 @@ describe('caseInterceptor', () => {
     req.flush(raw, { headers: { 'Content-Type': 'application/json' } });
   });
 
+  it('passes the /api_docs list and its query string through unchanged', done => {
+    const raw = { service_name: 'db' };
+    http.get('/api/v2/api_docs?fields=name').subscribe((body: any) => {
+      expect(body).toEqual(raw);
+      done();
+    });
+    const req = httpMock.expectOne('/api/v2/api_docs?fields=name');
+    req.flush(raw, { headers: { 'Content-Type': 'application/json' } });
+  });
+
+  it('converts event scripts of the api_docs service like other records', done => {
+    const url = '/api/v2/system/event_script/api_docs.get.post_process';
+    http
+      .put(url, { isActive: false, allowEventModification: true })
+      .subscribe((body: any) => {
+        expect(body).toEqual({
+          name: 'api_docs.get.post_process',
+          isActive: false,
+        });
+        done();
+      });
+    const req = httpMock.expectOne(url);
+    expect(req.request.body).toEqual({
+      is_active: false,
+      allow_event_modification: true,
+    });
+    req.flush(
+      { name: 'api_docs.get.post_process', is_active: false },
+      { headers: { 'Content-Type': 'application/json' } }
+    );
+  });
+
   it('converts camelCase request bodies to snake_case', () => {
     http
       .post('/api/v2/system/service', { isActive: true, apiKey: 'x' })
