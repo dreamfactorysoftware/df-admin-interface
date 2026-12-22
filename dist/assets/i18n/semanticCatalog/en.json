@@ -1,0 +1,375 @@
+{
+  "title": "Semantic Catalog",
+  "kinds": {
+    "metric": {
+      "one": "Metric",
+      "many": "Metrics"
+    },
+    "query": {
+      "one": "Query",
+      "many": "Queries"
+    },
+    "note": {
+      "one": "Note",
+      "many": "Notes"
+    },
+    "term": {
+      "one": "Term",
+      "many": "Terms"
+    }
+  },
+  "actions": {
+    "add": "Add",
+    "approve": "Approve",
+    "approveAll": "Approve all {{count}}",
+    "deleteAll": "Delete all",
+    "edit": "Edit",
+    "delete": "Delete",
+    "toDrafts": "Move to drafts",
+    "cancel": "Cancel",
+    "stop": "Stop",
+    "close": "Close",
+    "retry": "Retry",
+    "run": "Run",
+    "copy": "Copy",
+    "more": "More actions",
+    "moreFor": "More actions for {{name}}",
+    "saveApprove": "Save and approve",
+    "saveDraft": "Save draft",
+    "showAll": "Show all {{count}}"
+  },
+  "index": {
+    "search": "Search databases",
+    "database": "Database",
+    "drafts": "Drafts",
+    "approved": "Approved",
+    "agents": "Agents",
+    "stale": "{{count}} out of date",
+    "off": "Off",
+    "empty": "No databases yet",
+    "create": "Create a database API",
+    "noMatch": "No databases match “{{query}}”.",
+    "forbidden": "Your role can’t open the semantic catalog"
+  },
+  "page": {
+    "search": "Search",
+    "drafts": "Drafts",
+    "draftsEmpty": "Nothing to review",
+    "stale": "Out of date",
+    "agentsOn": "Agents see",
+    "agentsNone": "Agents see nothing yet",
+    "agentsOff": "Agents don’t see these",
+    "approved": "Approved",
+    "connect": "Connect an MCP server",
+    "ways": {
+      "ai": "Draft with AI",
+      "comments": "Use column comments",
+      "import": "Import JSON",
+      "metric": "Define a metric",
+      "query": "Save a query",
+      "note": "Write a note",
+      "term": "Define a term"
+    },
+    "aiDraft": "Drafted by AI",
+    "menu": {
+      "check": "Check for schema changes",
+      "export": "Export"
+    },
+    "noMatch": "Nothing matches “{{query}}”.",
+    "progress": "{{done}} of {{total}}",
+    "missing": {
+      "title": "The semantic catalog is not installed"
+    },
+    "forbidden": {
+      "title": "Your role can’t open this catalog"
+    },
+    "notFound": {
+      "title": "There is no database named “{{service}}”",
+      "back": "All databases"
+    },
+    "calc": {
+      "rows": "Count of rows",
+      "COUNT": "Count of {{field}}",
+      "SUM": "Sum of {{field}}",
+      "AVG": "Average {{field}}",
+      "MIN": "Smallest {{field}}",
+      "MAX": "Largest {{field}}"
+    },
+    "warning": "Warning",
+    "sorted": " sorted by {{fields}}",
+    "descending": "descending",
+    "rows": ", {{limit}} rows at most",
+    "oneRow": ", 1 row at most"
+  },
+  "switch": {
+    "label": "Send to {{server}}",
+    "onToast": "{{server}} now gets this catalog. Connected agents get it when they reconnect.",
+    "offToast": "{{server}} no longer gets this catalog.",
+    "offTitle": "Stop sending to {{server}}?",
+    "onTitle": "Send to {{server}}?",
+    "offAlso": "{{server}} also stops getting the catalogs of {{names}}.",
+    "onAlso": "{{server}} also starts getting the catalogs of {{names}}.",
+    "offConfirm": "Stop sending",
+    "onConfirm": "Send",
+    "more": "{{count}} more"
+  },
+  "approveAll": {
+    "title": "Approve {{count}} drafts?",
+    "message": "Agents that can read these tables will use them.",
+    "confirm": "Approve all"
+  },
+  "deleteAll": {
+    "title": "Delete {{count}} drafts?",
+    "confirm": "Delete all"
+  },
+  "delete": {
+    "title": "Delete “{{name}}”?",
+    "message": "Agents stop using it.",
+    "messageDraft": "This can’t be undone.",
+    "confirm": "Delete"
+  },
+  "discard": {
+    "title": "Discard your changes?",
+    "keep": "Keep editing",
+    "confirm": "Discard"
+  },
+  "toast": {
+    "approved": "{{name}} approved",
+    "toDrafts": "{{name}} moved to drafts",
+    "deleted": "{{name}} deleted",
+    "deletedAll": "{{ok}} deleted",
+    "deletedSome": "{{ok}} deleted, {{failed}} could not be deleted",
+    "deleteStopped": "Stopped. {{ok}} of {{total}} deleted",
+    "approvedAll": "{{ok}} approved",
+    "approvedSome": "{{ok}} approved, {{failed}} left to fix",
+    "approveStopped": "Stopped. {{ok}} of {{total}} approved",
+    "seeded": "{{created}} added to drafts",
+    "seededSome": "{{created}} added to drafts, {{failed}} skipped: {{reasons}}",
+    "seededBefore": "All {{count}} column comments are already in the catalog",
+    "seededNone": "This database has no column comments",
+    "drafted": "{{created}} added to drafts, {{rejected}} rejected",
+    "imported": {
+      "created": "{{count}} added",
+      "updated": "{{count}} updated",
+      "unchanged": "{{count}} unchanged",
+      "approved": "{{count}} approved",
+      "failed": "{{count}} failed"
+    },
+    "importedNone": "Nothing to import",
+    "checked": "Everything still matches the database",
+    "checkedStale": "{{count}} out of date",
+    "checkedPartly": "{{count}} could not be checked with your role"
+  },
+  "run": {
+    "rows": "rows",
+    "row": "row",
+    "none": "No rows",
+    "empty": "No value",
+    "first": "First {{shown}}",
+    "firstOf": "First {{shown}} of {{count}}",
+    "request": "Copy request",
+    "copied": "Copied",
+    "entry": "Run {{name}}",
+    "notCalculated": "{{label}} was not calculated. The column may be masked.",
+    "maskedFilter": "Conditions on masked columns match no rows: {{columns}}",
+    "maskedFilterAll": "A filter Data Masking could not check matched no rows",
+    "maskedSort": "Not sorted or grouped by masked columns: {{columns}}",
+    "maskedMore": "+{{count}} more"
+  },
+  "json": {
+    "title": "What agents receive",
+    "request": "Request",
+    "copied": "Copied",
+    "empty": "Nothing approved yet"
+  },
+  "editor": {
+    "newTitle": {
+      "term": "New term",
+      "metric": "New metric",
+      "query": "New query",
+      "note": "New note"
+    },
+    "editTitle": {
+      "term": "Edit term",
+      "metric": "Edit metric",
+      "query": "Edit query",
+      "note": "Edit note"
+    },
+    "name": "Name",
+    "description": "Description",
+    "unit": "Unit",
+    "term": "Term",
+    "meaning": "Means",
+    "synonyms": "Also called",
+    "foundIn": "Found in",
+    "table": "Table",
+    "column": "Column",
+    "anyValue": "Any value",
+    "oneValue": "One value",
+    "someRows": "Some rows",
+    "value": "Value",
+    "calculate": "Calculate",
+    "of": "of",
+    "in": "in",
+    "rows": "rows",
+    "alias": "Result name",
+    "addCalculation": "Add calculation",
+    "functions": {
+      "COUNT": "Count",
+      "SUM": "Sum",
+      "AVG": "Average",
+      "MIN": "Smallest",
+      "MAX": "Largest"
+    },
+    "splitBy": "Split by",
+    "where": "Only where",
+    "examples": "People ask",
+    "question": "Question",
+    "lookIn": "Look in",
+    "show": "Show",
+    "allColumns": "All columns",
+    "sortBy": "Sort by",
+    "addSort": "Add sort",
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "limit": "Rows at most",
+    "include": "Include",
+    "warning": "Warn agents that",
+    "info": "Tell agents that",
+    "severities": {
+      "warning": "Warning",
+      "info": "Info"
+    },
+    "about": "About",
+    "addTable": "Add table",
+    "serviceWide": "Send to every role",
+    "approveFailed": "Saved as a draft. It can’t be approved yet:",
+    "remove": "Remove",
+    "options": "More options",
+    "save": "Save",
+    "noteKind": "Kind of note"
+  },
+  "conditions": {
+    "add": "Add condition",
+    "remove": "Remove condition",
+    "column": "Column",
+    "operator": "Operator",
+    "value": "Value",
+    "and": "and",
+    "or": "or",
+    "join": "Combine with",
+    "ask": "Agent fills in",
+    "askName": "Name",
+    "askType": "Type",
+    "askDescription": "Description",
+    "types": {
+      "string": "Text",
+      "number": "Number",
+      "integer": "Whole number",
+      "boolean": "Yes or no",
+      "date": "Date"
+    },
+    "asText": "Edit as text",
+    "asRows": "Edit as rows",
+    "text": "Filter",
+    "ops": {
+      "=": "is",
+      "!=": "is not",
+      ">": "is more than",
+      ">=": "is at least",
+      "<": "is less than",
+      "<=": "is at most",
+      "contains": "contains",
+      "starts with": "starts with",
+      "ends with": "ends with",
+      "in": "is one of",
+      "not in": "is none of",
+      "is null": "is empty",
+      "is not null": "is not empty",
+      "like": "matches pattern"
+    },
+    "dateOps": {
+      "=": "is on",
+      ">": "is after",
+      ">=": "is on or after",
+      "<": "is before",
+      "<=": "is on or before"
+    }
+  },
+  "draft": {
+    "title": "Draft with AI",
+    "connection": "AI connection",
+    "tables": "Tables",
+    "allTables": "All {{count}} tables",
+    "tablesLimit": "Up to {{max}} tables per draft",
+    "samples": "Send sample rows to {{name}}",
+    "model": "Model",
+    "maxEntries": "Drafts at most",
+    "options": "More options",
+    "run": "Draft",
+    "running": "Drafting…",
+    "noAi": "No AI connection yet",
+    "createAi": "Create an AI connection",
+    "aiForbidden": "Your role can’t use AI connections",
+    "aiFailed": "AI connections could not be loaded",
+    "saved": "Added",
+    "rejected": "Rejected",
+    "failed": "Not saved",
+    "none": "Nothing usable came back",
+    "tokens": "{{input}} tokens in, {{output}} out",
+    "tablesText": "Table names, separated by commas",
+    "picked": "{{count}} of {{max}}",
+    "tooManyTables": "Pick up to {{max}} tables.",
+    "tablesNoun": "tables"
+  },
+  "import": {
+    "title": "Import JSON",
+    "file": "Choose file",
+    "json": "JSON",
+    "run": "Import {{count}}",
+    "runNone": "Import",
+    "approve": "Approve entries that were approved in the file",
+    "invalid": "This is not a catalog export.",
+    "tooLarge": "The file is larger than {{max}} MB.",
+    "readFailed": "Could not read {{name}}.",
+    "result": "{{created}} added, {{updated}} updated, {{approved}} approved",
+    "failed": "Not imported",
+    "notApproved": "Not approved"
+  },
+  "validation": {
+    "name": "Enter a name.",
+    "meaning": "Enter what it means.",
+    "mapValueField": "Pick the column that holds the value.",
+    "mapValue": "Enter the value.",
+    "text": "Enter the note.",
+    "targetTable": "Pick a table for row {{n}}, or remove it.",
+    "table": "Pick a table.",
+    "aggregates": "Add a calculation.",
+    "aggFunction": "Pick what calculation {{n}} does.",
+    "aggField": "Pick a column for calculation {{n}}.",
+    "aggStar": "Only Count can use rows; pick a column for calculation {{n}}.",
+    "question": "Enter the question.",
+    "limit": "Rows at most must be 1 to 1000.",
+    "paramName": "“{{name}}” must start with a letter and use only letters, digits and _.",
+    "paramTwice": "“{{name}}” is used twice.",
+    "paramType": "Pick a type for “{{name}}”.",
+    "column": "Pick a column.",
+    "number": "Enter a number.",
+    "integer": "Enter a whole number.",
+    "date": "Enter the date as YYYY-MM-DD.",
+    "notHere": "“{{text}}” can’t be used here.",
+    "reach": "Pick a table, or send to every role."
+  },
+  "summary": {
+    "by": " by {{fields}}",
+    "where": " where {{filter}}"
+  },
+  "errors": {
+    "requestFailed": "The request failed. Try again."
+  },
+  "unnamed": "(unnamed)",
+  "picker": {
+    "more": "{{count}} more",
+    "none": "Nothing matches “{{query}}”."
+  }
+}
