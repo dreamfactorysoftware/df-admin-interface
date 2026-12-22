@@ -23,6 +23,7 @@ export enum ROUTES {
   AI_CHAT_UI = 'chat',
   AI_USAGE = 'usage',
   AI_BUDGETS = 'budgets',
+  AI_SEMANTIC_CATALOG = 'semantic-catalog',
   AI_MCP = 'mcp',
   API_CONNECTIONS = 'api-connections',
   API_TYPES = 'api-types',

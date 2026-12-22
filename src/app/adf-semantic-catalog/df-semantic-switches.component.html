@@ -1,0 +1,31 @@
+<a
+  *ngIf="!servers.length; else toggles"
+  mat-stroked-button
+  data-testid="semantic-connect"
+  [routerLink]="mcpLink">
+  {{ 'semanticCatalog.page.connect' | transloco }}
+</a>
+
+<ng-template #toggles>
+  <mat-slide-toggle
+    *ngFor="let s of shown; trackBy: trackById"
+    color="primary"
+    data-testid="semantic-switch"
+    [checked]="s.semanticCatalog"
+    [aria-label]="
+      'semanticCatalog.switch.label' | transloco: { server: s.label }
+    "
+    (change)="flip(s, $event)"
+    >{{ s.label }}</mat-slide-toggle
+  >
+  <button
+    *ngIf="shown.length < servers.length"
+    mat-button
+    type="button"
+    data-testid="semantic-switches-all"
+    (click)="unfold()">
+    {{
+      'semanticCatalog.actions.showAll' | transloco: { count: servers.length }
+    }}
+  </button>
+</ng-template>

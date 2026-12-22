@@ -18,6 +18,13 @@ export const ERROR_HANDLING = new HttpContextToken<
  */
 export const SESSION_RETRY = new HttpContextToken<boolean>(() => false);
 
+/**
+ * Leave the response body's keys exactly as the server sent them. For reads of
+ * database rows through /api, whose keys are column names (plan_code), not the
+ * API's own fields.
+ */
+export const VERBATIM_KEYS = new HttpContextToken<boolean>(() => false);
+
 /** Translation key for a success toast shown when the request succeeds. */
 export const SUCCESS_TOAST = new HttpContextToken<string | null>(() => null);
 

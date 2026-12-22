@@ -1,0 +1,127 @@
+<df-skeleton
+  *ngIf="loading()"
+  variant="table-row"
+  [count]="5"
+  data-testid="semantic-index-loading"></df-skeleton>
+
+<df-empty-state
+  *ngIf="error() === 'missing'"
+  data-testid="semantic-index-missing"
+  [title]="'semanticCatalog.page.missing.title' | transloco"></df-empty-state>
+
+<df-empty-state
+  *ngIf="error() === 'forbidden'"
+  data-testid="semantic-index-forbidden"
+  [title]="'semanticCatalog.index.forbidden' | transloco"></df-empty-state>
+
+<df-empty-state
+  *ngIf="error() === 'failed'"
+  data-testid="semantic-index-failed"
+  [title]="'semanticCatalog.errors.requestFailed' | transloco"
+  [actionLabel]="'semanticCatalog.actions.retry' | transloco"
+  (action)="load()"></df-empty-state>
+
+<ng-container *ngIf="!loading() && !error()">
+  <df-empty-state
+    *ngIf="!rows().length; else list"
+    data-testid="semantic-index-empty"
+    [title]="'semanticCatalog.index.empty' | transloco">
+    <a
+      emptyStateSnippet
+      mat-flat-button
+      color="primary"
+      data-testid="semantic-index-create"
+      [routerLink]="createLink">
+      {{ 'semanticCatalog.index.create' | transloco }}
+    </a>
+  </df-empty-state>
+</ng-container>
+
+<ng-template #list>
+  <mat-form-field
+    *ngIf="searchable()"
+    class="sem-index__search"
+    appearance="outline"
+    subscriptSizing="dynamic">
+    <mat-label>{{ 'semanticCatalog.index.search' | transloco }}</mat-label>
+    <input
+      matInput
+      type="search"
+      autocomplete="off"
+      data-testid="semantic-index-search"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)" />
+  </mat-form-field>
+
+  <!-- The roles repeat what the elements mean: on a narrow screen the rows are
+       laid out as blocks, and browsers then drop the table semantics. -->
+  <div class="sem-index__frame" *ngIf="shown().length">
+    <table class="sem-index" role="table" data-testid="semantic-index">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">
+            {{ 'semanticCatalog.index.database' | transloco }}
+          </th>
+          <th role="columnheader" scope="col">
+            {{ 'semanticCatalog.index.drafts' | transloco }}
+          </th>
+          <th role="columnheader" scope="col">
+            {{ 'semanticCatalog.index.approved' | transloco }}
+          </th>
+          <th role="columnheader" scope="col" *ngIf="showAgents()">
+            {{ 'semanticCatalog.index.agents' | transloco }}
+          </th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        <tr
+          role="row"
+          data-testid="semantic-index-row"
+          *ngFor="let row of shown(); trackBy: trackByService"
+          [attr.data-service]="row.service">
+          <th role="rowheader" scope="row">
+            <div class="sem-index__name">
+              <a class="sem-index__link" [routerLink]="[base, row.service]">{{
+                row.label
+              }}</a>
+              &ngsp;<span class="sem-index__api" *ngIf="row.apiName">{{
+                row.apiName
+              }}</span>
+            </div>
+          </th>
+          <td
+            role="cell"
+            [attr.data-label]="'semanticCatalog.index.drafts' | transloco"
+            [class.sem-index__zero]="!row.drafts">
+            {{ row.drafts }}
+            <span class="sem-index__stale" *ngIf="row.stale">{{
+              'semanticCatalog.index.stale' | transloco: { count: row.stale }
+            }}</span>
+          </td>
+          <td
+            role="cell"
+            [attr.data-label]="'semanticCatalog.index.approved' | transloco"
+            [class.sem-index__zero]="!row.approved">
+            {{ row.approved }}
+          </td>
+          <td
+            role="cell"
+            *ngIf="showAgents()"
+            [attr.data-label]="'semanticCatalog.index.agents' | transloco"
+            [class.sem-index__zero]="!row.agents">
+            <ng-container *ngIf="row.agents !== null">{{
+              row.agents || ('semanticCatalog.index.off' | transloco)
+            }}</ng-container>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Always in the page, so that a screen reader hears it fill. -->
+  <p class="sem-index__none" role="status" data-testid="semantic-index-none">
+    <ng-container *ngIf="!shown().length">{{
+      'semanticCatalog.index.noMatch' | transloco: { query: query().trim() }
+    }}</ng-container>
+  </p>
+</ng-template>

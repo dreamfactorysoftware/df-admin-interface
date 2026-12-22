@@ -5,6 +5,7 @@ import {
   HttpResponse,
 } from '@angular/common/http';
 import { map } from 'rxjs';
+import { VERBATIM_KEYS } from 'src/app/shared/utilities/http-contexts';
 import {
   mapCamelToSnake,
   mapSnakeToCamel,
@@ -52,6 +53,7 @@ export const caseInterceptor: HttpInterceptorFn = (
   );
 
   const skipResponseTransform =
+    req.context.get(VERBATIM_KEYS) ||
     isSemanticCatalog ||
     isApiDocsRequest ||
     isSystemEventRequest ||

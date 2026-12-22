@@ -1,0 +1,132 @@
+<div class="run__bar">
+  <ng-container *ngIf="asking()">
+    <label
+      *ngFor="let p of params; trackBy: byName"
+      class="run__param"
+      [class.run__param--check]="p.type === 'boolean'">
+      <span class="run__label">{{ p.description || p.name }}</span>
+      <input
+        #param
+        class="run__input"
+        autocomplete="off"
+        spellcheck="false"
+        data-testid="semantic-run-param"
+        [type]="inputType(p)"
+        [name]="p.name"
+        [attr.step]="p.type === 'number' ? 'any' : null"
+        [required]="p.type !== 'boolean'"
+        [value]="initial[p.name]"
+        [checked]="initial[p.name] === 'true'"
+        (input)="onInput(p, param)"
+        (keydown.enter)="onEnter($event)" />
+    </label>
+  </ng-container>
+
+  <span class="run__result">
+    <span
+      *ngIf="view()?.single as single"
+      class="run__single"
+      data-testid="semantic-run-single"
+      [class.run__single--busy]="running()">
+      <span class="run__value" data-testid="semantic-run-value">{{
+        single.text
+      }}</span
+      >&ngsp;
+      <span class="run__unit" *ngIf="single.unit">{{ single.unit }}</span>
+    </span>
+    <button
+      type="button"
+      class="run__go"
+      data-testid="semantic-run"
+      [class.run__go--icon]="view()?.single"
+      [disabled]="!target"
+      [attr.aria-busy]="running() || null"
+      [attr.aria-label]="
+        name
+          ? ('semanticCatalog.run.entry' | transloco: { name })
+          : ('semanticCatalog.actions.run' | transloco)
+      "
+      [matTooltip]="
+        name
+          ? ('semanticCatalog.run.entry' | transloco: { name })
+          : ('semanticCatalog.actions.run' | transloco)
+      "
+      [matTooltipDisabled]="!view()?.single"
+      (click)="press()">
+      <mat-icon class="run__icon" aria-hidden="true">play_arrow</mat-icon>
+      <ng-container *ngIf="!view()?.single">{{
+        'semanticCatalog.actions.run' | transloco
+      }}</ng-container>
+      <mat-progress-bar
+        *ngIf="running()"
+        class="run__progress"
+        aria-hidden="true"
+        mode="indeterminate"></mat-progress-bar>
+    </button>
+    <button
+      *ngIf="view() as v"
+      type="button"
+      class="run__copy"
+      data-testid="semantic-run-copy"
+      [matTooltip]="
+        (copied()
+          ? 'semanticCatalog.run.copied'
+          : 'semanticCatalog.run.request'
+        ) | transloco
+      "
+      [attr.aria-label]="'semanticCatalog.run.request' | transloco"
+      (click)="copy(v)">
+      <mat-icon class="run__icon" aria-hidden="true">{{
+        copied() ? 'check' : 'content_copy'
+      }}</mat-icon>
+    </button>
+  </span>
+</div>
+
+<ng-container *ngIf="view()?.table as table">
+  <!-- Focusable, so the arrow keys can scroll a wide result. -->
+  <div
+    class="run__scroll"
+    role="region"
+    tabindex="0"
+    data-testid="semantic-run-table"
+    [attr.aria-label]="view()!.spoken">
+    <table class="run__table">
+      <thead>
+        <tr>
+          <th
+            *ngFor="let c of table.columns"
+            scope="col"
+            [class.run__num]="c.aggregate">
+            {{ c.label }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of table.rows">
+          <td
+            *ngFor="let cell of row; let i = index"
+            [class.run__num]="table.columns[i].aggregate"
+            [class.run__null]="cell === null"
+            [title]="cell ?? ''">
+            {{ cell ?? 'null' }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="run__part" data-testid="semantic-run-part" *ngIf="view()!.part">
+    {{ view()!.part }}
+  </p>
+</ng-container>
+
+<p
+  class="run__part"
+  data-testid="semantic-run-note"
+  *ngFor="let note of view()?.notes">
+  {{ note }}
+</p>
+
+<p class="run__error" data-testid="semantic-run-error" *ngIf="error()">
+  {{ error() }}
+</p>
