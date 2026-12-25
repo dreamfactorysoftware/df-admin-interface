@@ -7,7 +7,7 @@
         type="button"
         data-testid="mcp-access-create"
         (click)="open('create')">
-        Create role
+        Create a read-only role
       </button>
       <button
         mat-stroked-button
@@ -39,6 +39,13 @@
         [attr.data-role]="row.name"
         data-testid="mcp-access-granted">
         <a [routerLink]="[roleRoute, row.roleId]">{{ row.name }}</a>
+        <span class="mcp-hint" data-testid="mcp-access-does">
+          <ng-container *ngFor="let d of does[row.roleId]; let last = last"
+            ><ng-container *ngIf="d.api">{{ d.api }}: </ng-container
+            >{{ d.words.key | transloco: d.words.params
+            }}<ng-container *ngIf="!last">, </ng-container></ng-container
+          >
+        </span>
         <ng-container
           *ngTemplateOutlet="stats; context: { $implicit: row }"></ng-container>
         <button
@@ -97,7 +104,7 @@
       }}<span *ngIf="row.denied > 0"
         >, <span class="mcp-denied">{{ row.denied }} denied</span></span
       ><ng-container *ngIf="row.lastSeen">
-        · last {{ row.lastSeen | slice: 0 : 16 }}</ng-container
+        · last {{ row.lastSeen | date: 'MMM d, HH:mm' }}</ng-container
       >
     </ng-container>
     <ng-template #noCounts>no request counts</ng-template>

@@ -1,0 +1,67 @@
+<div class="doors">
+  <section>
+    <h2>{{ 'home.yourDatabase' | transloco }}</h2>
+    <div class="types">
+      <a
+        *ngFor="let type of types(); trackBy: trackType"
+        routerLink="/api-connections/api-types/database/create"
+        [queryParams]="{ type: type.name }"
+        [attr.data-testid]="'home-create-' + type.name"
+        >{{ type.label }}</a
+      >
+      <a
+        class="all"
+        routerLink="/api-connections/api-types/database/create"
+        data-testid="home-create-database"
+        >{{ 'home.allDatabases' | transloco
+        }}<mat-icon svgIcon="arrow_forward"></mat-icon
+      ></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>{{ 'home.sample' | transloco }}</h2>
+    <p>{{ 'home.sampleWhat' | transloco }}</p>
+    <table aria-hidden="true">
+      <tr *ngFor="let member of preview">
+        <td>{{ member['full_name'] }}</td>
+        <td><i></i>{{ $any(member['ssn']).slice(-4) }}</td>
+        <td>{{ member['plan'] }}</td>
+      </tr>
+    </table>
+    <div class="go">
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="home-create-sample"
+        [attr.aria-disabled]="!!step()"
+        (click)="createSample()">
+        {{ (error() ? 'home.sampleRetry' : 'home.sampleCreate') | transloco }}
+      </button>
+      <span class="progress" role="status">
+        <ng-container *ngIf="step() as now">
+          <span class="lamps" aria-hidden="true"
+            ><i
+              *ngFor="let _ of steps; index as i"
+              [class.on]="i < progress()"></i
+          ></span>
+          {{ 'home.sampleStep.' + now | transloco }}
+        </ng-container>
+      </span>
+    </div>
+    <div class="failed" role="alert" *ngIf="error() as e">
+      {{ 'home.sampleFailed' | transloco }}
+      <df-error-detail [error]="e"></df-error-detail>
+    </div>
+  </section>
+</div>
+<p class="other">
+  {{ 'home.or' | transloco }}
+  <a
+    *ngFor="let kind of otherKinds"
+    [routerLink]="'/api-connections/api-types/' + kind + '/create'"
+    [attr.data-testid]="'home-create-' + kind"
+    >{{ 'setup.create.' + kind | transloco }}</a
+  >
+</p>

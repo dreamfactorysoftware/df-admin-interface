@@ -50,7 +50,11 @@ describe('DfAiSetupComponent', () => {
             state: signal(null),
             hidden: signal(false),
             countIn: (groups: string[]) =>
-              groups.includes('AI Chat') ? 2 : undefined,
+              groups.includes('AI Chat')
+                ? 2
+                : groups.includes('AI')
+                  ? 1
+                  : undefined,
           },
         },
       ],
@@ -87,6 +91,13 @@ describe('DfAiSetupComponent', () => {
       fixture.nativeElement.querySelector('a[href="/ai/chat-services"]')
         .textContent
     ).toMatch(/2\s*$/);
+  });
+
+  it('counts the connections and claims no answer from a model', () => {
+    const card = fixture.nativeElement.querySelector(
+      'a[href="/ai/connections"]'
+    );
+    expect(card.textContent).toMatch(/1\s*$/);
   });
 
   it('shows the model aliases when they arrive', () => {

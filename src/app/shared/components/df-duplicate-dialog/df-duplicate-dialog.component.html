@@ -1,6 +1,9 @@
-<h2 mat-dialog-title>{{ data.title | transloco }}</h2>
+<h2 mat-dialog-title>
+  {{ 'duplicateOf' | transloco: { name: data.originalName } }}
+</h2>
 <form (ngSubmit)="onDuplicate()">
   <mat-dialog-content>
+    <p *ngIf="data.note">{{ data.note }}</p>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ data.label | transloco }}</mat-label>
       <input

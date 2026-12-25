@@ -14,6 +14,28 @@ df-snackbar .alert-container {
   }
 }
 
+/* On a phone the buttons of a page are at the bottom, so the message comes in
+   at the top, over the bar. */
+@media (max-width: 599px) {
+  .cdk-global-overlay-wrapper:has(.mat-mdc-snack-bar-container) {
+    align-items: flex-start !important;
+  }
+  body .cdk-overlay-pane .mat-mdc-snack-bar-container {
+    width: auto;
+    margin: 4px 8px;
+  }
+  df-snackbar .alert-container {
+    animation-name: df-toast-in-top;
+  }
+}
+
+@keyframes df-toast-in-top {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   df-snackbar .alert-container {
     animation: none;

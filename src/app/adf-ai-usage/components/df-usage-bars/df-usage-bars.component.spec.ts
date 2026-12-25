@@ -36,4 +36,15 @@ describe('DfUsageBarsComponent on a phone', () => {
       'Sent',
     ]);
   });
+
+  it('says so when there is nothing to rank', () => {
+    const fixture = TestBed.createComponent(DfUsageBarsComponent);
+    fixture.componentRef.setInput('name', 'Tool');
+    fixture.componentRef.setInput('empty', 'No tool was called.');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent.trim()).toBe(
+      'No tool was called.'
+    );
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+  });
 });

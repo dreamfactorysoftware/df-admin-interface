@@ -1,0 +1,194 @@
+<div class="head">
+  <div class="address">
+    <span
+      class="port"
+      role="img"
+      [attr.data-st]="
+        !service.isActive
+          ? 'idle'
+          : probe() === 'failed'
+            ? 'open'
+            : probe() === 'ok'
+              ? 'ok'
+              : 'idle'
+      "
+      [attr.aria-label]="
+        (!service.isActive
+          ? 'inactive'
+          : probe() === 'failed'
+            ? 'services.health.short.cannotConnect'
+            : probe() === 'ok'
+              ? 'services.health.probe.ok'
+              : 'active'
+        ) | transloco
+      "
+      ><i class="lk"></i><i class="ac"></i
+    ></span>
+    <code data-testid="api-base-url">{{ baseUrl }}</code>
+    <button
+      mat-button
+      type="button"
+      data-testid="api-base-url-copy"
+      (click)="copyUrl()">
+      <span class="cdk-visually-hidden" *ngIf="!copied()">{{
+        'services.summary.copyUrl' | transloco
+      }}</span>
+      <span [attr.aria-hidden]="!copied() || null">{{
+        (copied() ? 'errors.copied' : 'artifactCard.copy') | transloco
+      }}</span>
+    </button>
+    <span class="type" *ngIf="typeLabel">{{ typeLabel }}</span>
+  </div>
+  <div class="actions">
+    <a
+      mat-button
+      data-testid="hub-docs"
+      [routerLink]="['/api-connections/api-docs', service.name]"
+      (click)="rememberForDocs()"
+      >{{ 'services.hub.docs' | transloco }}</a
+    >
+    <a
+      mat-button
+      data-testid="hub-settings"
+      routerLink="."
+      [queryParams]="{ view: 'settings' }"
+      >{{ 'services.hub.settings' | transloco }}</a
+    >
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="hub-copy"
+      [matMenuTriggerFor]="copyMenu">
+      {{ 'services.hub.copy.button' | transloco }}
+    </button>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="hub-give-access"
+      (click)="giveAccess()">
+      {{ 'services.hub.giveAccess' | transloco }}
+    </button>
+    <mat-menu #copyMenu="matMenu" xPosition="before">
+      <button
+        *ngIf="!keys().length"
+        mat-menu-item
+        type="button"
+        (click)="giveAccess()">
+        {{ 'services.hub.copy.accessFirst' | transloco }}
+      </button>
+      <button
+        *ngFor="let caller of keys(); trackBy: trackKey"
+        mat-menu-item
+        type="button"
+        (click)="copyForDeveloper(caller)">
+        {{ 'services.hub.copy.withKey' | transloco: { name: caller.name } }}
+      </button>
+      <button mat-menu-item type="button" (click)="copyForDeveloper()">
+        {{ 'services.hub.copy.withoutKey' | transloco }}
+      </button>
+      <button
+        *ngIf="isDatabase"
+        mat-menu-item
+        type="button"
+        data-testid="hub-code"
+        (click)="openCode()">
+        {{ 'services.hub.copy.code' | transloco }}
+      </button>
+    </mat-menu>
+  </div>
+</div>
+
+<p class="about" *ngIf="service.description">{{ service.description }}</p>
+
+<p class="off df-list" *ngIf="!service.isActive" data-testid="hub-off">
+  {{ 'services.hub.off' | transloco }}
+  <button mat-stroked-button type="button" (click)="openSettings.emit()">
+    {{ 'services.hub.openSettings' | transloco }}
+  </button>
+</p>
+
+<df-service-health-panel
+  class="health"
+  [serviceId]="service.id"
+  [serviceName]="service.name"
+  [serviceGroup]="group"
+  [active]="service.isActive"
+  [deprecated]="$any(service).deprecated"
+  [connectionOnly]="true"
+  [findingsOnly]="true"
+  (probed)="probe.set($event)">
+  <button
+    fix
+    mat-stroked-button
+    type="button"
+    data-testid="hub-fix-connection"
+    (click)="openSettings.emit()">
+    {{ 'services.hub.openSettings' | transloco }}
+  </button>
+</df-service-health-panel>
+
+<div
+  #live
+  class="live"
+  *ngIf="isDatabase && service.isActive && probe() !== 'failed'">
+  <df-live-data
+    [serviceName]="service.name"
+    [version]="version()"
+    [keyId]="showAs()"
+    (giveAccess)="giveAccess()"
+    (changed)="readCallers(true)"
+    (openSettings)="openSettings.emit()"></df-live-data>
+</div>
+<nav
+  *ngIf="isDatabase"
+  class="also"
+  [attr.aria-label]="'services.summary.links' | transloco">
+  <a
+    routerLink="/api-connections/data-explorer"
+    [queryParams]="{ service: service.name }"
+    >{{ 'services.hub.explorer' | transloco }}</a
+  >
+  <a [routerLink]="['/admin-settings/schema', service.name]">{{
+    'schema' | transloco
+  }}</a>
+  <a
+    *ngIf="semanticAvailable$ | async"
+    data-testid="semantic-jump"
+    [routerLink]="[semanticPath, service.name]"
+    >{{ 'services.semanticCatalog' | transloco }}</a
+  >
+</nav>
+
+<section class="df-section" data-testid="hub-callers">
+  <h2>{{ 'services.hub.callers' | transloco }}</h2>
+  <div class="df-list unread" *ngIf="callersError() as error; else known">
+    <p role="alert">{{ 'services.hub.callersFailed' | transloco }}</p>
+    <button mat-stroked-button type="button" (click)="readCallers(true)">
+      {{ 'retry' | transloco }}
+    </button>
+    <df-error-detail [error]="error"></df-error-detail>
+  </div>
+  <ng-template #known>
+    <df-api-callers
+      *ngIf="callers() as list; else reading"
+      [callers]="list"
+      [tables]="tables()"
+      [limits]="limits()"
+      [service]="service"
+      [agents]="agents()"
+      [canShow]="isDatabase"
+      (changed)="callersChanged()"
+      (giveAccess)="giveAccess()"
+      (showAs)="showRowsAs($event)"></df-api-callers>
+    <ng-template #reading>
+      <div class="df-list reading" aria-busy="true"></div>
+    </ng-template>
+  </ng-template>
+</section>
+
+<df-api-protection
+  [service]="service"
+  [isDatabase]="isDatabase"
+  [callers]="callers()"
+  [limits]="limits()"></df-api-protection>

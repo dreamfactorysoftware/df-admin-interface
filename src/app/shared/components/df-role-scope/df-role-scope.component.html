@@ -4,7 +4,7 @@
   </p>
 
   <div *ngIf="error" class="error" role="alert">
-    <p>{{ error }}</p>
+    <p>{{ error | transloco }}</p>
     <ng-content select="[df-role-scope-error-action]"></ng-content>
   </div>
 
@@ -21,6 +21,10 @@
       {{ 'roles.roleScope.noAccess' | transloco }}
     </p>
     <ng-template #allowed>
+      <df-access-words
+        *ngIf="!compact && roleId"
+        class="words"
+        [roleId]="roleId"></df-access-words>
       <div class="wide">
         <table class="rows">
           <thead>
@@ -59,7 +63,7 @@
                   rule.component
                 }}</code>
                 <ng-template #root>{{
-                  'roles.accessOverview.rootPath' | transloco
+                  'roles.pathMeaning.root' | transloco
                 }}</ng-template>
               </td>
               <td>

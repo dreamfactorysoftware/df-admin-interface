@@ -24,6 +24,14 @@
   font-family: var(--df-font-mono);
 }
 
+.beside {
+  margin-left: 8px;
+  color: var(--df-text-2);
+}
+.note {
+  color: var(--df-text-2);
+}
+
 .filter {
   display: flex;
   align-items: baseline;

@@ -1,6 +1,6 @@
 <div
   class="grid"
-  [class.grid--side]="showSchemaPanel || selectedRow"
+  [class.grid--side]="showSchemaPanel || showReaders || selectedRow"
   *transloco="let t; scope: 'dataExplorer'">
   <div class="grid-main">
     <div class="grid-toolbar">
@@ -23,6 +23,16 @@
         <mat-icon aria-hidden="true" svgIcon="visibility_off"></mat-icon>
         {{ t('dataExplorer.masked') }}
       </a>
+      <button
+        mat-button
+        type="button"
+        class="who-button"
+        [class.active]="showReaders"
+        [attr.aria-pressed]="showReaders"
+        data-testid="de-readers"
+        (click)="toggleReaders()">
+        {{ t('dataExplorer.readers.title') }}
+      </button>
       <span class="grid-space"></span>
       <button
         *ngIf="activeFilterCount || navigationFilter"
@@ -71,7 +81,7 @@
         [attr.aria-pressed]="showSchemaPanel"
         [attr.aria-label]="t('dataExplorer.schema')"
         [title]="t('dataExplorer.schema')"
-        (click)="showSchemaPanel = !showSchemaPanel">
+        (click)="toggleSchema()">
         <mat-icon svgIcon="schema"></mat-icon>
       </button>
       <button
@@ -101,25 +111,22 @@
             [svgIcon]="copied === 'url' ? 'check' : 'content_copy'"></mat-icon>
         </button>
       </div>
-      <div class="api-key" *ngIf="!keysLoading">
-        <ng-container *ngIf="readKey as key; else noRole">
-          <label>
-            {{ t('dataExplorer.key') }}
-            <select
-              class="api-key-select"
-              [value]="keyOptionId(key)"
-              (change)="selectKey($event)">
-              <option
-                *ngFor="let k of tableKeys; trackBy: trackByKey"
-                [value]="keyOptionId(k)">
-                {{ k.appName || t('dataExplorer.noKey') }} ({{ k.roleName }})
-              </option>
-            </select>
-          </label>
-          <ng-container *ngIf="key.apiKey; else noKey">
-            <code class="api-key-value">{{
-              presentation.on ? maskSecret(key.apiKey) : key.apiKey
-            }}</code>
+      <div class="api-key">
+        <ng-container *ngIf="readers">
+          <ng-container *ngIf="chosenKey as key; else noKey">
+            <label>
+              {{ t('dataExplorer.key') }}
+              <select
+                class="api-key-select"
+                [value]="key.id"
+                (change)="selectKey($event)">
+                <option
+                  *ngFor="let k of listing; trackBy: trackByKey"
+                  [value]="k.id">
+                  {{ k.name }}
+                </option>
+              </select>
+            </label>
             <button mat-button type="button" (click)="copyCurl()">
               <mat-icon
                 [svgIcon]="
@@ -129,30 +136,11 @@
             </button>
           </ng-container>
           <ng-template #noKey>
-            <button
-              mat-button
-              type="button"
-              [disabled]="keyBusy"
-              (click)="createKeyForRole()">
-              {{ t('dataExplorer.createKey') }}
-            </button>
+            <span *ngIf="readers.keys && !readers.keys.length">{{
+              t('dataExplorer.readers.none.key')
+            }}</span>
           </ng-template>
-          <a
-            mat-button
-            [routerLink]="['/api-connections/role-based-access', key.roleId]"
-            >{{ t('dataExplorer.editRole') }}</a
-          >
         </ng-container>
-        <ng-template #noRole>
-          <span>{{ t('dataExplorer.noRole') }}</span>
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="keyBusy"
-            (click)="createReadKey()">
-            {{ t('dataExplorer.createReadKey') }}
-          </button>
-        </ng-template>
         <span class="grid-space"></span>
         <button mat-button type="button" [matMenuTriggerFor]="optionMenu">
           <mat-icon svgIcon="tune"></mat-icon>
@@ -197,9 +185,45 @@
           </div>
         </mat-menu>
       </div>
-      <p class="api-key-error" role="alert" *ngIf="keyError">
-        {{ keyError | transloco }}
-      </p>
+    </div>
+
+    <!-- Hiding is for this screen; what a key gets is a different matter. -->
+    <div
+      class="personal"
+      *ngIf="canShow && personalKnown && !initialLoading && !error"
+      data-testid="de-personal">
+      <span *ngIf="inTheClear" class="port" data-st="open" aria-hidden="true"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <span class="personal-text">
+        {{ t('dataExplorer.personal.holds', { columns: personalNames }) }}
+        <ng-container *ngIf="readers?.keys?.length">{{
+          inTheClear === 1
+            ? t('dataExplorer.personal.oneGets')
+            : inTheClear
+              ? t('dataExplorer.personal.manyGet', { count: inTheClear })
+              : t('dataExplorer.personal.noneGets')
+        }}</ng-container>
+      </span>
+      <button
+        mat-button
+        type="button"
+        [attr.aria-pressed]="shown"
+        data-testid="de-show-values"
+        (click)="toggleValues()">
+        {{
+          shown
+            ? t('dataExplorer.personal.hide')
+            : t('dataExplorer.personal.show')
+        }}
+      </button>
+      <a
+        *ngIf="inTheClear"
+        mat-button
+        routerLink="/api-security/data-masking"
+        [queryParams]="{ service: serviceName }"
+        >{{ t('dataExplorer.personal.mask') }}</a
+      >
     </div>
 
     <p class="nav-filter-bar" *ngIf="navigationFilter">
@@ -219,7 +243,7 @@
     </p>
 
     <df-skeleton
-      *ngIf="initialLoading"
+      *ngIf="initialLoading || (!personalKnown && !error)"
       variant="table-row"
       [count]="8"></df-skeleton>
 
@@ -240,13 +264,18 @@
 
     <p
       class="grid-empty"
-      *ngIf="!initialLoading && !error && !allColumns.length">
+      *ngIf="!initialLoading && personalKnown && !error && !allColumns.length">
       {{ t('dataExplorer.noData') }}
     </p>
 
     <div
       class="table-scroll"
-      *ngIf="!initialLoading && columns.length && (!error || activeFilterCount)"
+      *ngIf="
+        !initialLoading &&
+        personalKnown &&
+        columns.length &&
+        (!error || activeFilterCount)
+      "
       [attr.aria-busy]="loading">
       <table class="data-table">
         <thead>
@@ -279,6 +308,12 @@
                   data-testid="de-masked-col"
                   svgIcon="visibility_off"></mat-icon>
                 <span class="header-name">{{ col.name }}</span>
+                <span
+                  *ngIf="col.personal && !col.masked"
+                  class="personal-mark"
+                  data-testid="de-personal-col"
+                  >{{ t('dataExplorer.personal.mark') }}</span
+                >
                 <mat-icon
                   *ngIf="sort?.column === col.name"
                   [svgIcon]="
@@ -341,7 +376,10 @@
               *ngFor="let col of columns; trackBy: trackByName"
               class="data-cell">
               <button
-                *ngIf="col.refTable && row.text[col.name] !== null; else plain"
+                *ngIf="
+                  col.refTable && !col.hidden && row.text[col.name] !== null;
+                  else plain
+                "
                 type="button"
                 class="fk-link"
                 [title]="col.refTable"
@@ -351,8 +389,16 @@
               </button>
               <ng-template #plain>
                 <ng-container
-                  *ngIf="row.text[col.name] !== null; else nullValue"
-                  >{{ row.text[col.name] }}</ng-container
+                  *ngIf="row.text[col.name] !== null; else nullValue">
+                  <ng-container *ngIf="!col.hidden; else hiddenValue">{{
+                    row.text[col.name]
+                  }}</ng-container>
+                </ng-container>
+                <ng-template #hiddenValue
+                  ><span class="hidden-value" aria-hidden="true">••••••</span
+                  ><span class="cdk-visually-hidden">{{
+                    t('dataExplorer.personal.hidden')
+                  }}</span></ng-template
                 >
                 <ng-template #nullValue
                   ><span class="null-cell">NULL</span></ng-template
@@ -368,12 +414,17 @@
             ? t('dataExplorer.noRowsMatch')
             : t('dataExplorer.noData')
         }}
+        <a
+          *ngIf="!totalRecords && !quickSearchTerm && !activeFilterCount"
+          [routerLink]="['/admin-settings/schema', serviceName, tableName]"
+          >{{ t('dataExplorer.changeFields') }}</a
+        >
       </p>
     </div>
 
     <div
       class="grid-footer"
-      *ngIf="!initialLoading && !error && columns.length">
+      *ngIf="!initialLoading && personalKnown && !error && columns.length">
       <span class="footer-info df-numeric">
         {{ t('dataExplorer.recordCount', { count: totalRecords }) }}
         <ng-container *ngIf="activeFilterCount || navigationFilter">{{
@@ -440,16 +491,29 @@
     </div>
   </div>
 
-  <aside class="grid-side" *ngIf="selectedRow || showSchemaPanel">
+  <aside
+    class="grid-side"
+    *ngIf="selectedRow || showSchemaPanel || showReaders">
     <df-row-detail
       *ngIf="selectedRow; else schemaPanel"
       [row]="selectedRow"
       [schema]="cachedSchema"
+      [hiddenColumns]="hidden"
       (closeClicked)="selectedRow = null"
       (navigateToTable)="tableNavigated.emit({ tableName: $event })">
     </df-row-detail>
     <ng-template #schemaPanel>
+      <df-table-readers
+        *ngIf="showReaders"
+        [readers]="readers"
+        [personal]="personal"
+        [service]="serviceName"
+        [table]="tableName"
+        [canGive]="!!database"
+        (closeClicked)="showReaders = false"
+        (giveAccess)="giveAccess()"></df-table-readers>
       <df-schema-info
+        *ngIf="showSchemaPanel"
         [schema]="cachedSchema"
         [error]="schemaError"
         (closeClicked)="showSchemaPanel = false"

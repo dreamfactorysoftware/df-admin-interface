@@ -13,10 +13,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
-import { ROUTES } from 'src/app/shared/types/routes';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import {
   DataExplorerService,
@@ -24,6 +22,8 @@ import {
   TableInfo,
 } from './services/data-explorer.service';
 import { DfDataGridComponent } from './df-data-grid.component';
+import { DfDatabaseProblemComponent } from './df-database-problem.component';
+import { DfNoTablesComponent } from './df-no-tables.component';
 
 /** The database this browser opened last. */
 const LAST_KEY = 'df-data-explorer-service';
@@ -44,7 +44,8 @@ const LAST_KEY = 'df-data-explorer-service';
     MatButtonModule,
     MatIconModule,
     TranslocoModule,
-    DfEmptyStateComponent,
+    DfDatabaseProblemComponent,
+    DfNoTablesComponent,
     DfErrorDetailComponent,
     DfSkeletonComponent,
     DfDataGridComponent,
@@ -59,6 +60,9 @@ export class DfDataExplorerComponent
   service = '';
   /** The label of the open database, or its name until that is known. */
   serviceLabel = '';
+  database: DatabaseService | null = null;
+  /** Only the databases that came with the installation. */
+  starter = false;
   table = '';
   filter: string | undefined;
 
@@ -172,7 +176,10 @@ export class DfDataExplorerComponent
           next: databases => {
             this.setDatabases(databases);
             const last = localStorage.getItem(LAST_KEY);
-            const first = databases.find(d => d.name === last) ?? databases[0];
+            const first =
+              databases.find(d => d.name === last) ??
+              databases.find(d => d.createdById) ??
+              databases[0];
             if (this.opening && first) {
               // Still loading: its tables come next.
               this.go(first.name);
@@ -220,18 +227,15 @@ export class DfDataExplorerComponent
   }
 
   private nameService(): void {
-    this.serviceLabel =
-      this.databases?.find(d => d.name === this.service)?.label || this.service;
+    this.database = this.databases?.find(d => d.name === this.service) ?? null;
+    this.serviceLabel = this.database?.label || this.service;
+    this.starter = !!this.databases?.every(d => d.createdById === null);
   }
 
-  createDatabase(): void {
-    void this.router.navigate([
-      '/',
-      ROUTES.API_CONNECTIONS,
-      ROUTES.API_TYPES,
-      ROUTES.DATABASE,
-      ROUTES.CREATE,
-    ]);
+  /** The list has to have the new table before it is opened in it. */
+  openNew(table: string): void {
+    this.load();
+    this.open(this.service, table);
   }
 
   trackByName = (_index: number, item: { name: string }): string => item.name;

@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+.status {
+  align-items: start;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius-sm);
+  display: grid;
+  gap: var(--df-space-2) var(--df-space-3);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  margin-bottom: var(--df-space-5);
+  padding: var(--df-space-3) var(--df-space-4);
+}
+
+// On the first line of the words.
+.port {
+  margin-top: 8px;
+}
+
+button,
+a {
+  align-self: center;
+}
+
+.words {
+  display: grid;
+  gap: 2px;
+  max-width: 100ch;
+}
+
+.line,
+.detail {
+  margin: 0;
+}
+
+.line {
+  font-size: var(--df-font-size-lg);
+  line-height: 1.4;
+}
+
+.detail {
+  color: var(--df-text-2);
+}
+
+@media (max-width: 760px) {
+  .status {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  button,
+  a {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+}

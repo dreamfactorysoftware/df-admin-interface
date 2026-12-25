@@ -33,15 +33,13 @@ export type ArtifactBlock =
   | 'authHeader'
   | 'curl'
   | 'javascript'
-  | 'python'
-  | 'mcp';
+  | 'python';
 
 export type ArtifactFormat = 'json' | 'xml';
 
 /**
  * A working request for one API: base URL, key header, and the same call as
- * curl, JavaScript, Python and an MCP client configuration. The host passes
- * the key; without one the snippets carry a placeholder.
+ * curl, JavaScript and Python. The host passes the key; without one the snippets carry a placeholder.
  */
 @Component({
   selector: 'df-artifact-card',
@@ -79,11 +77,6 @@ export class DfArtifactCardComponent {
    * to the single `apiKey`; with 2+ it becomes a live `mat-select`.
    */
   @Input() keys: ArtifactKeyOption[] = [];
-  /**
-   * Optional override for the MCP endpoint the config block points at.
-   * Defaults to `{baseUrl}/_mcp` (sibling of `_table` / `_schema`).
-   */
-  @Input() mcpUrl?: string;
 
   /** Fired when the "create one" affordance is used (no key present). */
   @Output() createKey = new EventEmitter<void>();
@@ -98,7 +91,7 @@ export class DfArtifactCardComponent {
   copiedBlock: ArtifactBlock | null = null;
 
   readonly headerName = API_KEY_HEADER;
-  readonly tabs = ['curl', 'javascript', 'python', 'mcp'] as const;
+  readonly tabs = ['curl', 'javascript', 'python'] as const;
 
   private readonly origin =
     typeof window !== 'undefined' && window.location
@@ -149,11 +142,8 @@ export class DfArtifactCardComponent {
 
   /** The exact URL the sample request hits. */
   get endpointUrl(): string {
-    return `${this.resolvedBase}/_table/${this.activeTable}?limit=5`;
-  }
-
-  get resolvedMcpUrl(): string {
-    return (this.mcpUrl ?? `${this.resolvedBase}/_mcp`).replace(/\/+$/, '');
+    const table = encodeURIComponent(this.activeTable);
+    return `${this.resolvedBase}/_table/${table}?limit=5`;
   }
 
   get acceptHeader(): string {
@@ -198,28 +188,6 @@ export class DfArtifactCardComponent {
     ].join('\n');
   }
 
-  /**
-   * MCP-client config (streamable-HTTP form). Drops straight into a Claude /
-   * Cursor `mcpServers` block; the service's CRUD ops arrive as scoped tools,
-   * governed by the same RBAC as the REST key.
-   */
-  get mcpSnippet(): string {
-    const serverName = `dreamfactory-${this.serviceName || 'service'}`;
-    return [
-      `{`,
-      `  "mcpServers": {`,
-      `    "${serverName}": {`,
-      `      "type": "http",`,
-      `      "url": "${this.resolvedMcpUrl}",`,
-      `      "headers": {`,
-      `        "${this.headerName}": "${this.activeKey}"`,
-      `      }`,
-      `    }`,
-      `  }`,
-      `}`,
-    ].join('\n');
-  }
-
   snippet(tab: DfArtifactCardComponent['tabs'][number]): string {
     switch (tab) {
       case 'curl':
@@ -228,8 +196,6 @@ export class DfArtifactCardComponent {
         return this.javascriptSnippet;
       case 'python':
         return this.pythonSnippet;
-      case 'mcp':
-        return this.mcpSnippet;
     }
   }
 

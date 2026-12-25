@@ -25,6 +25,15 @@
         *ngFor="let item of group.items; trackBy: trackByItemName">
         <code>{{ item.name }}</code>
         <span class="mcp-hint" *ngIf="item.meta">{{ item.meta }}</span>
+        <button
+          mat-button
+          class="mcp-preview-try"
+          type="button"
+          *ngIf="view === 'full'"
+          [attr.aria-label]="'Try ' + item.name"
+          (click)="tryIt(item.name)">
+          Try
+        </button>
         <p class="mcp-hint mcp-preview-desc">{{ item.description }}</p>
       </div>
     </section>

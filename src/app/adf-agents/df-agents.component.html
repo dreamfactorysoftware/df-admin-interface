@@ -165,6 +165,8 @@
     [title]="t('empty.title')"
     [description]="t('empty.message')"
     [actionLabel]="t('createAgent')"
+    [secondaryLabel]="t('empty.mcp')"
+    (secondaryAction)="toMcp()"
     (action)="openNew()">
   </df-empty-state>
 

@@ -1,7 +1,8 @@
 <df-paywall *ngIf="paywall; else allowed" [serviceName]="'Limits'"></df-paywall>
 <ng-template #allowed>
-  <df-manage-limits-table>
+  <df-manage-limits-table #limits>
     <button
+      *ngIf="limits.dataSource.data.length"
       topActions
       mat-icon-button
       type="button"

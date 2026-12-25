@@ -29,6 +29,8 @@ import { Verdict } from '../data-masking.types';
 export class DfClassPickerComponent {
   @Input() cls: string | null = null;
   @Input() verdict: Verdict = 'clear';
+  /** Clear only because nothing was recognized: nobody decided it. */
+  @Input() unchecked = false;
   @Input() disabled = false;
   /** Roving tabindex from the grid: -1 keeps the chip out of the Tab order. */
   @Input() tabIndex: number | null = null;
@@ -43,6 +45,7 @@ export class DfClassPickerComponent {
    * it; "Not sensitive" there would say the opposite).
    */
   get labelKey(): string {
+    if (this.unchecked) return 'dataMasking.verdict.unchecked';
     if (this.verdict === 'clear') return 'dataMasking.notSensitive';
     return this.cls
       ? `dataMasking.classes.${this.cls}`
@@ -60,7 +63,8 @@ export class DfClassPickerComponent {
   }
 
   choose(cls: string | null): void {
-    if (cls === this.cls && this.verdict !== 'review') return;
+    if (cls === this.cls && this.verdict !== 'review' && !this.unchecked)
+      return;
     this.pick.emit(cls);
   }
 }

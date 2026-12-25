@@ -50,13 +50,13 @@
     <button
       mat-menu-item
       type="button"
-      [class.is-current]="verdict === 'clear'"
+      [class.is-current]="verdict === 'clear' && !unchecked"
       data-testid="dm-class-none"
       (click)="choose(null)">
       <span class="menu-item">
         {{ 'dataMasking.notSensitive' | transloco }}
         <mat-icon
-          *ngIf="verdict === 'clear'"
+          *ngIf="verdict === 'clear' && !unchecked"
           class="menu-check"
           aria-hidden="true"
           svgIcon="check"></mat-icon>

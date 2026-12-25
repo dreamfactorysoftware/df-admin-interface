@@ -1,15 +1,19 @@
+import { AccessRow, canCall } from '../access/access-rule';
 import { ROUTES } from '../types/routes';
 import { filterUserServices } from '../utilities/user-services';
 import {
   API_PORTS,
   ApiPort,
   ApiRow,
+  PersonalData,
   PlatformPort,
   PortCell,
+  RowStep,
   SetupId,
   SetupItem,
   SetupLink,
   SetupState,
+  StepState,
 } from './setup.types';
 
 /** What the server told us. null = the read failed or is not allowed. */
@@ -32,6 +36,8 @@ export interface SetupFacts {
   scripts: number | null;
   tasks: number | null;
   aauth: { enabled?: boolean } | null;
+  /** Tools that agents have called. */
+  agentCalls: number | null;
   /** Items the licence or build lacks. */
   locked: SetupId[];
 }
@@ -45,10 +51,12 @@ export interface ServiceFact {
 }
 export interface RoleFact {
   id: number;
+  lastModifiedDate?: string | null;
   isActive?: boolean;
   roleServiceAccessByRoleId?: Array<{
     serviceId: number | null;
     verbMask: number;
+    requestorMask?: number;
     component?: string | null;
     filters?: unknown[] | null;
   }>;
@@ -59,12 +67,19 @@ export interface AppFact {
   isActive?: boolean;
   roleId?: number | null;
   createdById?: number | null;
+  lastModifiedDate?: string | null;
 }
 export interface UsageFact {
+  subjectId?: number;
   name: string;
+  isActive?: boolean;
+  lastDeniedAt?: string | null;
   topServices?: Array<{ service: string; requests: number }> | null;
 }
 export interface LimitFact {
+  id?: number;
+  rate?: number;
+  period?: string | number;
   type: string;
   isActive?: boolean;
   serviceId?: number | null;
@@ -74,11 +89,21 @@ export interface MaskingFact {
   mode?: string;
   /** service name -> counts; a database that is covered but never scanned has
    *  scanned: false. Services masking cannot cover are absent. */
-  services: Record<string, { scanned: boolean; masked: number }>;
+  services: Record<
+    string,
+    {
+      scanned: boolean;
+      masked: number;
+      review?: number;
+      /** Tables with personal data in them. */
+      tables?: Array<{ name: string; masked: number }>;
+    }
+  >;
 }
 export interface McpFact {
   id: number;
   name: string;
+  label?: string;
   isActive?: boolean;
   /** The APIs on the server's list; null or empty without one. */
   exposed: string[] | null;
@@ -304,13 +329,12 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
         !a.filters?.length &&
         ['*', '_table/*'].includes(a.path)
     );
+  // This interface calls every API too, as "admin".
+  const callers = (facts.usage ?? []).filter(app => app.name !== 'admin');
   const called = new Set(
-    (facts.usage ?? [])
-      .filter(app => app.name !== 'admin')
-      .flatMap(app => app.topServices ?? [])
-      .map(s => s.service)
+    callers.flatMap(app => app.topServices ?? []).map(s => s.service)
   );
-  const usageCutOff = (facts.usage ?? []).some(
+  const usageCutOff = callers.some(
     app => (app.topServices?.length ?? 0) >= TOP_SERVICES
   );
   const limits = (facts.limits ?? []).filter(l => l.isActive !== false);
@@ -321,7 +345,7 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
     const keys = (facts.apps ?? []).filter(
       app => app.isActive !== false && app.roleId && roleIds.has(app.roleId)
     );
-    const limited = limits.some(
+    const applied = limits.filter(
       l =>
         l.type === 'instance' ||
         l.type === 'instance.each_user' ||
@@ -329,8 +353,9 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
           l.serviceId === api.id) ||
         (l.type === 'instance.role' && !!l.roleId && roleIds.has(l.roleId))
     );
+    const limited = applied.length > 0;
     const mask = facts.masking?.services[api.name];
-    const exposed = (facts.mcp ?? []).some(
+    const agents = (facts.mcp ?? []).filter(
       m =>
         m.isActive !== false &&
         (!m.exposed?.length || m.exposed.includes(api.name))
@@ -407,11 +432,12 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
           : facts.mcp?.length
             ? { path: SETUP_NAV.mcp }
             : { path: `${SETUP_NAV.mcp}/create`, query: { service: api.name } },
-        exposed,
+        agents.length > 0,
         facts.mcp ? undefined : 'unknown'
       ),
     };
     if (wide && ports.role.state === 'ok') ports.role.warn = true;
+    const personal = mask && personalData(mask, facts, api, keys);
     return {
       id: api.id,
       name: api.name,
@@ -421,6 +447,84 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
       link: `/api-connections/api-types/${API_GROUPS[facts.groups[api.type]]}/${api.id}`,
       ports,
       open: API_PORTS.filter(port => ports[port].state === 'open').length,
+      steps: rowSteps(ports, personal),
+      keys: keys.map(({ id, name }) => ({ id, name })),
+      limits: applied,
+      agents: agents.map(({ id, name, label }) => ({
+        id,
+        name: label || name,
+      })),
+      personal,
     };
   });
+}
+
+function personalData(
+  mask: MaskingFact['services'][string],
+  facts: SetupFacts,
+  api: ServiceFact,
+  keys: AppFact[]
+): PersonalData {
+  const masked = facts.masking?.mode === 'on';
+  const readers = keys.map(key =>
+    accessRows(
+      facts.roles?.find(role => role.id === key.roleId),
+      facts
+    )
+  );
+  const readable = (mask.tables ?? []).filter(table =>
+    readers.some(rows => canCall(rows, api.name, 'GET', `_table/${table.name}`))
+  );
+  return {
+    scanned: mask.scanned,
+    columns: mask.masked,
+    review: mask.review ?? 0,
+    readable: masked ? 0 : readable.reduce((sum, t) => sum + t.masked, 0),
+    masked,
+  };
+}
+
+function accessRows(role: RoleFact | undefined, facts: SetupFacts) {
+  return (role?.roleServiceAccessByRoleId ?? []).flatMap((row): AccessRow[] => {
+    const service = facts.services?.find(s => s.id === row.serviceId);
+    // A row for an API that is gone must not read as "every API".
+    if (row.serviceId && !service) return [];
+    return [
+      {
+        service: service?.name ?? null,
+        component: row.component ?? null,
+        verbMask: row.verbMask,
+        requestorMask: row.requestorMask ?? 1,
+      },
+    ];
+  });
+}
+
+/** The same facts as steps: one for access, two for personal data. */
+function rowSteps(
+  ports: Record<ApiPort, PortCell>,
+  personal?: PersonalData
+): Record<RowStep, StepState> {
+  const of = (cell: PortCell): StepState =>
+    cell.state === 'ok' ? 'done' : cell.state === 'open' ? 'open' : 'none';
+  const covered = personal && ports.mask.state !== 'idle';
+  return {
+    // A key waits for a role, so together they are one step.
+    access: ports.key.idle === 'needsRole' ? of(ports.role) : of(ports.key),
+    call: of(ports.call),
+    limit: of(ports.limit),
+    scan: !covered
+      ? 'none'
+      : personal.scanned && !personal.review
+        ? 'done'
+        : 'open',
+    mask: !covered
+      ? 'none'
+      : personal.masked
+        ? 'done'
+        : personal.columns
+          ? 'open'
+          : 'none',
+    mcp: of(ports.mcp),
+  };
 }

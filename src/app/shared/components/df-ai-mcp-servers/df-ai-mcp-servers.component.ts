@@ -136,7 +136,10 @@ export class DfAiMcpServersComponent implements OnInit {
     const next = cur.includes(name)
       ? cur.filter(x => x !== name)
       : [...cur, name];
-    this.form.get('config.mcpServers')?.setValue(next);
+    // The server keeps this as text and cannot store a list.
+    this.form
+      .get('config.mcpServers')
+      ?.setValue(next.length ? JSON.stringify(next) : null);
     this.form.markAsDirty();
   }
 

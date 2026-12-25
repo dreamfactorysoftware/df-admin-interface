@@ -49,6 +49,9 @@ dd {
     max-height: 320px;
   }
 }
+.is-hidden {
+  color: var(--df-text-2);
+}
 .is-null {
   color: var(--df-text-2);
   font-family: var(--df-font-mono);

@@ -397,3 +397,56 @@ describe('memoization (version-keyed derivations)', () => {
     expect(store.countKnown).toBe(true);
   });
 });
+
+describe('a tool by the name a client calls', () => {
+  function store(config: Record<string, unknown>): McpEditorStore {
+    const s = new McpEditorStore();
+    s.init(
+      {
+        id: 1,
+        name: 'agent',
+        label: '',
+        description: '',
+        isActive: true,
+        type: 'mcp',
+        raw: {},
+      },
+      { exposed_services: ['crm', 'hr'], ...config }
+    );
+    s.backendServices = ['crm', 'hr'].map(name => ({
+      name,
+      label: name,
+      kind: 'db' as const,
+      active: true,
+    }));
+    return s;
+  }
+
+  it('turns a shared tool off for every API', () => {
+    const s = store({ tool_style: 'merged' });
+    expect(s.isServedTool('get_table_data')).toBe(true);
+    s.setServedTool('get_table_data', false);
+    expect(s.isServedTool('get_table_data')).toBe(false);
+    expect([...s.cfg.disabledTools].sort()).toEqual([
+      'crm_get_table_data',
+      'hr_get_table_data',
+    ]);
+    s.setServedTool('get_table_data', true);
+    expect(s.dirty()).toBe(false);
+  });
+
+  it('turns a tool of one API off for that API only', () => {
+    const s = store({ tool_style: 'prefixed' });
+    s.setServedTool('hr_get_tables', false);
+    expect([...s.cfg.disabledTools]).toEqual(['hr_get_tables']);
+  });
+
+  it('knows general and custom tools, and says when it knows none', () => {
+    const s = store({ custom_tools: [{ name: 'ping', enabled: true }] });
+    s.setServedTool('list_apis', false);
+    s.setServedTool('ping', false);
+    expect(s.cfg.disabledTools.has('list_apis')).toBe(true);
+    expect(s.isServedTool('ping')).toBe(false);
+    expect(s.isServedTool('gone')).toBeNull();
+  });
+});

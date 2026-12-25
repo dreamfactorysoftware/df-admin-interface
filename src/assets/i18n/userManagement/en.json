@@ -127,5 +127,17 @@
       "passwordUpdated": "Password changed."
     },
     "changePassword": "Change password"
+  },
+  "invite": {
+    "confirmed": "Confirmed",
+    "invited": "Invited",
+    "expired": "Invite expired",
+    "copy": "Copy sign-in text",
+    "copied": "Copied. Send the password separately.",
+    "notCopied": "The browser did not allow copying.",
+    "notSent": "The invite was not sent. Set up an email service, or set a password and pass it on.",
+    "notCreated": "Nobody was created, because the invite could not be sent. Set up an email service, or set a password and pass it on.",
+    "password": "Set a password instead",
+    "text": "You have an account on DreamFactory.\n\nAddress: {{address}}\nSign in as: {{name}}\n\nYou get the password separately."
   }
 }

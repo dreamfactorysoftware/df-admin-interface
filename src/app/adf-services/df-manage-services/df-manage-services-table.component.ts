@@ -1,5 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, Inject, OnInit } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, Inject, OnInit, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoService } from '@ngneat/transloco';
@@ -22,6 +23,12 @@ import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { DfDuplicateDialogComponent } from 'src/app/shared/components/df-duplicate-dialog/df-duplicate-dialog.component';
 import { faCopy } from 'src/app/shared/icons';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { reaches } from 'src/app/shared/access/access-rule';
+import { McpServerSwitchService } from 'src/app/adf-mcp/mcp-server-switch.service';
+import { DfCallersService } from 'src/app/shared/access/df-callers.service';
+import { BASE_URL } from 'src/app/shared/constants/urls';
+import { silent } from 'src/app/shared/utilities/http-contexts';
+import { formatDay } from './api-list';
 import { PLATFORM_SERVICES_FILTER } from 'src/app/shared/constants/services';
 import {
   DfServiceHealthService,
@@ -44,6 +51,13 @@ const API_TYPES: Record<string, ROUTES> = {
   File: ROUTES.FILE,
   Cache: ROUTES.UTILITY,
 };
+
+/** What the API lists show in place of a description. */
+interface ApiRow extends ServiceRow {
+  changed?: string;
+}
+const API_COLUMNS = ['calls', 'keys', 'changed'];
+const DAY_MS = 86_400_000;
 
 const SCRIPT_COLUMN: Column<ServiceRow> = { columnDef: 'scripting' };
 
@@ -86,6 +100,17 @@ export class DfManageServicesTableComponent
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
   }
 
+  private http = inject(HttpClient);
+  private callersService = inject(DfCallersService);
+  private serverSwitch = inject(McpServerSwitchService);
+  /** The list holds MCP servers. */
+  private agentServers = false;
+  /** The list holds APIs, not sign-on or AI connections. */
+  private listsApis = false;
+  /** null until read; the column goes when they cannot be. */
+  private calls: Map<number, number> | null = null;
+  private keys: ((service: string) => number) | null = null;
+
   private healthContext?: ServiceHealthContext;
   /** Route group ('Database', 'File', ...) - picks the probe endpoint for
    * every row on this page, the same way the service page picks its own. */
@@ -107,7 +132,7 @@ export class DfManageServicesTableComponent
         // connection rule that derive() alone knows nothing about.
         this.dataSource.data.forEach(row => {
           row.health = this.healthService.withProbe(
-            this.healthService.derive(row, context),
+            this.score(row, context),
             row.probe === 'failed'
           );
         });
@@ -140,6 +165,14 @@ export class DfManageServicesTableComponent
         this._activatedRoute.snapshot.parent?.data?.['groups']?.[0] ??
         null;
       this.allowCreate = !this.system;
+      this.agentServers = group === 'MCP';
+      this.listsApis = !this.system && !!API_TYPES[group];
+      this.columns = this.columns.filter(({ columnDef }) =>
+        this.listsApis
+          ? columnDef !== 'description'
+          : !API_COLUMNS.includes(columnDef)
+      );
+      if (this.listsApis) this.readKeysAndCalls();
       if (!data?.resource) {
         this.loadTableData(routeData);
       }
@@ -169,6 +202,17 @@ export class DfManageServicesTableComponent
           icon: faCopy,
         };
 
+        if (this.agentServers) {
+          const turn = (on: boolean) => ({
+            label: `services.agentServer.${on ? 'start' : 'stop'}`,
+            function: (row: ServiceRow) =>
+              this.serverSwitch
+                .set(row, on)
+                .subscribe(() => this.refreshTable()),
+            disabled: (row: ServiceRow) => row.active === on,
+          });
+          this.actions.additional?.unshift(turn(false), turn(true));
+        }
         if (this.actions.additional) {
           // Insert duplicate action before delete action
           const deleteIndex = this.actions.additional.findIndex(
@@ -219,6 +263,66 @@ export class DfManageServicesTableComponent
     );
   }
 
+  /** The Keys column says whether a key can call it, so health need not. */
+  private score(row: ServiceRow, context: ServiceHealthContext) {
+    const health = this.healthService.derive(row, context);
+    if (!this.listsApis) return health;
+    const rules = health.rules.filter(rule => rule.id !== 'noAccess');
+    return { rules, level: rules.length ? health.level : 'success' } as const;
+  }
+
+  private readKeysAndCalls(): void {
+    this.callersService
+      .all()
+      .pipe(untilDestroyed(this))
+      .subscribe({
+        next: callers => {
+          if (callers.some(caller => caller.accessKnown === false)) {
+            this.dropColumn('keys');
+            return;
+          }
+          const active = callers.filter(key => key.active && key.roleActive);
+          this.keys = service =>
+            active.filter(key => reaches(key.rows, service)).length;
+          this.dataSource.data = [...this.dataSource.data];
+        },
+        error: () => this.dropColumn('keys'),
+      });
+    const day = (ago: number) =>
+      new Date(Date.now() - ago * DAY_MS).toISOString().slice(0, 10);
+    this.http
+      .get<{
+        resource?: Array<{ serviceId: number | null; value: number }>;
+      }>(`${BASE_URL}/system/statistics/daily`, {
+        params: {
+          view: 'calls',
+          group_by: 'service',
+          from: day(6),
+          to: day(0),
+        },
+        context: silent(),
+      })
+      .pipe(untilDestroyed(this))
+      .subscribe({
+        next: ({ resource }) => {
+          const calls = new Map<number, number>();
+          for (const { serviceId, value } of resource ?? []) {
+            if (serviceId) {
+              calls.set(serviceId, (calls.get(serviceId) ?? 0) + Number(value));
+            }
+          }
+          this.calls = calls;
+          this.dataSource.data = [...this.dataSource.data];
+        },
+        // Not every instance counts calls.
+        error: () => this.dropColumn('calls'),
+      });
+  }
+
+  private dropColumn(name: string): void {
+    this.columns = this.columns.filter(({ columnDef }) => columnDef !== name);
+  }
+
   private nameTypes(types: ServiceType[]): void {
     this.typeLabels = new Map(types.map(type => [type.name, type.label]));
   }
@@ -264,6 +368,21 @@ export class DfManageServicesTableComponent
       header: 'type',
     },
     {
+      columnDef: 'calls',
+      cell: (row: ServiceRow) => this.calls && (this.calls.get(row.id) ?? 0),
+      header: 'services.list.calls',
+    },
+    {
+      columnDef: 'keys',
+      cell: (row: ServiceRow) => this.keys?.(row.name),
+      header: 'services.list.keys',
+    },
+    {
+      columnDef: 'changed',
+      cell: (row: ApiRow) => row.changed,
+      header: 'services.list.changed',
+    },
+    {
       columnDef: 'health',
       cell: (row: ServiceRow) => row.health?.level,
       header: 'services.health.header',
@@ -286,7 +405,7 @@ export class DfManageServicesTableComponent
 
   override mapDataToTable(data: any[]): ServiceRow[] {
     const rows = data.map(service => {
-      const row: ServiceRow = {
+      const row: ApiRow = {
         id: service.id,
         name: service.name,
         label: service.label,
@@ -298,9 +417,10 @@ export class DfManageServicesTableComponent
         // Opt-in signal; absent on stock DF services so the deprecated rule
         // never fires unless a service explicitly carries the flag.
         deprecated: service.deprecated === true,
+        changed: formatDay(service.lastModifiedDate),
       };
       if (this.healthContext) {
-        row.health = this.healthService.derive(row, this.healthContext);
+        row.health = this.score(row, this.healthContext);
       }
       this.probeRow(row);
       return row;

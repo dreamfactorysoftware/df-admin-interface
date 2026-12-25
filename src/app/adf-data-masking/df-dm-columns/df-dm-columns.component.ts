@@ -31,6 +31,7 @@ import {
   DataMaskingStore,
   tableKey,
 } from '../data-masking.store';
+import { columnState } from '../column-state';
 import {
   CoverageService,
   MaskedColumn,
@@ -70,7 +71,13 @@ interface Place {
   action?: string;
 }
 
-const FILTERS: ColumnFilter[] = ['review', 'masked', 'clear', 'all'];
+const FILTERS: ColumnFilter[] = [
+  'review',
+  'masked',
+  'unchecked',
+  'clear',
+  'all',
+];
 /** Rows drawn at once; the rest follow in chunks so a wide table opens fast. */
 export const FIRST_ROWS = 60;
 const ROW_CHUNK = 120;
@@ -78,7 +85,7 @@ const SEARCH_DEBOUNCE_MS = 150;
 
 /** The filters are disjoint, like the counts on their chips. */
 export function passesFilter(c: MaskedColumn, f: ColumnFilter): boolean {
-  return f === 'all' || c.verdict === f;
+  return f === 'all' || columnState(c) === f;
 }
 
 /**
@@ -192,6 +199,8 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
       s.idFilter,
       s.settling,
       s.loading,
+      s.columnsPending.size,
+      s.columnsFailed.size,
       s.tableCounts,
       this.rail,
       this.rows,
@@ -609,17 +618,39 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
     return this.selected?.split('\u0000')[1] ?? '';
   }
 
-  /** Chips: To review only while there is something to review (or it is open). */
+  /** To review and Not checked show while they hold something (or are open). */
   get filters(): ColumnFilter[] {
     return FILTERS.filter(
-      f => f !== 'review' || this.count('review') > 0 || this.filter === f
+      f =>
+        (f !== 'review' && f !== 'unchecked') ||
+        this.count(f) > 0 ||
+        this.filter === f
     );
   }
 
   /** Disjoint counts that add up to All, like the header and the export. */
   count(f: ColumnFilter): number {
     const c = this.store.counts;
-    return f === 'all' ? c.masked + c.review + c.clear : c[f];
+    if (f === 'all') return c.masked + c.review + c.clear;
+    if (f === 'unchecked') return this.store.uncheckedCount;
+    // Counted, not deduced: the columns of a database may be unread.
+    return f === 'clear' ? this.store.clearedCount : c[f];
+  }
+
+  /** "Masked" is a promise only On keeps. */
+  filterKey(f: ColumnFilter): string {
+    return f === 'masked' && this.store.mode !== 'on' ? 'personal' : f;
+  }
+
+  readonly state = columnState;
+
+  /** Names of these databases, for a sentence. */
+  labels(services: Set<string>): string {
+    return this.store.nameList(
+      [...services].map(
+        id => this.store.services.find(s => s.service === id)?.label ?? id
+      )
+    );
   }
 
   /** Review flow: the next rail table that still has columns to review. */
@@ -731,7 +762,8 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
         this.keep(c);
         break;
       case 'n':
-        if (c.verdict === 'review') this.decide(c, null);
+        if (c.verdict === 'review' || columnState(c) === 'unchecked')
+          this.decide(c, null);
         break;
       case 'Enter':
         this.toggle(c);

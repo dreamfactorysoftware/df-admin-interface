@@ -26,6 +26,7 @@ export const adminsResolver =
         .getAll<GenericListResponse<UserProfile>>({
           limit,
           sort: 'name',
+          related: 'user_to_app_to_role_by_user_id',
           errorHandling: 'toast-off',
         })
         .pipe(catchError(err => of(emptyListWithError(err))));

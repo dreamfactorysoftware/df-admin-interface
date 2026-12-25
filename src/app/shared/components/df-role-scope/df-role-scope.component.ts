@@ -19,6 +19,7 @@ import {
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { Service } from 'src/app/shared/types/service';
+import { DfAccessWordsComponent } from '../df-scope-map/df-access-words.component';
 import { DfDisclosureComponent } from '../df-disclosure/df-disclosure.component';
 
 interface RoleScopeAccessRow {
@@ -69,7 +70,13 @@ const REQUESTER_LABELS: Array<{ mask: number; label: string }> = [
   templateUrl: './df-role-scope.component.html',
   styleUrls: ['./df-role-scope.component.scss'],
   standalone: true,
-  imports: [NgFor, NgIf, TranslocoPipe, DfDisclosureComponent],
+  imports: [
+    NgFor,
+    NgIf,
+    TranslocoPipe,
+    DfAccessWordsComponent,
+    DfDisclosureComponent,
+  ],
   // Shown on pages that do not load the role texts themselves.
   providers: [provideTranslocoScope('roles')],
 })
@@ -148,11 +155,11 @@ export class DfRoleScopeComponent implements OnChanges {
       this.changeDetector.markForCheck();
 
       if (!role) {
-        this.error = 'Unable to load role.';
+        this.error = 'roles.roleScope.roleFailed';
         return;
       }
       if (!services) {
-        this.error = 'Unable to load service catalog.';
+        this.error = 'roles.roleScope.apisFailed';
         return;
       }
 

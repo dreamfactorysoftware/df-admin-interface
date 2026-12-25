@@ -1,7 +1,6 @@
 {
   "selectDatabase": "Choose a database.",
   "selectTable": "Choose a table.",
-  "noDatabases": "No database APIs yet.",
   "noTables": "No tables.",
   "noData": "This table is empty.",
   "retry": "Retry",
@@ -19,18 +18,13 @@
   "maskingFilterAll": "A filter data masking could not check matched no rows",
   "maskingSort": "Sort ignored on masked columns: {{cols}}",
   "maskingMore": "+{{count}} more",
-  "createDatabase": "Create database API",
+  "createDatabase": "Connect a database",
   "databases": "Databases",
   "schema": "Schema",
   "apiCall": "API call",
   "copyUrl": "Copy URL",
   "key": "Key",
-  "noKey": "No key",
   "copyCurl": "Copy curl",
-  "createKey": "Create key",
-  "editRole": "Edit role",
-  "noRole": "No role can read this table.",
-  "createReadKey": "Create read-only key",
   "parameters": "Parameters",
   "related": "Related",
   "filteredBy": "Filtered by",
@@ -58,5 +52,108 @@
     "ends": "ends with",
     "null": "is null",
     "notNull": "is not null"
-  }
+  },
+  "readers": {
+    "title": "Who can read this",
+    "holds": "Personal data: {{columns}}.",
+    "noPersonal": "No column here is marked as personal data.",
+    "group": {
+      "key": "Keys",
+      "agent": "AI",
+      "person": "People",
+      "admin": "Admins"
+    },
+    "failed": {
+      "key": "The keys and roles could not be read.",
+      "agent": "The AI servers could not be read.",
+      "person": "The users could not be read.",
+      "admin": "The admins could not be read."
+    },
+    "none": {
+      "key": "No key can read this table.",
+      "agent": "No AI server or agent can read it.",
+      "person": "Nobody has a role that can read it.",
+      "admin": "None."
+    },
+    "sight": {
+      "clear": "In the clear",
+      "partly": "Partly masked",
+      "masked": "Masked",
+      "unknown": "Not known",
+      "none": "None"
+    },
+    "through": {
+      "key": "Role {{names}}",
+      "person": "Role {{names}}",
+      "agent": "Through {{names}}"
+    },
+    "adminsOnly": "Admins only",
+    "changesToo": "Also changes rows",
+    "someRows": "Only some rows",
+    "used": "Used {{when}}",
+    "never": "Never used",
+    "stopped": "Stopped, reads nothing now: {{names}}.",
+    "unusedRole": "could read it, but no key has this role.",
+    "roleless": "Without a role, usable only by admins and users who are signed in: {{names}}.",
+    "peopleWithoutRole": "{{count}} without a role of their own. They read what the key they use can read.",
+    "export": "Export CSV",
+    "exported": "{{file}} was downloaded.",
+    "give": "Give access",
+    "reads": "Reads",
+    "readsAndChanges": "Reads and changes",
+    "nobody": "Nobody",
+    "notKnown": "Could not be read",
+    "kind": {
+      "key": "Key",
+      "agent": "AI",
+      "person": "Person",
+      "admin": "Admin"
+    },
+    "csv": {
+      "instance": "Instance",
+      "api": "API",
+      "table": "Table",
+      "kind": "Kind",
+      "name": "Name",
+      "through": "Through",
+      "access": "Access",
+      "personalColumns": "Personal data columns",
+      "personalData": "Personal data",
+      "lastUsed": "Last used (UTC)",
+      "calls": "Calls in 30 days",
+      "checkedAt": "Checked at (UTC)",
+      "checkedBy": "Checked by"
+    }
+  },
+  "personal": {
+    "holds": "Personal data: {{columns}}.",
+    "oneGets": "1 key gets it in the clear.",
+    "manyGet": "{{count}} keys get it in the clear.",
+    "noneGets": "No key gets it in the clear.",
+    "show": "Show values",
+    "hide": "Hide values",
+    "mask": "Review masking",
+    "mark": "Personal",
+    "hidden": "Hidden on this page"
+  },
+  "fixConnection": "Fix connection",
+  "start": {
+    "title": "No database connected yet",
+    "text": "Connect one to see its tables and rows here.",
+    "empty": "{{name}} has no tables",
+    "createTable": "Create table"
+  },
+  "import": {
+    "button": "Import CSV",
+    "title": "Import CSV into {{name}}",
+    "choose": "Choose file",
+    "noFile": "No file chosen",
+    "table": "Name of the new table",
+    "tableError": "Letters, digits and _ only, not starting with a digit.",
+    "note": "The first line names the columns. Every column becomes text and there is no key column; change both on the schema page.",
+    "start": "Import",
+    "running": "Importing",
+    "exists": "There is already a table with this name. Choose another name."
+  },
+  "changeFields": "Change its fields"
 }

@@ -82,14 +82,22 @@
   min-height: 0;
 }
 
+.explorer-error df-database-problem {
+  display: block;
+  margin-bottom: var(--df-space-2);
+}
+
 /* One step at a time where both columns do not fit. */
 @media (max-width: 900px) {
   .explorer {
     grid-template-columns: minmax(0, 1fr);
   }
-  .explorer:not(.explorer--table) .explorer-content,
+  .explorer:not(.explorer--table):not(.explorer--empty) .explorer-content,
   .explorer--table .explorer-nav {
     display: none;
+  }
+  .explorer--empty {
+    align-content: start;
   }
   .db-item,
   .table-item {

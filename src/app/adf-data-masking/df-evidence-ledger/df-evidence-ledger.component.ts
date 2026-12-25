@@ -1,13 +1,9 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { TranslocoPipe } from '@ngneat/transloco';
-import {
-  Evidence,
-  EvidenceLine,
-  MaskedColumn,
-  Verdict,
-} from '../data-masking.types';
+import { Evidence, EvidenceLine, MaskedColumn } from '../data-masking.types';
 import { relTime } from '../dm-time';
+import { ColumnState, UncheckedWhy, uncheckedWhy } from '../column-state';
 
 const clampScore = (n: number) => Math.max(0, Math.min(100, n));
 
@@ -49,8 +45,14 @@ export class DfEvidenceLedgerComponent {
     };
   }
 
+  /** Why nothing could be said, or null. */
+  get why(): UncheckedWhy | null {
+    return uncheckedWhy({ ...this.column, source: 'detected' });
+  }
+
   /** What detection alone concluded, before any admin decision. */
-  get detected(): Verdict {
+  get detected(): ColumnState {
+    if (this.why) return 'unchecked';
     const { review, mask } = this.thresholds;
     return this.total >= mask
       ? 'masked'

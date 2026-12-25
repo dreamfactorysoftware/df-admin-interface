@@ -1,12 +1,13 @@
 <ng-container *transloco="let t; scope: 'dataExplorer'">
-  <df-empty-state
+  <df-no-tables
     *ngIf="!service && databases?.length === 0; else explorer"
-    [title]="t('dataExplorer.noDatabases')"
-    [actionLabel]="t('dataExplorer.createDatabase')"
-    (action)="createDatabase()"></df-empty-state>
+    [starter]="true"></df-no-tables>
 
   <ng-template #explorer>
-    <div class="explorer" [class.explorer--table]="table">
+    <div
+      class="explorer"
+      [class.explorer--table]="table"
+      [class.explorer--empty]="service && tables?.length === 0">
       <nav
         class="explorer-nav"
         [attr.aria-label]="
@@ -49,7 +50,13 @@
         <df-skeleton *ngIf="loading" variant="line" [count]="6"></df-skeleton>
 
         <div class="explorer-error" *ngIf="error && !loading" role="alert">
-          <p>{{ error.message | transloco }}</p>
+          <df-database-problem
+            *ngIf="service; else plainError"
+            [error]="error"
+            [service]="service"></df-database-problem>
+          <ng-template #plainError>
+            <p>{{ error.message | transloco }}</p>
+          </ng-template>
           <button mat-stroked-button type="button" (click)="load()">
             {{ t('dataExplorer.retry') }}
           </button>
@@ -94,13 +101,24 @@
           *ngIf="service && table; else choose"
           [serviceName]="service"
           [tableName]="table"
+          [database]="database"
           [initialFilter]="filter"
           (tableNavigated)="open(service, $event.tableName, $event.filter)"
           (filterCleared)="open(service, table)"
           (backClicked)="open(service)">
         </df-data-grid>
         <ng-template #choose>
-          <p class="explorer-choose" *ngIf="!opening && !loading && !error">
+          <df-no-tables
+            *ngIf="service && tables?.length === 0 && !loading && !error"
+            [service]="service"
+            [label]="serviceLabel"
+            [starter]="starter"
+            (imported)="openNew($event)"></df-no-tables>
+          <p
+            class="explorer-choose"
+            *ngIf="
+              !opening && !loading && !error && !(service && !tables?.length)
+            ">
             {{
               service
                 ? t('dataExplorer.selectTable')

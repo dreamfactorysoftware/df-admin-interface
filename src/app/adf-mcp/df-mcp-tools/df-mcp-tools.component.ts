@@ -27,6 +27,7 @@ import {
   SystemMcpTool,
 } from 'src/app/adf-services/df-service-details/system-mcp-tools';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import {
   aggregatorsFor,
   GLOBAL_TOOLS,
@@ -61,6 +62,8 @@ import {
   McpPickerResult,
   applyPickerResult,
 } from '../df-mcp-picker/df-mcp-picker.component';
+import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
+import { openTry } from '../df-mcp-try/df-mcp-try.component';
 import { DfMcpPreviewComponent } from '../df-mcp-preview/df-mcp-preview.component';
 import { DfMcpAccessComponent } from '../df-mcp-access/df-mcp-access.component';
 import { DfMcpCustomToolDialogComponent } from './df-mcp-custom-tool-dialog.component';
@@ -184,7 +187,7 @@ export class DfMcpToolsComponent implements OnChanges {
   readonly trackByKey = (_: number, g: { key: string }): string => g.key;
   readonly trackByVerb = (_: number, r: { verb: string }): string => r.verb;
 
-  /** Opened services, by name. */
+  /** Services whose tools were opened, or closed where they start open. */
   expanded = new Set<string>();
   railReachOpen = false;
 
@@ -314,8 +317,26 @@ export class DfMcpToolsComponent implements OnChanges {
     });
   }
 
-  isExpanded(name: string): boolean {
-    return this.expanded.has(name);
+  /** Lamps compare databases; a single one reads better as a list of tools. */
+  inGrid(svc: McpBackendService): boolean {
+    return this.rowCountOf(svc.kind) > 1;
+  }
+
+  anyGrid(): boolean {
+    return this.serviceRows().some(r => this.inGrid(r.svc));
+  }
+
+  /** What is not in the grid starts open: its tools are nowhere else. */
+  isExpanded(svc: McpBackendService): boolean {
+    return this.expanded.has(svc.name) === this.inGrid(svc);
+  }
+
+  openTools(svc: McpBackendService): void {
+    if (!this.isExpanded(svc)) this.toggleExpand(svc.name);
+  }
+
+  tryIt(tool: string, api?: string): void {
+    openTry(this.dialog, { store: this.store, tool, api });
   }
 
   toggleExpand(name: string): void {
@@ -794,10 +815,16 @@ export class DfMcpToolsComponent implements OnChanges {
   }
 
   deleteCustomTool(tool: any): void {
-    const ok = window.confirm(`Delete custom tool "${tool?.name}"?`);
-    if (!ok) return;
-    this.store.cfg.customTools = this.customTools().filter(t => t !== tool);
-    this.store.touch();
+    mcpConfirm(this.dialog, {
+      title: `Delete ${tool?.name}?`,
+      text: 'It is gone for good once you save.',
+      action: 'Delete tool',
+      destructive: true,
+    }).subscribe(yes => {
+      if (!yes) return;
+      this.store.cfg.customTools = this.customTools().filter(t => t !== tool);
+      this.store.touch();
+    });
   }
 
   /* -------------------------------- rail ------------------------------- */
@@ -811,8 +838,10 @@ export class DfMcpToolsComponent implements OnChanges {
     const out: string[] = [];
     if (e.dbServices > 0) {
       out.push(
-        `${e.dbTools} database, writing to ${e.writeReachDb} of ` +
-          `${e.dbServices} ${e.dbServices === 1 ? 'database' : 'databases'}`
+        e.dbServices === 1
+          ? `${e.dbTools} database`
+          : `${e.dbTools} database, writing to ${e.writeReachDb} of ` +
+              `${e.dbServices} databases`
       );
     }
     if (e.fileServices > 0) {
@@ -848,11 +877,11 @@ export class DfMcpToolsComponent implements OnChanges {
       const mod = this.systemGroups[1].tools.filter(t =>
         this.store.isBareToolEnabled(t.name)
       );
-      const ok = window.confirm(
-        `Turn off all ${mod.length} write and execute tools? You can undo until you save.`
+      this.askReadOnly(`${mod.length} write and execute tools`).subscribe(
+        yes => {
+          if (yes) mod.forEach(t => this.store.setBareTool(t.name, false));
+        }
       );
-      if (!ok) return;
-      mod.forEach(t => this.store.setBareTool(t.name, false));
       return;
     }
     const e = this.eff();
@@ -862,13 +891,20 @@ export class DfMcpToolsComponent implements OnChanges {
       e.writeCapableCustoms > 0
         ? ` and ${e.writeCapableCustoms} custom ${e.writeCapableCustoms === 1 ? 'tool' : 'tools'}`
         : '';
-    const ok = window.confirm(
-      `Turn off all ${e.writeVerbs} write and execute tools across ` +
-        `${e.writeReach} ${e.writeReach === 1 ? 'service' : 'services'}${customs}? ` +
-        'You can undo until you save.'
-    );
-    if (!ok) return;
-    this.store.makeReadOnly();
+    this.askReadOnly(
+      `${e.writeVerbs} write and execute tools across ` +
+        `${e.writeReach} ${e.writeReach === 1 ? 'service' : 'services'}${customs}`
+    ).subscribe(yes => {
+      if (yes) this.store.makeReadOnly();
+    });
+  }
+
+  private askReadOnly(what: string): Observable<boolean> {
+    return mcpConfirm(this.dialog, {
+      title: 'Make this server read-only?',
+      text: `Turns off all ${what}. You can undo it until you save.`,
+      action: 'Make read-only',
+    });
   }
 
   /**

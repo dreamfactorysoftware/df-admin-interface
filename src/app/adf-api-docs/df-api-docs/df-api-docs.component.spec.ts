@@ -7,7 +7,11 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 
 const snackBarStub = {
   provide: MatSnackBar,
-  useValue: { open: jest.fn(), dismiss: jest.fn() },
+  useValue: {
+    open: jest.fn(),
+    openFromComponent: jest.fn(),
+    dismiss: jest.fn(),
+  },
 };
 
 describe('DfApiDocsComponent', () => {
@@ -116,6 +120,45 @@ describe('DfApiDocsComponent', () => {
     component.selectOperation(remove as NonNullable<typeof remove>);
     component['setOptions'](component.pathTokens[0], ['order items']);
     expect(component.effectivePath).toBe('/_table/{table_name}');
+  });
+
+  it('lists rows first, then procedures, the schema and the root', () => {
+    const get = { get: {} };
+    component.apiDocJson = {
+      info: { title: 't', group: 'Database' },
+      paths: {
+        '/': get,
+        '/_schema': get,
+        '/_func': get,
+        '/_table': get,
+        '/_proc': get,
+        '/other': get,
+      },
+    } as unknown as typeof component.apiDocJson;
+    component['buildOperations']();
+    expect(component.groups.map(group => group.tag)).toEqual([
+      '_table',
+      '_proc',
+      '_func',
+      '_schema',
+      'other',
+      '/',
+    ]);
+  });
+
+  it('starts on a table that a key can read', () => {
+    const rows = [
+      {
+        service: 'db',
+        component: '_table/orders',
+        verbMask: 1,
+        requestorMask: 1,
+      },
+    ];
+    const pick = (keys: unknown[]) =>
+      component['keyedTable'](['customers', 'orders'], keys as never);
+    expect(pick([{ rows }])).toBe('orders');
+    expect(pick([])).toBeUndefined();
   });
 
   it('exposes an absolute service base url for the try-it console', () => {

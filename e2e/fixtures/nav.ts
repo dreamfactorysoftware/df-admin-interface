@@ -30,20 +30,18 @@ export class NavPage {
   }
 
   /**
-   * Navigate to a leaf route. Expands parent groups along the path as
-   * needed. Returns once the page.url() matches #<path>.
+   * Navigate to a leaf route. Expands sections until its link shows. Returns once the page.url() matches #<path>.
    */
   async goto(path: string) {
-    // Walk the path segments and expand each parent group.
-    const parts = path.replace(/^\/+/, '').split('/');
-    for (let i = 1; i < parts.length; i++) {
-      const parentPath = '/' + parts.slice(0, i).join('/');
-      const groupId = this.testId(parentPath, 'nav-group');
-      if ((await this.page.getByTestId(groupId).count()) > 0) {
-        await this.expandGroup(parentPath);
+    // The section is the one that lists the page, whatever its address says.
+    const link = this.page.getByTestId(this.testId(path));
+    await expect(link).toHaveCount(1);
+    for (const group of await this.page.getByTestId(/^nav-group-/).all()) {
+      if (await link.isVisible()) break;
+      if ((await group.getAttribute('aria-expanded')) !== 'true') {
+        await group.click();
       }
     }
-    const link = this.page.getByTestId(this.testId(path));
     await link.scrollIntoViewIfNeeded();
     await link.click();
     await expect(this.page).toHaveURL(new RegExp(`#${path}$`), {

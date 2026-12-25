@@ -309,6 +309,7 @@ async function setup(options: SetupOptions): Promise<Harness> {
             parent: null,
             data: {},
           },
+          queryParamMap: of(convertToParamMap({ view: 'settings' })),
           data: of({
             groups: [options.group],
             serviceTypes: options.serviceTypes,

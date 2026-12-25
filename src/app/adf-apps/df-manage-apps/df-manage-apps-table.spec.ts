@@ -14,6 +14,7 @@ import {
   unavailableAccessUsage,
 } from 'src/app/shared/services/df-access-usage.service';
 import { AccessUsageResult } from 'src/app/shared/types/access-usage';
+import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 
 describe('DfManageAppsTableComponent', () => {
@@ -102,8 +103,6 @@ describe('DfManageAppsTableComponent access usage column', () => {
       'name',
       'role',
       'apiKey',
-      'tokens',
-      'spend',
       'meter',
       'actions',
     ]);
@@ -112,10 +111,19 @@ describe('DfManageAppsTableComponent access usage column', () => {
     ).toBeNull();
   });
 
-  it('adds "Last used" ahead of the metering columns when available', () => {
+  it('adds "Last used" and the calls when available', () => {
     const fixture = setup({ available: true, rows: new Map(), meta: null });
     const columns = fixture.componentInstance.displayedColumns;
-    expect(columns.indexOf('lastUsed')).toBe(columns.indexOf('tokens') - 1);
+    expect(columns).toEqual([
+      'active',
+      'name',
+      'role',
+      'apiKey',
+      'lastUsed',
+      'calls',
+      'meter',
+      'actions',
+    ]);
     // An empty list has nothing to filter, so say it has rows.
     fixture.componentInstance.tableState = 'loaded';
     fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
@@ -123,5 +131,31 @@ describe('DfManageAppsTableComponent access usage column', () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="access-usage-filter"]')
     ).not.toBeNull();
+  });
+
+  it('shows a copy that a search would hide, with a key of its own', () => {
+    const component = setup(unavailableAccessUsage()).componentInstance;
+    const app = { id: 4, name: 'Dashboard', apiKey: 'old', isActive: true };
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'get')
+      .mockReturnValue(of({ ...app, description: 'For claims' }));
+    const list = jest
+      .spyOn(DfBaseCrudService.prototype, 'getAll')
+      .mockReturnValue(of({ resource: [app] }));
+    const create = jest
+      .spyOn(DfBaseCrudService.prototype, 'create')
+      .mockReturnValue(of({ resource: [{ id: 9 }] }));
+    jest
+      .spyOn(component.dialog, 'open')
+      .mockReturnValue({ afterClosed: () => of('Copy') } as never);
+    component.currentFilter.setValue('claims', { emitEvent: false });
+    list.mockClear();
+
+    component.duplicateApp({ id: 4 } as never);
+    const [copy] = (create.mock.calls[0][0] as any).resource;
+    expect(copy).toMatchObject({ name: 'Copy', description: 'For claims' });
+    expect(copy.api_key).toMatch(/^[0-9a-f]{64}$/);
+    expect(component.currentFilter.value).toBe('');
+    expect(list.mock.lastCall?.[0]).toMatchObject({ filter: undefined });
   });
 });

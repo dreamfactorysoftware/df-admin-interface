@@ -21,6 +21,7 @@ interface Entry {
   /** null for a database NULL. */
   text: string | null;
   json: boolean;
+  hidden: boolean;
 }
 
 /** One record in full. */
@@ -56,17 +57,24 @@ interface Entry {
             <small>{{ entry.field?.dbType }}</small>
           </dt>
           <dd class="panel-value">
+            <span *ngIf="entry.hidden" class="is-hidden">{{
+              t('dataExplorer.personal.hidden')
+            }}</span>
             <pre
-              *ngIf="entry.json; else plain"
+              *ngIf="entry.json && !entry.hidden; else plain"
               class="df-code"><code [dfCodeText]="entry.text"></code></pre>
             <ng-template #plain>
-              <span [class.is-null]="entry.text === null">{{
-                entry.text ?? 'NULL'
-              }}</span>
+              <span
+                *ngIf="!entry.hidden"
+                [class.is-null]="entry.text === null"
+                >{{ entry.text ?? 'NULL' }}</span
+              >
             </ng-template>
             <button
               *ngIf="
-                entry.field?.isForeignKey && entry.field?.refTable as table
+                !entry.hidden &&
+                entry.field?.isForeignKey &&
+                entry.field?.refTable as table
               "
               type="button"
               class="panel-link"
@@ -82,6 +90,8 @@ interface Entry {
 export class DfRowDetailComponent implements OnChanges {
   @Input() row: Record<string, unknown> | null = null;
   @Input() schema: TableSchemaResponse | null = null;
+  /** Named here, not shown. */
+  @Input() hiddenColumns = new Set<string>();
   @Output() closeClicked = new EventEmitter<void>();
   @Output() navigateToTable = new EventEmitter<string>();
 
@@ -102,6 +112,7 @@ export class DfRowDetailComponent implements OnChanges {
               ? JSON.stringify(value, null, 2)
               : String(value),
         json,
+        hidden: this.hiddenColumns.has(name) && value !== null,
       };
     });
   }

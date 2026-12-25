@@ -262,7 +262,7 @@ describe('DfLimitDetailsComponent - limit per minute', () => {
 
 describe('DfLimitDetailsComponent - setup links', () => {
   const services = { resource: [SERVICE, { ...SERVICE, id: 4, label: '' }] };
-  const open = (service: string) => {
+  const open = (service: string, role = '') => {
     TestBed.configureTestingModule({
       imports: [
         DfLimitDetailsComponent,
@@ -284,7 +284,7 @@ describe('DfLimitDetailsComponent - setup links', () => {
               users: { resource: [USER] },
               roles: { resource: [ROLE] },
             }),
-            snapshot: { queryParamMap: convertToParamMap({ service }) },
+            snapshot: { queryParamMap: convertToParamMap({ service, role }) },
           },
         },
       ],
@@ -302,6 +302,16 @@ describe('DfLimitDetailsComponent - setup links', () => {
       serviceId: 2,
       limitRate: 1000,
       limitPeriod: 'minute',
+    });
+    expect(form.valid).toBe(true);
+  });
+
+  it('?role= limits that role, ready to save', () => {
+    const form = open('', String(ROLE.id));
+    expect(form.value).toMatchObject({
+      limitName: `${ROLE.name} limit`,
+      limitType: 'instance.role',
+      roleId: ROLE.id,
     });
     expect(form.valid).toBe(true);
   });

@@ -9,16 +9,17 @@
         ><i class="lk"></i><i class="ac"></i
       ></span>
       <div class="health-panel__reason">
-        {{ 'services.health.probe.failed' | transloco }}
+        <!-- May be a translation key or the server's own sentence, which does
+             not say by itself what failed. -->
+        <ng-container *ngIf="!probeError?.message?.startsWith('errors.')">{{
+          'services.health.probe.failed' | transloco
+        }}</ng-container>
         <ng-container *ngIf="probeError">
-          <!-- May be a translation key or the server's own sentence; unknown
-               keys pass through unchanged. -->
-          <span class="health-panel__detail">{{
-            probeError.message | transloco
-          }}</span>
+          {{ probeError.message | transloco }}
           <df-error-detail [error]="probeError"></df-error-detail>
         </ng-container>
       </div>
+      <ng-content select="[fix]"></ng-content>
     </li>
 
     <li
@@ -41,7 +42,7 @@
 
 <ng-template #clean>
   <p
-    *ngIf="probe === 'ok' || probe === 'checking'"
+    *ngIf="!findingsOnly && (probe === 'ok' || probe === 'checking')"
     class="health-panel__ok"
     role="status">
     <span class="port" [attr.data-st]="probe === 'ok' ? 'ok' : 'idle'"

@@ -138,7 +138,11 @@ export class DfFilesTableComponent extends DfManageTableComponent<FileRow> {
   mapDataToTable(
     data: Array<FileType & { contentLength?: number }>
   ): FileRow[] {
-    return data.map(file => ({
+    const files =
+      this.type === 'logs'
+        ? data.filter(({ name }) => !name.startsWith('.'))
+        : data;
+    return files.map(file => ({
       name: file.name,
       path: file.path,
       type: file.type,

@@ -23,19 +23,31 @@ import { Subject, Subscription } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
 import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
-import { DfPresentationService } from 'src/app/shared/services/df-presentation.service';
+import { DfGiveAccessDialog } from 'src/app/shared/access/df-give-access.component';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import { snakeToCamelString } from 'src/app/shared/utilities/case';
-import { maskSecret } from 'src/app/shared/utilities/mask';
 import { DfRowDetailComponent } from './df-row-detail.component';
 import { DfSchemaInfoComponent } from './df-schema-info.component';
+import { DfTableReadersComponent } from './df-table-readers.component';
 import { MaskingNote, MaskingNotice, maskingNoteFor } from './masking-notice';
 import {
   DataExplorerService,
+  DatabaseService,
   FieldInfo,
-  TableKey,
   TableSchemaResponse,
 } from './services/data-explorer.service';
+import { TableReadersService } from './services/table-readers.service';
+import { rememberShown, wasShown } from './shown-values';
+import {
+  KeyRecord,
+  PersonalColumn,
+  PersonalScan,
+  ReaderSources,
+  TableReaders,
+  listingKeys,
+  personalColumns,
+  tableReaders,
+} from './table-readers';
 
 interface FilterOp {
   value: string;
@@ -59,6 +71,9 @@ interface Column {
   /** Table a foreign key points at, or ''. */
   refTable: string;
   masked: boolean;
+  personal: boolean;
+  /** Personal data the server sends in the clear, not drawn until asked for. */
+  hidden: boolean;
   operators: FilterOp[];
   /** Compared as text, so its operators are words. */
   text: boolean;
@@ -104,6 +119,9 @@ const SQL_OPS: Record<string, string> = {
   lte: '<=',
 };
 
+/** Longer than this, and rows appear with what the names give away. */
+const SCAN_MS = 2_000;
+
 const NUMERIC_TYPE = /int|float|double|decimal|numeric|real|serial|money/i;
 const DATE_TYPE = /date|time/i;
 const BOOLEAN_TYPE = /bool|bit/i;
@@ -129,12 +147,15 @@ const BOOLEAN_TYPE = /bool|bit/i;
     DfRowDetailComponent,
     DfSchemaInfoComponent,
     DfSkeletonComponent,
+    DfTableReadersComponent,
   ],
 })
 export class DfDataGridComponent implements OnChanges, OnDestroy {
   @Input() serviceName = '';
   @Input() tableName = '';
   @Input() initialFilter: string | undefined;
+  /** The open database; "Give access" needs more than its name. */
+  @Input() database: DatabaseService | null = null;
   @Output() tableNavigated = new EventEmitter<{
     tableName: string;
     filter?: string;
@@ -203,9 +224,10 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
 
   constructor(
     private dataExplorerService: DataExplorerService,
+    private tableReaders: TableReadersService,
+    private accessDialog: DfGiveAccessDialog,
     private cdr: ChangeDetectorRef,
-    private ngZone: NgZone,
-    public presentation: DfPresentationService
+    private ngZone: NgZone
   ) {
     this.filterSubject$
       .pipe(debounceTime(500), takeUntil(this.destroy$))
@@ -227,6 +249,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     this.destroy$.complete();
     this.dataRequest?.unsubscribe();
     this.tableRequests.unsubscribe();
+    this.sourcesRequest?.unsubscribe();
     cancelAnimationFrame(this.resizeRafId);
   }
 
@@ -237,9 +260,10 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   resetAndLoad(): void {
     this.tableRequests.unsubscribe();
     this.tableRequests = new Subscription();
-    this.readKey = null;
-    this.tableKeys = [];
-    this.keyError = '';
+    this.readers = null;
+    this.listing = [];
+    this.personal = [];
+    this.shown = wasShown(this.serviceName, this.tableName);
     this.allColumns = [];
     this.columns = [];
     this.hiddenColumns = new Set<string>();
@@ -266,7 +290,8 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     this.initialLoading = true;
     this.loadData();
     this.loadSchemaForTable();
-    this.loadKeys();
+    this.loadPersonal();
+    this.loadReaders();
   }
 
   private loadSchemaForTable(): void {
@@ -358,22 +383,36 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     for (const name of this.allColumns) {
       this.columnWidths[name] ??= this.fitWidth(name);
     }
+    this.personal = personalColumns(this.scan, this.tableName, this.allColumns);
+    const personal = new Set(this.personal.map(c => c.name.toLowerCase()));
     this.columns = this.allColumns
       .filter(name => !this.hiddenColumns.has(name))
       .map(name => {
         const field = this.getFieldInfo(name);
         const operators = this.operatorsFor(field);
+        const masked = this.isMaskedColumn(name);
+        const isPersonal = personal.has(name.toLowerCase());
         return {
           name,
           css: name.replace(/[^a-z0-9_-]/gi, '-'),
           primaryKey: field?.isPrimaryKey ?? false,
           refTable: (field?.isForeignKey && field.refTable) || '',
-          masked: this.isMaskedColumn(name),
+          masked,
+          personal: isPersonal,
+          hidden: isPersonal && !masked && !this.shown,
           operators,
           text: operators === TEXT_OPS,
         };
       });
+    this.hidden = new Set(this.columns.filter(c => c.hidden).map(c => c.name));
+    this.canShow = this.columns.some(c => c.personal && !c.masked);
+    this.updateReaders();
   }
+
+  /** Columns whose values stay off the screen. */
+  hidden = new Set<string>();
+  /** There is personal data here that the server sends in the clear. */
+  canShow = false;
 
   /** Wide enough for what the column holds, within reason. */
   private fitWidth(name: string): number {
@@ -429,6 +468,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   closePanels(): void {
     this.selectedRow = null;
     this.showSchemaPanel = false;
+    this.showReaders = false;
   }
 
   private getFieldInfo(column: string): FieldInfo | undefined {
@@ -616,6 +656,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
 
   toggleRow(row: Row): void {
     this.selectedRow = this.selectedRow === row ? null : row;
+    this.showReaders = false;
   }
 
   /** Up and down through the rows with the keyboard. */
@@ -697,92 +738,124 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     this.copy(this.buildApiUrl(), 'url');
   }
 
-  // --- Starter API key ---
+  // --- Who can read it ---
 
-  tableKeys: TableKey[] = [];
-  readKey: TableKey | null = null;
-  keysLoading = false;
-  keyBusy = false;
-  keyError = '';
-  maskSecret = maskSecret;
+  /** What decides who reads tables here; null until read. */
+  private sources: ReaderSources | null = null;
+  readers: TableReaders | null = null;
+  personal: PersonalColumn[] = [];
+  personalNames = '';
+  /** Keys that get personal data unmasked. */
+  inTheClear = 0;
+  /** Keys that may make the call on the page, for "Copy curl". */
+  listing: KeyRecord[] = [];
+  chosenKey: KeyRecord | null = null;
+  showReaders = false;
 
-  /** Show a key that can already read this table, so a reload keeps it. */
-  loadKeys(): void {
-    if (!this.serviceName || !this.tableName) return;
-    this.keysLoading = true;
+  private scan: PersonalScan | null = null;
+  /** The scan has answered, or took too long: rows may be drawn. */
+  personalKnown = false;
+  shown = false;
+
+  loadReaders(fresh = false): void {
+    this.sourcesRequest?.unsubscribe();
+    this.sourcesRequest = this.tableReaders
+      .sources(fresh)
+      .subscribe(sources => {
+        this.sources = sources;
+        this.updateReaders();
+        this.cdr.markForCheck();
+      });
+  }
+  private sourcesRequest?: Subscription;
+
+  private loadPersonal(): void {
+    this.personalKnown = false;
+    this.scan = null;
+    const known = () => {
+      this.personalKnown = true;
+      this.updateColumns();
+      this.updateReaders();
+      this.applyQuickSearch();
+      this.cdr.markForCheck();
+    };
+    const late = setTimeout(known, SCAN_MS);
+    this.tableRequests.add(() => clearTimeout(late));
     this.tableRequests.add(
-      this.dataExplorerService
-        .findReadKeys(this.serviceName, this.tableName)
-        .subscribe({
-          next: keys => {
-            this.tableKeys = keys;
-            this.readKey = keys[0] ?? null;
-            this.keysLoading = false;
-            this.cdr.markForCheck();
-          },
-          // Listing roles is a convenience; on failure, fall back to Create.
-          error: () => {
-            this.keysLoading = false;
-            this.cdr.markForCheck();
-          },
-        })
+      this.tableReaders.personal(this.serviceName).subscribe(scan => {
+        clearTimeout(late);
+        this.scan = scan;
+        known();
+      })
     );
   }
 
-  keyOptionId(k: TableKey): string {
-    return `${k.roleId}:${k.appName}`;
+  private updateReaders(): void {
+    this.personalNames = this.personal.map(c => c.name).join(', ');
+    if (!this.sources) return;
+    this.readers = tableReaders(
+      this.sources,
+      this.serviceName,
+      this.tableName,
+      this.personal
+    );
+    this.inTheClear = (this.readers.keys ?? []).filter(
+      key => key.sight === 'clear' || key.sight === 'partly'
+    ).length;
+    this.listing = listingKeys(this.sources, this.serviceName, this.tableName);
+    this.chosenKey =
+      this.listing.find(key => key.id === this.chosenKey?.id) ??
+      this.listing[0] ??
+      null;
+  }
+
+  toggleReaders(): void {
+    this.showReaders = !this.showReaders;
+    if (this.showReaders) {
+      this.selectedRow = null;
+      this.showSchemaPanel = false;
+      this.loadReaders(true);
+    }
+  }
+
+  toggleSchema(): void {
+    this.showSchemaPanel = !this.showSchemaPanel;
+    this.showReaders = false;
   }
 
   selectKey(event: Event): void {
-    const id = (event.target as HTMLSelectElement).value;
-    this.readKey = this.tableKeys.find(k => this.keyOptionId(k) === id) ?? null;
+    const id = Number((event.target as HTMLSelectElement).value);
+    this.chosenKey = this.listing.find(key => key.id === id) ?? null;
   }
 
-  createKeyForRole(): void {
-    const role = this.readKey;
-    if (!role) return;
-    this.keyBusy = true;
-    this.keyError = '';
-    this.dataExplorerService
-      .createKeyForRole(role.roleId, role.roleName)
-      .subscribe({
-        next: key => {
-          this.tableKeys = this.tableKeys.map(k => (k === role ? key : k));
-          this.readKey = key;
-          this.keyBusy = false;
-          this.cdr.markForCheck();
-        },
-        error: err => {
-          this.keyError = normalizeError(err).message;
-          this.keyBusy = false;
-          this.cdr.markForCheck();
-        },
+  giveAccess(): void {
+    if (!this.database) return;
+    const { id, name, label, type } = this.database;
+    this.accessDialog
+      .open({
+        serviceId: id,
+        serviceName: name,
+        serviceLabel: label || name,
+        serviceType: type,
+        table: this.tableName,
+      })
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(made => {
+        if (made) this.loadReaders(true);
       });
   }
 
-  createReadKey(): void {
-    this.keyBusy = true;
-    this.keyError = '';
-    this.dataExplorerService
-      .createReadOnlyKey(this.serviceName, this.tableName)
-      .subscribe({
-        next: key => {
-          this.tableKeys = [key];
-          this.readKey = key;
-          this.keyBusy = false;
-          this.cdr.markForCheck();
-        },
-        error: err => {
-          this.keyError = normalizeError(err).message;
-          this.keyBusy = false;
-          this.cdr.markForCheck();
-        },
-      });
+  /** On this page only, until the session ends. */
+  toggleValues(): void {
+    this.shown = !this.shown;
+    rememberShown(this.serviceName, this.tableName, this.shown);
+    this.updateColumns();
+    this.applyQuickSearch();
   }
 
   copyCurl(): void {
-    if (!this.readKey) return;
-    const cmd = `curl -H "X-DreamFactory-API-Key: ${this.readKey.apiKey}" "${this.buildApiUrl()}"`;
+    if (!this.chosenKey) return;
+    const cmd = `curl -H "X-DreamFactory-API-Key: ${this.chosenKey.apiKey}" "${this.buildApiUrl()}"`;
     this.copy(cmd, 'curl');
   }
 
@@ -802,7 +875,9 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     const term = this.quickSearchTerm.trim().toLowerCase();
     this.rows = term
       ? this.pageRows.filter(r =>
-          this.columns.some(c => r.text[c.name]?.toLowerCase().includes(term))
+          this.columns.some(
+            c => !c.hidden && r.text[c.name]?.toLowerCase().includes(term)
+          )
         )
       : this.pageRows;
   }
@@ -817,7 +892,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   trackByName = (_index: number, item: { name: string }): string => item.name;
   trackByValue = (_index: number, item: string | number): string | number =>
     item;
-  trackByKey = (_index: number, key: TableKey): string => this.keyOptionId(key);
+  trackByKey = (_index: number, key: KeyRecord): number => key.id;
   trackByOp = (_index: number, op: FilterOp): string => op.value;
   trackByRow = (_index: number, row: GridRow): Row => row.data;
 }

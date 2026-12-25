@@ -1,9 +1,13 @@
+import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, NEVER, of, throwError } from 'rxjs';
+import { DfCallersService } from 'src/app/shared/access/df-callers.service';
 import {
   SERVICES_SERVICE_TOKEN,
   SERVICE_TYPE_SERVICE_TOKEN,
@@ -30,7 +34,8 @@ describe('DfManageServicesTableComponent', () => {
   const create = (
     groups: string[],
     services: object[],
-    probe: () => unknown = () => EMPTY
+    probe: () => unknown = () => EMPTY,
+    callers: () => unknown = () => NEVER
   ) => {
     getEventScripts = jest.fn(() =>
       of({
@@ -44,7 +49,9 @@ describe('DfManageServicesTableComponent', () => {
     TestBed.configureTestingModule({
       imports: [
         DfManageServicesTableComponent,
+        HttpClientTestingModule,
         NoopAnimationsModule,
+        MatSnackBarModule,
         RouterTestingModule,
         TranslocoTestingModule.forRoot({
           langs: { en: {} },
@@ -74,6 +81,7 @@ describe('DfManageServicesTableComponent', () => {
           useValue: { getContext: () => EMPTY },
         },
         { provide: DfServiceProbeService, useValue: { probe } },
+        { provide: DfCallersService, useValue: { all: callers } },
         {
           provide: DfSystemConfigDataService,
           useValue: { environment$: of({}) },
@@ -162,5 +170,49 @@ describe('DfManageServicesTableComponent', () => {
     expect(fixture.componentInstance.emptyStateActionLabel).toBe(
       'emptyState.authentication.action'
     );
+  });
+
+  describe('of APIs', () => {
+    const reads = (service: string, active = true) => ({
+      active,
+      roleActive: true,
+      rows: [{ service, component: '_table/*', verbMask: 1, requestorMask: 1 }],
+    });
+    const counted = () =>
+      TestBed.inject(HttpTestingController).expectOne(req =>
+        req.url.endsWith('/system/statistics/daily')
+      );
+
+    it('counts calls and the keys that work', () => {
+      create(['Database'], [LENDING], undefined, () =>
+        of([reads('lending'), reads('lending', false), reads('claims')])
+      );
+      counted().flush({
+        resource: [
+          { serviceId: 11, value: 30 },
+          { serviceId: 11, value: 10 },
+          { serviceId: 10, value: 5 },
+        ],
+      });
+      fixture.detectChanges();
+      expect(cell('calls').textContent?.trim()).toBe('40');
+      expect(cell('keys').textContent?.trim()).toBe('1');
+    });
+
+    it('has no column for what cannot be read', () => {
+      create(['Database'], [LENDING], undefined, () =>
+        throwError(() => new Error())
+      );
+      counted().flush({}, { status: 404, statusText: 'Not found' });
+      fixture.detectChanges();
+      expect(cell('calls')).toBeNull();
+      expect(cell('keys')).toBeNull();
+    });
+  });
+
+  it('keeps the description on the lists that hold no APIs', () => {
+    create(['LDAP'], [LENDING]);
+    expect(cell('description')).not.toBeNull();
+    expect(cell('calls')).toBeNull();
   });
 });

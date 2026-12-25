@@ -44,6 +44,15 @@
     background: var(--df-shell-active-bg);
   }
 }
+/* Next to a panel the search has a line of its own. */
+.grid--side .grid-toolbar {
+  flex-wrap: wrap;
+}
+.grid--side .search-field {
+  order: 1;
+  flex: 1 0 100%;
+  margin: 0;
+}
 .grid-back {
   display: none;
 }
@@ -70,6 +79,33 @@
 .search-field {
   width: 220px;
   margin: 0 var(--df-space-2);
+}
+
+.who-button {
+  flex-shrink: 0;
+  margin-left: var(--df-space-2);
+}
+
+/* personal data */
+.personal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-space-2);
+}
+.personal-text {
+  overflow-wrap: anywhere;
+}
+.personal-mark {
+  flex-shrink: 0;
+  font-family: var(--df-font);
+}
+.header-sort .personal-mark {
+  margin-left: auto;
+}
+.hidden-value {
+  color: var(--df-text-2);
+  letter-spacing: 1px;
 }
 
 /* the call */
@@ -128,17 +164,6 @@
   margin-left: var(--df-space-2);
   padding: 0 var(--df-space-2);
   font: inherit;
-}
-.api-key-value {
-  max-width: 180px;
-  overflow: hidden;
-  font: 400 var(--df-font-size-xs) var(--df-font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.api-key-error {
-  margin: 0;
-  color: var(--df-danger);
 }
 .grid-menu {
   display: grid;
@@ -377,6 +402,10 @@ thead {
     order: 1;
     flex: 1 0 100%;
     margin: 0;
+  }
+  .who-button {
+    order: 2;
+    margin-left: -12px;
   }
   .page-size-label {
     display: none;

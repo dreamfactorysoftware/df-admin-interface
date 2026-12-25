@@ -91,5 +91,8 @@
       "deleteSuccess": "Relationship deleted"
     },
     "api": "API names"
-  }
+  },
+  "copyAddress": "Copy address",
+  "addressCopied": "Copied",
+  "seeRows": "See rows"
 }

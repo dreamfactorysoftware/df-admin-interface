@@ -16,6 +16,7 @@ import { SERVICE_GROUPS } from '../shared/constants/serviceGroups';
 import { ROUTES } from '../shared/types/routes';
 
 const AI = `/${ROUTES.AI}`;
+const CONNECTIONS = `${AI}/${ROUTES.AI_CONNECTIONS}`;
 const BUDGETS = `${AI}/${ROUTES.AI_BUDGETS}`;
 const SEMANTIC_CATALOG = `${AI}/${ROUTES.AI_SEMANTIC_CATALOG}`;
 const CHAT_SERVICES = `${AI}/${ROUTES.AI_CHAT_SERVICES}`;
@@ -26,7 +27,7 @@ const ABOUT: Record<string, string> = {
   [`${AI}/${ROUTES.AI_CHAT_UI}`]: 'aiChat',
 };
 const PAGES: Array<{ route: string; setup?: SetupId }> = [
-  { route: `${AI}/${ROUTES.AI_CONNECTIONS}`, setup: 'ai' },
+  { route: CONNECTIONS, setup: 'ai' },
   { route: `${AI}/${ROUTES.AI_USAGE}` },
   { route: BUDGETS },
   { route: `${AI}/${ROUTES.AI_CHAT_UI}` },
@@ -75,6 +76,9 @@ export class DfAiSetupComponent {
           ),
         }),
         ...(setup && this.status(setup)),
+        // Whether a model answers is known only from a test, so: how many.
+        ...(route === CONNECTIONS &&
+          this.counts.services(SERVICE_GROUPS[ROUTES.AI_CONNECTIONS])),
         ...(route === AGENTS && this.agents()),
         ...(route === CHAT_SERVICES &&
           this.counts.services(SERVICE_GROUPS[ROUTES.AI_CHAT_SERVICES])),

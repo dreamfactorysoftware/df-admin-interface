@@ -145,6 +145,7 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
           this.edit(data as LimitType);
         } else {
           this.preselectService();
+          this.preselectRole();
         }
       }
     );
@@ -188,6 +189,23 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
       .selectTranslate('suggestedLimitName', {
         service: service.label || service.name,
       })
+      .pipe(take(1))
+      .subscribe(limitName => this.formGroup.patchValue({ limitName }));
+  }
+
+  /** The pages of a key and of a role open it for one role (?role=<id>). */
+  private preselectRole(): void {
+    const id = Number(this.activatedRoute.snapshot?.queryParamMap?.get('role'));
+    const role = this.roleDropdownOptions?.find(option => option.id === id);
+    if (!role) return;
+    this.formGroup.patchValue({ limitType: 'instance.role' });
+    this.formGroup.patchValue({
+      roleId: role.id,
+      limitRate: 1000,
+      limitPeriod: 'minute',
+    });
+    this.translateService
+      .selectTranslate('suggestedLimitName', { service: role.name })
       .pipe(take(1))
       .subscribe(limitName => this.formGroup.patchValue({ limitName }));
   }

@@ -21,7 +21,7 @@ import {
   MatSlideToggleChange,
   MatSlideToggleModule,
 } from '@angular/material/slide-toggle';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoModule, TranslocoService } from '@ngneat/transloco';
 import {
   ExpensiveCallRowRaw,
@@ -43,6 +43,7 @@ import { DfConfirmDialogComponent } from '../shared/components/df-confirm-dialog
 import { DfEmptyStateComponent } from '../shared/components/df-empty-state/df-empty-state.component';
 import { DfPageHeaderComponent } from '../shared/components/df-page-header/df-page-header.component';
 import { DfScopeMapComponent } from '../shared/components/df-scope-map/df-scope-map.component';
+import { ROUTES } from '../shared/types/routes';
 import { DfSnackbarService } from '../shared/services/df-snackbar.service';
 import { normalizeError } from '../shared/utilities/app-error';
 import { dialogOpener } from '../shared/utilities/dialog-opener';
@@ -155,6 +156,7 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
   private usage = inject(UsageService);
   private dialog = inject(MatDialog);
   private location = inject(Location);
+  private router = inject(Router);
   private snackbar = inject(DfSnackbarService);
   private transloco = inject(TranslocoService);
   private fb = inject(FormBuilder);
@@ -437,6 +439,11 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
   }
 
   // ---- create and edit ---------------------------------------------------
+  /** A client that signs in by itself needs a server, not an agent. */
+  toMcp(): void {
+    this.router.navigate(['/', ROUTES.AI, ROUTES.AI_MCP, ROUTES.CREATE]);
+  }
+
   openNew(): void {
     this.form.reset();
     // The server refuses an agent without an owner; one has to be picked.

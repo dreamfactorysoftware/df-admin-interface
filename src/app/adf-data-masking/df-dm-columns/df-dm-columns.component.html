@@ -4,6 +4,7 @@
   <df-empty-state
     *ngIf="store.noTables; else results"
     [title]="'dataMasking.empty.noTables' | transloco"
+    [description]="store.scannedWords"
     [actionLabel]="'dataMasking.empty.addDatabase' | transloco"
     [secondaryLabel]="
       store.scanning ? scanningLabel : ('dataMasking.columns.scan' | transloco)
@@ -60,7 +61,7 @@
           [attr.aria-pressed]="filter === f"
           [attr.data-testid]="'dm-filter-' + f"
           (click)="setFilter(f)">
-          {{ 'dataMasking.filters.' + f | transloco }}
+          {{ 'dataMasking.filters.' + filterKey(f) | transloco }}
           <span class="filter-n df-numeric">{{ count(f) }}</span>
         </button>
       </ng-container>
@@ -90,6 +91,30 @@
       }}</span>
     </button>
   </div>
+
+  <p
+    class="reading"
+    *ngIf="store.columnsFailed.size"
+    role="status"
+    data-testid="dm-columns-unread">
+    {{
+      'dataMasking.columns.unread'
+        | transloco: { names: labels(store.columnsFailed) }
+    }}
+    <button type="button" class="act" (click)="store.retryColumns()">
+      {{ 'dataMasking.retry' | transloco }}
+    </button>
+  </p>
+  <p
+    class="reading"
+    *ngIf="store.columnsPending.size"
+    role="status"
+    data-testid="dm-columns-reading">
+    {{
+      'dataMasking.columns.reading'
+        | transloco: { names: labels(store.columnsPending) }
+    }}
+  </p>
 
   <ng-container *ngIf="rail.length || place; else emptyView">
     <!-- Narrow screens: the rail collapses to a table picker. -->
@@ -246,7 +271,8 @@
             'dataMasking.columns.class' | transloco
           }}</span>
           <span role="columnheader">{{
-            'dataMasking.columns.maskedAs' | transloco
+            'dataMasking.columns.' +
+              (store.mode === 'on' ? 'maskedAs' : 'wouldShowAs') | transloco
           }}</span>
           <span role="columnheader" class="sr-only">{{
             'dataMasking.columns.decision' | transloco
@@ -281,6 +307,7 @@
               <df-class-picker
                 [cls]="c.class"
                 [verdict]="c.verdict"
+                [unchecked]="state(c) === 'unchecked'"
                 [tabIndex]="i === activeRow ? 0 : -1"
                 (pick)="decide(c, $event)"></df-class-picker>
             </span>
@@ -325,6 +352,15 @@
                 </button>
               </ng-container>
               <ng-template #decidedIcon>
+                <button
+                  *ngIf="filter === 'unchecked' && state(c) === 'unchecked'"
+                  type="button"
+                  class="act"
+                  [attr.tabindex]="i === activeRow ? 0 : -1"
+                  (click)="decide(c, null, rowEl)"
+                  data-testid="dm-clear">
+                  {{ 'dataMasking.notSensitive' | transloco }}
+                </button>
                 <mat-icon
                   *ngIf="c.source === 'admin'"
                   class="decided"

@@ -64,7 +64,10 @@ describe('DataMaskingStore: a 403 on any write', () => {
         DataMaskingStore,
         DfDataMaskingApiService,
         { provide: DfSnackbarService, useValue: snack },
-        { provide: DmUndoToastService, useValue: { open: jest.fn() } },
+        {
+          provide: DmUndoToastService,
+          useValue: { open: jest.fn(), close: jest.fn() },
+        },
         { provide: DfUserDataService, useValue: user },
         { provide: DfTrialService, useValue: { markLocked: jest.fn() } },
       ],

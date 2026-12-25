@@ -5,7 +5,7 @@
   "limitRate": "Requests",
   "limitPeriod": "Per",
   "role": "Role",
-  "service": "Service",
+  "service": "API",
   "endpoint": "Path",
   "user": "User",
   "verb": "Verb",
@@ -18,10 +18,10 @@
     "instance": "All requests",
     "user": "One user",
     "eachUser": "Each user",
-    "service": "Service",
+    "service": "API",
     "role": "Role",
-    "serviceByUser": "Service, one user",
-    "serviceByEachUser": "Service, each user",
+    "serviceByUser": "API, one user",
+    "serviceByEachUser": "API, each user",
     "endpoint": "Path",
     "endpointByUser": "Path, one user",
     "endpointByEachUser": "Path, each user"
@@ -33,11 +33,12 @@
     "week": "Week",
     "30Days": "30 days"
   },
-  "endpointHint": "Below the service, for example _table/orders or _table/*",
+  "endpointHint": "Below the API, for example _table/orders or _table/*",
   "allVerbs": "All verbs",
-  "wholeNumber": "Enter a whole number from 1",
+  "wholeNumber": "Enter a whole number, 1 or higher",
   "create": "Create rate limit",
   "target": "Target",
   "reset": "Reset counter",
-  "resetSuccessMessage": "Counter reset"
+  "resetSuccessMessage": "Counter reset",
+  "roleHint": "All keys with this role share it"
 }

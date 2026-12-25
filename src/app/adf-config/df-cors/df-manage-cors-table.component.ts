@@ -47,19 +47,28 @@ export class DfManageCorsTableComponent extends DfManageTableComponent<CorsConfi
       header: 'active',
     },
     {
+      columnDef: 'origin',
+      cell: (row: CorsConfigData) =>
+        (row.origin ?? '').split(/,\s*/).join(', '),
+      header: 'cors.formControls.origins',
+    },
+    {
       columnDef: 'path',
       cell: (row: CorsConfigData) => row.path,
       header: 'path',
     },
     {
+      columnDef: 'method',
+      cell: (row: CorsConfigData) =>
+        (row.method?.length ?? 0) < 5
+          ? row.method?.join(', ')
+          : this._translateService.translate('cors.all'),
+      header: 'cors.formControls.methods',
+    },
+    {
       columnDef: 'description',
       cell: (row: CorsConfigData) => row.description,
       header: 'description',
-    },
-    {
-      columnDef: 'maxAge',
-      cell: (row: CorsConfigData) => row.maxAge,
-      header: 'maxAge',
     },
     {
       columnDef: 'actions',

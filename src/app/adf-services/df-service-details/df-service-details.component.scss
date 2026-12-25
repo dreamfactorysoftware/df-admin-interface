@@ -2,43 +2,36 @@
   display: block;
 }
 
-/* ---- the three steps ---- */
-.steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 32px;
-  margin: 0 0 32px;
-  padding: 0;
-  list-style: none;
-  color: var(--df-text-2);
-
-  li {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid transparent;
-  }
-  .done {
-    color: var(--df-text);
-  }
-  [aria-current] {
-    color: var(--df-text);
-    border-color: currentColor;
-  }
-  &__no {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-  }
+.back {
+  margin: 0 0 16px -8px;
 }
-
-.health,
-.sample {
+.health {
   display: block;
-  margin-top: 16px;
 }
 .spaced {
-  margin-top: 40px;
+  margin-top: 32px;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  > .open,
+  > p {
+    flex: 1 0 100%;
+  }
+  > p:empty {
+    display: none;
+  }
+}
+/* Its label and hint say what the database did not accept. */
+.wrong {
+  --df-text-2: var(--df-danger);
+}
+
+.delete {
+  margin-left: auto;
 }
 
 .chosen {
@@ -119,6 +112,7 @@
 
 /* ---- a save that did not work ---- */
 .failed {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

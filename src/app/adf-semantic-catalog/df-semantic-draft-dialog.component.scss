@@ -67,3 +67,11 @@
   font-family: var(--df-font-mono);
   margin-inline-start: var(--df-space-1);
 }
+
+.draft__detail {
+  display: block;
+  margin-top: 4px;
+  color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
+  overflow-wrap: anywhere;
+}

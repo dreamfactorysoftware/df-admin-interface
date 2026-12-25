@@ -1,0 +1,78 @@
+<header>
+  <h2>{{ 'home.apis' | transloco }}</h2>
+  <a
+    mat-stroked-button
+    routerLink="/api-connections/api-types/database/create"
+    data-testid="home-create-api"
+    >{{ 'setup.createApi' | transloco }}</a
+  >
+</header>
+<div class="surface">
+  <table data-testid="home-apis">
+    <thead>
+      <tr>
+        <th scope="col">{{ 'home.api' | transloco }}</th>
+        <th scope="col" *ngIf="calls() !== null">
+          {{ 'home.calls' | transloco }}
+        </th>
+        <th scope="col" *ngFor="let column of columns(); trackBy: trackColumn">
+          {{ 'home.' + column.id | transloco }}
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr
+        *ngFor="let row of rows(); trackBy: trackRow"
+        [attr.data-testid]="'home-api-' + row.name">
+        <th scope="row">
+          <a [routerLink]="row.link">{{ row.label }}</a>
+        </th>
+        <td *ngIf="calls() !== null" class="calls">
+          <span class="label" aria-hidden="true">{{
+            'home.calls' | transloco
+          }}</span>
+          <a
+            *ngIf="calls()"
+            [class.none]="!row.total"
+            routerLink="/activity"
+            [attr.aria-label]="'home.callsLabel' | transloco: { n: row.total }">
+            <span class="bars" aria-hidden="true" *ngIf="row.total"
+              ><i *ngFor="let bar of row.bars" [style.height.px]="bar"></i
+            ></span>
+            {{ row.total || ('home.noCalls' | transloco) }}
+          </a>
+        </td>
+        <td *ngFor="let cell of row.cells; trackBy: trackColumn">
+          <span class="label" aria-hidden="true">{{
+            'home.' + cell.id | transloco
+          }}</span>
+          <a
+            *ngIf="cell.link as link; else nothing"
+            [class.none]="cell.none"
+            [attr.data-needs]="cell.needs ? '' : null"
+            [attr.data-testid]="'home-' + cell.id + '-' + row.name"
+            [routerLink]="link.path"
+            [queryParams]="link.query"
+            ><span
+              class="port"
+              data-st="open"
+              *ngIf="cell.needs"
+              aria-hidden="true"
+              ><i class="lk"></i><i class="ac"></i></span
+            >{{ cell.text ?? (cell.key! | transloco: cell.params) }}</a
+          >
+          <ng-template #nothing>
+            <span class="none" aria-hidden="true">–</span>
+          </ng-template>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<button
+  *ngIf="total() > rows().length"
+  mat-button
+  type="button"
+  (click)="showAll.set(true)">
+  {{ 'setup.showRest' | transloco: { n: total() } }}
+</button>

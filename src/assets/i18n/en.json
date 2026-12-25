@@ -30,8 +30,8 @@
     "procedure": "Procedure"
   },
   "commandPalette": {
-    "placeholder": "Search pages, APIs and actions",
-    "noResults": "Nothing matches that.",
+    "placeholder": "Search or do something",
+    "noResults": "Nothing found for “{{text}}”.",
     "groups": {
       "actions": "Actions",
       "services": "Services",
@@ -40,11 +40,22 @@
       "mcp": "MCP servers",
       "docs": "Go to",
       "recent": "Recent",
-      "suggested": "Likely next"
+      "suggested": "Actions",
+      "closest": "Closest",
+      "results": "Results"
     },
     "commands": {
       "cleanReload": "Reload with a clean cache",
-      "viewLogs": "View logs"
+      "viewLogs": "View logs",
+      "giveAccess": "Give access",
+      "giveAccessTo": "Give access to {{api}}",
+      "connectAgent": "Connect Claude, ChatGPT or Cursor",
+      "refused": "See refused keys",
+      "stop": "Stop {{name}}",
+      "start": "Start {{name}}",
+      "stopKey": "Stop key",
+      "startKey": "Start key",
+      "replace": "Replace the key of {{name}}"
     },
     "keywords": {
       "cleanReload": "refresh clear cache reset stale old version update hard",
@@ -52,6 +63,29 @@
       "presentation": "conceal hide show secrets screen share demo",
       "profile": "account password email me settings",
       "logout": "sign out log out exit leave session"
+    },
+    "docs": "Open the documentation",
+    "type": {
+      "api": "API",
+      "mcp": "MCP server",
+      "key": "Key",
+      "keyStopped": "Key, stopped",
+      "role": "Role",
+      "user": "User",
+      "admin": "Admin",
+      "limit": "Rate limit",
+      "table": "Table in {{api}}",
+      "column": "Column of {{table}} in {{api}}"
+    },
+    "stop": {
+      "title": "Stop {{name}}?",
+      "message": "Every call with this key is refused until you start it again.",
+      "done": "Key stopped"
+    },
+    "start": {
+      "title": "Start {{name}}?",
+      "message": "Calls with this key are answered again.",
+      "done": "Key started"
     }
   },
   "exportList": "Export",
@@ -299,11 +333,8 @@
     },
     "baseline": {
       "ok": "Baseline adopted",
-      "open": "No baseline adopted"
-    },
-    "admin": {
-      "ok": "2 or more",
-      "open": "Only you"
+      "open": "No baseline adopted",
+      "score": "{{name}} {{pass}} of {{of}}"
     },
     "ai": {
       "ok": "Connected",
@@ -312,10 +343,6 @@
     "catalog": {
       "ok": "In use",
       "open": "Empty"
-    },
-    "script": {
-      "ok": "In use",
-      "open": "None"
     },
     "task": {
       "ok": "In use",
@@ -350,7 +377,12 @@
     "alert": {
       "ok": "On",
       "open": "No channel"
-    }
+    },
+    "keys": {
+      "refused": "{{n}} refused in the last 24 hours",
+      "stopped": "{{n}} stopped"
+    },
+    "contracts": "{{n}} of {{of}} databases locked"
   },
   "nav": {
     "alerts": {
@@ -400,7 +432,7 @@
         "header": "{{nav.ai.chat.nav}}"
       },
       "usage": {
-        "nav": "Usage",
+        "nav": "AI usage",
         "header": "{{nav.ai.usage.nav}}"
       },
       "budgets": {
@@ -484,7 +516,7 @@
         }
       },
       "api-keys": {
-        "nav": "API keys",
+        "nav": "Keys",
         "header": "{{nav.api-connections.api-keys.nav}}",
         "create": {
           "nav": "Create key",
@@ -508,10 +540,10 @@
       }
     },
     "api-security": {
-      "nav": "Security",
+      "nav": "Protection",
       "header": "{{nav.api-security.nav}}",
       "rate-limiting": {
-        "nav": "Rate limiting",
+        "nav": "Rate limits",
         "header": "{{nav.api-security.rate-limiting.nav}}",
         "create": {
           "nav": "Create rate limit",
@@ -625,7 +657,7 @@
       }
     },
     "admin-settings": {
-      "nav": "Admin",
+      "nav": "Access",
       "header": "{{nav.admin-settings.nav}}",
       "admins": {
         "nav": "Admins",
@@ -685,6 +717,10 @@
     },
     "notFound": {
       "header": "Page not found"
+    },
+    "activity": {
+      "nav": "Activity",
+      "header": "{{nav.activity.nav}}"
     }
   },
   "alerts": {
@@ -737,7 +773,8 @@
     "duplicate": {
       "title": "Duplicate key",
       "message": "Enter a new name for the duplicated app",
-      "nameLabel": "Key name"
+      "nameLabel": "Key name",
+      "note": "The copy gets its own key and keeps the role."
     }
   },
   "lookupKeys": {
@@ -827,7 +864,6 @@
     "methodLabel": "HTTP method",
     "send": "Send",
     "identityLabel": "Key",
-    "readOnly": "read-only",
     "key": "Parameter",
     "value": "Value",
     "addParam": "Parameter",
@@ -838,10 +874,9 @@
     "ms": "ms",
     "pretty": "Pretty",
     "raw": "Raw",
-    "deniedLabel": "Not returned to {{role}}:",
-    "deniedBoundary": "{{role}} may not {{method}} this resource.",
+    "deniedLabel": "Not returned to {{key}}:",
     "path": "Path",
-    "noAccess": "no access to this API",
+    "noAccess": "may not do this",
     "missing": "Fill in {{fields}} first.",
     "unreachable": "This instance did not answer. Check that it is running, then send again.",
     "showMore": "Show {{count}} more",
@@ -855,7 +890,16 @@
     "headerName": "Header",
     "required": "required",
     "buildFilter": "Build a filter",
-    "editRole": "Edit role"
+    "editRole": "Edit role",
+    "you": "You",
+    "refused": {
+      "read": "{{key}} may not read {{what}}.",
+      "add": "{{key}} may not add to {{what}}.",
+      "change": "{{key}} may not change {{what}}.",
+      "delete": "{{key}} may not delete from {{what}}.",
+      "roleOff": "The role {{role}} is off, so {{key}} gets no answer.",
+      "noKey": "The server does not know this key, or none was sent."
+    }
   },
   "artifactCard": {
     "baseUrlLabel": "Base URL",
@@ -868,8 +912,7 @@
     "tabs": {
       "curl": "curl",
       "javascript": "JavaScript",
-      "python": "Python",
-      "mcp": "MCP client"
+      "python": "Python"
     },
     "noKey": "No key yet",
     "copyThing": "Copy: {{name}}",
@@ -897,10 +940,12 @@
     "unresolvedTitle": "No role selected.",
     "emptyTitle": "This role reaches nothing yet.",
     "noVerbs": "None",
-    "service": "Service",
+    "service": "API",
     "path": "Path",
     "verbs": "Verbs",
-    "root": "Service root only"
+    "root": "The API itself, nothing below it",
+    "everyApi": "Every API, also new ones",
+    "failed": "What this role allows could not be read."
   },
   "aiAllowedRoles": {
     "title": "Allowed roles",
@@ -1050,7 +1095,8 @@
     },
     "empty": {
       "title": "No agents yet",
-      "message": "An agent gets a role and its own short-lived key."
+      "message": "An agent gets a role and its own short-lived key.",
+      "mcp": "Connect Claude or Cursor instead"
     },
     "state": {
       "active": "Active · {{hours}} h",
@@ -1150,7 +1196,8 @@
       "rate": {
         "title": "Rate limit",
         "detail": "{{rate}} requests per {{period}}",
-        "empty": "Not limited"
+        "empty": "Not limited",
+        "role": "{{rate}} requests per {{period}} for the role {{role}}"
       },
       "filter": {
         "title": "Narrowed",
@@ -1181,7 +1228,13 @@
       "agentGets": "Masked",
       "stranger": "Unknown key",
       "strangerGets": "Nothing"
-    }
+    },
+    "apiTypes": "API types",
+    "mark": {
+      "needs": "Needs attention",
+      "new": "Not used yet"
+    },
+    "noChanges": "No changes to save"
   },
   "theme": {
     "label": "Theme",
@@ -1200,21 +1253,11 @@
   "openScript": "Open script",
   "refreshSchema": "Refresh schema",
   "setup": {
-    "meter": "{{done}} of {{total}} set up",
-    "openCount": "To do",
-    "allDone": "Everything is in place",
     "later": "Later",
-    "notNeeded": "Not needed",
-    "needed": "Needed after all",
-    "hide": "Hide setup",
-    "show": "Show setup",
+    "hide": "Hide goals",
+    "show": "Show goals",
     "copyForAgent": "Copy for agent",
-    "apis": "APIs",
-    "api": "API",
-    "platform": "Instance",
     "createApi": "Create API",
-    "showOpen": "Only APIs with open ports ({{n}})",
-    "showAll": "All APIs",
     "showRest": "Show all {{n}}",
     "create": {
       "database": "A database",
@@ -1223,20 +1266,7 @@
       "scripting": "A script"
     },
     "state": {
-      "ok": "In place",
-      "open": "To do",
-      "idle": "Nothing to do",
-      "wide": "A role can change everything",
-      "masked": "{{n}} columns masked",
-      "unmasked": "{{n}} sensitive columns not masked",
-      "maskedOne": "1 column masked",
-      "unmaskedOne": "1 sensitive column not masked"
-    },
-    "idle": {
-      "na": "Does not apply",
-      "needsRole": "Needs a role first",
-      "dismissed": "Marked not needed",
-      "unknown": "Unknown"
+      "ok": "In place"
     },
     "name": {
       "api": "First API",
@@ -1257,24 +1287,7 @@
       "aauth": "Agent sign-in (AAuth)"
     },
     "headline": {
-      "api": "What should your first API serve?",
-      "call": "{{api}} has not been called yet",
-      "role": "No role can reach {{api}}",
-      "key": "No key can call {{api}}",
-      "limit": "{{api}} has no rate limit",
-      "mask": "{{n}} sensitive columns in {{api}} are not masked",
-      "maskUnscanned": "{{api}} has not been checked for sensitive data",
-      "mcp": "Agents cannot reach {{api}} yet",
-      "baseline": "No compliance baseline is adopted",
-      "sso": "Everyone signs in with a password",
-      "admin": "You are the only admin",
-      "ai": "No AI model is connected",
-      "catalog": "Agents have no descriptions of your data",
-      "alert": "Nobody is told when something changes",
-      "script": "No script runs on your API events",
-      "task": "Nothing runs on a schedule",
-      "aauth": "Agents cannot sign in as themselves",
-      "maskOne": "1 sensitive column in {{api}} is not masked"
+      "api": "What should your first API serve?"
     },
     "action": {
       "api": "Create API",
@@ -1296,9 +1309,67 @@
       "aauth": "Set up",
       "mcpAdd": "Add to MCP server"
     },
-    "yourFirst": "Your first API",
-    "cell": "{{api}}, {{port}}: {{state}}",
-    "noAccess": "You do not have access to the setup overview."
+    "noAccess": "You do not have access to the setup overview.",
+    "goal": {
+      "live": "Live",
+      "protected": "Protected",
+      "agents": "Ready for agents",
+      "team": "Run by a team"
+    },
+    "goalShort": {
+      "live": "Go live",
+      "protected": "Protect",
+      "agents": "Agents",
+      "team": "Team"
+    },
+    "goalProgress": "{{goal}}: {{done}} of {{total}} done",
+    "goals": "Get more out of it",
+    "step": {
+      "api": "Connect an API",
+      "access": "Give access to {{api}}",
+      "accessAny": "Give access",
+      "call": "Make a first call to {{api}}",
+      "limit": "Limit calls to {{api}}",
+      "scan": "Look for personal data in {{api}}",
+      "scanReview": "Check {{n}} columns in {{api}}",
+      "scanReviewOne": "Check 1 column in {{api}}",
+      "mask": "Mask {{n}} columns",
+      "maskOne": "Mask 1 column",
+      "baseline": "Pick a compliance baseline",
+      "mcp": "Open {{api}} to AI agents",
+      "catalog": "Explain your columns",
+      "agentCall": "Let an agent call it",
+      "admin": "Invite a second admin",
+      "alert": "Get alerts",
+      "sso": "Add single sign-on"
+    },
+    "done": {
+      "api": "API connected",
+      "access": "Access given",
+      "call": "First call",
+      "limit": "Rate limit",
+      "scan": "Personal data checked",
+      "mask": "Masking on",
+      "baseline": "Baseline adopted",
+      "mcp": "MCP server",
+      "catalog": "Columns explained",
+      "agentCall": "First agent call",
+      "admin": "Second admin",
+      "alert": "Alerts",
+      "sso": "Single sign-on"
+    },
+    "laterFor": "Later: {{step}}",
+    "laterWeek": "In a week",
+    "laterMonth": "In a month",
+    "laterNever": "Never",
+    "away": "Put away",
+    "awayCount": "{{n}} steps put away",
+    "awayCountOne": "1 step put away",
+    "awayUntil": "Until {{date}}",
+    "awayNever": "For good",
+    "awayEveryone": "Not needed here",
+    "bringBack": "Bring back",
+    "next": "Next"
   },
   "confirmDeleteItem": "Delete {{name}}?",
   "fieldInfo": "About {{label}}",
@@ -1370,7 +1441,7 @@
     "table": "The table and its data are deleted from the database.",
     "field": "The column and its data are deleted from the database.",
     "folder": "Everything in the folder is deleted too.",
-    "mcp": "Agents connected to /mcp/{{name}} lose access."
+    "mcp": "Agents connected to /mcp/{{name}} lose access. Their keys and roles stay and still open the APIs."
   },
   "saved": "Saved",
   "unsavedChanges": {
@@ -1382,5 +1453,288 @@
     "ended": "Your session ended",
     "otherWay": "Log in another way"
   },
-  "codeEditorLeave": "Press Esc, then Tab to leave the editor"
+  "codeEditorLeave": "Press Esc, then Tab to leave the editor",
+  "liveData": {
+    "label": "Live data",
+    "seenBy": "Seen by",
+    "you": "You",
+    "noKey": "No key",
+    "more": "{{count}} more",
+    "table": "Table",
+    "tables": "Tables",
+    "filter": "Filter tables",
+    "noMatch": "No table with this name",
+    "noAccess": "no access",
+    "blockedOption": "{{table}} (no access)",
+    "noAnswer": "No answer",
+    "readAgain": "Read again",
+    "copyCurl": "Copy as curl",
+    "copied": "Copied",
+    "rowsOf": "Rows of {{table}}",
+    "noRows": "{{table}} has no rows.",
+    "noTables": "This database has no tables yet.",
+    "lookAgain": "Look again",
+    "refused": "{{key}} may not read {{table}}.",
+    "refusedNoKey": "Without a key, nobody reads {{table}}.",
+    "openToAll": "Everyone can read {{table}}, no key needed.",
+    "giveAccess": "Give access",
+    "openRole": "Edit role",
+    "openKey": "Open key",
+    "stopped": "{{key}} is stopped and gets no answer.",
+    "stoppedShort": "stopped",
+    "roleOff": "The role {{role}} is off, so {{key}} gets no answer.",
+    "limited": "{{key}} has used up its rate limit. Try again in a moment.",
+    "slow": "Still waiting for the database.",
+    "databaseFails": "The database gave no usable answer. Check its settings.",
+    "settings": "Settings",
+    "tryAgain": "Try again",
+    "keysNotRead": "Keys could not be read.",
+    "createTable": "Create table",
+    "refusedShort": "Refused",
+    "allowTable": "Let {{key}} read {{table}}",
+    "allow": {
+      "title": "Let {{key}} read {{table}}?",
+      "message": "It takes effect with the next call.",
+      "shared": "It takes effect with the next call, also for {{others}}: they share one role.",
+      "confirm": "Allow reading",
+      "byHand": "This role has finer rules. Add the table on the role's page."
+    },
+    "covered": "Covered",
+    "personal": "Personal values are covered on this screen. The caller gets them.",
+    "personalShown": "Personal values are shown",
+    "showValues": "Show values",
+    "hideValues": "Cover values"
+  },
+  "access": {
+    "words": {
+      "none": "No access",
+      "everything": "Everything",
+      "reads": "Reads everything",
+      "readsAndChanges": "Reads and changes everything",
+      "parts": "Reaches some parts",
+      "noTables": "Reaches no tables, only other parts",
+      "readsOne": "Reads {{first}}",
+      "readsTwo": "Reads {{first}} and {{second}}",
+      "readsSome": "Reads {{count}} of {{total}} tables",
+      "readsAll": "Reads every table",
+      "changesOne": "Changes {{first}}, cannot read it",
+      "changesTwo": "Changes {{first}} and {{second}}, cannot read them",
+      "changesSome": "Changes {{count}} of {{total}} tables, cannot read them",
+      "changesAll": "Changes every table, cannot read them",
+      "readsAndChangesOne": "Reads and changes {{first}}",
+      "readsAndChangesTwo": "Reads and changes {{first}} and {{second}}",
+      "readsAndChangesSome": "Reads and changes {{count}} of {{total}} tables",
+      "readsAndChangesAll": "Reads and changes every table",
+      "mixed": "Reads {{reads}}, changes {{changes}} of {{total}} tables",
+      "readsMore": "Reads {{count}} of {{total}} tables, uses other parts"
+    }
+  },
+  "home": {
+    "sinceDay": "Since {{day}}",
+    "quietSince": "Quiet since {{day}}",
+    "today": "Today",
+    "yesterday": "yesterday",
+    "recently": "Lately",
+    "quiet": "Quiet so far",
+    "newsFailed": "The news could not be loaded.",
+    "open": "Open",
+    "apis": "APIs",
+    "api": "API",
+    "calls": "Calls, 7 days",
+    "callsLabel": "{{n}} calls in 7 days",
+    "noCalls": "None",
+    "who": "Who can call it",
+    "keys": "{{n}} keys",
+    "nobody": "Nobody",
+    "personal": "Personal data",
+    "notScanned": "Not scanned",
+    "noneFound": "None found",
+    "unmasked": "{{n}} columns unmasked",
+    "unmaskedOne": "1 column unmasked",
+    "masked": "{{n}} columns masked",
+    "maskedOne": "1 column masked",
+    "toCheck": "{{n}} columns to check",
+    "toCheckOne": "1 column to check",
+    "limit": "Rate limit",
+    "limits": "{{n}} limits",
+    "per": {
+      "minute": "{{n}} a minute",
+      "hour": "{{n}} an hour",
+      "day": "{{n}} a day",
+      "7-day": "{{n}} in 7 days",
+      "30-day": "{{n}} in 30 days"
+    },
+    "agents": "AI agents",
+    "servers": "{{n}} servers",
+    "none": "None",
+    "yourDatabase": "Your database",
+    "allDatabases": "All databases",
+    "sample": "Sample data",
+    "sampleWhat": "15 members and 25 claims of a made-up health insurer, stored on this server",
+    "sampleCreate": "Create sample API",
+    "sampleStep": {
+      "api": "Creating the API",
+      "tables": "Creating two tables",
+      "members": "Adding 15 members",
+      "claims": "Adding 25 claims"
+    },
+    "sampleFailed": "The sample API was not created.",
+    "sampleRetry": "Try again",
+    "or": "Or"
+  },
+  "giveAccess": {
+    "title": "Give access to {{api}}",
+    "who": "Who gets access",
+    "app": "App or person",
+    "agent": "AI agent",
+    "name": "Name",
+    "nameMissing": "Enter a name, such as Claims dashboard.",
+    "taken": "This name is in use.",
+    "use": "Use {{name}}",
+    "level": "What it may do",
+    "levels": {
+      "none": "No access",
+      "read": "Read",
+      "change": "Read and change",
+      "delete": "Read, change and delete",
+      "run": "Run"
+    },
+    "mayDelete": "Also delete records",
+    "tables": "Tables it may read",
+    "filter": "Filter tables",
+    "allTables": "Read all tables",
+    "allMatching": "Read all that match",
+    "count": "{{count}} of {{total}}",
+    "personal": {
+      "one": "{{first}} looks personal",
+      "two": "{{first}} and {{second}} look personal",
+      "many": "{{first}} and {{more}} more look personal",
+      "maskedOne": "{{first}} is masked",
+      "maskedMany": "{{count}} columns are masked"
+    },
+    "more": "{{count}} more. Type to filter.",
+    "noMatch": "No table matches.",
+    "tablesFailed": "The tables could not be read.",
+    "noTables": "This database has no tables yet.",
+    "columnsUnknown": "Not every table was checked for personal data.",
+    "alsoNew": "Also tables that are added later",
+    "everyTable": "Every table, also those added later",
+    "nothingChosen": "Choose at least one table.",
+    "wholeApi": "Covers all of {{api}}.",
+    "server": "MCP server",
+    "newServer": "New MCP server",
+    "limit": {
+      "minute": "{{rate}} calls a minute",
+      "hour": "{{rate}} calls an hour",
+      "day": "{{rate}} calls a day",
+      "none": "No rate limit"
+    },
+    "change": "Change",
+    "changeLimit": "Change the rate limit",
+    "calls": "Calls",
+    "per": "Per",
+    "rateInvalid": "Enter a whole number, 1 or higher.",
+    "period": {
+      "minute": "Minute",
+      "hour": "Hour",
+      "day": "Day",
+      "none": "No limit"
+    },
+    "advanced": "Advanced",
+    "part": {
+      "schema": "Schema",
+      "proc": "Stored procedures",
+      "func": "Functions"
+    },
+    "unsure": "The server did not answer, so the key may exist already. Check again before you change anything.",
+    "check": "Check again",
+    "submit": "Give access",
+    "can": {
+      "read": "{{name}} can only read {{what}}",
+      "change": "{{name}} can read and change {{what}}",
+      "delete": "{{name}} can read, change and delete in {{what}}",
+      "parts": "{{name}} can use parts of {{what}}",
+      "some": "{{name}} can read {{what}}, and read and change {{changes}}",
+      "readMore": "{{name}} can read {{what}}",
+      "someDelete": "{{name}} can read {{what}}, and read, change and delete in {{changes}}"
+    },
+    "what": {
+      "every": "every table",
+      "tables": "{{count}} tables",
+      "two": "{{first}} and {{second}}"
+    },
+    "connectMcp": "Connect an MCP client",
+    "otherClients": "Other clients",
+    "copyDeveloper": "Copy for developer",
+    "copyKey": "Copy key",
+    "copied": "Copied",
+    "copyFailed": "The browser did not allow copying. The key is under API keys.",
+    "waiting": "Waiting for the first call from {{name}}",
+    "arrived": "{{name}} called {{api}}, {{time}}",
+    "arrivedStatus": "{{name}} called {{api}}, {{status}}, {{time}}",
+    "refused": "A call was refused at {{time}}. It asked for something this key may not do.",
+    "test": {
+      "none": "Not tested yet",
+      "send": "Send a test call",
+      "sending": "Calling",
+      "ok": "Test call answered, {{status}}, {{time}}",
+      "warn": "Test call arrived, but the API answered {{status}}, {{time}}",
+      "open": "Test call refused, {{status}}, {{time}}",
+      "noAnswer": "The test call got no answer.",
+      "readOnly": "Test call answered, {{status}}. Changing {{table}} was refused, {{change}}. {{time}}",
+      "notRefused": "Test call answered, {{status}}. Changing {{table}} was answered too, {{change}}. Check the role. {{time}}"
+    },
+    "limitFailed": "The key works, but it has no rate limit yet.",
+    "setLimit": "Set limit",
+    "done": "Done",
+    "developer": {
+      "baseUrl": "Base URL",
+      "header": "Header",
+      "mcp": "MCP server",
+      "docs": "OpenAPI (send the same header)",
+      "everyTable": "every table",
+      "tables": {
+        "read": "Tables you can read",
+        "change": "Tables you can read and change",
+        "delete": "Tables you can read, change and delete in"
+      },
+      "access": {
+        "read": "You can read everything in this API",
+        "change": "You can read and change everything in this API",
+        "delete": "You can read, change and delete everything in this API"
+      },
+      "limit": {
+        "minute": "Limit: {{rate}} calls a minute",
+        "hour": "Limit: {{rate}} calls an hour",
+        "day": "Limit: {{rate}} calls a day"
+      },
+      "also": "You can also use",
+      "local": "Replace {{origin}} with the network address of DreamFactory"
+    },
+    "countPersonal": "{{count}} of {{total}}, personal data likely in {{personal}}",
+    "nothingTicked": "Tick the box, or choose a part under Advanced.",
+    "localOnly": "{{page}} only works on this computer.",
+    "mayChange": "Change",
+    "mayChangeTable": "May change {{table}}",
+    "also": "It can also use: {{parts}}",
+    "address": "Address others use",
+    "addressWrong": "Enter an address such as https://api.example.com",
+    "exposedOne": "{{name}} gets the real values of {{first}}",
+    "exposedMany": "{{name}} gets the real values of {{count}} personal columns",
+    "maskThem": "Mask them"
+  },
+  "logViewer": {
+    "level": "Level",
+    "all": "All",
+    "error": "Errors",
+    "warning": "Warnings",
+    "info": "Other",
+    "find": "Find in entries",
+    "none": "No entry matches",
+    "showAll": "Show all",
+    "more": "Show more",
+    "plain": "Plain text",
+    "empty": "This log is empty"
+  },
+  "duplicateOf": "Duplicate {{name}}"
 }

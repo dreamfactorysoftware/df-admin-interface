@@ -57,7 +57,8 @@ export function formatBytes(v: number): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DecimalPipe, MatButtonModule, NgFor, NgIf],
   template: `
-    <div class="bars">
+    <p *ngIf="!rows.length" class="bars__empty">{{ empty }}</p>
+    <div class="bars" *ngIf="rows.length">
       <table>
         <thead>
           <tr>
@@ -121,6 +122,7 @@ export class DfUsageBarsComponent implements OnChanges {
   /** Heading of the name column: "Model". */
   @Input({ required: true }) name!: string;
   @Input() rows: UsageBarRow[] = [];
+  @Input() empty = 'Nothing recorded in this period.';
   /** What input and output count. */
   @Input() unit: 'tokens' | 'bytes' = 'tokens';
   /** Colour per key, where a chart above uses the same members. */

@@ -1,0 +1,50 @@
+mat-dialog-content {
+  padding-top: 8px !important;
+}
+
+.df-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.address {
+  margin-top: 16px;
+  width: 100%;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+
+  &:first-child {
+    margin-top: 0;
+  }
+  .mat-mdc-button-base {
+    margin: 0;
+  }
+}
+
+.lines {
+  margin-top: 24px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 8px 8px 16px;
+  box-sizing: border-box;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

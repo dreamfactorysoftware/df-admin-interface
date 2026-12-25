@@ -5,14 +5,7 @@ import {
   NgSwitchCase,
   NgSwitchDefault,
 } from '@angular/common';
-import {
-  Component,
-  ElementRef,
-  Inject,
-  Input,
-  OnInit,
-  inject,
-} from '@angular/core';
+import { Component, ElementRef, Input, OnInit, inject } from '@angular/core';
 import { FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -23,24 +16,37 @@ import { MatSelectModule, MAT_SELECT_CONFIG } from '@angular/material/select';
 import { ActivatedRoute } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import {
   componentTypes,
   DfSearchPipe,
   DfSelectSearchComponent,
   SelectSearchType,
 } from 'src/app/shared/components/df-select-search/df-select-search.component';
-import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { DfApiLookupService } from 'src/app/shared/components/df-scope-map/api-lookup.service';
 import { ServiceResponseObj } from '../../shared/types/roles';
-import { accessGroup, filterGroup, FilterOp, needsValue } from './access-row';
+import {
+  RoleRow,
+  pathMeaning,
+  pointlessBecause,
+  sortPaths,
+} from '../role-rows';
+import {
+  accessGroup,
+  dropRow,
+  filterGroup,
+  FilterOp,
+  needsValue,
+  toRoleRow,
+} from './access-row';
 import { PathSearchPipe } from './path-search.pipe';
 
-interface ComponentOption {
-  serviceId: number;
-  components: string[];
+/** What the list searches in: people know an API by either name. */
+interface ServiceOption {
+  id: number;
+  name: string;
+  label: string;
+  text: string;
 }
-
-type ServiceOption = Pick<ServiceResponseObj, 'id' | 'name'>;
 
 /** What one table row shows. The option lists hold only the chosen value until
  *  the row is used: a role with fifty rows on an instance with three hundred
@@ -51,6 +57,8 @@ interface AccessRow {
   paths: string[];
   types: SelectSearchType[];
   filtersOpen: boolean;
+  /** A wider row already allows all of this one: its path. */
+  pointless: string | null;
 }
 
 @UntilDestroy()
@@ -89,8 +97,9 @@ export class DfRolesAccessComponent implements OnInit {
 
   rows: AccessRow[] = [];
   serviceOptions: ServiceOption[] = [];
-  /** Paths per service, asked for once. */
-  componentOptions: ComponentOption[] = [{ serviceId: 0, components: ['*'] }];
+  private names = new Map<number, string>();
+  /** Paths per service id. */
+  private known = new Map<number, string[]>([[0, ['*']]]);
   loading = new Set<number>();
   failed = new Set<number>();
 
@@ -127,37 +136,67 @@ export class DfRolesAccessComponent implements OnInit {
   trackByValue = (_: number, item: unknown) => item;
 
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private lookup = inject(DfApiLookupService);
 
-  constructor(
-    private activatedRoute: ActivatedRoute,
-    @Inject(BASE_SERVICE_TOKEN)
-    private baseService: DfBaseCrudService
-  ) {}
+  constructor(private activatedRoute: ActivatedRoute) {}
 
   ngOnInit() {
     this.activatedRoute.data.pipe(untilDestroyed(this)).subscribe(data => {
-      this.serviceOptions = [
-        ...((data?.['services']?.resource ?? []) as ServiceOption[]),
-      ].sort((a, b) => a.name.localeCompare(b.name));
-      this.formArray.controls.forEach((control, i) => {
-        if (this.visible[i]) this.show(control as FormGroup);
-      });
+      this.serviceOptions = (
+        (data?.['services']?.resource ?? []) as ServiceResponseObj[]
+      )
+        .map(({ id, name, label }) => ({
+          id,
+          name,
+          label: label && label !== name ? label : '',
+          text: `${name} ${label ?? ''}`,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      this.names = new Map(this.serviceOptions.map(o => [o.id, o.name]));
+      this.sync();
+    });
+    // Rows also come and go by the ticks above this table.
+    this.formArray.valueChanges
+      .pipe(untilDestroyed(this))
+      .subscribe(() => this.sync());
+  }
+
+  private sync(): void {
+    const forms = this.formArray.controls.filter(
+      (_, i) => this.visible[i]
+    ) as FormGroup[];
+    if (
+      forms.length !== this.rows.length ||
+      forms.some((form, i) => form !== this.rows[i].form)
+    ) {
+      this.rows = forms.map(
+        form => this.rows.find(row => row.form === form) ?? this.rowOf(form)
+      );
+    }
+    const shown = this.rows.map(row =>
+      toRoleRow(row.form, id => this.nameOf(id))
+    );
+    const filled = shown.filter((row): row is RoleRow => !!row);
+    this.rows.forEach((row, i) => {
+      const own = shown[i];
+      row.pointless = own && pointlessBecause(filled, filled.indexOf(own));
     });
   }
 
-  private show(form: FormGroup): AccessRow {
-    const row: AccessRow = {
+  nameOf(id: number): string | undefined {
+    return this.names.get(id);
+  }
+
+  private rowOf(form: FormGroup): AccessRow {
+    const { service, component } = form.getRawValue();
+    return {
       form,
-      services: [],
-      paths: [],
+      services: this.serviceOptions.filter(({ id }) => id === service),
+      paths: component === null ? [] : [component],
       types: [],
       filtersOpen: false,
+      pointless: null,
     };
-    const { service, component } = form.getRawValue();
-    row.services = this.serviceOptions.filter(({ id }) => id === service);
-    row.paths = component === null ? [] : [component];
-    this.rows = [...this.rows, row];
-    return row;
   }
 
   /** The user reached a row's list: give it its full contents. */
@@ -165,66 +204,46 @@ export class DfRolesAccessComponent implements OnInit {
     row.services = this.serviceOptions;
   }
 
-  listPaths(row: AccessRow) {
-    this.getComponents(this.formArray.controls.indexOf(row.form));
-    this.fillPaths(row);
-  }
-
-  /** A specific path belongs to the service it was picked for, so it is
-   *  cleared when the service changes. `*` and the service root stay. */
+  /** A path belongs to the service it was picked for. Access to everything is
+   *  never carried over: it has to be chosen for each service. */
   onServiceChange(row: AccessRow) {
-    const path = row.form.get('component');
-    if (path?.value === null) path.setValue('*');
-    else if (path?.value !== '*' && path?.value !== '') path?.setValue(null);
+    row.form.get('component')?.setValue(null);
     this.listPaths(row);
   }
 
-  /** Loads the paths of a row's service, once per service. */
-  getComponents(index: number) {
-    const serviceId: number | null =
-      this.formArray.controls[index]?.get('service')?.value ?? null;
-    if (
-      serviceId === null ||
-      this.loading.has(serviceId) ||
-      this.componentOptions.some(option => option.serviceId === serviceId)
-    ) {
-      return;
-    }
-    const name = this.serviceOptions.find(({ id }) => id === serviceId)?.name;
+  listPaths(row: AccessRow) {
+    const id: number | null = row.form.get('service')?.value ?? null;
+    if (id === null || this.loading.has(id)) return;
+    const name = this.nameOf(id);
     // The email service answers no GET without a resource.
-    if (!name || name === 'email') {
-      this.componentOptions.push({ serviceId, components: ['*'] });
-      return;
+    if (!this.known.has(id) && (!name || name === 'email')) {
+      this.known.set(id, ['*']);
     }
-    this.loading.add(serviceId);
-    this.failed.delete(serviceId);
-    this.baseService
-      .get<{ resource: string[] }>(name, {
-        additionalParams: [{ key: 'as_access_list', value: true }],
-        showSpinner: false,
-        errorHandling: 'toast-off',
-      })
+    this.fillPaths(row);
+    if (this.known.has(id) || !name) return;
+    this.loading.add(id);
+    this.failed.delete(id);
+    this.lookup
+      .paths(name)
       .pipe(untilDestroyed(this))
       .subscribe({
-        next: ({ resource }) => {
-          this.loading.delete(serviceId);
-          this.componentOptions.push({ serviceId, components: resource });
+        next: paths => {
+          this.loading.delete(id);
+          this.known.set(id, sortPaths(paths));
           this.rows
-            .filter(row => row.form.get('service')?.value === serviceId)
-            .forEach(row => this.fillPaths(row));
+            .filter(other => other.form.get('service')?.value === id)
+            .forEach(other => this.fillPaths(other));
         },
         error: () => {
-          this.loading.delete(serviceId);
-          this.failed.add(serviceId);
+          this.loading.delete(id);
+          this.failed.add(id);
         },
       });
   }
 
   private fillPaths(row: AccessRow) {
     const { service, component } = row.form.getRawValue();
-    const known = this.componentOptions.find(
-      option => option.serviceId === service
-    )?.components ?? ['*'];
+    const known = this.known.get(service) ?? ['*'];
     // A path written through the API may be missing from the service's list.
     row.paths =
       component === null || known.includes(component)
@@ -233,28 +252,32 @@ export class DfRolesAccessComponent implements OnInit {
     row.types = componentTypes(row.paths);
   }
 
-  /** A new row starts at the service above it: most roles list several paths
-   *  of one service. */
+  /** Key of what a path stands for, or null. Kept, because the list asks for
+   *  every option on each check. */
+  meaningOf(path: string): string | null {
+    let key = this.meanings.get(path);
+    if (key === undefined) {
+      const meaning = pathMeaning(path);
+      key = meaning && `roles.pathMeaning.${meaning}`;
+      this.meanings.set(path, key);
+    }
+    return key;
+  }
+  private meanings = new Map<string, string | null>();
+
   add(): void {
-    const last = this.rows[this.rows.length - 1]?.form.get('service')?.value;
-    const form = accessGroup({ serviceId: last ?? undefined });
-    this.formArray.push(form);
     this.visible.push(true);
-    this.show(form);
-    this.roleForm.markAsDirty();
+    this.formArray.push(accessGroup());
+    setTimeout(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>('tbody:last-of-type mat-select')
+        ?.focus()
+    );
   }
 
   remove(row: AccessRow) {
     const at = this.rows.indexOf(row);
-    const index = this.formArray.controls.indexOf(row.form);
-    if (row.form.get('id')?.value) {
-      this.visible[index] = false;
-      row.form.disable();
-    } else {
-      this.visible.splice(index, 1);
-      this.formArray.removeAt(index);
-    }
-    this.rows = this.rows.filter(other => other !== row);
+    dropRow(this.formArray, this.visible, row.form);
     this.roleForm.markAsDirty();
     this.focusAfterRemove(at);
   }

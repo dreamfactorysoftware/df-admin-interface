@@ -1,8 +1,47 @@
 <df-page-header [title]="apiDocJson?.info?.title || serviceName || ''">
   <div pageHeaderActions class="docs-actions">
-    <button mat-stroked-button type="button" (click)="downloadApiDoc()">
-      {{ 'apiDocs.downloadApiDoc' | transloco }}
+    <a
+      *ngIf="apiLink"
+      mat-stroked-button
+      data-testid="docs-api"
+      [routerLink]="apiLink"
+      >{{ 'apiDocs.openApi' | transloco }}</a
+    >
+    <a
+      *ngIf="isDatabase"
+      mat-stroked-button
+      data-testid="docs-rows"
+      routerLink="/api-connections/data-explorer"
+      [queryParams]="{ service: serviceName }"
+      >{{ 'apiDocs.seeRows' | transloco }}</a
+    >
+    <button
+      *ngIf="isDatabase; else oneSpec"
+      mat-stroked-button
+      type="button"
+      data-testid="docs-download"
+      [disabled]="downloading"
+      [matMenuTriggerFor]="specs">
+      {{
+        (downloading ? 'apiDocs.preparing' : 'apiDocs.downloadApiDoc')
+          | transloco
+      }}
     </button>
+    <mat-menu #specs="matMenu" class="docs-specs">
+      <button mat-menu-item type="button" (click)="downloadApiDoc(false)">
+        {{ 'apiDocs.spec.paths' | transloco }}
+        <small>{{ 'apiDocs.spec.pathsNote' | transloco }}</small>
+      </button>
+      <button mat-menu-item type="button" (click)="downloadApiDoc(true)">
+        {{ 'apiDocs.spec.tables' | transloco }}
+        <small>{{ 'apiDocs.spec.tablesNote' | transloco }}</small>
+      </button>
+    </mat-menu>
+    <ng-template #oneSpec>
+      <button mat-stroked-button type="button" (click)="downloadApiDoc()">
+        {{ 'apiDocs.downloadApiDoc' | transloco }}
+      </button>
+    </ng-template>
     <button
       mat-stroked-button
       type="button"
@@ -28,6 +67,11 @@
 </df-page-header>
 
 <div *ngIf="healthError as error" class="docs-unhealthy" role="alert">
+  <p>{{ error.message | transloco }}</p>
+  <df-error-detail [error]="error"></df-error-detail>
+</div>
+
+<div *ngIf="downloadError as error" class="docs-unhealthy" role="alert">
   <p>{{ error.message | transloco }}</p>
   <df-error-detail [error]="error"></df-error-detail>
 </div>

@@ -167,3 +167,10 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Status on its own line, so the copy button stays beside the format. */
+@container (max-width: 420px) {
+  .try-it__bar .try-it__status {
+    flex: 1 0 100%;
+  }
+}

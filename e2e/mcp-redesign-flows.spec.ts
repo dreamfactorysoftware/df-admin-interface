@@ -113,9 +113,8 @@ test.describe('curation round-trip on the fixture MCP server', () => {
   }) => {
     const was = expectedTotal();
 
-    // Drill into the db row.
+    // The only database is open from the start.
     const row = page.getByTestId(`mcp-svc-row-${fx.db}`);
-    await row.locator('.mcp-row-main').click();
     const drill = row.locator('.mcp-drill');
     await expect(drill).toBeVisible();
 
@@ -321,15 +320,15 @@ test.describe('create flow', () => {
     await page.waitForURL(/#\/ai\/mcp\/\d+\?created=1/, { timeout: 15_000 });
     await expect(page.getByTestId('mcp-connect-tab')).toBeVisible();
 
-    // Checklist with step ③ pre-checked (created with services).
-    const checklist = page.getByTestId('mcp-checklist');
-    await expect(checklist).toBeVisible();
-    await expect(checklist).toContainText(
-      `1 service exposed (${expected} tools, read-only)`
+    // What the client can do, the one thing to copy, and the first call.
+    await expect(page.getByTestId('mcp-reach')).toContainText(
+      'It cannot change anything.'
     );
-    await expect(checklist).toContainText('refine in Tools');
-    const step3 = checklist.locator('li').nth(2);
-    await expect(step3).toHaveClass(/done/);
+    await expect(page.getByTestId('mcp-live')).toContainText('No call yet.');
+    await page.getByTestId('mcp-copy-snippet').click();
+    await expect(page.getByTestId('mcp-live')).toContainText(
+      'Waiting for the first call'
+    );
 
     // Header reflects the created catalog.
     await expect(
@@ -340,6 +339,7 @@ test.describe('create flow', () => {
     const created = await api.getServiceByName(NAME);
     expect(created, `service ${NAME} must exist`).toBeTruthy();
     const full = await api.getService(created.id);
+    expect(full.config.allow_writes).toBe(false);
     expect(full.type).toBe('mcp');
     expect(full.is_active).toBe(true);
     expect(full.config.tool_style).toBe('merged');

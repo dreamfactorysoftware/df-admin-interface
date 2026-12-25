@@ -16,7 +16,7 @@ const CARDS: { name: string; route: string; shows: RegExp }[] = [
   { name: 'Chat services', route: '/ai/chat-services', shows: /chat/i },
   { name: 'Conversations', route: '/ai/chat', shows: /Conversations/ },
   { name: 'MCP servers', route: '/ai/mcp', shows: /mcp/i },
-  { name: 'Usage', route: '/ai/usage', shows: /Usage/ },
+  { name: 'AI usage', route: '/ai/usage', shows: /usage/i },
 ];
 
 test('AI setup: every row leads to its page, and Back returns to the setup page', async ({

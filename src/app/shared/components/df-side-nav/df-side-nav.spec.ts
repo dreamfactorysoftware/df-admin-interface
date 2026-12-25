@@ -179,7 +179,7 @@ describe('DfSideNavComponent', () => {
   });
 
   it('opens the section that lists the page, not the one in its address', () => {
-    component.nav = [
+    component.navList.nav.set([
       {
         path: '/admin-settings',
         route: ROUTES.ADMIN_SETTINGS,
@@ -196,7 +196,7 @@ describe('DfSideNavComponent', () => {
           },
         ],
       },
-    ];
+    ]);
     const at = (url: string) => {
       jest.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(url);
       component['findActiveSection']();

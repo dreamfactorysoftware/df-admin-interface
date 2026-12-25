@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, ElementRef, OnInit, inject } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,6 +15,7 @@ import {
   MatSlideToggleChange,
   MatSlideToggleModule,
 } from '@angular/material/slide-toggle';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, finalize, map, switchMap } from 'rxjs/operators';
@@ -25,11 +27,15 @@ import { silent, toastOff } from '../shared/utilities/http-contexts';
 import { keepRowFocus } from '../shared/utilities/keep-row-focus';
 import {
   ALERT_STATES,
+  CHANNEL_TYPES,
+  ChannelType,
   EventOption,
   Light,
+  MORE_EVENTS,
   SentAlert,
   alertState,
   eventLabel,
+  eventsMatching,
   reasonOf,
   subjectOf,
   tidyLabel,
@@ -114,12 +120,7 @@ const DEFAULT_EVENT = 'system.role.*';
 /** What the API returns as the target of a channel without a URL. */
 const NO_TARGET = 'not configured';
 
-const TYPES: Record<string, string> = {
-  slack: 'Slack',
-  webhook: 'Webhook',
-  teams: 'Teams',
-  pagerduty: 'PagerDuty',
-};
+const TYPES = new Map(CHANNEL_TYPES.map(t => [t.value, t]));
 const SEVERITIES: Record<string, string> = {
   info: 'Info',
   warning: 'Warning',
@@ -143,6 +144,7 @@ const SEVERITIES: Record<string, string> = {
     MatProgressSpinnerModule,
     MatSelectModule,
     MatSlideToggleModule,
+    RouterLink,
     TranslocoPipe,
     DfDisclosureComponent,
     DfErrorDetailComponent,
@@ -156,7 +158,13 @@ export class DfAlertsComponent implements OnInit {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly CUSTOM = CUSTOM;
-  readonly types = Object.entries(TYPES);
+  readonly types = CHANNEL_TYPES;
+  /** An empty field is only an error once it was filled in, or on submit. */
+  readonly whenUsed: ErrorStateMatcher = {
+    isErrorState: (control, form) =>
+      !!control?.invalid &&
+      (!!form?.submitted || (control.dirty && control.touched)),
+  };
   readonly severities = Object.entries(SEVERITIES);
   readonly states = Object.entries(ALERT_STATES);
   readonly variables = [
@@ -173,6 +181,8 @@ export class DfAlertsComponent implements OnInit {
   loadError: AppError | null = null;
 
   events: EventOption[] = [];
+  /** What the pattern in the open rule covers. */
+  covers = '';
   channels: ChannelView[] = [];
   rules: RuleView[] = [];
   /** No rule can deliver: said once above the rules, not in each row. */
@@ -223,10 +233,16 @@ export class DfAlertsComponent implements OnInit {
         next: data => {
           this.loaded = true;
           this.loadError = null;
-          this.events = data.events.map(e => ({
+          const listed = data.events.map(e => ({
             pattern: e.pattern,
             label: tidyLabel(e.label),
           }));
+          this.events = [
+            ...listed,
+            ...MORE_EVENTS.filter(
+              e => !listed.some(l => l.pattern === e.pattern)
+            ),
+          ];
           keepRowFocus(
             '.alerts__actions button:last-child',
             '.alerts__rules .alerts__head button'
@@ -375,12 +391,31 @@ export class DfAlertsComponent implements OnInit {
         },
       };
     }
+    this.showCovered(this.ruleDraft.value.event_pattern);
     this.focus('ruleName');
   }
 
   onEvent(draft: RuleDraft, choice: string): void {
+    // A custom pattern starts from the choice before it.
     draft.choice = choice;
-    draft.value.event_pattern = choice === CUSTOM ? '' : choice;
+    if (choice !== CUSTOM) draft.value.event_pattern = choice;
+    this.showCovered(draft.value.event_pattern);
+  }
+
+  showCovered(pattern: string): void {
+    const names = eventsMatching(pattern, this.events);
+    this.covers = names.length
+      ? `Covers: ${names.join(', ')}`
+      : 'Covers none of the events above';
+  }
+
+  typeOf(draft: ChannelDraft): ChannelType {
+    return TYPES.get(draft.type) ?? CHANNEL_TYPES[CHANNEL_TYPES.length - 1];
+  }
+
+  /** This PagerDuty address needs a routing key in each message. */
+  refusesText(draft: ChannelDraft): boolean {
+    return /pagerduty\.com\/v2\/enqueue/i.test(draft.url);
   }
 
   saveRule(form: NgForm): void {
@@ -433,6 +468,7 @@ export class DfAlertsComponent implements OnInit {
   trackRule = (_: number, r: RuleView): number => r.rule.id;
   trackLog = (_: number, l: LogView): number => l.row.id;
   trackEvent = (_: number, e: EventOption): string => e.pattern;
+  trackType = (_: number, t: ChannelType): string => t.value;
   trackEntry = (_: number, e: [string, unknown]): string => e[0];
 
   // ─── Internals ────────────────────────────────────────────────────────
@@ -444,7 +480,7 @@ export class DfAlertsComponent implements OnInit {
       const ready = hasUrl && channel.is_active;
       return {
         channel,
-        type: TYPES[channel.type] ?? channel.type,
+        type: TYPES.get(channel.type)?.label ?? channel.type,
         ready,
         light: ready ? 'ok' : used ? 'open' : 'idle',
         state: !hasUrl

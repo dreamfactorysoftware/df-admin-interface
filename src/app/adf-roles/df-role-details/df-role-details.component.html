@@ -9,39 +9,48 @@
 </p>
 
 <form [formGroup]="roleForm" (ngSubmit)="onSubmit()">
-  <div class="identity">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'name' | transloco }}</mat-label>
-      <input matInput formControlName="name" required />
-      <mat-error *ngIf="roleForm.controls['name'].hasError('required')">
-        {{ 'roles.rolesOverview.error.name' | transloco }}
-      </mat-error>
-      <mat-error *ngIf="roleForm.controls['name'].hasError('server')">
-        {{ roleForm.controls['name'].getError('server') | transloco }}
-      </mat-error>
-      <mat-error *ngIf="roleForm.controls['name'].hasError('taken')">
-        {{ 'roles.nameTaken' | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'description' | transloco }}</mat-label>
-      <textarea
-        matInput
-        cdkTextareaAutosize
-        rows="1"
-        formControlName="description"></textarea>
-    </mat-form-field>
-    <mat-slide-toggle formControlName="active">{{
-      'active' | transloco
-    }}</mat-slide-toggle>
-  </div>
+  <ng-container
+    *ngIf="type !== 'edit'"
+    [ngTemplateOutlet]="identity"></ng-container>
 
-  <section class="df-section">
+  <p class="off" *ngIf="type === 'edit' && !roleForm.value.active">
+    <span class="port" data-st="idle" aria-hidden="true"
+      ><i class="lk"></i><i class="ac"></i
+    ></span>
+    {{ 'roles.off' | transloco }}
+  </p>
+
+  <section class="df-section" [class.first]="type === 'edit'">
     <h2>{{ 'roles.accessOverview.heading' | transloco }}</h2>
-    <df-roles-access
+    <df-role-reach
+      [services]="services"
       [visible]="visibilityArray"
       [formArray]="serviceAccess"
-      [roleForm]="roleForm"></df-roles-access>
+      [roleForm]="roleForm"></df-role-reach>
+    <df-disclosure
+      class="paths"
+      data-testid="role-paths"
+      [title]="'roles.paths' | transloco"
+      [summary]="'roles.pathCount' | transloco: { count: rowCount }"
+      [open]="pathsOpen"
+      (openChange)="setPathsOpen($event)">
+      <df-roles-access
+        [visible]="visibilityArray"
+        [formArray]="serviceAccess"
+        [roleForm]="roleForm"></df-roles-access>
+    </df-disclosure>
+  </section>
+
+  <section class="df-section" *ngIf="type === 'edit'">
+    <h2>{{ 'roles.keys.heading' | transloco }}</h2>
+    <df-role-keys
+      [roleId]="roleForm.value.id"
+      [offer]="!created"></df-role-keys>
+  </section>
+
+  <section class="df-section" *ngIf="type === 'edit'">
+    <h2>{{ 'roles.settings' | transloco }}</h2>
+    <ng-container [ngTemplateOutlet]="identity"></ng-container>
   </section>
 
   <df-lookup-keys
@@ -65,7 +74,11 @@
         {{ 'roles.saveAnyway' | transloco }}
       </button>
     </div>
-    <button class="save-btn" mat-flat-button color="primary">
+    <button
+      class="save-btn"
+      mat-flat-button
+      color="primary"
+      [disabled]="saving">
       {{ (type === 'edit' ? 'save' : 'roles.create') | transloco }}
     </button>
     <button class="cancel-btn" mat-button type="button" (click)="goBack()">
@@ -79,4 +92,33 @@
       {{ 'roles.roleScope.action' | transloco }}
     </button>
   </div>
+
+  <ng-template #identity>
+    <div class="identity">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'name' | transloco }}</mat-label>
+        <input matInput formControlName="name" required />
+        <mat-error *ngIf="roleForm.controls['name'].hasError('required')">
+          {{ 'roles.rolesOverview.error.name' | transloco }}
+        </mat-error>
+        <mat-error *ngIf="roleForm.controls['name'].hasError('server')">
+          {{ roleForm.controls['name'].getError('server') | transloco }}
+        </mat-error>
+        <mat-error *ngIf="roleForm.controls['name'].hasError('taken')">
+          {{ 'roles.nameTaken' | transloco }}
+        </mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'description' | transloco }}</mat-label>
+        <textarea
+          matInput
+          cdkTextareaAutosize
+          rows="1"
+          formControlName="description"></textarea>
+      </mat-form-field>
+      <mat-slide-toggle formControlName="active">{{
+        'active' | transloco
+      }}</mat-slide-toggle>
+    </div>
+  </ng-template>
 </form>

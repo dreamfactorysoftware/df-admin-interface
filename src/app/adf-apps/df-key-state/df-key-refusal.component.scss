@@ -1,0 +1,36 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+p {
+  max-width: 720px;
+  margin: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 240px) minmax(0, 140px);
+  gap: 12px;
+}
+.do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  color: var(--df-text-2);
+}
+.do button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--df-control-height);
+  white-space: normal;
+}
+.error {
+  color: var(--df-danger);
+}
+
+@media (max-width: 599px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

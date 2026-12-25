@@ -89,6 +89,11 @@ test.describe('component style leaks', () => {
         waitUntil: 'domcontentloaded',
       }
     );
+    await page
+      .getByTestId('role-paths')
+      .getByRole('button')
+      .first()
+      .click({ timeout: 20_000 });
     await page.waitForSelector('df-roles-access', { timeout: 20_000 });
     await page.getByTestId('role-access-add').click();
     const select = page.locator('df-roles-access mat-select').first();

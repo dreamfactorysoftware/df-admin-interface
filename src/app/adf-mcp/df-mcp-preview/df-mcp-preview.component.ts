@@ -15,6 +15,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
@@ -45,6 +46,7 @@ import {
   verbReach,
 } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
+import { openTry } from '../df-mcp-try/df-mcp-try.component';
 
 export interface McpPreviewData {
   store: McpEditorStore;
@@ -96,8 +98,14 @@ export class DfMcpPreviewComponent implements OnInit {
   constructor(
     public dialogRef: MatDialogRef<DfMcpPreviewComponent>,
     @Inject(MAT_DIALOG_DATA) public data: McpPreviewData,
-    private snackbar: DfSnackbarService
+    private snackbar: DfSnackbarService,
+    private dialog: MatDialog
   ) {}
+
+  /** Opens on top, so closing it leads back to this list. */
+  tryIt(tool: string): void {
+    openTry(this.dialog, { store: this.store, tool });
+  }
 
   get store(): McpEditorStore {
     return this.data.store;

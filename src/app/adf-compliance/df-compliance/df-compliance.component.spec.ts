@@ -16,6 +16,12 @@ import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfDataMaskingApiService } from 'src/app/adf-data-masking/data-masking-api.service';
 import * as fileUtils from 'src/app/shared/utilities/file';
 import { DfComplianceComponent } from './df-compliance.component';
+import {
+  DfMaskingImpactService,
+  MaskingFacts,
+} from 'src/app/adf-data-masking/masking-impact.service';
+import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
+import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { DfComplianceApiService } from '../compliance-api.service';
 import {
   control,
@@ -36,10 +42,39 @@ class StubPaywallComponent {
   @Input() serviceName = '';
 }
 
+const facts = () =>
+  ({
+    overview: overview('preview'),
+    services: [{ service: 'crm', label: 'CRM', tables: [{ name: 'a' }] }],
+    all: [],
+    people: {
+      keys: [{ name: 'Bot' }],
+      access: { admins: { mode: 'all', grants: [] }, roles: [], version: 'v' },
+      log: [
+        {
+          id: 1,
+          at: '2026-10-28T10:00:00Z',
+          actor: 'API key: Bot (AI session)',
+          kind: 'preview',
+          text: 'Would mask 1 column',
+          target: 'crm.a',
+        },
+      ],
+    },
+    impact: {
+      mode: 'preview',
+      scanned: 40,
+      columns: [],
+      databases: 1,
+      callers: [],
+      logKnown: true,
+    },
+  }) as unknown as MaskingFacts;
+
 describe('DfComplianceComponent', () => {
   let fixture: ComponentFixture<DfComplianceComponent>;
   let api: Record<string, jest.Mock>;
-  let masking: { overview: jest.Mock };
+  let masking: { overview: jest.Mock; setMode: jest.Mock };
   let dialog: { open: jest.Mock };
   let closeWith: unknown;
   let query: BehaviorSubject<ParamMap>;
@@ -92,7 +127,10 @@ describe('DfComplianceComponent', () => {
       stopTracking: jest.fn(() => of({})),
       report: jest.fn(() => of('control,status\n')),
     };
-    masking = { overview: jest.fn(() => of(overview('preview'))) };
+    masking = {
+      overview: jest.fn(() => of(overview('preview'))),
+      setMode: jest.fn(() => of(overview('on'))),
+    };
     closeWith = undefined;
     dialog = {
       open: jest.fn(() => ({ afterClosed: () => of(closeWith) })),
@@ -103,6 +141,12 @@ describe('DfComplianceComponent', () => {
         provideRouter([]),
         { provide: DfComplianceApiService, useValue: api },
         { provide: DfDataMaskingApiService, useValue: masking },
+        {
+          provide: DfMaskingImpactService,
+          useValue: { load: () => of(facts()) },
+        },
+        { provide: DfUserDataService, useValue: { userData: { name: 'Ada' } } },
+        { provide: DfSystemConfigDataService, useValue: { environment: {} } },
         {
           provide: DfSnackbarService,
           useValue: { openSnackBar: jest.fn(), openError: jest.fn() },
@@ -119,19 +163,21 @@ describe('DfComplianceComponent', () => {
     );
     expect(heads).toEqual(['Healthcare', 'Payments', 'General']);
     const pci = q('cp-rail-pci_dss')!;
-    expect(pci.querySelector('.rail-score')?.textContent).toBe('7/12');
+    expect(pci.querySelector('.rail-score')?.textContent).toBe('0/3');
     expect(pci.querySelector('.rail-tracking')).toBeTruthy();
     expect(pci.getAttribute('aria-label')).toBe(
-      'PCI DSS, Tracking, 7 of 12 checks pass'
+      'PCI DSS, Tracking, 0 of 3 checks pass'
     );
     expect(q('cp-rail-hipaa')!.getAttribute('aria-current')).toBe('true');
   });
 
   it('shows the score of automated checks only', () => {
+    masking.overview.mockReturnValue(of(overview('on')));
     create({ baseline: 'hipaa' });
     expect(q('cp-score')!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '1 of 3'
     );
+    expect(q('cp-rest')!.textContent?.trim()).toBe('2 open');
     const meter = el().querySelector('[role="meter"]')!;
     expect(meter.getAttribute('aria-valuenow')).toBe('1');
     expect(meter.getAttribute('aria-valuemax')).toBe('3');
@@ -141,7 +187,7 @@ describe('DfComplianceComponent', () => {
   it('gives each check a spoken status, refs as chips and at most one action', () => {
     create({ baseline: 'hipaa' });
     const review = q('cp-control-masking.review')!;
-    expect(review.querySelector('.sr-only')?.textContent).toBe('Fails:');
+    expect(review.querySelector('.sr-only')?.textContent).toBe('Open:');
     expect(review.querySelector('.c-detail')?.textContent).toBe(
       '24 columns to review'
     );
@@ -153,16 +199,19 @@ describe('DfComplianceComponent', () => {
       '/api-security/data-masking?tab=columns'
     );
     expect(fix.getAttribute('aria-label')).toBe('Fix: Review queue is empty');
-    // Apply fixes it: a Fix button that opens Apply. Passing: no action.
-    const applyFix = q('cp-control-access.ai')!.querySelector(
-      '[data-testid="cp-fix"]'
-    )!;
-    expect(applyFix.tagName).toBe('BUTTON');
-    (applyFix as HTMLButtonElement).click();
-    expect(dialog.open.mock.calls[0][1].data.turnOn).toBe(false);
-    expect(
-      q('cp-control-masking.mode')!.querySelector('[data-testid="cp-fix"]')
-    ).toBeNull();
+    // Its own setting, not all of Apply.
+    (
+      q('cp-control-access.ai')!.querySelector(
+        '[data-testid="cp-fix"]'
+      ) as HTMLElement
+    ).click();
+    const data = dialog.open.mock.calls[0][1].data;
+    expect(data.fix.access).toEqual({ ai: 'masked' });
+    expect(data.fix.affected).toEqual(['Bot']);
+    // Set, but Preview masks nothing: neither green nor counted.
+    const mode = q('cp-control-masking.mode')!;
+    expect(mode.classList).toContain('is-inactive');
+    expect(mode.querySelector('.port')?.getAttribute('data-st')).toBe('warn');
     // n/a trails the checks that count.
     const ids = Array.from(
       q('cp-controls')!.querySelectorAll('[data-testid^="cp-control-"]')
@@ -232,6 +281,40 @@ describe('DfComplianceComponent', () => {
     expect(api['stopTracking']).toHaveBeenCalledWith('hipaa');
   });
 
+  it('a server setting offers ready text for whoever runs the server', () => {
+    hipaa = detail({
+      controls: [
+        control({
+          id: 'platform.https',
+          title: 'API served over HTTPS',
+          status: 'fail',
+          detail: 'Set APP_URL.',
+          fix: { kind: 'none', route: null },
+        }),
+      ],
+    });
+    create({ baseline: 'hipaa' });
+    q('cp-ask')!.click();
+    const { text } = dialog.open.mock.calls[0][1].data;
+    expect(text).toContain('Check: API served over HTTPS (HIPAA baseline)');
+    expect(text).toContain('Found: Set APP_URL.');
+    expect(text).toContain('compliance?baseline=hipaa');
+  });
+
+  it('the report states the mode and what is open, and claims nothing', () => {
+    create({ baseline: 'hipaa', report: '1' });
+    const text = q('cp-report')!.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('HIPAA baseline report');
+    expect(text).toContain('It is not a certification');
+    expect(text).toContain('Prepared byAda');
+    expect(q('cp-report-mode')!.textContent).toContain('Real values');
+    expect(text).toContain('Not in force');
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(document.querySelectorAll('.cp-sheet').length).toBe(1);
+    window.dispatchEvent(new Event('afterprint'));
+    expect(document.querySelector('.cp-sheet')).toBeNull();
+  });
+
   it('exports from the menu', () => {
     create({ baseline: 'hipaa' });
     q('cp-export')!.click();
@@ -241,7 +324,6 @@ describe('DfComplianceComponent', () => {
     ) as HTMLButtonElement;
     expect(csv).toBeTruthy();
     csv.click();
-    expect(api['report']).toHaveBeenCalledWith('hipaa', 'csv');
     expect(fileUtils.saveRawAsFile).toHaveBeenCalled();
   });
 
@@ -299,19 +381,19 @@ describe('DfComplianceComponent', () => {
       });
     });
 
-    it('keeps Apply and gives the check a Fix that turns masking on', () => {
+    it('the Fix turns masking on, and only that', () => {
       create({ baseline: 'hipaa' });
       expect(q('cp-apply')).toBeTruthy();
       const row = q('cp-control-masking.mode')!;
       expect(row.classList).toContain('is-fail');
       const fix = row.querySelector('[data-testid="cp-fix"]') as HTMLElement;
       expect(fix).toBeTruthy();
-      closeWith = { turnOn: true };
+      closeWith = true;
       fix.click();
       const data = dialog.open.mock.calls[0][1].data;
-      expect(data.offerTurnOn).toBe(true);
-      expect(data.turnOn).toBe(true);
-      expect(api['apply']).toHaveBeenCalledWith('hipaa', true);
+      expect(data.columns).toBe('12 columns');
+      expect(masking.setMode).toHaveBeenCalledWith('on');
+      expect(api['apply']).not.toHaveBeenCalled();
     });
 
     it('the header Apply leaves "turn masking on" for the admin to tick', () => {

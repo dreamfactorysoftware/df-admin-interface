@@ -26,33 +26,8 @@
   margin-bottom: var(--df-space-4);
 }
 
-.dm-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--df-space-1) var(--df-space-2);
-}
-
-.dm-count {
-  align-items: center;
-  background: none;
-  border: 0;
-  border-radius: var(--df-radius-sm);
-  color: var(--df-text);
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  gap: var(--df-space-2);
-  height: 32px;
-  padding: 0 var(--df-space-2);
-
-  &:hover {
-    background: var(--df-hover);
-  }
-
-  @media (pointer: coarse), (max-width: 599px) {
-    height: 44px;
-  }
+.why {
+  color: var(--df-text-2);
 }
 
 .dm-tabs {

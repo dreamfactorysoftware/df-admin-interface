@@ -50,7 +50,7 @@
           (selectionChange)="onIdentityChange()"
           data-testid="try-it-identity">
           <mat-select-trigger>
-            {{ selectedIdentity.label }}
+            {{ selectedIdentity.label || t('you') }}
             <span class="try-it__identity-meta">{{
               selectedIdentity.roleName
             }}</span>
@@ -63,14 +63,11 @@
               trackBy: trackByIdentity
             "
             [value]="i.id">
-            {{ i.label }}
+            {{ i.label || t('you') }}
             <span class="try-it__identity-meta">
               {{ i.roleName }}
-              <ng-container *ngIf="i.reaches === false">
+              <ng-container *ngIf="mayCall(i) === false">
                 · {{ t('noAccess') }}</ng-container
-              >
-              <ng-container *ngIf="i.reaches && i.readOnly">
-                · {{ t('readOnly') }}</ng-container
               >
             </span>
           </mat-option>
@@ -220,15 +217,21 @@
       </div>
 
       <p class="try-it__denied" *ngIf="isDenied" data-testid="try-it-denied">
-        {{ t('deniedBoundary', { role: deniedIdentityLabel, method }) }}
+        {{ t('refused.' + refusal.deed, refusal) }}
         <a
           *ngIf="selectedIdentity.roleId as roleId"
           [routerLink]="['/api-connections/role-based-access', roleId]"
           >{{ t('editRole') }}</a
         >
       </p>
+      <p
+        class="try-it__denied"
+        *ngIf="isKeyUnknown"
+        data-testid="try-it-no-key">
+        {{ t('refused.noKey') }}
+      </p>
       <p class="try-it__denied" *ngIf="deniedFields.length">
-        {{ t('deniedLabel', { role: deniedIdentityLabel }) }}
+        {{ t('deniedLabel', { key: selectedIdentity.label }) }}
         <code>{{ deniedFields.join(', ') }}</code>
       </p>
 

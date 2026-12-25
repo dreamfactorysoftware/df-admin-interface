@@ -112,6 +112,14 @@ describe('DfMcpSettingsComponent', () => {
     return fixture.componentInstance;
   }
 
+  /** What the confirmation is answered with. */
+  function answer(yes: boolean): void {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    jest
+      .spyOn(dialog, 'open')
+      .mockReturnValue({ afterClosed: () => of(yes) } as never);
+  }
+
   function el(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
@@ -536,11 +544,8 @@ describe('DfMcpSettingsComponent', () => {
     it('confirms and writes 64 hex chars into the draft', () => {
       const store = makeStore();
       create(store);
-      jest.spyOn(window, 'confirm').mockReturnValue(true);
+      answer(true);
       (byTestId('mcp-regenerate-secret') as HTMLButtonElement).click();
-      expect(window.confirm).toHaveBeenCalledWith(
-        'Clients using the old secret will stop connecting. Regenerate?'
-      );
       expect(store.cfg.oauthClientSecret).toMatch(/^[0-9a-f]{64}$/);
       expect(store.dirty()).toBe(true);
     });
@@ -548,7 +553,7 @@ describe('DfMcpSettingsComponent', () => {
     it('does nothing when declined', () => {
       const store = makeStore();
       create(store);
-      jest.spyOn(window, 'confirm').mockReturnValue(false);
+      answer(false);
       (byTestId('mcp-regenerate-secret') as HTMLButtonElement).click();
       expect(store.cfg.oauthClientSecret).toBe('super-secret-value');
       expect(store.dirty()).toBe(false);
@@ -623,7 +628,7 @@ describe('DfMcpSettingsComponent', () => {
   });
 
   describe('identity and danger zone', () => {
-    it('active toggle off shows the inactive hint', () => {
+    it('describes the saved server while the switch is not saved', () => {
       const store = makeStore();
       create(store);
       const toggle = byTestId('mcp-set-active')!.querySelector(
@@ -632,8 +637,13 @@ describe('DfMcpSettingsComponent', () => {
       toggle.click();
       fixture.detectChanges();
       expect(store.draftIsActive).toBe(false);
-      expect(el().textContent).toContain(
-        'This server is inactive and refuses connections.'
+      expect(textOf(byTestId('mcp-active-text'))).toContain(
+        'Still running. It stops when you save.'
+      );
+      store.markSaved();
+      fixture.detectChanges();
+      expect(textOf(byTestId('mcp-active-text'))).toContain(
+        'Stopped: clients cannot connect.'
       );
     });
 

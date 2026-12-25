@@ -49,7 +49,8 @@
     "empty": "No databases yet",
     "create": "Create database API",
     "noMatch": "No databases match “{{query}}”.",
-    "forbidden": "Your role can’t open the semantic catalog"
+    "forbidden": "Your role can’t open the semantic catalog",
+    "nothingApproved": "nothing approved yet"
   },
   "page": {
     "search": "Search",

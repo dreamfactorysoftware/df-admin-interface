@@ -119,6 +119,43 @@ describe('DfCorsConfigDetailsComponent - Create view', () => {
     expect(component.hasUnsavedChanges()).toBe(false);
   });
 
+  it('asks for nothing but the address', () => {
+    component.corsForm.patchValue({ origins: 'app.example.com/orders' });
+    expect(component.corsForm.valid).toBe(true);
+    const create = jest.spyOn(DfBaseCrudService.prototype, 'create');
+    component.corsForm.controls['origins'].markAsDirty();
+    component.onSubmit();
+    expect((create.mock.calls[0][0] as any).resource[0]).toMatchObject({
+      origin: 'https://app.example.com',
+      path: 'api/*',
+      header: '*',
+      method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      enabled: true,
+    });
+  });
+
+  it('adds the address to the entry that has the path already', () => {
+    const entry = { ...ROUTE_DATA, path: 'api/*', origin: 'https://a.com' };
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'getAll')
+      .mockReturnValueOnce(of({ resource: [entry] }));
+    component.ngOnInit();
+    const create = jest.spyOn(DfBaseCrudService.prototype, 'create');
+    const update = jest
+      .spyOn(DfBaseCrudService.prototype, 'update')
+      .mockReturnValueOnce(of({}));
+    jest.spyOn(router, 'navigate').mockResolvedValue(true);
+    component.corsForm.patchValue({ origins: 'https://b.com' });
+    component.onSubmit();
+    expect(create).not.toHaveBeenCalled();
+    expect(component.existing).toBe(entry);
+    component.addToExisting();
+    expect(update.mock.calls[0].slice(0, 2)).toMatchObject([
+      1,
+      { origin: 'https://a.com,https://b.com', method: ['GET'] },
+    ]);
+  });
+
   it('should navigate to the expected route on cancel', () => {
     const navigateSpy = jest.spyOn(router, 'navigate');
 

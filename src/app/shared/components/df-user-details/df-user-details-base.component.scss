@@ -8,6 +8,7 @@
 }
 .status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 
@@ -23,4 +24,12 @@
 .restricted {
   margin: 8px 0 0;
   color: var(--df-text-2);
+}
+.note {
+  margin: 0;
+  color: var(--df-text-2);
+
+  p {
+    margin: 0 0 var(--df-space-2);
+  }
 }

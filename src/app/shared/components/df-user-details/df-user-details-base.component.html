@@ -41,18 +41,47 @@
           <span
             class="port"
             aria-hidden="true"
-            [attr.data-st]="currentProfile.confirmed ? 'ok' : 'open'"
+            [attr.data-st]="currentProfile.confirmed ? 'ok' : 'warn'"
             ><i class="lk"></i><i class="ac"></i
           ></span>
-          {{ (currentProfile.confirmed ? 'confirmed' : 'pending') | transloco }}
+          <span data-testid="user-state">{{
+            'userManagement.invite.' + inviteState(currentProfile) | transloco
+          }}</span>
           <button
             *ngIf="!currentProfile.confirmed"
             mat-stroked-button
             type="button"
             data-testid="user-send-invite"
+            [disabled]="inviting"
             (click)="sendInvite()">
             {{ 'sendInvite' | transloco }}
           </button>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="user-copy-sign-in"
+            (click)="copySignIn()">
+            {{ 'userManagement.invite.copy' | transloco }}
+          </button>
+        </div>
+        <p class="note" role="status" *ngIf="signInCopied !== null">
+          {{
+            (signInCopied
+              ? 'userManagement.invite.copied'
+              : 'userManagement.invite.notCopied'
+            ) | transloco
+          }}
+        </p>
+        <div class="note" role="alert" *ngIf="inviteError as error">
+          <p>{{ 'userManagement.invite.notSent' | transloco }}</p>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="user-password-instead"
+            (click)="passwordInstead()">
+            {{ 'userManagement.invite.password' | transloco }}
+          </button>
+          <df-error-detail [error]="error"></df-error-detail>
         </div>
         <mat-checkbox
           *ngIf="userForm.contains('setPassword')"
@@ -183,7 +212,15 @@
       [showAlert]="true"
       [alertType]="alertType"
       (alertClosed)="showAlert = false"
-      >{{ alertMsg | transloco }}</df-alert
+      >{{ alertMsg | transloco }}
+      <button
+        *ngIf="notInvited"
+        mat-stroked-button
+        type="button"
+        data-testid="user-password-instead"
+        (click)="passwordInstead()">
+        {{ 'userManagement.invite.password' | transloco }}
+      </button></df-alert
     >
     <button class="save-btn" mat-flat-button color="primary" type="submit">
       {{ (type === 'create' ? userType + '.create' : 'save') | transloco }}

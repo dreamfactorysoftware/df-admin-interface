@@ -47,6 +47,16 @@ describe('DfAiMcpServersComponent', () => {
 
   afterEach(() => http.verify());
 
+  it('hands the server text, which it can store, and null for none', () => {
+    const cmp = fixture.componentInstance;
+    const value = () => cmp.form.get('config.mcpServers')?.value;
+    cmp.toggle('data_agent');
+    expect(value()).toBe('["data_agent"]');
+    expect(cmp.selected).toEqual(['data_agent']);
+    cmp.toggle('data_agent');
+    expect(value()).toBeNull();
+  });
+
   const createLink = (): HTMLAnchorElement =>
     fixture.nativeElement.querySelector('a.mcp-servers__action');
 

@@ -1,4 +1,45 @@
 <div class="activity" data-testid="dm-activity">
+  <!-- Who would get masked values, before the log that says it line by line. -->
+  <section
+    class="seen"
+    *ngIf="store.mode === 'preview' && store.people as people"
+    aria-labelledby="dm-seen-head"
+    data-testid="dm-seen">
+    <h2 id="dm-seen-head">{{ 'dataMasking.activity.seen' | transloco }}</h2>
+    <p *ngIf="!people.log; else seenList">
+      {{ 'dataMasking.activity.seenUnread' | transloco }}
+    </p>
+    <ng-template #seenList>
+      <p *ngIf="!seen.now.length">
+        {{ 'dataMasking.activity.seenNone' | transloco }}
+      </p>
+      <ul>
+        <li *ngFor="let c of seen.now; trackBy: trackSeen">
+          <span class="name">
+            {{ c.name }}
+            <span class="kind">{{
+              'dataMasking.activity.who.' + c.kind | transloco
+            }}</span>
+          </span>
+          <span class="what">
+            {{ readWhat(c) }}
+            <code>{{ tables(c) }}</code>
+          </span>
+          <time class="when" [attr.datetime]="c.lastAt">{{
+            ago({ at: c.lastAt })
+          }}</time>
+        </li>
+      </ul>
+      <p class="gone" *ngIf="seen.gone.length">
+        {{
+          'dataMasking.activity.gone.' +
+            (seen.gone.length === 1 ? 'one' : 'other')
+            | transloco: { count: seen.gone.length }
+        }}
+      </p>
+    </ng-template>
+  </section>
+
   <div
     class="filters df-segments"
     role="group"

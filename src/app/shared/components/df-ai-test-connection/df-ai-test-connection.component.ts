@@ -34,9 +34,12 @@ interface TestConnectionResponse {
         ><i class="lk"></i><i class="ac"></i
       ></span>
       <ng-container *ngIf="result.success; else failed">
-        Connected.
+        <ng-container *ngIf="modelCount === 0">
+          The provider answered but lists no models.
+        </ng-container>
         <ng-container *ngIf="modelCount > 0">
-          {{ modelCount }} {{ modelCount === 1 ? 'model' : 'models'
+          The provider answered with {{ modelCount }}
+          {{ modelCount === 1 ? 'model' : 'models'
           }}<ng-container *ngIf="firstModelLabel"
             >, including <code>{{ firstModelLabel }}</code></ng-container
           >.

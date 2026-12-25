@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
@@ -17,12 +17,13 @@ import {
   SERVICES_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfAnalyticsService } from 'src/app/shared/services/df-analytics.service';
-import { DfArtifactResolverService } from 'src/app/shared/services/df-artifact-resolver.service';
 import { DfScopeService } from 'src/app/shared/services/df-scope.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfSetupService } from 'src/app/shared/setup/df-setup.service';
 import { ServiceType } from 'src/app/shared/types/service';
 import { mapSnakeToCamel } from 'src/app/shared/utilities/case';
+import { DfLiveDataComponent } from 'src/app/shared/live/df-live-data.component';
+import { DfApiHubComponent } from '../df-api-hub/df-api-hub.component';
 import { DfServiceDetailsComponent } from './df-service-details.component';
 
 // Same stand-in as df-service-details.backend-auth.spec.ts: df-array-field
@@ -138,6 +139,7 @@ describe('DfServiceDetailsComponent semantic catalog link', () => {
               parent: null,
               data: {},
             },
+            queryParamMap: of(convertToParamMap({})),
             data: of({
               groups: [group],
               serviceTypes: [MYSQL_TYPE],
@@ -170,15 +172,14 @@ describe('DfServiceDetailsComponent semantic catalog link', () => {
           provide: DfServiceProbeService,
           useValue: { probe: () => NEVER, refresh: jest.fn() },
         },
-        {
-          provide: DfArtifactResolverService,
-          useValue: {
-            resolveWorkingKeyAndTable: () =>
-              Promise.resolve({ keys: [], sampleTable: null }),
-          },
-        },
       ],
-    }).compileComponents();
+    })
+      // Its rows are not under test.
+      .overrideComponent(DfApiHubComponent, {
+        remove: { imports: [DfLiveDataComponent] },
+        add: { schemas: [NO_ERRORS_SCHEMA] },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(DfServiceDetailsComponent);
     fixture.detectChanges();
   }

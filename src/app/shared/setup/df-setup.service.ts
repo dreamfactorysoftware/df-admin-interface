@@ -7,6 +7,7 @@ import {
   concatMap,
   debounceTime,
   filter,
+  finalize,
   forkJoin,
   map,
   of,
@@ -16,21 +17,38 @@ import {
   tap,
   timeout,
 } from 'rxjs';
+import {
+  SemanticOverviewRow,
+  overviewTotals,
+} from 'src/app/adf-semantic-catalog/semantic-catalog';
 import { BASE_URL } from '../constants/urls';
+import { DfAccessUsageService } from '../services/df-access-usage.service';
 import { DfPaywallService } from '../services/df-paywall.service';
 import { DfSystemConfigDataService } from '../services/df-system-config-data.service';
 import { DfUserDataService } from '../services/df-user-data.service';
 import { canManageAdmins } from '../utilities/admins-access';
 import { AppError, normalizeError } from '../utilities/app-error';
 import { silent } from '../utilities/http-contexts';
+import { systemWrites$ } from '../utilities/system-writes';
 import { filterUserServices } from '../utilities/user-services';
+import {
+  FinishedStep,
+  LaterChoices,
+  deriveGoals,
+  finishedBetween,
+  needsByPath,
+  newByPath,
+  nextFor,
+} from './goals.logic';
 import { SETUP_NAV, SetupFacts, apiRowKey, deriveSetup } from './setup.logic';
 import {
   API_PORTS,
   ApiPort,
+  GoalState,
+  GoalStep,
   SetupId,
-  SetupItem,
   SetupState,
+  StepId,
 } from './setup.types';
 
 type Source = Exclude<keyof SetupFacts, 'locked'>;
@@ -40,6 +58,9 @@ type Read<T> = Observable<T | null | undefined>;
 
 const DISMISSED_NAME = 'ui_setup';
 const DISMISSED_URL = `${BASE_URL}/system/custom`;
+const LATER_NAME = 'ui_setup_later';
+const LATER_URL = `${BASE_URL}/user/custom`;
+const LATER_KEY = 'setupLater';
 const HIDDEN_KEY = 'setupHidden';
 const DISMISSED_KEY = 'setupDismissed';
 const FACTS_KEY = 'setupFacts';
@@ -62,6 +83,7 @@ const NOTHING_KNOWN: Record<keyof SetupFacts, unknown> = {
   scripts: null,
   tasks: null,
   aauth: null,
+  agentCalls: null,
   locked: [],
 };
 
@@ -80,6 +102,7 @@ const REFRESH_ON: Array<[RegExp, Source[]]> = [
   [/^\/api\/v2\/system\/event_script/, ['scripts']],
   [/^\/api\/v2\/system\/scheduler/, ['tasks']],
   [/^\/api\/v2\/system\/aauth/, ['aauth']],
+  [/^\/api\/v2\/system\/access_usage/, ['usage']],
   [/^\/api\/v2\/system\/(import|package|config_package)/, ['services']],
 ];
 
@@ -96,12 +119,13 @@ const NEEDS: Partial<Record<SetupId, string>> = {
 
 /**
  * What is set up on this instance and what is still open. One set of reads,
- * made after the page has painted, shared by Home, the sidebar dots and the
- * setup meter, and refreshed when this browser changes something.
+ * made after the page has painted, shared by Home, the sidebar and the goal in
+ * the top bar, and refreshed when this browser changes something.
  */
 @Injectable({ providedIn: 'root' })
 export class DfSetupService {
   private http = inject(HttpClient);
+  private accessUsage = inject(DfAccessUsageService);
   private zone = inject(NgZone);
   private systemConfig = inject(DfSystemConfigDataService);
   private paywall = inject(DfPaywallService);
@@ -109,6 +133,9 @@ export class DfSetupService {
 
   private facts = signal<SetupFacts | null>(null);
   private dismissed = signal<ReadonlySet<string>>(new Set());
+  private later = signal<LaterChoices>({});
+  /** Moves on with every read, so a step put away until now comes back. */
+  private now = signal(Date.now());
   readonly hidden = signal(localStorage.getItem(HIDDEN_KEY) === 'true');
 
   /** null until the first read has finished, or when the APIs are unknown. */
@@ -120,11 +147,22 @@ export class DfSetupService {
       : null;
   });
 
+  /** The four goals, or null while `state` is. */
+  readonly goals = computed<GoalState | null>(() => {
+    const [state, facts] = [this.state(), this.facts()];
+    return state && facts
+      ? deriveGoals(state, facts, this.dismissed(), this.later(), this.now())
+      : null;
+  });
+
+  /** Service type -> its name for people; what this installation can connect. */
+  readonly typeNames = computed(() => this.facts()?.labels ?? {});
+
   /** Why the APIs could not be read the last time, or null. */
   readonly failure = signal<AppError | null>(null);
 
   /** The step this browser just finished. */
-  readonly finished = signal<SetupItem | null>(null);
+  readonly finished = signal<FinishedStep | null>(null);
 
   /** Sidebar path -> number of open items behind it. */
   readonly navTodo = computed(() => {
@@ -136,7 +174,22 @@ export class DfSetupService {
     return todo;
   });
 
-  private finishedApi?: number;
+  /** Sidebar path -> number of things that need a person now. */
+  readonly navNeeds = computed(() => {
+    const [state, facts] = [this.state(), this.facts()];
+    return state && facts
+      ? needsByPath(state, facts, this.dismissed(), this.now())
+      : new Map<string, number>();
+  });
+
+  /** Sidebar path -> 1 for what is available there and not used yet. */
+  readonly navNew = computed(() => {
+    const state = this.state();
+    return state && !this.hidden()
+      ? newByPath(state, this.isAway)
+      : new Map<string, number>();
+  });
+
   private errors = new Map<Source, AppError>();
   private userId?: number;
   private readAt = 0;
@@ -150,6 +203,7 @@ export class DfSetupService {
   private refresh$ = new Subject<void>();
 
   constructor() {
+    systemWrites$.subscribe(url => this.noteWrite(url));
     // One at a time: the first write creates the record, the rest update it.
     this.save$
       .pipe(
@@ -176,13 +230,22 @@ export class DfSetupService {
         switchMap(() => {
           const sources = [...this.stale];
           this.stale.clear();
-          return this.read(sources);
+          let answered = false;
+          return this.read(sources).pipe(
+            tap(() => (answered = true)),
+            // A later write ends this read; its sources are still due.
+            finalize(() => {
+              if (!answered) sources.forEach(s => this.stale.add(s));
+            })
+          );
         })
       )
       .subscribe(partial => {
-        const before = this.state();
+        const before = this.snapshot();
         if (this.facts()) this.merge(partial);
-        this.noteFinished(before, this.state());
+        const after = this.snapshot();
+        const finished = before && after && finishedBetween(before, after);
+        if (finished) this.finished.set(finished);
       });
   }
 
@@ -193,6 +256,8 @@ export class DfSetupService {
       this.userId = user?.id;
       this.waiting = new Map();
       if (!user) sessionStorage.removeItem(FACTS_KEY);
+      this.later.set(user ? this.rememberedLater(user.id) : {});
+      this.finished.set(null);
       this.facts.set(user?.isSysAdmin ? this.remembered(user.id) : null);
       this.errors.clear();
       this.failure.set(null);
@@ -206,7 +271,12 @@ export class DfSetupService {
     });
   }
 
+  private loading = false;
+  /** What was written during `load()`. */
+  private missed = new Set<Source>();
+
   load(): void {
+    this.loading = true;
     const all = Object.keys(this.sources) as Source[];
     this.available()
       .pipe(
@@ -216,9 +286,15 @@ export class DfSetupService {
       )
       .subscribe(facts => {
         this.readAt = Date.now();
+        this.loading = false;
         this.merge(facts);
+        // Written while this was being read: the answer may be older.
+        this.missed.forEach(source => this.stale.add(source));
+        this.missed.clear();
+        if (this.stale.size) this.refresh$.next();
       });
     this.readDismissed();
+    this.readLater();
   }
 
   /** The user's services in these groups, or undefined while unknown. */
@@ -244,6 +320,7 @@ export class DfSetupService {
     this.failure.set(
       this.errors.get('services') ?? this.errors.get('groups') ?? null
     );
+    this.now.set(Date.now());
     this.remember();
   }
 
@@ -255,6 +332,7 @@ export class DfSetupService {
   revisit(): void {
     if (!this.facts()) return;
     this.stale.add('usage');
+    if (!this.facts()?.agentCalls) this.stale.add('agentCalls');
     if (this.failure() || Date.now() - this.readAt > MAX_AGE_MS) {
       (Object.keys(this.sources) as Source[]).forEach(s => this.stale.add(s));
       this.readAt = Date.now();
@@ -262,13 +340,14 @@ export class DfSetupService {
     this.refresh$.next();
   }
 
-  /** Called for every successful write; see setupInterceptor. */
+  /** Something behind this address changed. */
   noteWrite(url: string): void {
-    if (!this.facts()) return;
     for (const [pattern, sources] of REFRESH_ON) {
-      if (pattern.test(url)) sources.forEach(s => this.stale.add(s));
+      if (!pattern.test(url)) continue;
+      if (this.loading) sources.forEach(s => this.missed.add(s));
+      if (this.facts()) sources.forEach(s => this.stale.add(s));
     }
-    if (this.stale.size) this.refresh$.next();
+    if (this.facts() && this.stale.size) this.refresh$.next();
   }
 
   /** The last answer of this tab, so a reload shows the lights at once. */
@@ -292,41 +371,95 @@ export class DfSetupService {
     }
   }
 
-  private noteFinished(before: SetupState | null, after: SetupState | null) {
-    // A new API opens steps rather than finishing one; its own page leads on.
-    if (before?.rows.length !== after?.rows.length) return;
-    this.finishedApi = after?.rows.find((row, i) =>
-      API_PORTS.some(
-        port =>
-          row.ports[port].state === 'ok' &&
-          before?.rows[i].ports[port].state === 'open'
-      )
-    )?.id;
-    const done = after?.items.find(item => {
-      const old = before?.items.find(i => i.id === item.id);
-      return (
-        (item.state === 'ok' && old?.state === 'open') ||
-        (item.done ?? 0) > (old?.done ?? 0)
-      );
-    });
-    if (done) this.finished.set({ ...done });
+  private snapshot() {
+    const [state, goals] = [this.state(), this.goals()];
+    return state && goals ? { state, goals } : null;
   }
 
   /** What to do after `finished`: first for the same API, then anywhere. */
-  nextStep(): SetupItem | undefined {
-    const row = this.state()?.rows.find(r => r.id === this.finishedApi);
-    const port = row && API_PORTS.find(p => row.ports[p].state === 'open');
-    if (!row || !port) return this.state()?.next;
-    const { link, count } = row.ports[port];
-    return {
-      id: port,
-      state: 'open',
-      locked: false,
-      dismissed: false,
-      api: row.label,
-      link,
-      count,
-    };
+  nextStep(): GoalStep | undefined {
+    const row = this.state()?.rows.find(r => r.id === this.finished()?.apiId);
+    return (row && nextFor(row, this.isAway)) ?? this.goals()?.next;
+  }
+
+  /** The next step on one API, for its own page. */
+  nextStepFor(apiId: number): GoalStep | undefined {
+    const row = this.state()?.rows.find(r => r.id === apiId);
+    return row && !this.hidden() ? nextFor(row, this.isAway) : undefined;
+  }
+
+  private isAway = (id: StepId): boolean => {
+    const until = this.later()[id];
+    return until === 'never' || (!!until && until > this.now());
+  };
+
+  /** Puts a step away for this person, or takes it back with null. */
+  putAway(id: StepId, until: number | 'never' | null): void {
+    this.now.set(Date.now());
+    this.later.update(({ [id]: _, ...rest }) =>
+      until === null ? rest : { ...rest, [id]: until }
+    );
+    this.rememberLater();
+    this.http
+      .post(
+        LATER_URL,
+        {
+          resource: [
+            {
+              name: LATER_NAME,
+              // A list, as step names in keys would change their case, and
+              // never empty, as an empty value comes back as text.
+              value: {
+                version: 1,
+                steps: Object.entries(this.later()).map(([step, time]) => ({
+                  step,
+                  until: time,
+                })),
+              },
+            },
+          ],
+        },
+        { context: silent() }
+      )
+      .pipe(catchError(() => of(null)))
+      .subscribe();
+  }
+
+  private readLater(): void {
+    const user = this.userId;
+    const mine = this.later();
+    this.get<
+      List<{
+        name: string;
+        value?: { steps?: Array<{ step: StepId; until: number | 'never' }> };
+      }>
+    >(LATER_URL).subscribe(res => {
+      const steps = res?.resource?.find(r => r.name === LATER_NAME)?.value
+        ?.steps;
+      // Something put away while this was read is newer than the answer.
+      if (user !== this.userId || mine !== this.later()) return;
+      if (!Array.isArray(steps)) return;
+      this.later.set(
+        Object.fromEntries(steps.map(({ step, until }) => [step, until]))
+      );
+      this.rememberLater();
+    });
+  }
+
+  private rememberedLater(id: number): LaterChoices {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LATER_KEY) ?? 'null');
+      return saved?.id === id ? saved.later : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private rememberLater(): void {
+    localStorage.setItem(
+      LATER_KEY,
+      JSON.stringify({ id: this.userId, later: this.later() })
+    );
   }
 
   /** "Not needed", for an item or for one API's port. Shared by all admins. */
@@ -449,11 +582,19 @@ export class DfSetupService {
       ),
     roles: () =>
       this.list(
-        'system/role?fields=id,name,is_active&related=role_service_access_by_role_id'
+        'system/role?fields=id,name,is_active,last_modified_date&related=role_service_access_by_role_id'
       ),
     apps: () =>
-      this.list('system/app?fields=id,name,is_active,role_id,created_by_id'),
-    usage: () => this.list('system/access_usage?subject=app'),
+      this.list(
+        'system/app?fields=id,name,is_active,role_id,created_by_id,last_modified_date'
+      ),
+    usage: () =>
+      this.accessUsage
+        // A test call is a first call too.
+        .load('app', { own: true })
+        .pipe(
+          map(usage => (usage.available ? [...usage.rows.values()] : null))
+        ),
     limits: () => this.list('system/limit'),
     masking: () =>
       forkJoin([
@@ -461,7 +602,10 @@ export class DfSetupService {
         this.list<{
           service: string;
           scannedAt?: string | null;
-          tables?: Array<{ columns?: { masked?: number } }>;
+          tables?: Array<{
+            name: string;
+            columns?: { masked?: number; review?: number };
+          }>;
         }>('system/data_masking/table'),
       ]).pipe(
         map(([overview, services]) => {
@@ -470,16 +614,21 @@ export class DfSetupService {
           return {
             mode: overview.mode,
             services: Object.fromEntries(
-              services.map(s => [
-                s.service,
-                {
-                  scanned: !!s.scannedAt,
-                  masked: (s.tables ?? []).reduce(
-                    (sum, t) => sum + (t.columns?.masked ?? 0),
-                    0
-                  ),
-                },
-              ])
+              services.map(({ service, scannedAt, tables = [] }) => {
+                const count = (of: 'masked' | 'review') =>
+                  tables.reduce((sum, t) => sum + (t.columns?.[of] ?? 0), 0);
+                return [
+                  service,
+                  {
+                    scanned: !!scannedAt,
+                    masked: count('masked'),
+                    review: count('review'),
+                    tables: tables.flatMap(({ name, columns }) =>
+                      columns?.masked ? [{ name, masked: columns.masked }] : []
+                    ),
+                  },
+                ];
+              })
             ),
           };
         })
@@ -489,6 +638,7 @@ export class DfSetupService {
       this.list<{
         id: number;
         name: string;
+        label?: string;
         isActive?: boolean;
         config?: { exposedServices?: string[] | null };
       }>('system/service?filter=type=mcp').pipe(
@@ -496,6 +646,7 @@ export class DfSetupService {
           rows.map(row => ({
             id: row.id,
             name: row.name,
+            label: row.label,
             isActive: row.isActive,
             exposed: row.config?.exposedServices ?? null,
           }))
@@ -506,7 +657,15 @@ export class DfSetupService {
       canManageAdmins(this.userData.userData)
         ? this.count('system/admin?fields=id&limit=2')
         : of(null),
-    catalog: () => this.count('system/semantic?limit=1'),
+    // Agents get approved entries only.
+    catalog: () =>
+      this.list<SemanticOverviewRow>('system/semantic').pipe(
+        known(
+          rows =>
+            rows.filter(row => row.counts && overviewTotals(row).approved > 0)
+              .length
+        )
+      ),
     channels: () =>
       this.get<List<{ is_active?: boolean; target?: string }>>(
         '/_internal/alerts/channels'
@@ -522,6 +681,17 @@ export class DfSetupService {
     scripts: () => this.count('system/event_script?fields=name&limit=1'),
     tasks: () => this.count('system/scheduler?fields=id&limit=1'),
     aauth: () => this.get(`${BASE_URL}/system/aauth`),
+    // Listing the tools is what this interface does itself; a call is not.
+    agentCalls: () =>
+      this.get<{ by_tool?: Array<{ requests?: number }> }>(
+        '/_internal/ai/mcp-usage?period=30d'
+      ).pipe(
+        known(res =>
+          Array.isArray(res.by_tool)
+            ? res.by_tool.reduce((sum, t) => sum + (t.requests ?? 1), 0)
+            : null
+        )
+      ),
   };
 
   private list<T>(path: string, source?: Source): Read<T[]> {

@@ -91,7 +91,8 @@
         </ng-container>
       </nav>
       <span class="spacer"></span>
-      <df-setup-meter></df-setup-meter>
+      <df-setup-meter
+        [class.beside-crumb]="breadCrumbs.length > 1"></df-setup-meter>
       <button
         type="button"
         class="cmdk-btn"
@@ -182,89 +183,91 @@
           </a>
           <nav
             class="shell-nav"
-            #navList
+            #navEntries
             [attr.aria-label]="'shell.nav' | transloco">
             <ng-container
-              *ngFor="let group of navGroups; trackBy: trackByGroupLabel">
+              *ngFor="let item of navList.nav(); trackBy: trackByNavPath">
               <ng-container
-                *ngFor="let item of group.items; trackBy: trackByNavPath">
-                <ng-container
-                  *ngIf="!item.subRoutes; else section"
-                  [ngTemplateOutlet]="leaf"
-                  [ngTemplateOutletContext]="{ $implicit: item, top: true }">
-                </ng-container>
-                <ng-template #section>
-                  <button
-                    type="button"
-                    class="nav-section"
-                    [attr.data-testid]="navGroupTestId(item.path)"
-                    [attr.aria-expanded]="isOpen(item)"
-                    [class.active]="item.path === activeSection"
-                    (click)="toggleSection(item)">
-                    <mat-icon [svgIcon]="sectionIcon(item)"></mat-icon>
-                    <span class="nav-text">{{
-                      navLabel(item.labelPath || item.path) | transloco
-                    }}</span>
-                    <span
-                      class="todo-dot"
-                      *ngIf="!isOpen(item) && todoCount(item) as n"
-                      [attr.aria-label]="'setup.openCount' | transloco: { n }"
-                      role="img"></span>
-                    <mat-icon class="chevron" svgIcon="chevron_right">
-                    </mat-icon>
-                  </button>
-                  <div class="nav-children" [hidden]="!isOpen(item)">
+                *ngIf="!item.subRoutes; else section"
+                [ngTemplateOutlet]="leaf"
+                [ngTemplateOutletContext]="{ $implicit: item, top: true }">
+              </ng-container>
+              <ng-template #section>
+                <button
+                  type="button"
+                  class="nav-section"
+                  [attr.data-testid]="navGroupTestId(item.path)"
+                  [attr.aria-expanded]="isOpen(item)"
+                  [class.active]="item.path === activeSection"
+                  [class.current]="isExactly(item)"
+                  (click)="toggleSection(item)">
+                  <span class="nav-text">{{
+                    navLabel(item.path) | transloco
+                  }}</span>
+                  <ng-container
+                    *ngIf="!isOpen(item)"
+                    [ngTemplateOutlet]="mark"
+                    [ngTemplateOutletContext]="{ $implicit: item }">
+                  </ng-container>
+                  <mat-icon class="chevron" svgIcon="chevron_right"></mat-icon>
+                </button>
+                <div class="nav-children" [hidden]="!isOpen(item)">
+                  <ng-container
+                    *ngFor="
+                      let child of item.subRoutes;
+                      trackBy: trackByNavPath
+                    ">
                     <ng-container
-                      *ngFor="
-                        let child of item.subRoutes;
-                        trackBy: trackByNavPath
-                      ">
-                      <ng-container
-                        *ngIf="!child.subRoutes; else nested"
-                        [ngTemplateOutlet]="leaf"
-                        [ngTemplateOutletContext]="{ $implicit: child }">
-                      </ng-container>
-                      <ng-template #nested>
+                      *ngIf="!child.subRoutes; else nested"
+                      [ngTemplateOutlet]="leaf"
+                      [ngTemplateOutletContext]="{ $implicit: child }">
+                    </ng-container>
+                    <ng-template #nested>
+                      <div class="nav-parent">
                         <a
                           class="nav-item"
                           [routerLink]="navLink(child)"
                           [attr.data-testid]="navGroupTestId(child.path)"
-                          aria-expanded="true"
-                          [class.active]="isExactly(child)"
-                          *ngIf="hasOwnPage(child); else nestedLabel"
+                          [attr.aria-current]="isExactly(child) ? 'page' : null"
+                          [class.active]="
+                            isExactly(child) ||
+                            (isActive(child) && !isOpen(child))
+                          "
                           (click)="handleNavClick(child)">
                           <span class="nav-text">{{
-                            navLabel(child.labelPath || child.path) | transloco
+                            navLabel(child.path) | transloco
                           }}</span>
-                        </a>
-                        <ng-template #nestedLabel>
-                          <span
-                            class="nav-sub-label"
-                            [attr.data-testid]="navGroupTestId(child.path)"
-                            aria-expanded="true"
-                            >{{
-                              navLabel(child.labelPath || child.path)
-                                | transloco
-                            }}</span
-                          >
-                        </ng-template>
-                        <div class="nav-nested">
                           <ng-container
-                            *ngFor="
-                              let grandchild of child.subRoutes;
-                              trackBy: trackByNavPath
-                            "
-                            [ngTemplateOutlet]="leaf"
-                            [ngTemplateOutletContext]="{
-                              $implicit: grandchild,
-                            }">
+                            *ngIf="!isOpen(child)"
+                            [ngTemplateOutlet]="mark"
+                            [ngTemplateOutletContext]="{ $implicit: child }">
                           </ng-container>
-                        </div>
-                      </ng-template>
-                    </ng-container>
-                  </div>
-                </ng-template>
-              </ng-container>
+                        </a>
+                        <button
+                          type="button"
+                          class="nav-expand"
+                          [attr.aria-expanded]="isOpen(child)"
+                          [attr.aria-label]="'shell.apiTypes' | transloco"
+                          (click)="setOpen(child, !isOpen(child))">
+                          <mat-icon
+                            class="chevron"
+                            svgIcon="chevron_right"></mat-icon>
+                        </button>
+                      </div>
+                      <div class="nav-nested" [hidden]="!isOpen(child)">
+                        <ng-container
+                          *ngFor="
+                            let grandchild of child.subRoutes;
+                            trackBy: trackByNavPath
+                          "
+                          [ngTemplateOutlet]="leaf"
+                          [ngTemplateOutletContext]="{ $implicit: grandchild }">
+                        </ng-container>
+                      </div>
+                    </ng-template>
+                  </ng-container>
+                </div>
+              </ng-template>
             </ng-container>
           </nav>
         </ng-container>
@@ -323,7 +326,6 @@
     [class.active]="isActive(item)"
     [class.commercial-feature]="isFeatureLocked(item.path, licenseType)"
     (click)="handleNavClick(item)">
-    <mat-icon *ngIf="top" [svgIcon]="sectionIcon(item)"></mat-icon>
     <span class="nav-text">{{
       navLabel(item.labelPath || item.path) | transloco
     }}</span>
@@ -333,10 +335,17 @@
       svgIcon="lock"
       [attr.aria-label]="'shell.locked' | transloco"
       role="img"></mat-icon>
-    <span
-      class="todo-dot"
-      *ngIf="todoCount(item) as n"
-      [attr.aria-label]="'setup.openCount' | transloco: { n }"
-      role="img"></span>
+    <ng-container
+      [ngTemplateOutlet]="mark"
+      [ngTemplateOutletContext]="{ $implicit: item }"></ng-container>
   </a>
+</ng-template>
+
+<ng-template #mark let-item>
+  <span
+    class="nav-mark"
+    *ngIf="navList.marks().get(item.path) as state"
+    [attr.data-mark]="state"
+    role="img"
+    [attr.aria-label]="'shell.mark.' + state | transloco"></span>
 </ng-template>

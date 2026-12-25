@@ -6,6 +6,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RoleServiceAccessType } from '../../shared/types/roles';
+import { RoleRow } from '../role-rows';
 
 export type FilterOp = 'AND' | 'OR';
 
@@ -67,4 +68,47 @@ export function accessGroup(
       )
     ),
   });
+}
+
+const sum = (bits: number[] | null) => (bits ?? []).reduce((a, b) => a | b, 0);
+
+/** The row as the access rule reads it, or null while it is not filled in. */
+export function toRoleRow(
+  form: FormGroup,
+  apiName: (id: number) => string | undefined
+): RoleRow | null {
+  const { service, component, access, requester, advancedFilters } =
+    form.getRawValue();
+  if (service === null || component === null) return null;
+  return {
+    service: service ? (apiName(service) ?? `#${service}`) : null,
+    component,
+    verbMask: sum(access),
+    requestorMask: sum(requester),
+    filtered: !!advancedFilters?.length,
+  };
+}
+
+/** Added and never filled in, so there is nothing to lose or to save. */
+export function isBlank(form: FormGroup): boolean {
+  const { id, service, component } = form.getRawValue();
+  return !id && service === null && component === null;
+}
+
+/** A saved row stays in the form, hidden and disabled, because the save has to
+ *  name it. */
+export function dropRow(
+  rows: FormArray,
+  visible: boolean[],
+  form: FormGroup
+): void {
+  const index = rows.controls.indexOf(form);
+  if (index < 0) return;
+  if (form.get('id')?.value) {
+    visible[index] = false;
+    form.disable();
+  } else {
+    visible.splice(index, 1);
+    rows.removeAt(index);
+  }
 }

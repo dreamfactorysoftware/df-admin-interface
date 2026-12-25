@@ -41,7 +41,7 @@ export function eventLabel(
   if (!m) {
     return pattern;
   }
-  const what = m[1].replace(/_/g, ' ');
+  const what = m[1] === 'service' ? 'API' : m[1].replace(/_/g, ' ');
   return m[2] === '*'
     ? `Any ${what} event`
     : `${what[0].toUpperCase()}${what.slice(1)} ${
@@ -52,12 +52,13 @@ export function eventLabel(
 /** "Role — created" as "Role created", "Role — any change" as "Any role
  *  change". */
 export function tidyLabel(label: string): string {
-  const [what, change] = label.split(' — ');
+  const [name, change] = label.split(' — ');
   if (!change) {
     return label;
   }
+  const what = name === 'Service' ? 'API' : name;
   return change === 'any change'
-    ? `Any ${what.toLowerCase()} change`
+    ? `Any ${what === 'API' ? what : what.toLowerCase()} change`
     : `${what} ${change}`;
 }
 
@@ -88,3 +89,66 @@ export function reasonOf(row: SentAlert): string {
       return '';
   }
 }
+
+/** Events the server sends and does not list. */
+export const MORE_EVENTS: EventOption[] = [
+  { label: 'Agent asks for access', pattern: 'system.agent.access_requested' },
+  { label: 'Agent stopped', pattern: 'system.agent.deactivated' },
+  { label: 'Agent started again', pattern: 'system.agent.reactivated' },
+  { label: 'Any agent event', pattern: 'system.agent.*' },
+  { label: 'Everything above', pattern: 'system.*' },
+];
+
+/** Which of the known events a pattern covers, by the server's rule. */
+export function eventsMatching(
+  pattern: string,
+  events: EventOption[]
+): string[] {
+  const escaped = pattern
+    .trim()
+    .split('*')
+    .map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const rule = new RegExp(`^${escaped.join('.*')}$`);
+  return events
+    .filter(e => !e.pattern.includes('*') && rule.test(e.pattern))
+    .map(e => e.label);
+}
+
+export interface ChannelType {
+  value: string;
+  label: string;
+  /** What the address is called there, and how it looks. */
+  field: string;
+  example: string;
+  hint?: string;
+}
+
+/** Every type gets the same message: a POST with { "text": "…" }. */
+export const CHANNEL_TYPES: ChannelType[] = [
+  {
+    value: 'slack',
+    label: 'Slack',
+    field: 'Slack webhook URL',
+    example: 'https://hooks.slack.com/services/…',
+  },
+  {
+    value: 'teams',
+    label: 'Teams',
+    field: 'Teams webhook URL',
+    example: 'https://example.webhook.office.com/webhookb2/…',
+  },
+  {
+    value: 'pagerduty',
+    label: 'PagerDuty',
+    field: 'PagerDuty integration URL',
+    example: 'https://events.pagerduty.com/integration/…/enqueue',
+    hint: 'From an integration of the type "Custom Event Transformer". It receives { "text": "…" }.',
+  },
+  {
+    value: 'webhook',
+    label: 'Webhook',
+    field: 'Webhook URL',
+    example: 'https://example.org/alerts',
+    hint: 'Receives a POST with { "text": "…" }',
+  },
+];

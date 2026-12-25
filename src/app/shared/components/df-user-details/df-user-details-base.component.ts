@@ -11,6 +11,7 @@ import { AlertType } from '../df-alert/df-alert.component';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { ActivatedRoute } from '@angular/router';
 import {
+  AppError,
   applyServerErrorsToForm,
   normalizeError,
 } from '../../utilities/app-error';
@@ -24,7 +25,11 @@ import { AppType } from 'src/app/shared/types/apps';
 import { RoleType } from '../../types/role';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { DfPaywallService } from '../../services/df-paywall.service';
-import { of, switchMap } from 'rxjs';
+import { finalize, of, switchMap } from 'rxjs';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { TranslocoService } from '@ngneat/transloco';
+import { inviteState } from 'src/app/adf-users/people';
+import { DfBaseCrudService } from '../../services/df-base-crud.service';
 import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 
@@ -102,7 +107,63 @@ export abstract class DfUserDetailsBaseComponent<T>
     return this.userForm.dirty;
   }
 
-  abstract sendInvite(): void;
+  /** The people of this page: users or admins. */
+  protected abstract people: DfBaseCrudService;
+
+  /** What stopped the last invitation. */
+  inviteError: AppError | null = null;
+  inviting = false;
+  /** Creating somebody failed because the invitation could not be sent. */
+  notInvited = false;
+  signInCopied: boolean | null = null;
+  private clipboard = inject(Clipboard);
+  private transloco = inject(TranslocoService);
+
+  sendInvite(): void {
+    const { id } = this.currentProfile as { id: number };
+    this.inviteError = null;
+    this.inviting = true;
+    this.people
+      .patch(id, null, {
+        // Without it the server answers and sends nothing.
+        additionalParams: [{ key: 'send_invite', value: true }],
+        errorHandling: 'toast-off',
+        snackbarSuccess: 'inviteSent',
+      })
+      .pipe(finalize(() => (this.inviting = false)))
+      .subscribe({
+        error: (err: unknown) => (this.inviteError = normalizeError(err)),
+      });
+  }
+
+  inviteState = inviteState;
+
+  /** A new person gets the password from whoever creates them. */
+  passwordInstead(): void {
+    this.showAlert = this.notInvited = false;
+    this.userForm.patchValue(
+      this.type === 'create'
+        ? { 'pass-invite': 'password' }
+        : { setPassword: true }
+    );
+    setTimeout(() =>
+      document
+        .querySelector<HTMLInputElement>('.user-details-set-password')
+        ?.focus()
+    );
+  }
+
+  /** What somebody needs to sign in, but for the password. */
+  copySignIn(): void {
+    const { email, username } = this.userForm.getRawValue().profileDetailsGroup;
+    this.signInCopied = this.clipboard.copy(
+      this.transloco.translate('userManagement.invite.text', {
+        address: `${window.location.origin}${window.location.pathname}`,
+        name: this.loginAttribute === 'username' ? username : email,
+      })
+    );
+  }
+
   abstract save(): void;
 
   ngOnInit(): void {
@@ -310,6 +371,13 @@ export abstract class DfUserDetailsBaseComponent<T>
   /** At the field where one can be named, next to the save button otherwise. */
   protected showServerErrors(err: unknown) {
     const e = normalizeError(err);
+    this.notInvited =
+      this.userForm.value['pass-invite'] === 'invite' &&
+      /invite/i.test(e.message);
+    if (this.notInvited) {
+      this.triggerAlert('error', 'userManagement.invite.notCreated');
+      return;
+    }
     const fields = e.fields.map(field => ({
       ...field,
       message: field.message.replace(/^Invalid data supplied\.\s*/, ''),

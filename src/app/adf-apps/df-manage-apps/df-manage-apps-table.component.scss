@@ -1,3 +1,9 @@
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
 .key {
   display: flex;
   align-items: center;
@@ -5,7 +11,7 @@
 
   /* One line: the value may wrap anywhere, and the table would stack it. */
   df-secret {
-    max-width: 180px;
+    max-width: 130px;
     white-space: nowrap;
   }
 }
@@ -38,4 +44,10 @@
   .df-meter-fill {
     background: var(--df-danger);
   }
+}
+
+.word {
+  /* Below the name, past the light. */
+  padding-left: 28px;
+  color: var(--df-text-2);
 }

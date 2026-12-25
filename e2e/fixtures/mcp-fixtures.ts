@@ -1,5 +1,5 @@
 import { DfApi } from './df-api';
-import { appUrlOrigin } from '../../src/app/adf-mcp/mcp-effective';
+import { appUrlOrigin, isLoopback } from '../../src/app/adf-mcp/mcp-effective';
 
 /**
  * Self-provisioned services for the MCP e2e suites, so they run against any
@@ -19,7 +19,8 @@ export interface McpFixtures {
   dbId: number;
   mcpId: number;
   sysId: number;
-  /** Origin the editor builds endpoint URLs from (APP_URL, else the page). */
+  /** Origin the editor builds endpoint URLs from: APP_URL, or the page where
+   *  that names this machine only. */
   endpointOrigin: (pageOrigin: string) => string;
 }
 
@@ -91,7 +92,8 @@ export async function createMcpFixtures(
     dbId,
     mcpId,
     sysId,
-    endpointOrigin: pageOrigin => appOrigin ?? pageOrigin,
+    endpointOrigin: pageOrigin =>
+      appOrigin && !isLoopback(appOrigin) ? appOrigin : pageOrigin,
   };
 }
 

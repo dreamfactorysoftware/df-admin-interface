@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { ServiceType } from 'src/app/shared/types/service';
+import { ConnectionParts, parseConnection } from './connection-string';
 
 /** What most people connect, first. The rest follows by name. */
 const COMMON = [
@@ -66,9 +67,13 @@ interface TypeOption {
         #input
         data-testid="service-type-search"
         [value]="term"
-        [placeholder]="'search' | transloco"
+        [placeholder]="
+          (takesConnection ? 'services.type.searchOrPaste' : 'search')
+            | transloco
+        "
         [attr.aria-label]="'services.type.search' | transloco"
         (input)="search($any($event.target).value)"
+        (paste)="onPaste($event)"
         (keydown.enter)="pickFirst($event)" />
     </mat-form-field>
 
@@ -171,6 +176,9 @@ export class DfServiceTypePickerComponent implements AfterViewInit {
     this.locked = types;
     this.arrange();
   }
+  /** A connection string pasted into the search picks its type. */
+  @Input() takesConnection = false;
+  @Output() pasted = new EventEmitter<ConnectionParts>();
   @Output() picked = new EventEmitter<ServiceType>();
   @Output() lockedPicked = new EventEmitter<ServiceType>();
 
@@ -200,6 +208,15 @@ export class DfServiceTypePickerComponent implements AfterViewInit {
     this.shown = this.options.filter(option =>
       words.every(word => option.text.includes(word))
     );
+  }
+
+  onPaste(event: ClipboardEvent): void {
+    if (!this.takesConnection) return;
+    const parts = parseConnection(event.clipboardData?.getData('text') ?? '');
+    if (!parts) return;
+    // It holds a password, which must not end up in a search field.
+    event.preventDefault();
+    this.pasted.emit(parts);
   }
 
   pickFirst(event: Event): void {

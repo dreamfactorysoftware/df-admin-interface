@@ -8,9 +8,9 @@ import { NgIf } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { DfHomeApisComponent } from '../adf-home/df-home-apis/df-home-apis.component';
 import { DfSkeletonComponent } from '../shared/components/df-skeleton/df-skeleton.component';
 import { DfUserDataService } from '../shared/services/df-user-data.service';
-import { DfPatchPanelComponent } from '../shared/setup/df-patch-panel.component';
 import { DfSetupService } from '../shared/setup/df-setup.service';
 import { SERVICE_GROUPS } from '../shared/constants/serviceGroups';
 import { ROUTES } from '../shared/types/routes';
@@ -41,7 +41,7 @@ const TYPES = [
     RouterLink,
     MatButtonModule,
     TranslocoPipe,
-    DfPatchPanelComponent,
+    DfHomeApisComponent,
     DfSectionListComponent,
     DfSkeletonComponent,
   ],
@@ -50,8 +50,8 @@ const TYPES = [
       *ngIf="isAdmin && !setup.state() && !setup.failure()"
       variant="card"
       [count]="1"></df-skeleton>
-    <df-patch-panel
-      *ngIf="setup.state()?.rows?.length; else create"></df-patch-panel>
+    <df-home-apis
+      *ngIf="setup.state()?.rows?.length; else create"></df-home-apis>
     <ng-template #create>
       <div class="action-bar">
         <a mat-flat-button color="primary" [routerLink]="createRoute">{{

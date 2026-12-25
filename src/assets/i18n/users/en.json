@@ -5,5 +5,7 @@
     "deleteSuccess": "User deleted",
     "importSuccess": "Users imported"
   },
-  "create": "Create user"
+  "create": "Create user",
+  "roles": "Roles",
+  "noRole": "None. Can do what the key in use allows"
 }

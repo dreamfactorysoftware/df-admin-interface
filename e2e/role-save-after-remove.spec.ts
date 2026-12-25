@@ -87,7 +87,9 @@ async function save(page: Page) {
   );
   await page.getByRole('button', { name: /^(update|save)$/i }).click();
   expect((await saved).ok()).toBe(true);
-  await page.waitForURL(url => !/role-based-access\/\d+/.test(url.toString()));
+  // The page stays, with what the server has now, and nothing left to save.
+  await expect(page.getByText('Role saved')).toBeVisible();
+  expect(page.url()).toMatch(/role-based-access\/\d+$/);
 }
 
 test('Roles: save after adding then removing an access row', async ({

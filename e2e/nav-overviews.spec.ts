@@ -1,27 +1,12 @@
 import { readFileSync } from 'node:fs';
-import {
-  APIRequestContext,
-  Locator,
-  Page,
-  expect,
-  test,
-} from '@playwright/test';
+import { Locator, Page, expect, test } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
-import { DfApi } from './fixtures/df-api';
 
 /**
- * Home and the overview pages of the side navigation. Home leads with the next
- * open step, then shows a patch panel: one row per API, one port per thing
- * that protects or serves it. An overview is a list of its pages.
- *
- * One API of our own (prefix e2e_nav_) makes sure the panel has a row on any
- * instance; it is deleted in afterAll. Nothing is saved through the UI.
+ * The overview pages of the side navigation. An overview is a list of its
+ * pages. Home has its own tests in setup-track.spec.ts. Nothing is saved.
  */
 const APP = '/dreamfactory/dist/#';
-const PREFIX = 'e2e_nav_';
-const API = `${PREFIX}db`;
-const API_LABEL = 'E2E nav database';
-const PORTS = ['call', 'role', 'key', 'limit', 'mask', 'mcp'];
 
 /** Page title, and pages its list must lead to. */
 const OVERVIEWS: { path: string; title: string; pages: [string, string][] }[] =
@@ -31,9 +16,10 @@ const OVERVIEWS: { path: string; title: string; pages: [string, string][] }[] =
       title: 'APIs',
       pages: [
         ['All APIs', '/api-connections/api-types'],
-        ['Roles', '/api-connections/role-based-access'],
-        ['API keys', '/api-connections/api-keys'],
         ['API docs', '/api-connections/api-docs'],
+        ['Data explorer', '/api-connections/data-explorer'],
+        ['Schema', '/admin-settings/schema'],
+        ['Files', '/admin-settings/files'],
       ],
     },
     {
@@ -48,12 +34,12 @@ const OVERVIEWS: { path: string; title: string; pages: [string, string][] }[] =
     },
     {
       path: '/api-security',
-      title: 'Security',
+      title: 'Protection',
       pages: [
-        ['Single sign-on', '/api-security/authentication'],
-        ['Rate limiting', '/api-security/rate-limiting'],
-        ['Roles', '/api-connections/role-based-access'],
-        ['API keys', '/api-connections/api-keys'],
+        ['Data masking', '/api-security/data-masking'],
+        ['Compliance', '/api-security/compliance'],
+        ['Rate limits', '/api-security/rate-limiting'],
+        ['Schema contracts', '/admin-settings/schema-contracts'],
       ],
     },
     {
@@ -68,12 +54,14 @@ const OVERVIEWS: { path: string; title: string; pages: [string, string][] }[] =
     },
     {
       path: '/admin-settings',
-      title: 'Admin',
+      title: 'Access',
       pages: [
-        ['Admins', '/admin-settings/admins'],
+        ['Keys', '/api-connections/api-keys'],
+        ['Roles', '/api-connections/role-based-access'],
         ['Users', '/admin-settings/users'],
-        ['Schema', '/admin-settings/schema'],
-        ['Files', '/admin-settings/files'],
+        ['Admins', '/admin-settings/admins'],
+        ['Single sign-on', '/api-security/authentication'],
+        ['CORS', '/system-settings/config/cors'],
       ],
     },
     {
@@ -83,7 +71,7 @@ const OVERVIEWS: { path: string; title: string; pages: [string, string][] }[] =
         ['Connections', '/ai/connections'],
         ['MCP servers', '/ai/mcp'],
         ['Conversations', '/ai/chat'],
-        ['Usage', '/ai/usage'],
+        ['AI usage', '/ai/usage'],
       ],
     },
   ];
@@ -97,170 +85,10 @@ const sectionRow = (page: Page, name: string) =>
 
 const hashOf = (route: string) => new RegExp(`#${route}$`);
 
-test.describe('Home and the overview pages', () => {
-  let ctx: APIRequestContext;
-  let api: DfApi;
-  let apiId = 0;
-
-  test.beforeAll(async ({ playwright, baseURL }) => {
-    ctx = await playwright.request.newContext({ baseURL });
-    api = await DfApi.login(ctx);
-    await api.deleteByNamePrefix(PREFIX);
-    [apiId] = await api.createServices([
-      {
-        name: API,
-        label: API_LABEL,
-        type: 'sqlite',
-        is_active: true,
-        config: { database: `${API}.sqlite` },
-      },
-    ]);
-  });
-
-  test.afterAll(async () => {
-    await api?.deleteByNamePrefix(PREFIX);
-    await ctx?.dispose();
-  });
-
+test.describe('the overview pages', () => {
   test.beforeEach(async ({ page }) => {
     await loginAsAdmin(page);
     await waitForAppReady(page);
-  });
-
-  async function openHome(page: Page): Promise<Locator> {
-    await page.goto(`${APP}/home`);
-    const panel = page.getByTestId('patch-panel');
-    await expect(
-      panel.getByRole('link', { name: API_LABEL }).first()
-    ).toBeVisible({
-      timeout: 15_000,
-    });
-    return panel;
-  }
-
-  test('Home leads with the next step, and its button opens that step', async ({
-    page,
-  }) => {
-    await openHome(page);
-    // A new database has no rate limit or role yet, so a step is open.
-    const headline = page.getByTestId('home-headline');
-    await expect(headline).toHaveText(/\S/);
-    const next = page.getByTestId('home-next');
-    const target = await next.getAttribute('href');
-    expect(target).toMatch(/^#\/[a-z-]+/);
-
-    // "Later" goes on to another step without leaving Home.
-    const first = (await headline.innerText()).trim();
-    await page.getByRole('button', { name: 'Later', exact: true }).click();
-    await expect(headline).not.toHaveText(first);
-    await expect(page).toHaveURL(hashOf('/home'));
-
-    await page.reload();
-    await expect(headline).toHaveText(first);
-    await next.click();
-    await expect
-      .poll(() => new URL(page.url()).hash, { timeout: 15_000 })
-      .toBe(target);
-  });
-
-  test('the patch panel links every API and names the state of each port', async ({
-    page,
-  }) => {
-    const panel = await openHome(page);
-    await expect(
-      panel.getByRole('link', { name: API_LABEL, exact: true })
-    ).toHaveAttribute('href', `#/api-connections/api-types/database/${apiId}`);
-
-    for (const port of PORTS) {
-      const cell = panel.getByTestId(`port-${port}-${API}`);
-      await expect(cell, port).toHaveAttribute(
-        'aria-label',
-        new RegExp(`^${API_LABEL}, .+: .+`)
-      );
-      // In place is a link, to do a button with choices, the rest is neither.
-      const state = await cell.getAttribute('data-state');
-      const tag = await cell.evaluate(el => el.tagName);
-      expect([state, tag], port).toEqual(
-        state === 'ok'
-          ? ['ok', 'A']
-          : state === 'open'
-            ? ['open', 'BUTTON']
-            : ['idle', expect.stringMatching(/SPAN|BUTTON/)]
-      );
-      if (state === 'ok') {
-        await expect(cell, port).toHaveAttribute('href', /^#\/[a-z-]+/);
-      }
-    }
-    // Nobody has called an API that was made a moment ago.
-    await expect(panel.getByTestId(`port-call-${API}`)).not.toHaveAttribute(
-      'data-state',
-      'ok'
-    );
-  });
-
-  test('an open port offers its action, for that API', async ({ page }) => {
-    const panel = await openHome(page);
-    const open = PORTS.map(p => panel.getByTestId(`port-${p}-${API}`));
-    let port: Locator | undefined;
-    for (const cell of open) {
-      if ((await cell.getAttribute('data-state')) === 'open') {
-        port = cell;
-        break;
-      }
-    }
-    expect(port, 'a new API has at least one open port').toBeDefined();
-
-    await port!.click();
-    const menu = page.getByRole('menu');
-    await expect(
-      menu.getByRole('menuitem', { name: 'Not needed', exact: true })
-    ).toBeVisible();
-    const action = menu.getByRole('menuitem').first();
-    const target = await action.getAttribute('href');
-    expect(target).toMatch(/^#\/[a-z-]+/);
-    await action.click();
-    await expect
-      .poll(() => new URL(page.url()).hash, { timeout: 15_000 })
-      .toBe(target);
-  });
-
-  test('the instance ports are on Home', async ({ page }) => {
-    await openHome(page);
-    for (const port of ['ai', 'admin', 'sso', 'script', 'task']) {
-      await expect(page.getByTestId(`port-${port}`), port).toHaveAttribute(
-        'data-state',
-        /^(ok|open|idle|locked)$/
-      );
-    }
-  });
-
-  test('the setup meter opens the list of steps from any page', async ({
-    page,
-  }) => {
-    await page.goto(`${APP}/system-settings`);
-    const meter = page.getByTestId('setup-meter');
-    await expect(meter).toHaveText(/\d+\/\d+/, { timeout: 15_000 });
-    const [done, total] = (await meter.innerText())
-      .match(/(\d+)\/(\d+)/)!
-      .slice(1)
-      .map(Number);
-    await expect(meter).toHaveAccessibleName(`${done} of ${total} set up`);
-
-    await meter.click();
-    const sheet = page.getByRole('dialog');
-    await expect(
-      sheet.getByRole('heading', { name: `${done} of ${total} set up` })
-    ).toBeVisible();
-    // The lights in the list add up to the number on the meter.
-    const steps = sheet.getByTestId('setup-list').locator('> li');
-    await expect(
-      sheet.getByTestId('setup-list').locator('> li[data-state="ok"]')
-    ).toHaveCount(done);
-    expect(await steps.count()).toBeGreaterThanOrEqual(total);
-
-    await sheet.getByTestId('setup-role').getByRole('link').click();
-    await expect(sheet).toHaveCount(0);
-    await expect(page).toHaveURL(/#\/api-connections\/role-based-access/);
   });
 
   test('parent nav entries route to overview pages without redirecting to first child', async ({
@@ -325,29 +153,50 @@ test.describe('Home and the overview pages', () => {
     await popup.close();
   });
 
-  test('security and system aliases link to the existing implementation pages', async ({
+  test('every page is in the sidebar once, in the section it belongs to', async ({
     page,
   }) => {
-    await page.goto(`${APP}/api-security`);
-    await page.getByTestId('nav-group-api-security').click();
-
-    await expect(
-      page.getByTestId('nav-api-security-role-based-access')
-    ).toHaveAttribute('href', /#\/api-connections\/role-based-access$/);
-    await expect(page.getByTestId('nav-api-security-api-keys')).toHaveAttribute(
+    await page.goto(`${APP}/admin-settings`);
+    const nav = page.locator('mat-sidenav');
+    const access = page.getByTestId('nav-api-connections-api-keys');
+    await expect(access).toBeVisible();
+    await expect(access).toHaveAttribute(
       'href',
       /#\/api-connections\/api-keys$/
     );
-
-    await page.goto(`${APP}/system-settings`);
-    await page.getByTestId('nav-group-system-settings').click();
-
     await expect(
-      page.getByTestId('nav-system-settings-file-logs')
-    ).toHaveAttribute('href', /#\/admin-settings\/logs$/);
-    await expect(
-      page.getByTestId('nav-system-settings-config-config-package')
-    ).toHaveAttribute('href', /#\/system-settings\/config\/config-package$/);
+      page.getByTestId('nav-system-settings-config-cors')
+    ).toBeVisible();
+
+    const hrefs = await nav
+      .locator('a[data-testid^="nav-"]')
+      .evaluateAll(links => links.map(a => a.getAttribute('href')));
+    expect(hrefs.length).toBeGreaterThan(20);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    expect(hrefs.filter(h => h?.endsWith('/admin-settings/logs'))).toHaveLength(
+      1
+    );
+  });
+
+  test('search finds a page by another name and opens it with Enter', async ({
+    page,
+  }) => {
+    await page.goto(`${APP}/home`);
+    await expect(page.getByTestId('nav-group-ai')).toBeVisible();
+    for (const [text, label, route] of [
+      ['keys', 'Keys', '/api-connections/api-keys'],
+      ['throttle', 'Rate limits', '/api-security/rate-limiting'],
+      ['swagger', 'API docs', '/api-connections/api-docs'],
+    ]) {
+      await page.keyboard.press('Control+k');
+      await page.locator('.palette-search__input').fill(text);
+      await expect(
+        page.locator('.palette-option.active .palette-option__label')
+      ).toHaveText(label);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(hashOf(route));
+      await expect(page.locator('df-command-palette')).toHaveCount(0);
+    }
   });
 
   test('config package screen exports portable JSON', async ({ page }) => {

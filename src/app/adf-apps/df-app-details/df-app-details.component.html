@@ -1,88 +1,54 @@
-<df-key-panel
-  *ngIf="editApp"
-  data-testid="api-key-panel"
-  [apiKey]="editApp.apiKey"
-  [roleId]="editApp.roleId ?? null"
-  [replaceable]="editApp.createdById !== null"
-  (replace)="refreshApiKey()"></df-key-panel>
+<ng-container *ngIf="editApp">
+  <df-key-state
+    #keyState
+    [app]="editApp"
+    [sample]="sample"
+    (changed)="reload()"></df-key-state>
+  <df-key-panel
+    data-testid="api-key-panel"
+    [apiKey]="editApp.apiKey"
+    [name]="editApp.name"
+    [roleId]="editApp.roleId ?? null"
+    [version]="version"
+    [access]="selectedRoleId === editApp.roleId ? access : null"
+    [replaceable]="!isBuiltIn(editApp)"
+    (sample)="sample = $event"
+    (test)="keyState.send($event)"
+    (replace)="refreshApiKey()"></df-key-panel>
+</ng-container>
 
 <form [formGroup]="appForm" (ngSubmit)="save()">
-  <div class="df-form">
-    <div class="df-form-row">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'name' | transloco }}</mat-label>
-        <input matInput formControlName="name" required />
-        <mat-error *ngIf="appForm.controls['name'].hasError('required')">
-          {{ 'apps.createApp.applicationName.error' | transloco }}
-        </mat-error>
-        <mat-error *ngIf="appForm.controls['name'].hasError('server')">
-          {{ appForm.controls['name'].getError('server') | transloco }}
-        </mat-error>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{
-          'apps.createApp.defaultRole.label' | transloco
-        }}</mat-label>
-        <input
-          #rolesInput
-          matInput
-          type="text"
-          formControlName="defaultRole"
-          [matAutocomplete]="auto"
-          (input)="filter()"
-          (focus)="filter()" />
-        <mat-autocomplete
-          requireSelection
-          #auto="matAutocomplete"
-          [displayWith]="displayFn">
-          <mat-option
-            *ngFor="let role of filteredRoles; trackBy: trackById"
-            [value]="role">
-            {{ role.name }}
-          </mat-option>
-        </mat-autocomplete>
-        <mat-error *ngIf="appForm.controls['defaultRole'].hasError('server')">
-          {{ appForm.controls['defaultRole'].getError('server') | transloco }}
-        </mat-error>
-        <mat-hint *ngIf="!roles.length">
-          {{ 'apps.createApp.defaultRole.none' | transloco }}
-          <a [routerLink]="createRoleRoute">{{
-            'apps.createApp.defaultRole.create' | transloco
-          }}</a>
-        </mat-hint>
-        <mat-hint *ngIf="roles.length && selectedRoleId === null">{{
-          'apps.createApp.defaultRole.hint' | transloco
-        }}</mat-hint>
-      </mat-form-field>
-    </div>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'description' | transloco }}</mat-label>
-      <textarea
-        matInput
-        cdkTextareaAutosize
-        rows="1"
-        formControlName="description"></textarea>
-      <mat-error *ngIf="appForm.controls['description'].hasError('server')">
-        {{ appForm.controls['description'].getError('server') | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-slide-toggle formControlName="active" color="primary">{{
-      'active' | transloco
-    }}</mat-slide-toggle>
-  </div>
+  <ng-container *ngIf="!editApp" [ngTemplateOutlet]="fields"></ng-container>
 
   <ng-container *ngIf="selectedRoleId !== null">
-    <section class="df-section">
-      <h2>
-        {{ 'apps.metering.reachTitle' | transloco }}
-        <span class="metering-count" *ngIf="reachSummary">
-          {{ 'apps.metering.reachCount' | transloco: reachSummary }}
-        </span>
-      </h2>
-      <df-scope-map
-        id="metering-reach"
+    <section class="df-section" id="metering-reach">
+      <h2>{{ 'apps.metering.reachTitle' | transloco }}</h2>
+      <df-access-words
         [roleId]="selectedRoleId"
-        (loaded)="reachSummary = $event"></df-scope-map>
+        [version]="version"
+        (loaded)="access = $event"></df-access-words>
+      <df-disclosure
+        class="paths"
+        [title]="'apps.metering.paths' | transloco"
+        [summary]="
+          reachSummary
+            ? ('apps.metering.reachCount' | transloco: reachSummary)
+            : null
+        ">
+        <df-scope-map
+          [roleId]="selectedRoleId"
+          [version]="version"
+          (loaded)="reachSummary = $event"></df-scope-map>
+      </df-disclosure>
+      <a
+        *ngIf="editApp"
+        mat-stroked-button
+        [routerLink]="[rolesRoute, selectedRoleId]"
+        >{{
+          'apps.metering.changeRole'
+            | transloco: { role: appForm.value.defaultRole?.name }
+        }}</a
+      >
     </section>
 
     <section class="df-section">
@@ -108,9 +74,21 @@
       <ng-template #noLimits>
         <p>{{ 'apps.metering.limitsEmpty' | transloco }}</p>
       </ng-template>
-      <a mat-stroked-button [routerLink]="limitsRoute">
+      <a
+        *ngIf="roleLimits.length; else setLimit"
+        mat-stroked-button
+        [routerLink]="limitsRoute">
         {{ 'apps.metering.limitsManage' | transloco }}
       </a>
+      <ng-template #setLimit>
+        <a
+          *ngIf="editApp"
+          mat-stroked-button
+          [routerLink]="[limitsRoute, 'create']"
+          [queryParams]="{ role: selectedRoleId }">
+          {{ 'apps.metering.limitsSet' | transloco }}
+        </a>
+      </ng-template>
     </section>
   </ng-container>
 
@@ -130,6 +108,11 @@
         <dd>{{ keyUsage.requests | number }}</dd>
       </div>
     </dl>
+  </section>
+
+  <section class="df-section" *ngIf="editApp">
+    <h2>{{ 'apps.settings' | transloco }}</h2>
+    <ng-container [ngTemplateOutlet]="fields"></ng-container>
   </section>
 
   <df-disclosure
@@ -252,11 +235,84 @@
       (alertClosed)="showAlert = false"
       >{{ alertMsg | transloco }}</df-alert
     >
-    <button mat-flat-button class="save-btn" color="primary">
+    <button
+      mat-flat-button
+      class="save-btn"
+      color="primary"
+      [disabled]="saving">
       {{ (editApp ? 'save' : 'apps.createApp.create') | transloco }}
     </button>
     <button mat-button type="button" class="cancel-btn" (click)="goBack()">
       {{ 'cancel' | transloco }}
     </button>
   </div>
+
+  <ng-template #fields>
+    <div class="df-form">
+      <div class="df-form-row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'name' | transloco }}</mat-label>
+          <input #nameInput matInput formControlName="name" required />
+          <mat-error *ngIf="appForm.controls['name'].hasError('required')">
+            {{ 'apps.createApp.applicationName.error' | transloco }}
+          </mat-error>
+          <mat-error *ngIf="appForm.controls['name'].hasError('server')">
+            {{ appForm.controls['name'].getError('server') | transloco }}
+          </mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{
+            'apps.createApp.defaultRole.label' | transloco
+          }}</mat-label>
+          <input
+            #rolesInput
+            matInput
+            type="text"
+            formControlName="defaultRole"
+            [matAutocomplete]="auto"
+            (input)="filter()"
+            (focus)="filter()" />
+          <mat-autocomplete
+            requireSelection
+            #auto="matAutocomplete"
+            [displayWith]="displayFn">
+            <mat-option
+              *ngFor="let role of filteredRoles; trackBy: trackById"
+              [value]="role">
+              {{ role.name }}
+            </mat-option>
+          </mat-autocomplete>
+          <mat-error *ngIf="appForm.controls['defaultRole'].hasError('server')">
+            {{ appForm.controls['defaultRole'].getError('server') | transloco }}
+          </mat-error>
+          <mat-hint *ngIf="!roles.length">
+            {{ 'apps.createApp.defaultRole.none' | transloco }}
+            <a [routerLink]="createRoleRoute">{{
+              'apps.createApp.defaultRole.create' | transloco
+            }}</a>
+          </mat-hint>
+          <mat-hint *ngIf="roles.length && selectedRoleId === null">{{
+            'apps.createApp.defaultRole.hint' | transloco
+          }}</mat-hint>
+        </mat-form-field>
+      </div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'description' | transloco }}</mat-label>
+        <textarea
+          matInput
+          cdkTextareaAutosize
+          rows="1"
+          formControlName="description"></textarea>
+        <mat-error *ngIf="appForm.controls['description'].hasError('server')">
+          {{ appForm.controls['description'].getError('server') | transloco }}
+        </mat-error>
+      </mat-form-field>
+      <mat-slide-toggle
+        *ngIf="!editApp"
+        formControlName="active"
+        color="primary"
+        >{{ 'active' | transloco }}</mat-slide-toggle
+      >
+    </div>
+  </ng-template>
 </form>

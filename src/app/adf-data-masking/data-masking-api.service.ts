@@ -72,10 +72,12 @@ export class DfDataMaskingApiService {
       .pipe(map(r => r?.resource ?? []));
   }
 
-  columns(service: string): Observable<MaskedColumn[]> {
+  /** The columns of one database, or of all of them. */
+  columns(service?: string, context?: HttpContext): Observable<MaskedColumn[]> {
     return this.http
       .get<ListResponse<MaskedColumn>>(`${DATA_MASKING_URL}/column`, {
-        params: { service },
+        params: service ? { service } : {},
+        context,
       })
       .pipe(map(r => r?.resource ?? []));
   }
@@ -195,7 +197,7 @@ export class DfDataMaskingApiService {
   }
 
   /** One page of activity, filtered and paged by the server. */
-  activity(q: ActivityQuery = {}): Observable<ActivityPage> {
+  activity(q: ActivityQuery = {}, quiet = false): Observable<ActivityPage> {
     let params = new HttpParams();
     if (q.kinds?.length) params = params.set('kind', q.kinds.join(','));
     if (q.limit) params = params.set('limit', q.limit);
@@ -203,7 +205,7 @@ export class DfDataMaskingApiService {
     return this.http
       .get<ListResponse<ActivityEvent>>(`${DATA_MASKING_URL}/activity`, {
         params,
-        context: toastOff(),
+        context: quiet ? silent() : toastOff(),
       })
       .pipe(map(r => ({ events: r?.resource ?? [], hasMore: !!r?.hasMore })));
   }

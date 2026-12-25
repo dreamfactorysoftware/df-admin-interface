@@ -37,6 +37,8 @@ import { DfErrorService } from 'src/app/shared/services/df-error.service';
 import { DfLicenseCheckService } from '../../services/df-license-check.service';
 import { DfTrialService } from '../../services/df-trial.service';
 import { combineLatest, filter, map, merge, of, switchMap } from 'rxjs';
+import { DfNavService } from './df-nav.service';
+import { isWithin, navSections } from './nav-sections';
 import { DfCommandPaletteService } from '../df-command-palette/df-command-palette.service';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { DfThemeToggleComponent } from '../df-theme-toggle/df-theme-toggle.component';
@@ -52,17 +54,6 @@ import {
 } from 'src/app/adf-ai-budgets/ai-budgets-availability.service';
 import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
 const OPEN_SECTIONS_KEY = 'navOpen';
-const SECTION_ICONS: Partial<Record<ROUTES, string>> = {
-  [ROUTES.HOME]: 'home',
-  [ROUTES.API_CONNECTIONS]: 'api',
-  [ROUTES.API_SECURITY]: 'security',
-  [ROUTES.AI]: 'smart_toy',
-  [ROUTES.SYSTEM_SETTINGS]: 'settings',
-  [ROUTES.ADMIN_SETTINGS]: 'supervisor_account',
-  [ROUTES.API_BUILDER]: 'extension',
-  [ROUTES.AGENTS]: 'smart_toy',
-  [ROUTES.ALERTS]: 'notifications_active',
-};
 
 function readOpenSections(): string[] {
   try {
@@ -71,7 +62,7 @@ function readOpenSections(): string[] {
   } catch {
     /* corrupt value: fall through to the default */
   }
-  return [`/${ROUTES.API_CONNECTIONS}`];
+  return [];
 }
 
 @UntilDestroy({ checkProperties: true })
@@ -106,14 +97,14 @@ export class DfSideNavComponent implements OnInit {
   /** Signed-in non-admin without a role for the admin app: pages cannot load data. */
   noAdminAppRole$ = this.userData$.pipe(map(hasNoAdminAppRole));
   hasError$ = this.errorService.hasError$;
-  nav: Array<Nav> = [];
-  navGroups: Array<{ label: string; items: Array<Nav> }> = [];
   licenseCheck$ = this.licenseCheckService.licenseCheck$;
   /** Non-null on Docker trial instances; gates the subscription strip. */
   trial$ = this.trialService.trial$;
   licenseType = 'OPEN SOURCE';
-  /** Sections the person has open; remembered between visits. */
+  /** Sections the person opened; remembered between visits. */
   private openSections = new Set<string>(readOpenSections());
+  /** The groups around the current page are open as well, unless closed here. */
+  private closedHere = new Set<string>();
   /** Path of the section that holds the current page. */
   activeSection?: string;
   readonly searchKeys = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -138,6 +129,7 @@ export class DfSideNavComponent implements OnInit {
     private semanticAvailability: SemanticAvailabilityService,
     readonly presentation: DfPresentationService,
     readonly setup: DfSetupService,
+    readonly navList: DfNavService,
     private title: Title
   ) {}
 
@@ -232,12 +224,12 @@ export class DfSideNavComponent implements OnInit {
     this.router.events
       .pipe(filter(event => event instanceof NavigationEnd))
       .subscribe(() => {
+        const before = this.activeSection;
         this.findActiveSection();
-        if (this.activeSection) this.openSections.add(this.activeSection);
+        if (this.activeSection !== before) this.closedHere.clear();
         if (this.small) this.navOpen = false;
         this.showCurrent();
       });
-    if (this.activeSection) this.openSections.add(this.activeSection);
     // The page name in the browser tab: once the route is known, when a page
     // publishes its record's name, and when the translations arrive.
     merge(
@@ -274,90 +266,17 @@ export class DfSideNavComponent implements OnInit {
     const withBudgets = this.aiBudgetsAvailable
       ? withSettings
       : withoutNavRoute(withSettings, ROUTES.AI_BUDGETS);
-    this.nav = this.semanticAvailable
-      ? withBudgets
-      : withoutNavRoute(withBudgets, ROUTES.AI_SEMANTIC_CATALOG);
-    this.navGroups = this.buildNavGroups(this.nav);
-    this.commandPalette.nav = this.nav;
-    this.findActiveSection();
-  }
-
-  /**
-   * Pillar IA for the shell prototype: group the flat top-level nav into
-   * product pillars. Presentation-only; the route table is untouched and
-   * any item not claimed by a pillar still renders in a trailing group so
-   * restricted-access nav sets never lose entries.
-   */
-  private buildNavGroups(
-    nav: Array<Nav>
-  ): Array<{ label: string; items: Array<Nav> }> {
-    // Captain 2026-07-07: these read as sections, not top-level rows. Nest
-    // each former top-level item inside its owning expansion.
-    const nested: Array<{ child: ROUTES; parent: ROUTES }> = [
-      { child: ROUTES.API_BUILDER, parent: ROUTES.API_CONNECTIONS },
-      { child: ROUTES.AGENTS, parent: ROUTES.AI },
-      { child: ROUTES.ALERTS, parent: ROUTES.SYSTEM_SETTINGS },
-    ];
-    for (const rule of nested) {
-      const childIdx = nav.findIndex(item => item.route === rule.child);
-      const parent = nav.find(item => item.route === rule.parent);
-      if (childIdx !== -1 && parent) {
-        // API Builder already sits under All APIs; its top-level route only
-        // redirects there.
-        if (rule.child !== ROUTES.API_BUILDER) {
-          parent.subRoutes = [...(parent.subRoutes ?? []), nav[childIdx]];
-        }
-        nav.splice(childIdx, 1);
-      }
-    }
-    // FB10: Logs belongs to the System pillar only. It is reached from the
-    // System nav via the system-settings/file-logs redirect into the shared
-    // log viewer, whose route still lives at admin-settings/logs (that
-    // redirect and the section-overview cards resolve to it). Drop just the
-    // duplicate Admin Settings nav entry so Logs no longer shows in both
-    // pillars; the route itself is untouched.
-    const adminSettings = nav.find(
-      item => item.route === ROUTES.ADMIN_SETTINGS
+    this.navList.nav.set(
+      navSections(
+        this.semanticAvailable
+          ? withBudgets
+          : withoutNavRoute(withBudgets, ROUTES.AI_SEMANTIC_CATALOG)
+      )
     );
-    if (adminSettings?.subRoutes) {
-      adminSettings.subRoutes = adminSettings.subRoutes.filter(
-        sub => sub.path !== `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.LOGS}`
-      );
-    }
-    const byRoute = new Map(nav.map(item => [item.route, item]));
-    const claimed = new Set<Nav>();
-    const pick = (routeIds: Array<ROUTES>) =>
-      routeIds
-        .map(id => byRoute.get(id))
-        .filter((item): item is Nav => {
-          if (!item) return false;
-          claimed.add(item);
-          return true;
-        });
-    const groups = [
-      { label: '', items: pick([ROUTES.HOME]) },
-      {
-        label: 'build',
-        items: pick([ROUTES.API_CONNECTIONS]),
-      },
-      { label: 'security', items: pick([ROUTES.API_SECURITY]) },
-      {
-        label: 'ai',
-        items: pick([ROUTES.AI]),
-      },
-      {
-        label: 'system',
-        items: pick([ROUTES.SYSTEM_SETTINGS, ROUTES.ADMIN_SETTINGS]),
-      },
-      { label: '', items: nav.filter(item => !claimed.has(item)) },
-    ];
-    return groups.filter(group => group.items.length);
+    this.navList.noteOpened();
+    this.findActiveSection();
+    this._breadCrumbsUrl = undefined;
   }
-
-  trackByGroupLabel = (
-    index: number,
-    group: { label: string; items: Array<Nav> }
-  ) => `${index}-${group.label}`;
 
   /** Home writes its own headline. */
   get ownsHeading(): boolean {
@@ -393,14 +312,10 @@ export class DfSideNavComponent implements OnInit {
     // Redirect-backed items (linkPath, e.g. API Builder) must match on
     // their destination URL: the redirect's own path never appears in
     // router.url, so matching nav.path alone can never highlight them.
-    //
-    // Match on a segment boundary, not a bare string prefix: sibling routes
-    // whose paths share a prefix (e.g. /admin-settings/schema and
-    // /admin-settings/schema-contracts) would otherwise both highlight. Active
-    // when the current url equals the path or is a child route of it.
-    const path = nav.linkPath ?? nav.path;
-    const url = this.router.url.split('?')[0].split('#')[0];
-    return url === path || url.startsWith(path + '/');
+    return isWithin(
+      this.router.url.split('?')[0].split('#')[0],
+      this.navLink(nav)
+    );
   }
 
   // Nav routes are static, so the label key is computed once per route
@@ -435,8 +350,19 @@ export class DfSideNavComponent implements OnInit {
           ? [{ label: '', translationKey: 'nav.notFound.header' }]
           : generateBreadcrumb(routes, this.router.url);
       this.nameRecordCrumb(this._breadCrumbs, route);
+      this.placeInSection(this._breadCrumbs);
     }
     return this._breadCrumbs;
+  }
+
+  /** The path starts at the section that lists the page. */
+  private placeInSection(crumbs: Breadcrumb[]): void {
+    const section = this.navList
+      .nav()
+      .find(nav => nav.subRoutes && this.lists(nav));
+    const path = section?.path.slice(1);
+    if (!path || crumbs.length < 2 || crumbs[0].path === path) return;
+    crumbs[0] = { label: path, path, translationKey: `nav.${path}.header` };
   }
 
   /** The crumb before the last one, when it is a record's raw id. */
@@ -520,13 +446,13 @@ export class DfSideNavComponent implements OnInit {
     }
   }
 
-  @ViewChild('navList') private navList?: ElementRef<HTMLElement>;
+  @ViewChild('navEntries') private navEntries?: ElementRef<HTMLElement>;
 
   /** Scrolls the entry of the current page into view, once it is rendered.
    *  Not with scrollIntoView: in Chrome the next Tab would then start there. */
   showCurrent(): void {
     setTimeout(() => {
-      const nav = this.navList?.nativeElement;
+      const nav = this.navEntries?.nativeElement;
       const box = nav?.closest('.mat-drawer-inner-container');
       const entry = nav?.querySelector('a.active');
       if (!box || !entry) return;
@@ -538,17 +464,31 @@ export class DfSideNavComponent implements OnInit {
   }
 
   isOpen(nav: Nav): boolean {
-    return this.openSections.has(nav.path);
+    return (
+      this.openSections.has(nav.path) ||
+      (!this.closedHere.has(nav.path) &&
+        (nav.path === this.activeSection || this.lists(nav)))
+    );
   }
 
   /** Closed: open it and go to its overview. Open: go to the overview, or
    *  close it when already there. */
   toggleSection(nav: Nav): void {
     if (this.isOpen(nav) && this.isExactly(nav)) {
-      this.openSections.delete(nav.path);
+      this.setOpen(nav, false);
     } else {
-      this.openSections.add(nav.path);
+      this.setOpen(nav, true);
       this.handleNavClick(nav);
+    }
+  }
+
+  setOpen(nav: Nav, open: boolean): void {
+    if (open) {
+      this.openSections.add(nav.path);
+      this.closedHere.delete(nav.path);
+    } else {
+      this.openSections.delete(nav.path);
+      this.closedHere.add(nav.path);
     }
     localStorage.setItem(
       OPEN_SECTIONS_KEY,
@@ -556,39 +496,25 @@ export class DfSideNavComponent implements OnInit {
     );
   }
 
-  /** The section whose address this is, unless its page is listed only under
-   *  another one: Logs lives in the Admin address and in the System menu. */
+  /** The current page is one of its entries. */
+  private lists(nav: Nav): boolean {
+    return (nav.subRoutes ?? []).some(
+      sub => this.isActive(sub) || this.lists(sub)
+    );
+  }
+
+  /** By what a section lists; its address only decides for the overview. */
   private findActiveSection(): void {
-    const sections = this.nav.filter(nav => nav.subRoutes);
-    const holds = (nav: Nav): boolean =>
-      (nav.subRoutes ?? []).some(sub => this.isActive(sub) || holds(sub));
-    const own = sections.find(nav => this.isActive(nav));
-    const section =
-      own && (this.isExactly(own) || holds(own))
-        ? own
-        : (sections.find(holds) ?? own);
-    this.activeSection = section?.path;
+    const sections = this.navList.nav().filter(nav => nav.subRoutes);
+    this.activeSection = (
+      sections.find(nav => this.isExactly(nav)) ??
+      sections.find(nav => this.lists(nav)) ??
+      sections.find(nav => this.isActive(nav))
+    )?.path;
   }
 
   isExactly(nav: Nav): boolean {
     return this.router.url.split('?')[0] === this.navLink(nav);
-  }
-
-  /** "Config" only groups its entries; it has no page of its own. */
-  hasOwnPage(nav: Nav): boolean {
-    return nav.route !== ROUTES.CONFIG;
-  }
-
-  sectionIcon(nav: Nav): string {
-    return SECTION_ICONS[nav.route] ?? 'folder';
-  }
-
-  /** Open setup items behind an entry, or anywhere inside a section. */
-  todoCount(nav: Nav): number {
-    const todo = this.setup.navTodo();
-    return nav.subRoutes
-      ? nav.subRoutes.reduce((sum, sub) => sum + this.todoCount(sub), 0)
-      : (todo.get(nav.path) ?? 0);
   }
 
   /** Stable data-testid for a leaf nav item. */

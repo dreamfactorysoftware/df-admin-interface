@@ -10,6 +10,7 @@ import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from 'src/transloco-loader';
 import { routes } from 'src/app/routes';
 import { DfSideNavComponent } from './df-side-nav.component';
+import { navSections } from './nav-sections';
 import { DfUserDataService } from '../../services/df-user-data.service';
 import { DfSystemConfigDataService } from '../../services/df-system-config-data.service';
 import { URLS } from '../../constants/urls';
@@ -89,24 +90,22 @@ describe('DfSideNavComponent Server Settings entry', () => {
     return pending.length;
   };
 
-  const navPaths = () => paths(component.nav);
-  const groupPaths = () => paths(component.navGroups.flatMap(g => g.items));
+  const listed = () => component.navList.nav();
+  const navPaths = () => paths([...listed()]);
 
-  // The component regroups the list it is given in place (API Builder, Agents
-  // and Alerts move under their parents), so expectations go through the
+  // The sidebar moves pages into its sections, so expectations go through the
   // same step.
   // The AI Budgets and Semantic Catalog entries stay hidden until their APIs
   // answer, which no test here does, so they are never part of the expected nav.
-  const built = (all: Array<Nav>) => {
-    const nav = withoutRoute(
-      withoutRoute(all, ROUTES.AI_BUDGETS),
-      ROUTES.AI_SEMANTIC_CATALOG
+  const built = (all: Array<Nav>) =>
+    paths(
+      navSections(
+        withoutRoute(
+          withoutRoute(all, ROUTES.AI_BUDGETS),
+          ROUTES.AI_SEMANTIC_CATALOG
+        )
+      )
     );
-    (
-      component as unknown as { buildNavGroups(n: Array<Nav>): unknown }
-    ).buildNavGroups(nav);
-    return paths(nav);
-  };
 
   // The Admins entry follows canManageAdmins: an admin who is not root, on a
   // backend with df-compliance (isRootAdmin in the session), does not get it.
@@ -146,7 +145,6 @@ describe('DfSideNavComponent Server Settings entry', () => {
       expect(answerSystemList(OLD_BACKEND)).toBe(1);
 
       expect(navPaths()).not.toContain(SERVER_SETTINGS);
-      expect(groupPaths()).not.toContain(SERVER_SETTINGS);
       expect(navPaths()).toEqual(fullNavWithoutServerSettings(user));
       expect(navPaths()).toContain(SYSTEM_INFO);
       expect(navPaths()).toContain(CORS);
@@ -167,7 +165,6 @@ describe('DfSideNavComponent Server Settings entry', () => {
 
       expect(navPaths()).toEqual(built(forUser(transformRoutes(routes), user)));
       expect(navPaths()).toContain(SERVER_SETTINGS);
-      expect(groupPaths()).toContain(SERVER_SETTINGS);
     });
   });
 
@@ -287,7 +284,7 @@ describe('DfSideNavComponent Admins entry', () => {
 
   const navFor = (user: UserSession) => {
     TestBed.inject(DfUserDataService).userData = user;
-    return paths(component.nav);
+    return paths([...component.navList.nav()]);
   };
 
   it('root admin with df-compliance: shown', () => {
@@ -359,13 +356,13 @@ describe('DfSideNavComponent Admins entry for other admins', () => {
 
   it('hidden while the setting is off', () => {
     loadEnvironment(false);
-    expect(paths(component.nav)).not.toContain(ADMINS);
+    expect(paths([...component.navList.nav()])).not.toContain(ADMINS);
   });
 
   it('shown once the setting is on, hidden again when it goes off', () => {
     loadEnvironment(true);
-    expect(paths(component.nav)).toContain(ADMINS);
+    expect(paths([...component.navList.nav()])).toContain(ADMINS);
     loadEnvironment(false);
-    expect(paths(component.nav)).not.toContain(ADMINS);
+    expect(paths([...component.navList.nav()])).not.toContain(ADMINS);
   });
 });

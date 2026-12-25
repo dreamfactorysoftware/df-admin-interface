@@ -1,157 +1,238 @@
-import { Nav } from '../../types/nav';
-import { ROUTES } from '../../types/routes';
-import {
-  PaletteGroup,
-  PaletteItem,
-  PaletteKind,
-} from '../../services/action-registry.service';
+import { Params } from '@angular/router';
 
-/** An entry that does something here instead of opening a page. */
-export interface PaletteCommand extends PaletteItem {
+export type PaletteKind =
+  | 'page'
+  | 'action'
+  | 'api'
+  | 'table'
+  | 'column'
+  | 'role'
+  | 'key'
+  | 'person'
+  | 'mcp'
+  | 'limit'
+  | 'setting';
+
+/** Something the search can open or do. */
+export interface PaletteEntry {
+  id: string;
+  kind: PaletteKind;
+  label: string;
+  /** What it is, or where it lives. Shown beside the name. */
+  type?: string;
+  path?: string;
+  query?: Params;
+  /** Instead of a page: does something here. */
   run?: () => void;
+  /** Instead of closing: goes on with this text, for a choice. */
+  fill?: string;
+  /** Other names, as good as the label: a service's name in its address. */
+  names?: string[];
+  /** What people call it elsewhere, comma separated. Never shown. */
+  words?: string;
+  /** Comes after its equals: kept by the installer, or already stopped. */
+  low?: boolean;
 }
 
-/** What people type for a sidebar entry besides its name, by the last part of
- *  its path. Matching only, never shown. */
-const SYNONYMS: Record<string, string> = {
-  database: 'sql mysql postgres oracle mongodb api service',
-  scripting: 'php python nodejs custom code api service',
-  network: 'http rest soap remote web service proxy api',
-  file: 'storage s3 azure sftp local upload api service',
-  utility: 'email cache notification push api service',
-  authentication:
-    'authentication sso oauth oidc saml ldap active directory login',
-  'data-explorer': 'browse rows tables records query',
-  'api-builder': 'custom endpoint compose join',
-  connections: 'ai llm model openai anthropic provider',
-  'chat-services': 'ai assistant llm bot',
-  chat: 'ai assistant conversations history',
-  usage: 'ai cost spend tokens',
-  budgets: 'ai cost spend cap tokens',
-  mcp: 'agent tools model context protocol',
-  agents: 'ai mcp clients',
-  alerts: 'notifications email slack webhook channel',
-  'system-info': 'version license php server about',
-  'server-settings': 'env environment configuration',
-  cors: 'origin cross domain browser',
-  cache: 'flush clear redis memcached',
-  'config-package': 'export import backup migrate package',
-  'email-templates': 'mail message invite',
-  'global-lookup-keys': 'variables secrets placeholders',
-  'file-logs': 'log debug error trace',
-  logs: 'logstash elk',
-  reporting: 'report audit history who changed',
-  'df-platform-apis': 'system user api',
-  schema: 'tables columns fields relationships ddl',
-  'schema-contracts': 'drift breaking change',
-  files: 'browse upload storage',
+/** Words of a question that say nothing about what is looked for. */
+const FILLER = new Set(
+  'a an the my our to for of in on is are do does did i we how what where who which can'.split(
+    ' '
+  )
+);
+const MAX_RESULTS = 14;
+const MAX_PER_KIND: Partial<Record<PaletteKind, number>> = {
+  page: 8,
+  action: 8,
+  column: 3,
+};
+const MAX_OTHERS = 5;
+const MAX_CLOSEST = 4;
+
+/** At equal match: records and pages, then what can be done, then settings. */
+const KIND_ORDER: Record<PaletteKind, number> = {
+  page: 0,
+  api: 0,
+  key: 0,
+  role: 0,
+  mcp: 0,
+  person: 1,
+  limit: 1,
+  table: 6,
+  column: 9,
+  action: 7,
+  setting: 20,
 };
 
-const ORDER: PaletteKind[] = ['action', 'service', 'role', 'key', 'mcp', 'doc'];
+/** One form for "Keys", "key" and "API-Key". */
+export function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map(word => (word.length > 3 ? word.replace(/s$/, '') : word))
+    .join(' ');
+}
 
-/** The sidebar as palette entries, named as the sidebar names them. */
-export function navEntries(
-  nav: readonly Nav[],
-  translate: (key: string) => string,
-  section = ''
-): PaletteItem[] {
-  return nav.flatMap(entry => {
-    // "Config" only groups its pages.
-    if (entry.route === ROUTES.CONFIG) {
-      return navEntries(entry.subRoutes ?? [], translate, section);
-    }
-    const key = (entry.labelPath ?? entry.path).slice(1).replace(/\//g, '.');
-    const label = translate(`nav.${key}.nav`);
-    const item: PaletteItem = {
-      id: `nav.${entry.path}`,
-      kind: 'doc',
-      label,
-      sublabel: section || undefined,
-      path: entry.linkPath ?? entry.path,
-      keywords:
-        `${section} ${SYNONYMS[entry.path.split('/').pop() ?? ''] ?? ''}`.trim(),
+function queryOf(text: string): string {
+  const all = normalize(text);
+  const words = all.split(' ').filter(word => !FILLER.has(word));
+  return words.length ? words.join(' ') : all;
+}
+
+interface Indexed {
+  entry: PaletteEntry;
+  names: string[];
+  phrases: string[];
+}
+const index = new WeakMap<PaletteEntry, Indexed>();
+
+function indexed(entry: PaletteEntry): Indexed {
+  let found = index.get(entry);
+  if (!found) {
+    found = {
+      entry,
+      names: [entry.label, ...(entry.names ?? [])].map(normalize),
+      phrases: (entry.words ?? '').split(',').map(normalize).filter(Boolean),
     };
-    return [item, ...navEntries(entry.subRoutes ?? [], translate, label)];
-  });
+    index.set(entry, found);
+  }
+  return found;
 }
 
-/** 4: the name itself. 3: every word typed starts a word of the name. 2: the
- *  name contains it. 1: some words only start a synonym. 0: no match. */
-export function rank(item: PaletteItem, query: string): 0 | 1 | 2 | 3 | 4 {
-  const name = item.label.toLowerCase();
-  if (name === query) return 4;
-  const label = ` ${name}`;
-  const words = query.split(/\s+/).map(word => ` ${word}`);
-  if (words.every(word => label.includes(word))) return 3;
-  if (label.includes(query)) return 2;
-  const text = `${label} ${(item.keywords ?? '').toLowerCase()}`;
-  return words.every(word => text.includes(word)) ? 1 : 0;
+const everyWordStarts = (words: string[], text: string): boolean =>
+  words.every(word => ` ${text}`.includes(` ${word}`));
+
+/** 0 when it does not match. The name itself beats its start, that beats
+ *  other words for it. */
+function score({ names, phrases }: Indexed, query: string): number {
+  const words = query.split(' ');
+  const match = names.includes(query)
+    ? 100
+    : names.some(name => name.startsWith(query))
+      ? 80
+      : names.some(name => everyWordStarts(words, name))
+        ? 70
+        : phrases.includes(query)
+          ? // The first ones are what the page is mostly called.
+            60 - phrases.indexOf(query) / 10
+          : everyWordStarts(words, [...names, ...phrases].join(' '))
+            ? 40
+            : query.length > 2 && names.some(name => name.includes(query))
+              ? 25
+              : 0;
+  return match;
 }
 
-/**
- * Adds the sidebar and the commands to what the registry found. Pages carry
- * the sidebar's names, and pages the sidebar does not offer this person are
- * left out. Names come before synonyms; the registry's guesses, letters that
- * only occur in order, count when nothing else matches.
- */
-export function mergeResults(
-  found: PaletteGroup[],
-  nav: PaletteItem[],
-  commands: PaletteItem[],
-  query: string
-): PaletteGroup[] {
-  // Roles and keys are listed in two sections; their own one comes first.
-  const pages = new Map<string, PaletteItem>();
-  for (const item of nav) {
-    if (!pages.has(item.path)) pages.set(item.path, item);
-  }
-  const items = new Map<PaletteKind, PaletteItem[]>();
-  for (const group of found) {
-    items.set(group.kind, [...group.items]);
-  }
-  if (nav.length) {
-    const jumps = (items.get('doc') ?? []).flatMap(jump => {
-      const page = pages.get(jump.path);
-      return page
-        ? { ...page, keywords: `${page.keywords} ${jump.keywords ?? ''}` }
-        : [];
-    });
-    const known = new Set(jumps.map(jump => jump.path));
-    items.set('doc', [
-      ...jumps,
-      ...[...pages.values()].filter(
-        item => !known.has(item.path) && rank(item, query)
-      ),
-    ]);
-  }
-  items.set('action', [
-    ...(items.get('action') ?? []),
-    ...commands.filter(command => rank(command, query)),
-  ]);
+/** Where it comes among the matches. */
+const rank = (match: number, entry: PaletteEntry): number =>
+  match - KIND_ORDER[entry.kind] - (entry.low ? 5 : 0);
 
-  const groups = ORDER.map(kind => ({
-    kind,
-    labelKey: `commandPalette.groups.${GROUP_KEY[kind]}`,
-    ranked: (items.get(kind) ?? [])
-      .map(item => ({ item, rank: rank(item, query) }))
-      .sort((a, b) => b.rank - a.rank),
-  })).filter(group => group.ranked.length);
-  const best = Math.max(0, ...groups.map(group => group.ranked[0].rank));
-  return groups
-    .sort((a, b) => b.ranked[0].rank - a.ranked[0].rank)
-    .map(({ kind, labelKey, ranked }) => ({
-      kind,
-      labelKey,
-      items: ranked.filter(r => !best || r.rank).map(r => r.item),
-    }))
-    .filter(group => group.items.length);
+export function search(
+  entries: readonly PaletteEntry[],
+  text: string
+): PaletteEntry[] {
+  const query = queryOf(text);
+  if (!query) return [];
+  const found = entries
+    .map(entry => {
+      const match = score(indexed(entry), query);
+      return { entry, match, rank: rank(match, entry) };
+    })
+    .filter(hit => hit.match > 0)
+    .sort(
+      (a, b) => b.rank - a.rank || a.entry.label.length - b.entry.label.length
+    );
+  // Letters inside a word only count when nothing better was found.
+  const strong = found.some(hit => hit.match >= 40);
+  const taken = new Map<PaletteKind, number>();
+  return found
+    .filter(hit => !strong || hit.match >= 40)
+    .filter(({ entry: { kind } }) => {
+      const n = (taken.get(kind) ?? 0) + 1;
+      taken.set(kind, n);
+      return n <= (MAX_PER_KIND[kind] ?? MAX_OTHERS);
+    })
+    .slice(0, MAX_RESULTS)
+    .map(hit => hit.entry);
 }
 
-const GROUP_KEY: Record<PaletteKind, string> = {
-  action: 'actions',
-  service: 'services',
-  role: 'roles',
-  key: 'keys',
-  mcp: 'mcp',
-  doc: 'docs',
-};
+/** For a search without a result: entries that share a word with it, or have
+ *  one that is spelled nearly the same. */
+export function closest(
+  entries: readonly PaletteEntry[],
+  text: string
+): PaletteEntry[] {
+  const words = queryOf(text)
+    .split(' ')
+    .filter(word => word.length > 2);
+  if (!words.length) return [];
+  return entries
+    .map(entry => {
+      const { names, phrases } = indexed(entry);
+      const near = (word: string) =>
+        Math.max(
+          0,
+          ...names.map(name => 1.2 * likeness(word, name)),
+          ...phrases.map(phrase => likeness(word, phrase))
+        );
+      const sum = words.reduce((total, word) => total + near(word), 0);
+      return {
+        entry,
+        score: sum / words.length - KIND_ORDER[entry.kind] / 100,
+      };
+    })
+    .filter(hit => hit.score > 0.3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_CLOSEST)
+    .map(hit => hit.entry);
+}
+
+function likeness(word: string, text: string): number {
+  return Math.max(
+    0,
+    ...text.split(' ').map(other => {
+      if (other === word) return 1.1;
+      if (other.startsWith(word)) return 1;
+      if (other.length > 3 && word.startsWith(other)) {
+        return (0.9 * other.length) / word.length;
+      }
+      if (word.length < 4 || Math.abs(word.length - other.length) > 2) return 0;
+      const allowed = word.length > 6 ? 2 : 1;
+      return edits(word, other) <= allowed ? 0.7 : 0;
+    })
+  );
+}
+
+/** Letters to add, drop, change or swap. */
+function edits(a: string, b: string): number {
+  const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
+  for (let i = 1; i <= a.length; i++) {
+    rows[i] = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const same = a[i - 1] === b[j - 1] ? 0 : 1;
+      rows[i][j] = Math.min(
+        rows[i - 1][j] + 1,
+        rows[i][j - 1] + 1,
+        rows[i - 1][j - 1] + same
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return rows[a.length][b.length];
+}
+
+/** The page, without the state it keeps in its address. Only a table is a
+ *  page of its own there. */
+export function visitAddress(url: string): string {
+  const [path, query] = url.split('#')[0].split('?');
+  const params = new URLSearchParams(query);
+  const [service, table] = [params.get('service'), params.get('table')];
+  return path.endsWith('/data-explorer') && service && table
+    ? `${path}?${new URLSearchParams({ service, table })}`
+    : path;
+}

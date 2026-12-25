@@ -23,7 +23,6 @@ import {
   SERVICES_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfAnalyticsService } from 'src/app/shared/services/df-analytics.service';
-import { DfArtifactResolverService } from 'src/app/shared/services/df-artifact-resolver.service';
 import { DfScopeService } from 'src/app/shared/services/df-scope.service';
 import { DfScriptEnginesService } from 'src/app/shared/services/df-script-engines.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
@@ -264,6 +263,7 @@ describe('DfServiceDetailsComponent script engines', () => {
               parent: null,
               data: {},
             },
+            queryParamMap: of(convertToParamMap({ view: 'settings' })),
             data: of({
               groups: ['Script'],
               serviceTypes: SCRIPT_TYPES,
@@ -307,13 +307,6 @@ describe('DfServiceDetailsComponent script engines', () => {
         {
           provide: DfServiceProbeService,
           useValue: { probe: () => NEVER, refresh: jest.fn() },
-        },
-        {
-          provide: DfArtifactResolverService,
-          useValue: {
-            resolveWorkingKeyAndTable: () =>
-              Promise.resolve({ keys: [], sampleTable: null }),
-          },
         },
       ],
     });

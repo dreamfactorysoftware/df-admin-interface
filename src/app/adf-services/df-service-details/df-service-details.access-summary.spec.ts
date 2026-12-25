@@ -23,7 +23,6 @@ import {
   SERVICES_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfAnalyticsService } from 'src/app/shared/services/df-analytics.service';
-import { DfArtifactResolverService } from 'src/app/shared/services/df-artifact-resolver.service';
 import {
   DfScopeService,
   ScopeMatrix,
@@ -207,6 +206,7 @@ describe('DfServiceDetailsComponent Access summary', () => {
               parent: null,
               data: {},
             },
+            queryParamMap: of(convertToParamMap({ view: 'settings' })),
             data: of({
               groups: ['Database'],
               serviceTypes: [MYSQL_TYPE],
@@ -248,13 +248,6 @@ describe('DfServiceDetailsComponent Access summary', () => {
         {
           provide: DfServiceProbeService,
           useValue: { probe: () => NEVER, refresh: jest.fn() },
-        },
-        {
-          provide: DfArtifactResolverService,
-          useValue: {
-            resolveWorkingKeyAndTable: () =>
-              Promise.resolve({ keys: [], sampleTable: null }),
-          },
         },
       ],
     }).compileComponents();

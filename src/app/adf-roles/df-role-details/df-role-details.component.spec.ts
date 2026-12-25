@@ -15,6 +15,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
 import { of, throwError } from 'rxjs';
+import { accessGroup } from '../df-roles-access/access-row';
 
 const mockRole = {
   id: 3,
@@ -189,7 +190,7 @@ describe('DfRoleDetailsComponent - edit', () => {
       .spyOn(DfBaseCrudService.prototype, 'get')
       .mockReturnValue(of({ ...mockRole, description: 'theirs' }));
     jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    component.roleForm.markAsDirty();
+    component.roleForm.patchValue({ description: 'mine' });
 
     component.onSubmit();
     expect(update).not.toHaveBeenCalled();
@@ -214,6 +215,58 @@ describe('DfRoleDetailsComponent - edit', () => {
     component.onSubmit();
 
     expect(crudServiceSpy).not.toHaveBeenCalled();
+  });
+
+  it('counts as changed only while something differs', () => {
+    expect(component.hasUnsavedChanges()).toBe(false);
+    component.roleForm.patchValue({ name: 'other' });
+    expect(component.hasUnsavedChanges()).toBe(true);
+    component.roleForm.patchValue({ name: 'name' });
+    component.serviceAccess.push(accessGroup());
+    component.visibilityArray.push(true);
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('stays after saving, with the ids of the new rows', () => {
+    const update = jest
+      .spyOn(DfBaseCrudService.prototype, 'update')
+      .mockReturnValue(of({}));
+    const [row] = mockRole.roleServiceAccessByRoleId;
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'get')
+      .mockReturnValueOnce(of(mockRole))
+      .mockReturnValueOnce(
+        of({
+          ...mockRole,
+          roleServiceAccessByRoleId: [row, { ...row, id: 9, component: '*' }],
+        })
+      );
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
+    component.serviceAccess.push(accessGroup({ serviceId: 7, component: '*' }));
+    component.visibilityArray.push(true);
+    // Added and left empty: nothing to save.
+    component.serviceAccess.push(accessGroup());
+    component.visibilityArray.push(true);
+
+    component.onSubmit();
+    const [, payload] = update.mock.calls[0] as any;
+    expect(payload.roleServiceAccessByRoleId).toHaveLength(2);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.serviceAccess.getRawValue().map((r: any) => r.id)).toEqual(
+      [6, 9]
+    );
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('shows every row to those who read the rows as they come', () => {
+    const shown: boolean[] = [];
+    const sub = component.serviceAccess.valueChanges.subscribe(rows =>
+      shown.push(component.visibilityArray.length >= rows.length)
+    );
+    component['addAccess']({ serviceId: 7, component: '*' });
+    sub.unsubscribe();
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every(Boolean)).toBe(true);
   });
 
   it('offers no next step on an ordinary visit', () => {

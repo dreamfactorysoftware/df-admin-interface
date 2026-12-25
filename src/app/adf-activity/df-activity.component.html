@@ -1,0 +1,383 @@
+<div class="activity" data-testid="activity">
+  <div class="activity__bar">
+    <div class="df-segments" role="group" aria-label="Show">
+      <button
+        type="button"
+        data-testid="activity-calls"
+        [attr.aria-pressed]="view() === 'calls'"
+        (click)="setView('calls')">
+        Calls
+      </button>
+      <button
+        type="button"
+        data-testid="activity-changes"
+        [attr.aria-pressed]="view() === 'changes'"
+        (click)="setView('changes')">
+        Changes
+      </button>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      class="activity__refresh"
+      aria-label="Refresh"
+      (click)="refresh()">
+      <mat-icon svgIcon="refresh"></mat-icon>
+    </button>
+  </div>
+
+  <p *ngIf="missing() as what" class="activity__missing" role="alert">
+    <span>Could not be read: {{ what }}.</span>
+    <button mat-stroked-button type="button" (click)="refresh()">
+      Try again
+    </button>
+  </p>
+
+  <ng-container *ngIf="view() === 'calls'; else changesView">
+    <section *ngIf="!keys()?.missing?.length" class="df-section">
+      <div class="activity__head">
+        <h2>Keys</h2>
+        <button
+          *ngIf="keyLines().length"
+          mat-button
+          type="button"
+          data-testid="export-keys"
+          aria-label="Export keys as CSV"
+          (click)="exportKeys()">
+          Export CSV
+        </button>
+      </div>
+      <df-skeleton
+        *ngIf="!keys(); else keysRead"
+        variant="table-row"
+        [count]="4"></df-skeleton>
+      <ng-template #keysRead>
+        <div *ngIf="anyKeys()" class="activity__filters">
+          <div class="df-segments" role="group" aria-label="Filter keys">
+            <button
+              *ngFor="let f of keyFilters; trackBy: trackFirst"
+              type="button"
+              [attr.data-testid]="'keys-' + f[0]"
+              [attr.aria-pressed]="show() === f[0]"
+              (click)="go({ show: f[0] === 'all' ? null : f[0] })">
+              {{ f[1] }} <span class="df-numeric">{{ keyCounts()[f[0]] }}</span>
+            </button>
+          </div>
+          <ng-container [ngTemplateOutlet]="search"></ng-container>
+        </div>
+        <div *ngIf="keyLines().length" class="activity__table">
+          <table role="table" class="keys">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Key</th>
+                <th role="columnheader" scope="col">Last call</th>
+                <th role="columnheader" scope="col">Last refused</th>
+                <th
+                  *ngIf="keys()?.counted"
+                  role="columnheader"
+                  scope="col"
+                  class="num">
+                  Calls, 30 days
+                </th>
+                <th *ngIf="keys()?.counted" role="columnheader" scope="col">
+                  Busiest APIs
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr
+                *ngFor="let l of keyLines(); trackBy: trackKey"
+                role="row"
+                data-testid="key-row">
+                <th role="rowheader" scope="row">
+                  <a [routerLink]="['/api-connections/api-keys', l.key.id]">{{
+                    l.key.name
+                  }}</a>
+                  <span *ngIf="l.note" class="quiet">{{ l.note }}</span>
+                </th>
+                <td role="cell" data-label="Last call">
+                  <span [class.quiet]="!l.used">{{ l.used || 'Never' }}</span>
+                  <span *ngIf="l.used" class="quiet">{{ l.usedOn }}</span>
+                </td>
+                <td role="cell" data-label="Last refused">
+                  <span
+                    *ngIf="l.look"
+                    class="port"
+                    data-st="open"
+                    aria-hidden="true"
+                    ><i class="lk"></i><i class="ac"></i
+                  ></span>
+                  <span [class.quiet]="!l.refused">{{
+                    l.refused || 'Never'
+                  }}</span>
+                  <a
+                    *ngIf="l.look"
+                    [routerLink]="['/api-connections/api-keys', l.key.id]"
+                    [attr.aria-label]="'See why ' + l.key.name + ' was refused'"
+                    >See why</a
+                  >
+                </td>
+                <td
+                  *ngIf="keys()?.counted"
+                  role="cell"
+                  class="num"
+                  data-label="Calls, 30 days">
+                  {{ l.key.calls?.toLocaleString('en-US') }}
+                </td>
+                <td
+                  *ngIf="keys()?.counted"
+                  role="cell"
+                  class="quiet wrap"
+                  [class.none]="!l.services"
+                  data-label="Busiest APIs">
+                  {{ l.services }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p *ngIf="keyLines().length" class="activity__note">
+          Times are exact to 5 minutes. Single requests, with their method and
+          path, are not recorded.
+        </p>
+        <df-empty-state
+          *ngIf="!keyLines().length && !keys()?.missing?.length"
+          [title]="anyKeys() ? 'No key matches this filter' : 'No keys yet'"
+          [actionLabel]="anyKeys() ? 'Show all' : 'Create key'"
+          (action)="anyKeys() ? clear() : createKey()"></df-empty-state>
+      </ng-template>
+    </section>
+
+    <section *ngIf="hasApiCalls()" class="df-section">
+      <div class="activity__head">
+        <h2>APIs</h2>
+        <ng-container [ngTemplateOutlet]="period"></ng-container>
+        <button
+          *ngIf="apiLines().length"
+          mat-button
+          type="button"
+          data-testid="export-apis"
+          aria-label="Export calls per API as CSV"
+          (click)="exportApis()">
+          Export CSV
+        </button>
+      </div>
+      <df-skeleton
+        *ngIf="!apis()"
+        variant="table-row"
+        [count]="4"></df-skeleton>
+      <div *ngIf="apiLines().length" class="activity__table">
+        <table role="table" class="apis">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">API</th>
+              <th role="columnheader" scope="col">Calls per day</th>
+              <th role="columnheader" scope="col" class="num">Calls</th>
+              <th role="columnheader" scope="col" class="num">Refused</th>
+              <th role="columnheader" scope="col" class="num">Errors</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr
+              *ngFor="let l of apiLines(); trackBy: trackApi"
+              role="row"
+              data-testid="api-row">
+              <th role="rowheader" scope="row">
+                <a *ngIf="l.api.link; else plain" [routerLink]="l.api.link">{{
+                  l.api.label
+                }}</a>
+                <ng-template #plain>{{ l.api.label }}</ng-template>
+              </th>
+              <td role="cell" class="chart">
+                <span class="bars" role="img" [attr.aria-label]="l.summary">
+                  <span
+                    *ngFor="let b of l.bars; trackBy: trackIndex"
+                    class="bar"
+                    [title]="b.title"
+                    ><i [style.height.px]="b.height"></i
+                  ></span>
+                </span>
+              </td>
+              <td role="cell" class="num" data-label="Calls">
+                {{ l.api.calls.toLocaleString('en-US') }}
+              </td>
+              <td
+                role="cell"
+                class="num"
+                [class.quiet]="!l.api.refused"
+                data-label="Refused">
+                {{ l.api.refused.toLocaleString('en-US') }}
+              </td>
+              <td
+                role="cell"
+                class="num"
+                [class.quiet]="!l.api.errors"
+                data-label="Errors">
+                {{ l.api.errors.toLocaleString('en-US') }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <df-empty-state
+        *ngIf="apis() && !apiLines().length && !apis()?.missing?.length"
+        title="No APIs yet"
+        actionLabel="Create API"
+        (action)="createApi()"></df-empty-state>
+    </section>
+  </ng-container>
+
+  <ng-template #changesView>
+    <section class="df-section">
+      <h2 class="cdk-visually-hidden">Changes</h2>
+      <df-skeleton
+        *ngIf="!changes(); else changesRead"
+        variant="table-row"
+        [count]="6"></df-skeleton>
+      <ng-template #changesRead>
+        <div
+          *ngIf="changes()?.rows?.length || filtered() || days() === 30"
+          class="activity__filters">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Who</mat-label>
+            <mat-select
+              data-testid="changes-by"
+              [ngModel]="by()"
+              (ngModelChange)="go({ by: $event || null })">
+              <mat-option value="">Everybody</mat-option>
+              <mat-option
+                *ngFor="let p of people(); trackBy: trackFirst"
+                [value]="p[0]"
+                >{{ p[1] }}</mat-option
+              >
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>What</mat-label>
+            <mat-select
+              data-testid="changes-type"
+              [ngModel]="type()"
+              (ngModelChange)="go({ type: $event || null })">
+              <mat-option value="">Everything</mat-option>
+              <mat-option
+                *ngFor="let t of types(); trackBy: trackFirst"
+                [value]="t[0]"
+                >{{ t[1] }}</mat-option
+              >
+            </mat-select>
+          </mat-form-field>
+          <ng-container [ngTemplateOutlet]="period"></ng-container>
+          <ng-container [ngTemplateOutlet]="search"></ng-container>
+          <button
+            *ngIf="changeLines().length"
+            mat-button
+            type="button"
+            data-testid="export-changes"
+            aria-label="Export changes as CSV"
+            (click)="exportChanges()">
+            Export CSV
+          </button>
+        </div>
+        <div *ngIf="changeLines().length" class="activity__table">
+          <table role="table" class="changes">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Time</th>
+                <th role="columnheader" scope="col">Who</th>
+                <th role="columnheader" scope="col">Change</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr
+                *ngFor="let l of changeLines(); trackBy: trackChange"
+                role="row"
+                data-testid="change-row">
+                <td role="cell" class="df-numeric when">{{ l.when }}</td>
+                <td role="cell" class="who">
+                  <span [class.quiet]="!l.change.by">{{
+                    l.change.by?.name ?? 'Not recorded'
+                  }}</span>
+                </td>
+                <td role="cell" class="wrap what">
+                  {{ l.what }}
+                  <a
+                    *ngIf="l.change.link; else noLink"
+                    [routerLink]="l.change.link"
+                    >{{ l.change.name }}</a
+                  >
+                  <ng-template #noLink>{{ l.change.name }}</ng-template>
+                  <span *ngIf="l.change.count > 1" class="quiet times"
+                    >{{ l.change.count }} times</span
+                  >
+                  <span
+                    *ngFor="let d of l.details; trackBy: trackIndex"
+                    class="quiet detail"
+                    >{{ d }}</span
+                  >
+                  <span *ngIf="l.more" class="quiet detail"
+                    >and {{ l.more }} more</span
+                  >
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button
+          *ngIf="changeCount() > changeLines().length"
+          mat-stroked-button
+          type="button"
+          class="activity__more"
+          (click)="more()">
+          Show more
+        </button>
+        <p *ngIf="changeLines().length" class="activity__note">
+          Of keys, limits, users and settings only the latest change is known,
+          and nothing once they are deleted.
+        </p>
+        <df-empty-state
+          *ngIf="!changeLines().length && !changes()?.missing?.length"
+          [title]="
+            filtered()
+              ? 'No change matches these filters'
+              : 'No changes in the last ' + days() + ' days'
+          "
+          [actionLabel]="
+            filtered() ? 'Show all' : days() === 7 ? 'Show 30 days' : undefined
+          "
+          (action)="filtered() ? clear() : go({ days: 30 })"></df-empty-state>
+      </ng-template>
+    </section>
+  </ng-template>
+</div>
+
+<ng-template #period>
+  <div class="df-segments" role="group" aria-label="Period">
+    <button
+      type="button"
+      [attr.aria-pressed]="days() === 7"
+      (click)="go({ days: null })">
+      7 days
+    </button>
+    <button
+      type="button"
+      [attr.aria-pressed]="days() === 30"
+      (click)="go({ days: 30 })">
+      30 days
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #search>
+  <mat-form-field
+    appearance="outline"
+    subscriptSizing="dynamic"
+    class="activity__search">
+    <mat-label>Find by name</mat-label>
+    <input
+      matInput
+      type="search"
+      data-testid="activity-search"
+      [ngModel]="find()"
+      (ngModelChange)="setFind($event)" />
+  </mat-form-field>
+</ng-template>

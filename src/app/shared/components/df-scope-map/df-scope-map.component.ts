@@ -44,6 +44,8 @@ export class DfScopeMapComponent implements OnChanges, OnDestroy {
   @Input() roleId?: number | null;
   /** Resolve reach from an AI agent's attached role. */
   @Input() agentId?: number | null;
+  /** Another number reads the role again. */
+  @Input() version = 0;
   /** Fires once reach is resolved: how many services and grants it spans. */
   @Output() loaded = new EventEmitter<ScopeMapSummary>();
 
@@ -59,7 +61,7 @@ export class DfScopeMapComponent implements OnChanges, OnDestroy {
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
-    if ('roleId' in changes || 'agentId' in changes) {
+    if ('roleId' in changes || 'agentId' in changes || 'version' in changes) {
       this.load();
     }
   }

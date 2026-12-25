@@ -2,8 +2,16 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Translation, TranslocoTestingModule } from '@ngneat/transloco';
+import {
+  HttpClientTestingModule,
+  HttpTestingController,
+} from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { DfSecurityOverviewComponent } from './df-security-overview.component';
+import { DfNavService } from '../shared/components/df-side-nav/df-nav.service';
+import { navSections } from '../shared/components/df-side-nav/nav-sections';
+import { transformRoutes } from '../shared/utilities/route';
+import { routes } from '../routes';
 import { DfSetupService } from '../shared/setup/df-setup.service';
 import { DfPaywallService } from '../shared/services/df-paywall.service';
 import { DfSystemConfigDataService } from '../shared/services/df-system-config-data.service';
@@ -22,6 +30,7 @@ describe('DfSecurityOverviewComponent masking status', () => {
     TestBed.configureTestingModule({
       imports: [
         DfSecurityOverviewComponent,
+        HttpClientTestingModule,
         TranslocoTestingModule.forRoot({
           langs: { en: ROOT },
           translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
@@ -49,6 +58,7 @@ describe('DfSecurityOverviewComponent masking status', () => {
         { provide: DfDataMaskingApiService, useValue: { overview } },
       ],
     });
+    TestBed.inject(DfNavService).nav.set(navSections(transformRoutes(routes)));
     fixture = TestBed.createComponent(DfSecurityOverviewComponent);
     fixture.detectChanges();
   }
@@ -115,7 +125,7 @@ describe('DfSecurityOverviewComponent masking status', () => {
 
   it('open source looks as before: no request, no status line', () => {
     create('OPEN SOURCE');
-    expect(activatePaywall).not.toHaveBeenCalled();
+    expect(activatePaywall).not.toHaveBeenCalledWith('data_masking');
     expect(overview).not.toHaveBeenCalled();
     expect(maskingCard().meta).toBeUndefined();
     expect(metaText()).toBeUndefined();
@@ -127,24 +137,48 @@ describe('DfSecurityOverviewComponent masking status', () => {
     expect(maskingCard().meta).toBeUndefined();
   });
 
-  it('lists AAuth after Authentication, in nav order', () => {
+  it('lists the pages of Protection as the sidebar does', () => {
     create('GOLD');
     const cards = fixture.componentInstance.groups()[0].cards;
     expect(cards.map(c => c.route)).toEqual([
-      '/api-security/authentication',
-      '/api-security/aauth',
-      '/api-security/rate-limiting',
       '/api-security/data-masking',
       '/api-security/compliance',
-      '/api-connections/role-based-access',
-      '/api-connections/api-keys',
+      '/api-security/rate-limiting',
+      '/admin-settings/schema-contracts',
     ]);
-    const link = (fixture.nativeElement as HTMLElement).querySelector(
-      'a.section-card[aria-label="Agent sign-in (AAuth)"]'
-    );
-    expect(link?.getAttribute('href')).toBe('/api-security/aauth');
-    // No status line and no request of its own.
-    expect(cards[1].meta).toBeUndefined();
-    expect(activatePaywall).not.toHaveBeenCalledWith('aauth');
+  });
+
+  it('names each adopted baseline with its score, and the locked contracts', () => {
+    create('GOLD');
+    const http = TestBed.inject(HttpTestingController);
+    const score = (pass: number, fail: number) => ({ pass, fail });
+    http
+      .expectOne(r => r.url.endsWith('/system/security_baseline'))
+      .flush({
+        resource: [
+          { id: 'hipaa', name: 'HIPAA', adopted: true, score: score(2, 1) },
+          { id: 'glba', name: 'GLBA', adopted: false, score: score(1, 9) },
+        ],
+      });
+    http
+      .expectOne(r => r.url.endsWith('/system/security_baseline/hipaa'))
+      .flush({
+        name: 'HIPAA',
+        controls: [
+          { id: 'masking.scanned', status: 'pass' },
+          // Set, but masking is in preview.
+          { id: 'access.ai', status: 'pass' },
+          { id: 'platform.https', status: 'fail' },
+        ],
+      });
+    http
+      .expectOne(r => r.url.endsWith('/system/schema_contract'))
+      .flush({ summary: { servicesTotal: 4, servicesLocked: 0 } });
+    const meta = (end: string) =>
+      fixture.componentInstance
+        .groups()[0]
+        .cards.find(c => c.route.endsWith(end))?.meta;
+    expect(meta('/compliance')).toBe('HIPAA 1 of 3');
+    expect(meta('/schema-contracts')).toBe('None');
   });
 });

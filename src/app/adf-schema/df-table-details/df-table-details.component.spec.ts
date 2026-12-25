@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DfTableDetailsComponent } from './df-table-details.component';
@@ -173,6 +174,21 @@ describe('DfTableDetailsComponent - create table details', () => {
     component.save();
 
     expect(crudServiceSpy).toHaveBeenCalled();
+  });
+
+  it('goes on to the rows of the new table', () => {
+    const navigate = jest
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'create')
+      .mockReturnValue(of({ resource: [{ name: 'loans' }] }) as never);
+    component.dbName = 'db';
+    component.tableDetailsForm.patchValue({ name: 'loans' });
+    component.save();
+    expect(navigate).toHaveBeenCalledWith(['/api-connections/data-explorer'], {
+      queryParams: { service: 'db', table: 'loans' },
+    });
   });
 
   it('table is not created given form has invalid input and the update button is clicked', () => {

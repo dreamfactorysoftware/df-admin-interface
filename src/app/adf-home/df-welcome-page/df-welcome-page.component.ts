@@ -6,6 +6,7 @@ import { DfDashboardComponent } from '../df-dashboard/df-dashboard.component';
 @Component({
   selector: 'df-welcome-page',
   template: '<df-dashboard></df-dashboard>',
+  styles: [':host { display: block; }'],
   standalone: true,
   imports: [DfDashboardComponent],
 })

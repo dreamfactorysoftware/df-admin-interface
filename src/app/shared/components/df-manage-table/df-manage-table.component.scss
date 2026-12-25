@@ -178,3 +178,13 @@
     }
   }
 }
+
+/* Text must not show through the fixed menu column. */
+:host table .mat-mdc-table-sticky {
+  background-color: var(--df-surface);
+  box-shadow: -8px 0 8px -4px var(--df-surface);
+}
+:host table .mat-mdc-row:hover .mat-mdc-table-sticky {
+  box-shadow: none;
+  background-image: linear-gradient(var(--df-hover), var(--df-hover));
+}

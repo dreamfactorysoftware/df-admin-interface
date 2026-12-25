@@ -121,3 +121,8 @@
   color: var(--df-text-2);
   font-size: var(--df-font-size-xs);
 }
+
+.unsaid {
+  margin: var(--df-space-2) 0 0;
+  max-width: 52ch;
+}

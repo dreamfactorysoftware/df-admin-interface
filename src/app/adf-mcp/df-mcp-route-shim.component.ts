@@ -6,7 +6,7 @@
  * Create: decided by the route's `groups` data — the AI → MCP section
  * creates with the MCP create page; every other section keeps the generic
  * create form (which can still create an mcp service via its type picker;
- * its save handler then lands on the new MCP editor via ?created=1).
+ * its save handler then lands on the new MCP editor).
  */
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';

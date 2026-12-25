@@ -1,0 +1,121 @@
+:host {
+  display: block;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 52px;
+  padding: 0 8px 0 16px;
+}
+.name {
+  flex: 0 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.words {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--df-text-2);
+}
+
+.body {
+  padding: 0 16px 16px;
+}
+.filter {
+  width: min(320px, 100%);
+  margin-bottom: 8px;
+
+  .mat-icon {
+    width: 16px;
+    height: 16px;
+    padding: 0 8px 0 12px;
+    box-sizing: content-box;
+    color: var(--df-text-2);
+  }
+}
+/* Ten rows and a half, so that it shows there are more. */
+.scroll {
+  max-width: 720px;
+  max-height: 440px;
+  overflow-y: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: var(--df-surface);
+  font: 400 var(--df-font-size-2xs) / 1.4 var(--df-font-mono);
+  letter-spacing: var(--df-tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--df-text-2);
+}
+tbody tr {
+  border-top: 1px solid var(--df-border-2);
+}
+tbody th {
+  padding: 0 16px 0 0;
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+td {
+  width: 76px;
+  text-align: center;
+}
+.hint {
+  margin-left: 8px;
+  font-size: var(--df-font-size-xs);
+  color: var(--df-text-2);
+}
+.beside {
+  margin-left: 8px;
+  color: var(--df-text-2);
+}
+
+p {
+  margin: 12px 0 0;
+  color: var(--df-text-2);
+}
+.none {
+  margin: 0;
+}
+.add {
+  width: min(320px, 100%);
+  margin-top: 16px;
+}
+
+@media (max-width: 599px) {
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 4px;
+    padding: 6px 4px 12px 12px;
+  }
+  .words {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .body {
+    padding: 0 12px 12px;
+  }
+  thead th {
+    letter-spacing: 0;
+  }
+  tbody th {
+    padding: 6px 8px 6px 0;
+  }
+  td {
+    width: 48px;
+  }
+  .hint {
+    display: block;
+    margin: 0;
+  }
+}

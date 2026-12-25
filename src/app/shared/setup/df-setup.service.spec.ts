@@ -8,6 +8,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { DfPaywallService } from '../services/df-paywall.service';
 import { DfSystemConfigDataService } from '../services/df-system-config-data.service';
 import { DfUserDataService } from '../services/df-user-data.service';
+import { systemWrites$ } from '../utilities/system-writes';
 import { DfSetupService } from './df-setup.service';
 
 type Env = { platform?: { license: string } };
@@ -142,6 +143,19 @@ describe('DfSetupService', () => {
     expect(service.state()?.items.map(i => i.id)).not.toContain('task');
   }));
 
+  it('still reads what an earlier write changed when another one follows', fakeAsync(() => {
+    signIn({ id: 1, isSysAdmin: true });
+    systemWrites$.next('/api/v2/system/app');
+    tick(500);
+    const [ended] = http.match(r => /system\/app/.test(r.url));
+    systemWrites$.next('/api/v2/system/limit');
+    tick(500);
+    expect(ended.cancelled).toBe(true);
+    const urls = answer();
+    expect(urls.some(url => /system\/app/.test(url))).toBe(true);
+    expect(urls).toContain('/api/v2/system/limit');
+  }));
+
   it('re-reads only what a write changed, and says what was finished', fakeAsync(() => {
     signIn({ id: 1, isSysAdmin: true });
     limits = [{ type: 'instance', isActive: true }];
@@ -159,7 +173,10 @@ describe('DfSetupService', () => {
     signIn({ id: 1, isSysAdmin: true });
     service.revisit();
     tick(500);
-    expect(answer()).toEqual(['/api/v2/system/access_usage?subject=app']);
+    expect(answer()).toEqual([
+      '/api/v2/system/access_usage',
+      '/_internal/ai/mcp-usage?period=30d',
+    ]);
     tick(61_000);
     service.revisit();
     tick(500);
@@ -220,6 +237,7 @@ describe('DfSetupService', () => {
     signIn({ id: 1, isSysAdmin: true });
     service.setHidden(true);
     expect(service.navTodo().size).toBe(0);
+    expect(service.navNew().size).toBe(0);
     expect(localStorage.getItem('setupHidden')).toBe('true');
   }));
 
@@ -269,7 +287,55 @@ describe('DfSetupService', () => {
     service.noteWrite('/api/v2/system/limit');
     tick(500);
     answer();
-    expect(service.nextStep()).toMatchObject({ id: 'call', api: 'claims' });
+    expect(service.finished()).toMatchObject({ id: 'limit', apiId: 11 });
+    expect(service.nextStep()).toMatchObject({ id: 'access', api: 'claims' });
+  }));
+
+  const isAway = (id: string) =>
+    service.goals()?.away.some(step => step.id === id);
+
+  it('puts a step away for this person, until its time has come', fakeAsync(() => {
+    signIn({ id: 1, isSysAdmin: true });
+    service.putAway('limit', Date.now() + 7 * 86_400_000);
+    const write = http.expectOne('/api/v2/user/custom');
+    expect(write.request.body.resource[0]).toMatchObject({
+      name: 'ui_setup_later',
+      value: { steps: [{ step: 'limit' }] },
+    });
+    write.flush({ resource: [] });
+    expect(isAway('limit')).toBe(true);
+    tick(8 * 86_400_000);
+    service.revisit();
+    tick(500);
+    answer();
+    expect(isAway('limit')).toBe(false);
+  }));
+
+  it('reads what this person put away in another browser', fakeAsync(() => {
+    user$.next({ id: 1, isSysAdmin: true });
+    tick(2000);
+    http.expectOne('/api/v2/user/custom').flush({
+      resource: [
+        {
+          name: 'ui_setup_later',
+          value: { version: 1, steps: [{ step: 'limit', until: 'never' }] },
+        },
+      ],
+    });
+    answer();
+    expect(isAway('limit')).toBe(true);
+    service.putAway('limit', null);
+    const write = http.expectOne('/api/v2/user/custom');
+    expect(write.request.body.resource[0].value.version).toBe(1);
+    expect(isAway('limit')).toBe(false);
+  }));
+
+  it('forgets the choices of one person when the next signs in', fakeAsync(() => {
+    signIn({ id: 1, isSysAdmin: true });
+    service.putAway('limit', 'never');
+    answer();
+    signIn({ id: 3, isSysAdmin: true });
+    expect(isAway('limit')).toBe(false);
   }));
 
   it('reads inside the zone, also when the browser calls back outside it', fakeAsync(() => {

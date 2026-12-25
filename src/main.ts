@@ -2,6 +2,10 @@ import { AppComponent } from './app/app.component';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { routes } from './app/routes';
 import { BrowserModule, bootstrapApplication } from '@angular/platform-browser';
+import {
+  MAT_DIALOG_DEFAULT_OPTIONS,
+  MatDialogConfig,
+} from '@angular/material/dialog';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { DfSystemConfigDataService } from './app/shared/services/df-system-config-data.service';
 import { DfLicenseInitializerService } from './app/shared/services/df-license-initializer.service';
@@ -12,7 +16,13 @@ import {
   isDevMode,
 } from '@angular/core';
 import { ChunkErrorHandler } from './app/shared/services/chunk-error.handler';
-import { Router, provideRouter, withHashLocation } from '@angular/router';
+import {
+  RouteReuseStrategy,
+  Router,
+  provideRouter,
+  withHashLocation,
+} from '@angular/router';
+import { RecordRouteStrategy } from './app/shared/services/record-route.strategy';
 import { sessionTokenInterceptor } from './app/shared/interceptors/session-token.interceptor';
 import { loadingInterceptor } from './app/shared/interceptors/loading.interceptor';
 import { caseInterceptor } from './app/shared/interceptors/case.interceptor';
@@ -103,6 +113,13 @@ bootstrapApplication(AppComponent, {
       multi: true,
     },
     provideAnimations(),
+    {
+      // Whoever types at once must not have the cursor moved back to the first
+      // field when the dialog has finished opening.
+      provide: MAT_DIALOG_DEFAULT_OPTIONS,
+      useFactory: () =>
+        Object.assign(new MatDialogConfig(), { delayFocusTrap: false }),
+    },
     provideHttpClient(
       // errorInterceptor registered last: it sees errors first on unwind, so
       // every component-level catchError downstream receives a normalized
@@ -117,6 +134,7 @@ bootstrapApplication(AppComponent, {
       ])
     ),
     provideRouter(routes, withHashLocation()),
+    { provide: RouteReuseStrategy, useClass: RecordRouteStrategy },
     provideTransloco({
       config: {
         availableLangs: SUPPORTED_LANGUAGES.map(lang => lang.code),

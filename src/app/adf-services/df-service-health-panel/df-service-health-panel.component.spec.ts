@@ -128,7 +128,6 @@ describe('DfServiceHealthPanelComponent', () => {
     expect(el.querySelector('.health-panel__ok')).toBeNull();
     // Headline stays generic (driver internals are scrubbed out of `message`
     // app-wide); the raw text is reachable through the detail expander.
-    expect(el.querySelector('.health-panel__detail')).toBeTruthy();
     expect(el.querySelector('df-error-detail')).toBeTruthy();
     expect(component.probeError?.status).toBe(500);
     expect(JSON.stringify(component.probeError?.raw)).toContain(

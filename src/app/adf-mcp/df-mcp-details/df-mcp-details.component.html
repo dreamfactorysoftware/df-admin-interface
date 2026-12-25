@@ -1,7 +1,8 @@
 <div class="mcp-page" *ngIf="store.service">
-  <!-- The shell prints the server's label as the page title. -->
+  <!-- The shell prints the server's label as the page title. Everything here
+       is about the saved server, not about edits that are still open. -->
   <header class="mcp-head">
-    <span class="mcp-state">
+    <span class="mcp-state" data-testid="mcp-server-state">
       <span
         class="port"
         [attr.data-st]="store.service.isActive ? 'ok' : 'open'"
@@ -9,9 +10,7 @@
         ><i class="lk"></i><i class="ac"></i
       ></span>
       {{
-        store.service.isActive
-          ? 'Active'
-          : 'Inactive: the endpoint refuses connections'
+        store.service.isActive ? 'Active' : 'Stopped: clients cannot connect'
       }}
     </span>
     <button
@@ -19,7 +18,9 @@
       class="mcp-link"
       type="button"
       (click)="setTab('tools')">
-      {{ store.totalTools() }} tools live
+      {{ store.savedTotalTools() }}
+      {{ store.savedTotalTools() === 1 ? 'tool' : 'tools'
+      }}{{ store.service.isActive ? ' live' : '' }}
     </button>
     <span
       class="mcp-state warn"
@@ -27,39 +28,29 @@
       data-testid="mcp-health-chip">
       {{ note }}
     </span>
-    <!-- Connect opens with the endpoint, so it is not repeated there. -->
-    <span class="mcp-head-url" *ngIf="tab !== 'connect'">
-      <code data-testid="mcp-endpoint-url">{{ mcpUrl }}</code>
+    <span class="mcp-head-end">
+      <!-- Connect has the endpoint itself. -->
+      <span class="mcp-head-url" *ngIf="tab !== 'connect'">
+        <code data-testid="mcp-endpoint-url">{{ mcpUrl }}</code>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Copy the endpoint"
+          (click)="copyUrl()"
+          data-testid="mcp-copy-url">
+          <mat-icon svgIcon="content_copy"></mat-icon>
+        </button>
+      </span>
       <button
-        mat-icon-button
+        mat-stroked-button
         type="button"
-        aria-label="Copy the endpoint"
-        (click)="copyUrl()"
-        data-testid="mcp-copy-url">
-        <mat-icon svgIcon="content_copy"></mat-icon>
+        (click)="switchServer()"
+        data-testid="mcp-switch-server">
+        {{ store.service.isActive ? 'Stop server' : 'Start server' }}
       </button>
     </span>
   </header>
 
-  <df-alert
-    *ngIf="appUrlIssue as a"
-    class="mcp-head-alert"
-    alertType="warning"
-    [showAlert]="true"
-    [dismissible]="false"
-    data-testid="mcp-health-message">
-    <ng-container *ngIf="a.appUrl; else noAppUrl">
-      Sign-in goes through APP_URL <code>{{ a.appUrl }}</code
-      >, but this page is open at <code>{{ a.seen }}</code
-      >. If clients cannot reach APP_URL, set it to the address they use and run
-      <code>php artisan config:clear</code>.
-    </ng-container>
-    <ng-template #noAppUrl>
-      APP_URL is not set, so sign-in has nowhere to return to. Set it to the
-      address clients use, for example <code>{{ a.seen }}</code
-      >, and run <code>php artisan config:clear</code>.
-    </ng-template>
-  </df-alert>
   <df-alert
     *ngIf="otherHealthIssue as o"
     class="mcp-head-alert"
@@ -69,6 +60,24 @@
     data-testid="mcp-health-issue">
     {{ o.text }}
   </df-alert>
+
+  <p
+    class="mcp-state mcp-head-alert"
+    *ngIf="wantedApi as api"
+    data-testid="mcp-wanted-api">
+    <span class="port" data-st="open" aria-hidden="true"
+      ><i class="lk"></i><i class="ac"></i
+    ></span>
+    <span *ngIf="api.id; else notServable">
+      {{ api.label }} is not offered here yet.
+      <button type="button" class="mcp-link" (click)="offerApi(api.name)">
+        Offer it, read-only
+      </button>
+    </span>
+    <ng-template #notServable>
+      {{ api.name }} cannot be served over MCP. Only database and file APIs can.
+    </ng-template>
+  </p>
 
   <nav
     mat-tab-nav-bar
@@ -90,8 +99,16 @@
       (click)="setTab('tools')"
       data-testid="mcp-tab-tools">
       Tools<ng-container *ngIf="store.countKnown">
-        · {{ store.totalTools() }}</ng-container
+        · {{ store.savedTotalTools() }}</ng-container
       >
+    </button>
+    <button
+      type="button"
+      mat-tab-link
+      [active]="tab === 'activity'"
+      (click)="setTab('activity')"
+      data-testid="mcp-tab-activity">
+      Activity
     </button>
     <button
       type="button"
@@ -108,11 +125,17 @@
       *ngIf="tab === 'connect'"
       [store]="store"
       [mcpUrl]="mcpUrl"
+      [address]="address"
+      [loading]="loading"
       (goToTab)="setTab($event)"></df-mcp-connect>
     <df-mcp-tools
       *ngIf="tab === 'tools'"
       [store]="store"
       [loading]="loading"></df-mcp-tools>
+    <df-mcp-activity
+      *ngIf="tab === 'activity'"
+      [store]="store"
+      (goToTab)="setTab($event)"></df-mcp-activity>
     <df-mcp-settings
       *ngIf="tab === 'settings'"
       [store]="store"

@@ -13,7 +13,12 @@
 
 <ng-template #body>
   <section class="access" *ngIf="access as a" data-testid="dm-access">
-    <h2 class="title">{{ 'dataMasking.access.title' | transloco }}</h2>
+    <h2 class="title">
+      {{
+        'dataMasking.access.' + (store.mode === 'on' ? 'title' : 'titleLater')
+          | transloco
+      }}
+    </h2>
 
     <p class="lock" *ngIf="!canGrant" data-testid="dm-access-lock">
       <mat-icon aria-hidden="true" svgIcon="lock"></mat-icon>

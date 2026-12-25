@@ -1,4 +1,5 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { Component, Inject, OnInit, inject } from '@angular/core';
 import {
   FormBuilder,
   FormControl,
@@ -7,7 +8,8 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { BASE_URL } from 'src/app/shared/constants/urls';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
@@ -63,9 +65,11 @@ const ID_FIELD = {
 @Component({
   selector: 'df-table-details',
   templateUrl: './df-table-details.component.html',
+  styleUrls: ['./df-table-details.component.scss'],
   standalone: true,
   imports: [
     MatButtonModule,
+    RouterLink,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
@@ -89,6 +93,8 @@ export class DfTableDetailsComponent implements OnInit, HasUnsavedChanges {
   jsonData = new FormControl();
   AceEditorMode = AceEditorMode;
   alertMsg = '';
+  copied = false;
+  private clipboard = inject(Clipboard);
 
   constructor(
     @Inject(BASE_SERVICE_TOKEN)
@@ -136,6 +142,18 @@ export class DfTableDetailsComponent implements OnInit, HasUnsavedChanges {
         this.primaryKey = data['data'].primaryKey;
       }
     });
+  }
+
+  /** The address that reads the rows of this table. */
+  get address(): string {
+    const { name } = this.tableDetailsForm.getRawValue();
+    return `${window.location.origin}${BASE_URL}/${
+      this.dbName
+    }/_table/${encodeURIComponent(name)}`;
+  }
+
+  copyAddress(): void {
+    this.copied = this.clipboard.copy(this.address);
   }
 
   hasUnsavedChanges(): boolean {
@@ -209,8 +227,11 @@ export class DfTableDetailsComponent implements OnInit, HasUnsavedChanges {
         .subscribe({
           next: res => {
             this.saved();
-            this.router.navigate(['../', res.resource[0].name], {
-              relativeTo: this.activatedRoute,
+            this.router.navigate(['/api-connections/data-explorer'], {
+              queryParams: {
+                service: this.dbName,
+                table: res.resource[0].name,
+              },
             });
           },
           error,

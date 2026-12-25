@@ -42,7 +42,7 @@ export class DfManageServiceReportTableComponent extends DfManageTableComponent<
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
   }
 
-  protected override compactColumns = ['serviceName', 'action'];
+  protected override compactColumns = ['serviceName', 'action', 'userEmail'];
 
   // The table sorts by the row field that a columnDef names.
   columns = [

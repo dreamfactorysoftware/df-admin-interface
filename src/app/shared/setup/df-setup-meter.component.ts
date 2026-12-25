@@ -1,142 +1,168 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  OnDestroy,
+  DestroyRef,
+  computed,
   effect,
   inject,
   signal,
 } from '@angular/core';
 import { NgIf } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { DfPortComponent } from './df-port.component';
 import { DfSetupService } from './df-setup.service';
 import { DfSetupTextService } from './setup-text.service';
-import { SetupItem } from './setup.types';
+import { FinishedStep } from './goals.logic';
+import { openSetupSheet } from './open-setup-sheet';
+import { GoalStep } from './setup.types';
 
-const NUDGE_MS = 12000;
+/** How long a finished step waits for a free moment, and how long it shows. */
+const WAIT_MS = 30_000;
+const SHOW_MS = 20_000;
+const LOOK_MS = 700;
+
+/** Someone types, chooses or has not saved yet. */
+const BUSY = [
+  '.mat-mdc-dialog-container',
+  '.mat-mdc-menu-panel',
+  '.mat-mdc-select-panel',
+  'main form.ng-dirty',
+  'main input:focus',
+  'main textarea:focus',
+  'main select:focus',
+  'main [contenteditable="true"]:focus',
+  // A page that offers its own next step marks it with this.
+  '[data-next-step]',
+].join(',');
+
+/** Home and the page of an API show what comes next themselves. */
+const OWN_NEXT = /^\/home$|^\/api-connections\/api-types\/[^/]+\/\d+$/;
 
 /**
- * "7/16" in the top bar. Opens the full list from any page. When a step is
- * finished it says what comes next, once, without blocking anything.
+ * "Protect 1/4" in the top bar: the goal at hand, and its steps from any page.
+ * Once a step is finished it offers the next one beside it, in the bar, where
+ * it covers nothing.
  */
 @Component({
   selector: 'df-setup-meter',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    NgIf,
-    RouterLink,
-    MatDialogModule,
-    MatIconModule,
-    TranslocoPipe,
-    DfPortComponent,
-  ],
+  imports: [NgIf, RouterLink, MatDialogModule, MatIconModule, TranslocoPipe],
   template: `
-    <ng-container *ngIf="!setup.hidden() && setup.state() as s">
-      <button
-        type="button"
-        class="meter"
-        data-testid="setup-meter"
-        aria-haspopup="dialog"
-        [attr.data-open]="s.total - s.done"
-        [attr.aria-label]="
-          'setup.meter' | transloco: { done: s.done, total: s.total }
-        "
-        (click)="open()">
-        <span class="port" [attr.data-st]="s.next ? 'open' : 'ok'"
-          ><i class="lk"></i><i class="ac"></i
-        ></span>
-        {{ s.done }}/{{ s.total }}
-      </button>
-      <div class="nudge" role="status" *ngIf="nudge() as n">
-        <p><df-port state="ok"></df-port>{{ text.name(n.done.id) }}</p>
+    <div class="prompt" role="status">
+      <ng-container *ngIf="prompt() as p">
+        <span class="done"
+          ><i aria-hidden="true"></i>{{ text.stepDone(p.done.id)
+          }}<span class="cdk-visually-hidden">{{
+            'setup.state.ok' | transloco
+          }}</span></span
+        >
         <a
-          *ngIf="n.next as next"
-          [routerLink]="next.link.path"
-          [queryParams]="next.link.query"
-          (click)="nudge.set(null)"
-          ><df-port state="open"></df-port>{{ text.headline(next)
-          }}<mat-icon svgIcon="arrow_forward"></mat-icon
+          data-testid="setup-prompt"
+          [routerLink]="p.next.link.path"
+          [queryParams]="p.next.link.query"
+          (click)="prompt.set(null)"
+          >{{ text.step(p.next) }}<mat-icon svgIcon="arrow_forward"></mat-icon
         ></a>
         <button
           type="button"
           [attr.aria-label]="'close' | transloco"
-          (click)="nudge.set(null)">
+          (click)="refuse(p.next)">
           <mat-icon svgIcon="close"></mat-icon>
         </button>
-      </div>
-    </ng-container>
+      </ng-container>
+    </div>
+    <button
+      *ngIf="goal() as g"
+      type="button"
+      class="meter"
+      data-testid="setup-meter"
+      aria-haspopup="dialog"
+      [attr.data-goal]="g.id"
+      [attr.aria-label]="
+        'setup.goalProgress'
+          | transloco
+            : {
+                goal: 'setup.goal.' + g.id | transloco,
+                done: g.done,
+                total: g.steps.length,
+              }
+      "
+      (click)="open()">
+      {{ 'setup.goalShort.' + g.id | transloco }}
+      <span>{{ g.done }}/{{ g.steps.length }}</span>
+    </button>
   `,
   styles: [
     `
       :host {
-        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
       }
       .meter {
-        display: flex;
+        position: relative;
+        display: var(--goal-display, flex);
+        flex: none;
         align-items: center;
         gap: 8px;
         height: 32px;
-        padding: 0 10px;
+        padding: 0 12px;
         border: 1px solid var(--df-border);
         border-radius: var(--df-radius-sm);
         background: none;
         color: var(--df-text);
         font: 400 var(--df-font-size-xs) var(--df-font-mono);
+        text-transform: uppercase;
+        white-space: nowrap;
         cursor: pointer;
+      }
+      .meter span {
+        color: var(--df-text-2);
       }
       .meter:hover {
         border-color: var(--df-border-strong);
       }
-      .nudge {
-        /* Clear of the page's heading, its save bar and the chat button. */
-        position: fixed;
-        right: 24px;
-        bottom: 88px;
-        z-index: 2;
-        width: 320px;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius);
-        background: var(--df-field);
-        box-shadow: var(--df-shadow-overlay);
-        font-size: var(--df-font-size-sm);
-        line-height: 1.35;
-        white-space: normal;
-        animation: drop var(--df-duration-standard) var(--df-ease-standard);
-      }
-      p,
-      a {
+      .prompt {
         display: flex;
         align-items: center;
-        gap: 14px;
-        margin: 0;
-        padding: 14px 16px;
-        text-decoration: none;
+        gap: 12px;
+        min-width: 0;
+        font-size: var(--df-font-size-sm);
+        letter-spacing: normal;
+        white-space: nowrap;
       }
-      p {
+      .prompt > * {
+        animation: arrive var(--df-duration-standard) var(--df-ease-standard);
+      }
+      .done {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         color: var(--df-text-2);
       }
-      a {
-        border-top: 1px solid var(--df-border-2);
+      .done i {
+        width: 9px;
+        height: 9px;
+        background: var(--df-led-on);
       }
-      a:hover {
-        background: var(--df-hover);
-      }
-      a .mat-icon {
-        margin-left: auto;
+      .prompt a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
       }
       .mat-icon {
         flex: none;
         width: 16px;
         height: 16px;
       }
-      .nudge button {
-        position: absolute;
-        top: 8px;
-        right: 8px;
+      .prompt button {
+        flex: none;
+        margin-left: -6px;
         padding: 6px;
         border: 0;
         background: none;
@@ -144,75 +170,108 @@ const NUDGE_MS = 12000;
         line-height: 0;
         cursor: pointer;
       }
-      @media (pointer: coarse), (max-width: 599px) {
-        .meter {
-          position: relative;
-        }
+      @media (pointer: coarse), (max-width: 720px) {
         .meter::before {
           position: absolute;
-          inset: -7px;
+          inset: -7px 0;
           content: '';
         }
-        .nudge button {
-          top: 0;
-          right: 0;
-          padding: 14px;
+      }
+      /* No room in the bar, and nowhere else it would not be in the way. */
+      @media (max-width: 1023px) {
+        .prompt {
+          display: none;
         }
       }
-      @media (max-width: 600px) {
-        .nudge {
-          right: 16px;
-          left: 16px;
-          width: auto;
-        }
-      }
-      @keyframes drop {
+      @keyframes arrive {
         from {
           opacity: 0;
-          transform: translateY(6px);
         }
       }
     `,
   ],
 })
-export class DfSetupMeterComponent implements OnDestroy {
+export class DfSetupMeterComponent {
   readonly setup = inject(DfSetupService);
   readonly text = inject(DfSetupTextService);
   private dialog = inject(MatDialog);
   private router = inject(Router);
-  readonly nudge = signal<{ done: SetupItem; next?: SetupItem } | null>(null);
+
+  /** Nothing before the first API: a count at zero reads as a debt. */
+  readonly goal = computed(() =>
+    !this.setup.hidden() && this.setup.state()?.rows.length
+      ? this.setup.goals()?.current
+      : undefined
+  );
+  readonly prompt = signal<{ done: FinishedStep; next: GoalStep } | null>(null);
+
+  private waiting?: { done: FinishedStep; until: number };
   private timer?: ReturnType<typeof setTimeout>;
+  /** Closed by hand, so not offered again in this visit. */
+  private refused = new Set<string>();
 
   constructor() {
     effect(
       () => {
-        const finished = this.setup.finished();
-        // Home already leads with the next step.
-        if (!finished || this.router.url.startsWith('/home')) return;
-        this.nudge.set({ done: finished, next: this.setup.nextStep() });
-        clearTimeout(this.timer);
-        this.timer = setTimeout(() => this.nudge.set(null), NUDGE_MS);
+        const done = this.setup.finished();
+        if (!done) return;
+        this.waiting = { done, until: Date.now() + WAIT_MS };
+        this.prompt.set(null);
+        this.look();
       },
       { allowSignalWrites: true }
     );
-  }
-
-  ngOnDestroy(): void {
-    clearTimeout(this.timer);
-  }
-
-  async open(): Promise<void> {
-    this.nudge.set(null);
-    this.setup.revisit();
-    const { DfSetupSheetComponent } =
-      await import('./df-setup-sheet.component');
-    this.dialog.open(DfSetupSheetComponent, {
-      position: { top: '0', right: '0' },
-      width: '420px',
-      maxWidth: '100vw',
-      height: '100vh',
-      panelClass: 'df-sheet',
-      autoFocus: 'first-heading',
+    const pages = this.router.events.subscribe(event => {
+      if (event instanceof NavigationEnd) this.prompt.set(null);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      pages.unsubscribe();
+      clearTimeout(this.timer);
     });
   }
+
+  /** Shows the prompt at the first moment that interrupts nobody. */
+  private look(): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (!this.waiting) return;
+      if (Date.now() > this.waiting.until) {
+        this.waiting = undefined;
+      } else if (document.querySelector(BUSY)) {
+        this.look();
+      } else {
+        this.offer(this.waiting.done);
+        this.waiting = undefined;
+      }
+    }, LOOK_MS);
+  }
+
+  private offer(done: FinishedStep): void {
+    const next = this.setup.nextStep();
+    if (!next || this.setup.hidden() || !this.wanted(next)) return;
+    this.prompt.set({ done, next });
+    this.timer = setTimeout(() => this.prompt.set(null), SHOW_MS);
+  }
+
+  private wanted(next: GoalStep): boolean {
+    const here = this.router.url.split('?')[0];
+    return (
+      !OWN_NEXT.test(here) &&
+      here !== next.link.path &&
+      !this.refused.has(key(next))
+    );
+  }
+
+  refuse(next: GoalStep): void {
+    this.refused.add(key(next));
+    this.prompt.set(null);
+  }
+
+  open(): void {
+    this.prompt.set(null);
+    this.setup.revisit();
+    openSetupSheet(this.dialog);
+  }
 }
+
+const key = (step: GoalStep) => `${step.id}:${step.api ?? ''}`;

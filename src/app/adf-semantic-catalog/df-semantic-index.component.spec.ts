@@ -127,7 +127,7 @@ describe('DfSemanticIndexComponent', () => {
     create();
     expect(tableRows().map(r => cells(r)[3])).toEqual([
       'Everything, Claims bot',
-      'Everything',
+      'Everything · nothing approved yet',
     ]);
   });
 

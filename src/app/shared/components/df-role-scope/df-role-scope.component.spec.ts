@@ -122,14 +122,14 @@ describe('DfRoleScopeComponent (logic)', () => {
   it('shows an error when role fetch fails', () => {
     roleService.get.mockReturnValue(throwError(() => new Error('500')));
     loadFor(999);
-    expect(component.error).toBe('Unable to load role.');
+    expect(component.error).toBe('roles.roleScope.roleFailed');
     expect(component.allowedServices).toEqual([]);
   });
 
   it('shows an error when service catalog fetch fails', () => {
     servicesService.getAll.mockReturnValue(throwError(() => new Error('500')));
     loadFor(12);
-    expect(component.error).toBe('Unable to load service catalog.');
+    expect(component.error).toBe('roles.roleScope.apisFailed');
   });
 
   it('toggles the denied panel', () => {

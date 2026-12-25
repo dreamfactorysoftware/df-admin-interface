@@ -1,4 +1,5 @@
-import { signal } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { WritableSignal, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   HttpClientTestingModule,
@@ -22,6 +23,7 @@ import {
 } from 'src/app/shared/constants/tokens';
 import { DfAnalyticsService } from 'src/app/shared/services/df-analytics.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
+import { DfSampleDataService } from 'src/app/shared/sample/df-sample-data.service';
 import { DfSetupService } from 'src/app/shared/setup/df-setup.service';
 import { ServiceType } from 'src/app/shared/types/service';
 import { DfServiceDetailsComponent } from './df-service-details.component';
@@ -68,7 +70,7 @@ const databaseType = (name: string, label: string, port: string) =>
     ],
   }) as unknown as ServiceType;
 
-/** Creating a database API: type, connection, access. */
+/** Creating a database API: type, connection, and on its page. */
 describe('DfServiceDetailsComponent create', () => {
   let fixture: ComponentFixture<DfServiceDetailsComponent>;
   let page: DfServiceDetailsComponent;
@@ -77,12 +79,13 @@ describe('DfServiceDetailsComponent create', () => {
   let remove: jest.Mock;
   let navigate: jest.SpyInstance;
   let query: BehaviorSubject<ParamMap>;
-  let get: jest.Mock;
+
+  let setup: WritableSignal<{ rows: object[] } | null>;
 
   beforeEach(() => {
+    setup = signal(null);
     create = jest.fn(() => of({ resource: [{ id: 21 }] }));
     remove = jest.fn(() => of({}));
-    get = jest.fn(() => of({ id: 21, name: 'claims' }));
     query = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       imports: [
@@ -114,16 +117,20 @@ describe('DfServiceDetailsComponent create', () => {
         },
         {
           provide: DfSetupService,
-          useValue: { state: signal(null), hidden: signal(false) },
+          useValue: { state: setup, hidden: signal(false) },
         },
         {
           provide: SERVICES_SERVICE_TOKEN,
-          useValue: { create, delete: remove, get },
+          useValue: { create, delete: remove },
         },
         { provide: CACHE_SERVICE_TOKEN, useValue: {} },
         {
           provide: DfSystemConfigDataService,
           useValue: { environment$: of({ platform: { license: 'GOLD' } }) },
+        },
+        {
+          provide: DfSampleDataService,
+          useValue: { step: signal(null), create: () => of({ id: 21 }) },
         },
         { provide: DfAnalyticsService, useValue: { clearCache: jest.fn() } },
       ],
@@ -147,10 +154,20 @@ describe('DfServiceDetailsComponent create', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
       `[data-testid="${testId}"]`
     );
-  const step = () =>
-    (fixture.nativeElement as HTMLElement)
-      .querySelector('[aria-current="step"]')
-      ?.textContent?.trim();
+  const choosing = () => !!find('service-type-search');
+  /** On its own page; Back does not offer the form again. */
+  const expectOpened = () =>
+    expect(navigate).toHaveBeenLastCalledWith(
+      ['../', 21],
+      expect.objectContaining({ replaceUrl: true })
+    );
+  const paste = (testId: string, text: string) => {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.assign(event, { clipboardData: { getData: () => text } });
+    find(testId)?.dispatchEvent(event);
+    fixture.detectChanges();
+    return event;
+  };
   const pick = (type: string) => {
     find(`service-type-${type}`)?.click();
     fixture.detectChanges();
@@ -166,10 +183,10 @@ describe('DfServiceDetailsComponent create', () => {
   };
 
   it('starts with the type, then asks only for the connection', () => {
-    expect(step()).toContain('Database');
+    expect(choosing()).toBe(true);
     expect(find('service-save')).toBeNull();
     pick('mysql');
-    expect(step()).toContain('Connection');
+    expect(choosing()).toBe(false);
     expect(page.basicFields.map(f => f.name)).toEqual([
       'host',
       'port',
@@ -200,28 +217,8 @@ describe('DfServiceDetailsComponent create', () => {
     });
     http.expectOne('/api/v2/health_claims/_table').flush({ resource: [] });
     fixture.detectChanges();
-    expect(step()).toContain('Access');
-    expect(page.createdId).toBe(21);
-    expect(navigate).toHaveBeenLastCalledWith(
-      [],
-      expect.objectContaining({
-        queryParams: { created: 21 },
-        replaceUrl: true,
-      })
-    );
+    expectOpened();
     expect(page.hasUnsavedChanges()).toBe(false);
-  });
-
-  it('lands on the new API when the access step is skipped', async () => {
-    pick('mysql');
-    save('claims');
-    http.expectOne('/api/v2/claims/_table').flush({ resource: [] });
-    fixture.detectChanges();
-    find('access-skip')?.click();
-    expect(navigate).toHaveBeenLastCalledWith(
-      ['../', 21],
-      expect.objectContaining({ replaceUrl: true })
-    );
   });
 
   it('lets one see a password while it is typed', () => {
@@ -244,22 +241,14 @@ describe('DfServiceDetailsComponent create', () => {
 
   it('goes one step back with the Back button', () => {
     pick('mysql');
-    expect(step()).toContain('Connection');
+    expect(choosing()).toBe(false);
     query.next(convertToParamMap({}));
     fixture.detectChanges();
-    expect(step()).toContain('Database');
+    expect(choosing()).toBe(true);
     query.next(convertToParamMap({ type: 'pgsql' }));
     fixture.detectChanges();
     expect(page.type).toBe('pgsql');
-    expect(step()).toContain('Connection');
-  });
-
-  it('returns to the access step after a reload', () => {
-    query.next(convertToParamMap({ created: '21' }));
-    fixture.detectChanges();
-    expect(get).toHaveBeenCalledWith(21, expect.anything());
-    expect(step()).toContain('Access');
-    expect(create).not.toHaveBeenCalled();
+    expect(choosing()).toBe(false);
   });
 
   it('writes the labels of the server in one style', () => {
@@ -290,7 +279,7 @@ describe('DfServiceDetailsComponent create', () => {
     find('service-create-anyway')?.click();
     fixture.detectChanges();
     http.expectNone('/api/v2/claims/_table');
-    expect(page.createdId).toBe(21);
+    expectOpened();
   });
 
   it('puts a name that is taken at the name', () => {
@@ -324,5 +313,86 @@ describe('DfServiceDetailsComponent create', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('mat-error')
     ).map(error => error.textContent?.trim());
     expect(errors).toEqual(['Enter the host', 'Enter the database']);
+  });
+
+  it('takes a connection string in place of a type', () => {
+    const event = paste(
+      'service-type-search',
+      'postgresql://reader:s3cret@db.example.com:6432/claims'
+    );
+    expect(event.defaultPrevented).toBe(true);
+    expect(page.type).toBe('pgsql');
+    expect(page.serviceForm.getRawValue()).toMatchObject({
+      name: 'claims',
+      config: {
+        host: 'db.example.com',
+        port: 6432,
+        database: 'claims',
+        password: 's3cret',
+      },
+    });
+    expect(find('connection-pasted')?.textContent?.trim()).toBe(
+      'Filled in: Host, Port number, Database, Password'
+    );
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { type: 'pgsql' } })
+    );
+  });
+
+  it('asks for the type when the pasted text does not tell', () => {
+    paste('service-type-search', 'host=db.example.com dbname=claims');
+    expect(choosing()).toBe(true);
+    pick('mysql');
+    expect(page.getConfigControl('host').value).toBe('db.example.com');
+  });
+
+  it('says which field is wrong, until it is changed', () => {
+    pick('mysql');
+    save('claims');
+    http.expectOne('/api/v2/claims/_table').flush(
+      {
+        error: {
+          message: "SQLSTATE[HY000] [1049] Unknown database 'claims'",
+        },
+      },
+      { status: 500, statusText: 'Error' }
+    );
+    fixture.detectChanges();
+    const wrong = 'The server has no database with this name.';
+    expect(find('service-save-failed')?.textContent).toContain(wrong);
+    const hint = () =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-field="database"] mat-hint'
+      )?.textContent;
+    expect(hint()).toContain(wrong);
+    page.getConfigControl('database').setValue('claims2');
+    fixture.detectChanges();
+    expect(hint()).toBeUndefined();
+  });
+
+  it('writes a request that names what is missing, and no password', () => {
+    const copy = jest
+      .spyOn(TestBed.inject(Clipboard), 'copy')
+      .mockReturnValue(true);
+    pick('mysql');
+    page.serviceForm.patchValue({ config: { host: 'db.example.com' } });
+    fixture.detectChanges();
+    find('ask-someone-else')?.click();
+    const text = copy.mock.calls[0][0];
+    expect(text).toContain('MySQL');
+    expect(text).toContain('- Database\n- Password (send it separately)');
+    expect(text).not.toContain('- Host');
+  });
+
+  it('offers sample data only while there is no API', () => {
+    expect(find('use-sample-data')).toBeNull();
+    setup.set({ rows: [] });
+    fixture.detectChanges();
+    find('use-sample-data')?.click();
+    expect(navigate).toHaveBeenLastCalledWith(
+      ['../', 21],
+      expect.objectContaining({ replaceUrl: true })
+    );
   });
 });

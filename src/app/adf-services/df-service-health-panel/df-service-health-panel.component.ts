@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  EventEmitter,
   Input,
   OnChanges,
   OnInit,
+  Output,
   SimpleChanges,
 } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
@@ -52,6 +54,9 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
   @Input() deprecated?: boolean;
   /** The page already shows whether a role reaches this service. */
   @Input() connectionOnly = false;
+  /** The page shows by itself that the connection works. */
+  @Input() findingsOnly = false;
+  @Output() probed = new EventEmitter<ProbeState | 'idle'>(true);
 
   health?: ServiceHealth;
   /** 'idle' only until an id arrives; every other state comes from the shared
@@ -161,6 +166,7 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
         }
         this.probe = result.state;
         this.probeError = result.error ?? null;
+        this.probed.emit(result.state);
         this.cdr.markForCheck();
       });
   }

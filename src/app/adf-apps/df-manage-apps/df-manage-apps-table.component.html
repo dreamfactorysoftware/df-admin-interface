@@ -111,7 +111,7 @@
               <ng-container
                 *ngTemplateOutlet="
                   light;
-                  context: { $implicit: column.cell?.(row) }
+                  context: { $implicit: row, words: true }
                 "></ng-container>
             </ng-container>
             <ng-container *ngSwitchCase="'role'">
@@ -124,6 +124,9 @@
                 (click)="$event.stopPropagation()"
                 >{{ row.role }}</a
               >
+              <ng-container *ngIf="row.role && !row.roleActive">{{
+                'apps.state.roleIsOff' | transloco
+              }}</ng-container>
             </ng-container>
             <span *ngSwitchCase="'apiKey'" class="key">
               <df-secret [value]="row.apiKey"></df-secret>
@@ -151,6 +154,13 @@
                 >{{ row.spendUsd | currency: 'USD' : 'symbol' : '1.2-2' }}</span
               >
             </ng-container>
+            <ng-container *ngSwitchCase="'calls'">
+              <span
+                *ngIf="column.cell?.(row) as calls; else none"
+                class="df-numeric"
+                >{{ $any(calls) | number }}</span
+              >
+            </ng-container>
             <df-access-usage-cell
               *ngSwitchCase="'lastUsed'"
               [usage]="accessUsage?.get(row.id)"
@@ -165,7 +175,7 @@
                     <ng-container
                       *ngTemplateOutlet="
                         light;
-                        context: { $implicit: activeColumn.cell?.(row) }
+                        context: { $implicit: row, words: false }
                       "></ng-container>
                   </span>
                   <a
@@ -175,7 +185,12 @@
                     (click)="$event.stopPropagation()"
                     >{{ cellText(column, row) }}</a
                   >
-                </span></ng-container
+                </span>
+                <ng-container *ngIf="stateOf(row) as state">
+                  <span class="narrow-only word" *ngIf="refuses(state)">{{
+                    'apps.state.' + state.word + '.word' | transloco
+                  }}</span>
+                </ng-container></ng-container
               >
               <ng-template #plain>
                 <ng-container
@@ -229,6 +244,16 @@
           </button>
           <mat-menu #actionsMenu="matMenu">
             <button
+              type="button"
+              mat-menu-item
+              data-testid="key-toggle"
+              (click)="toggle(row)">
+              {{
+                (row.active ? 'apps.stop.action' : 'apps.stop.start')
+                  | transloco
+              }}
+            </button>
+            <button
               *ngFor="let action of actions.additional"
               type="button"
               mat-menu-item
@@ -275,14 +300,21 @@
   </div>
 </div>
 
-<ng-template #light let-on>
-  <span
-    class="port"
-    role="img"
-    [attr.data-st]="isCellActive(on) ? 'ok' : 'idle'"
-    [attr.aria-label]="(isCellActive(on) ? 'active' : 'inactive') | transloco"
-    [title]="(isCellActive(on) ? 'active' : 'inactive') | transloco"
-    ><i class="lk"></i><i class="ac"></i
-  ></span>
+<ng-template #light let-row let-words="words">
+  <span class="state" *ngIf="stateOf(row) as state">
+    <span
+      class="port"
+      [attr.data-st]="state.light"
+      [attr.role]="words ? null : 'img'"
+      [attr.aria-hidden]="words ? true : null"
+      [attr.aria-label]="
+        words ? null : ('apps.state.' + state.word + '.word' | transloco)
+      "
+      ><i class="lk"></i><i class="ac"></i
+    ></span>
+    <ng-container *ngIf="words">{{
+      'apps.state.' + state.word + '.word' | transloco
+    }}</ng-container>
+  </span>
 </ng-template>
 <ng-template #none><span class="none">–</span></ng-template>

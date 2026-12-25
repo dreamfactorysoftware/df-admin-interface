@@ -1,0 +1,22 @@
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-3);
+  margin-bottom: var(--df-space-4);
+
+  code {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 8px var(--df-space-4);
+    border-radius: var(--df-radius);
+    background: var(--df-code-bg);
+    color: var(--df-code-text);
+    font: 400 var(--df-font-size-xs) / 20px var(--df-font-mono);
+    overflow-wrap: anywhere;
+
+    span:first-child {
+      margin-right: var(--df-space-3);
+    }
+  }
+}

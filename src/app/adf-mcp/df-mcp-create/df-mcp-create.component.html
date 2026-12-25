@@ -3,30 +3,21 @@
   data-testid="mcp-create-page"
   novalidate
   (ngSubmit)="submit()">
-  <div class="df-form">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Name</mat-label>
-      <input
-        matInput
-        required
-        id="mcp-create-name-input"
-        name="name"
-        autocomplete="off"
-        spellcheck="false"
-        [ngModel]="name"
-        [errorStateMatcher]="nameErrors"
-        (input)="onNameInput($event)"
-        (blur)="nameBlurred = true"
-        data-testid="mcp-create-name" />
-      <mat-hint class="df-mono" data-testid="mcp-create-url-preview">{{
-        urlPreview
-      }}</mat-hint>
-      <mat-error *ngIf="nameTaken()"
-        >A service named {{ name }} already exists</mat-error
+  <section>
+    <mat-button-toggle-group
+      class="mcp-create-clients"
+      name="client"
+      aria-label="Client to connect"
+      [value]="client"
+      (change)="setClient($event.value)">
+      <mat-button-toggle
+        *ngFor="let c of clients"
+        [value]="c.id"
+        [attr.data-testid]="'mcp-create-client-' + c.id"
+        >{{ c.label }}</mat-button-toggle
       >
-      <mat-error *ngIf="!name">Enter a name</mat-error>
-    </mat-form-field>
-  </div>
+    </mat-button-toggle-group>
+  </section>
 
   <section class="df-section" *ngIf="serverType === 'mcp'">
     <div class="mcp-head-row">
@@ -122,7 +113,8 @@
         class="mcp-head-end"
         name="who"
         aria-label="Who can connect"
-        [(value)]="who">
+        [(value)]="who"
+        (change)="describe()">
         <mat-button-toggle value="roles" data-testid="mcp-create-who-roles"
           >Selected roles</mat-button-toggle
         >
@@ -142,18 +134,94 @@
             [attr.data-testid]="'mcp-create-role-' + role.id">
             {{ role.name }}
           </mat-checkbox>
-          <span class="mcp-row-end" *ngIf="roleGaps[role.id] as gap">{{
-            gap
-          }}</span>
+          <span
+            class="mcp-row-end"
+            [attr.data-testid]="'mcp-create-does-' + role.id">
+            <ng-container *ngFor="let d of roleDoes[role.id]; let last = last"
+              ><ng-container *ngIf="d.api">{{ d.api }}: </ng-container
+              >{{ d.words.key | transloco: d.words.params
+              }}<ng-container *ngIf="!last">, </ng-container></ng-container
+            >
+          </span>
         </div>
       </div>
-      <p class="mcp-hint" *ngIf="pickedRoles.size === 0">
+      <div class="mcp-create-new" *ngIf="serverType === 'mcp'">
+        <mat-checkbox
+          [checked]="newRole"
+          (change)="setNewRole($event.checked)"
+          data-testid="mcp-create-new-role">
+          Create a read-only role
+        </mat-checkbox>
+        <div class="df-form" *ngIf="newRole">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Role name</mat-label>
+            <input
+              matInput
+              name="newRoleName"
+              autocomplete="off"
+              [ngModel]="newRoleName"
+              (ngModelChange)="setNewRoleName($event)"
+              data-testid="mcp-create-new-role-name" />
+          </mat-form-field>
+          <mat-checkbox
+            *ngIf="personalHere.length"
+            [checked]="leaveOutPersonal"
+            (change)="leaveOutPersonal = $event.checked; describe()"
+            data-testid="mcp-create-leave-personal">
+            Leave out {{ personalHere.length }}
+            {{ personalHere.length === 1 ? 'table' : 'tables' }} with personal
+            data
+          </mat-checkbox>
+          <mat-checkbox
+            [checked]="newRoleKey"
+            (change)="setNewRoleKey($event.checked)"
+            data-testid="mcp-create-new-role-key">
+            With an API key
+          </mat-checkbox>
+        </div>
+      </div>
+      <p class="mcp-hint" *ngIf="pickedRoles.size === 0 && !newRole">
         No role selected: only administrators can connect.
       </p>
     </ng-container>
     <p class="mcp-hint" *ngIf="who === 'everyone'">
       A caller's role still decides which data it can read.
     </p>
+    <mat-checkbox
+      *ngIf="serverType === 'mcp'"
+      [checked]="allowKeys"
+      [disabled]="who === 'roles' && newRole && newRoleKey"
+      (change)="allowKeys = $event.checked"
+      data-testid="mcp-create-allow-keys">
+      Accept API keys, not only a sign-in
+    </mat-checkbox>
+  </section>
+
+  <section class="df-section">
+    <div class="df-form">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Name</mat-label>
+        <input
+          matInput
+          required
+          id="mcp-create-name-input"
+          name="name"
+          autocomplete="off"
+          spellcheck="false"
+          [ngModel]="name"
+          [errorStateMatcher]="nameErrors"
+          (input)="onNameInput($event)"
+          (blur)="nameBlurred = true"
+          data-testid="mcp-create-name" />
+        <mat-hint class="df-mono" data-testid="mcp-create-url-preview">{{
+          urlPreview
+        }}</mat-hint>
+        <mat-error *ngIf="nameTaken()"
+          >A service named {{ name }} already exists</mat-error
+        >
+        <mat-error *ngIf="!name">Enter a name</mat-error>
+      </mat-form-field>
+    </div>
   </section>
 
   <df-disclosure
@@ -204,11 +272,21 @@
     </div>
   </df-disclosure>
 
+  <div class="mcp-create-reach" *ngIf="reach" role="status">
+    <p data-testid="mcp-create-reach">{{ reach }}</p>
+    <df-mcp-personal
+      [tables]="personal"
+      [maskingOn]="maskingOn"
+      [withApi]="selected.size > 1"></df-mcp-personal>
+  </div>
   <p
     *ngIf="instanceLoaded"
     class="mcp-create-consequence"
     data-testid="mcp-create-consequence">
     {{ consequenceMain() }}
+  </p>
+  <p class="mcp-hint" *ngIf="reach">
+    search and fetch, which ChatGPT asks for, return nothing yet.
   </p>
 
   <div class="df-actions">

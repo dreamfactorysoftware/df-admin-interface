@@ -22,6 +22,14 @@ test.beforeEach(({ watch }) => {
     reason: 'no MCP daemon runs on the gate stack',
     optional: true,
   });
+  // The create page asks each picked database for its tables.
+  watch.allowHttp({
+    status: [500, 502, 503],
+    method: 'GET',
+    url: /^\/api\/v2\/gate_[a-z0-9_]+\/_(table|schema)\b/,
+    reason: 'the gate databases point at nothing',
+    optional: true,
+  });
 });
 
 test('MCP server: create with a service found by search, edit in Settings, deactivate, delete', async ({
@@ -201,7 +209,7 @@ test('MCP server: create with a service found by search, edit in Settings, deact
   await test.step('deactivate: the page warns, the API agrees', async () => {
     await page.getByTestId('mcp-set-active').getByRole('switch').click();
     await expect(page.getByTestId('mcp-settings-tab')).toContainText(
-      'This server is inactive'
+      'It stops when you save'
     );
     const saved = page.waitForResponse(isUpdate);
     await page.getByTestId('mcp-save').click();
@@ -211,8 +219,11 @@ test('MCP server: create with a service found by search, edit in Settings, deact
   });
 
   await test.step('delete: a wrong name in the confirmation deletes nothing', async () => {
-    page.once('dialog', d => d.accept('not-the-name'));
     await page.getByTestId('mcp-delete-server').click();
+    await page.getByTestId('mcp-confirm-name').fill('not-the-name');
+    await expect(page.getByTestId('mcp-confirm-action')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('mcp-confirm')).toHaveCount(0);
     await expect(page.getByTestId('mcp-settings-tab')).toBeVisible();
     expect(await api.findByName('service', name)).not.toBeNull();
     expect(
@@ -223,13 +234,14 @@ test('MCP server: create with a service found by search, edit in Settings, deact
   });
 
   await test.step('delete: the typed name removes the server and returns to the list', async () => {
-    page.once('dialog', d => d.accept(name));
     const deleted = page.waitForResponse(
       r =>
         r.request().method() === 'DELETE' &&
         new URL(r.url()).pathname.startsWith(`${SERVICE_ENDPOINT}/${id}`)
     );
     await page.getByTestId('mcp-delete-server').click();
+    await page.getByTestId('mcp-confirm-name').fill(name);
+    await page.getByTestId('mcp-confirm-action').click();
     expect((await deleted).ok()).toBe(true);
     await expectSnackbar(page, /server deleted/i);
     await page.waitForURL(u => routeOf(u) === LIST);

@@ -1,4 +1,4 @@
-import { NgIf } from '@angular/common';
+import { NgIf, NgTemplateOutlet } from '@angular/common';
 import { TextFieldModule } from '@angular/cdk/text-field';
 import { Component, ElementRef, Inject, OnInit, inject } from '@angular/core';
 import {
@@ -15,11 +15,23 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { EMPTY, catchError, map, of, switchMap, take, throwError } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  finalize,
+  map,
+  of,
+  switchMap,
+  take,
+  tap,
+  throwError,
+} from 'rxjs';
 import {
   AlertType,
   DfAlertComponent,
 } from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
 import { DfLookupKeysComponent } from 'src/app/shared/components/df-lookup-keys/df-lookup-keys.component';
 import { ROLE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
@@ -39,9 +51,19 @@ import {
   RoleServiceAccessType,
   ServiceResponseObj,
 } from '../../shared/types/roles';
-import { accessGroup } from '../df-roles-access/access-row';
+import {
+  accessGroup,
+  dropRow,
+  isBlank,
+  toRoleRow,
+} from '../df-roles-access/access-row';
+import { DfRoleKeysComponent } from '../df-role-keys/df-role-keys.component';
+import { DfRoleReachComponent } from '../df-role-reach/df-role-reach.component';
 import { ROLE_WITH_ACCESS } from '../resolvers/role.resolver';
 import { DfRolesAccessComponent } from '../df-roles-access/df-roles-access.component';
+import { fitsTicks } from '../role-rows';
+
+const PATHS_OPEN = 'dfRolePathsOpen';
 
 @Component({
   selector: 'df-role-details',
@@ -50,6 +72,7 @@ import { DfRolesAccessComponent } from '../df-roles-access/df-roles-access.compo
   standalone: true,
   imports: [
     NgIf,
+    NgTemplateOutlet,
     RouterLink,
     TranslocoPipe,
     ReactiveFormsModule,
@@ -58,7 +81,10 @@ import { DfRolesAccessComponent } from '../df-roles-access/df-roles-access.compo
     MatFormFieldModule,
     MatSlideToggleModule,
     MatButtonModule,
+    DfDisclosureComponent,
     DfLookupKeysComponent,
+    DfRoleKeysComponent,
+    DfRoleReachComponent,
     DfRolesAccessComponent,
     DfAlertComponent,
   ],
@@ -73,6 +99,12 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
   originalLookupKeyIds: number[] = [];
   /** The role as it was opened; saving replaces all of it. */
   private opened = '';
+  /** What the form said when it was opened or saved. */
+  private untouched = '';
+  services: ServiceResponseObj[] = [];
+  /** The rows as paths, for what the ticks cannot say. */
+  pathsOpen = false;
+  saving = false;
   /** Someone else saved it since. */
   outdated = false;
   /** Arrived here from the create form: offer the next step. */
@@ -103,49 +135,85 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
     const query = this.activatedRoute.snapshot?.queryParamMap;
     this.activatedRoute.data.subscribe(({ data, type, services }) => {
       this.type = type;
+      this.services = services?.resource ?? [];
       this.created = type === 'edit' && query?.get('created') === '1';
+      if (data) this.fill(data);
+      this.untouched = this.state();
       if (type === 'create') {
         this.preselectService(Number(query?.get('service')), services);
       }
-      if (data) {
-        this.opened = JSON.stringify(data);
-        this.snackbarService.setSnackbarLastEle(
-          data.label ? data.label : data.name,
-          true
-        );
-        this.roleForm.patchValue({
-          id: data.id,
-          name: data.name,
-          description: data.description,
-          active: data.isActive,
+      this.pathsOpen =
+        remembersPaths() ||
+        this.serviceAccess.controls.some(control => {
+          const row = toRoleRow(control as FormGroup, String);
+          return !!row && !fitsTicks(row);
         });
-
-        data.roleServiceAccessByRoleId.forEach((item: RoleServiceAccessType) =>
-          // The server stores "every service" as no service.
-          this.addAccess({ ...item, serviceId: item.serviceId ?? 0 })
-        );
-
-        if (data.lookupByRoleId.length > 0) {
-          data.lookupByRoleId.forEach((item: any) => {
-            // Track original lookup key IDs for deletion detection
-            if (item.id) {
-              this.originalLookupKeyIds.push(item.id);
-            }
-            (this.roleForm.controls['lookupKeys'] as FormArray).push(
-              new FormGroup({
-                id: new FormControl(item.id),
-                name: new FormControl(item.name, [
-                  Validators.required,
-                  noWhitespaceValidator,
-                ]),
-                value: new FormControl(item.value),
-                private: new FormControl(item.private),
-              })
-            );
-          });
-        }
-      }
     });
+  }
+
+  /** Shows a role as the server has it. */
+  private fill(data: any): void {
+    this.opened = JSON.stringify(data);
+    this.snackbarService.setSnackbarLastEle(data.label || data.name, true);
+    this.visibilityArray.length = 0;
+    this.serviceAccess.clear({ emitEvent: false });
+    const lookupKeys = this.roleForm.controls['lookupKeys'] as FormArray;
+    lookupKeys.clear({ emitEvent: false });
+    this.roleForm.patchValue({
+      id: data.id,
+      name: data.name,
+      description: data.description,
+      active: data.isActive,
+    });
+    data.roleServiceAccessByRoleId.forEach((item: RoleServiceAccessType) =>
+      // The server stores "every service" as no service.
+      this.addAccess({ ...item, serviceId: item.serviceId ?? 0 })
+    );
+    // Which saved keys are gone by the time of the save.
+    this.originalLookupKeyIds = data.lookupByRoleId
+      .map((item: any) => item.id)
+      .filter(Boolean);
+    data.lookupByRoleId.forEach((item: any) =>
+      lookupKeys.push(
+        new FormGroup({
+          id: new FormControl(item.id),
+          // The name of a saved key is fixed.
+          name: new FormControl({ value: item.name, disabled: !!item.id }, [
+            Validators.required,
+            noWhitespaceValidator,
+          ]),
+          value: new FormControl(item.value),
+          private: new FormControl(item.private),
+        })
+      )
+    );
+  }
+
+  /** All that a save would send, to tell whether anything was changed. */
+  private state(): string {
+    const { serviceAccess, description, ...rest } = this.roleForm.getRawValue();
+    return JSON.stringify({
+      ...rest,
+      description: description ?? '',
+      serviceAccess: serviceAccess.filter(
+        (_: unknown, i: number) =>
+          this.visibilityArray[i] &&
+          !isBlank(this.serviceAccess.at(i) as FormGroup)
+      ),
+    });
+  }
+
+  get rowCount(): number {
+    return this.visibilityArray.filter(Boolean).length;
+  }
+
+  setPathsOpen(open: boolean): void {
+    this.pathsOpen = open;
+    try {
+      localStorage.setItem(PATHS_OPEN, open ? '1' : '');
+    } catch {
+      // Without storage it is only not remembered.
+    }
   }
 
   /** Setup links open this form for one service: start with read access to
@@ -166,8 +234,9 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   private addAccess(row: Parameters<typeof accessGroup>[0]) {
-    this.serviceAccess.push(accessGroup(row));
+    // First, as whoever hears of the new row looks this up.
     this.visibilityArray.push(true);
+    this.serviceAccess.push(accessGroup(row));
   }
 
   triggerAlert(type: AlertType, msg: string) {
@@ -181,8 +250,13 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   onSubmit(overwrite = false) {
+    if (this.saving) return;
     this.outdated = false;
+    (this.serviceAccess.controls.slice() as FormGroup[])
+      .filter(isBlank)
+      .forEach(row => dropRow(this.serviceAccess, this.visibilityArray, row));
     if (this.roleForm.invalid) {
+      if (this.serviceAccess.invalid) this.pathsOpen = true;
       // Mark all controls as touched to show validation errors
       this.roleForm.markAllAsTouched();
       return;
@@ -236,6 +310,7 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
               // The save itself says what is wrong.
               catchError(() => of(false))
             );
+      this.saving = true;
       outdated$
         .pipe(
           switchMap(outdated => {
@@ -250,13 +325,16 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
           catchError(err => {
             this.showServerErrors(err);
             return throwError(() => normalizeError(err));
-          })
+          }),
+          tap(() => {
+            this.untouched = this.state();
+            this.scopeService.refresh();
+          }),
+          // Saving stays closed until the new rows have their ids.
+          switchMap(() => this.showSaved(id)),
+          finalize(() => (this.saving = false))
         )
-        .subscribe(() => {
-          this.roleForm.markAsPristine();
-          this.scopeService.refresh();
-          this.goBack();
-        });
+        .subscribe();
     } else {
       this.roleService
         .create<GenericCreateResponse>(createPayload, {
@@ -272,7 +350,7 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
           })
         )
         .subscribe(response => {
-          this.roleForm.markAsPristine();
+          this.untouched = this.state();
           this.scopeService.refresh();
           this.router.navigate(['../', response.resource[0].id], {
             relativeTo: this.activatedRoute,
@@ -280,6 +358,27 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
           });
         });
     }
+  }
+
+  /** New rows have an id now, which the next save has to name. */
+  private showSaved(id: number): Observable<unknown> {
+    return this.roleService
+      .get(id, { ...ROLE_WITH_ACCESS, errorHandling: 'silent' })
+      .pipe(
+        tap(role => {
+          this.fill(role);
+          const name = this.roleForm.value.name;
+          this.snackbarService.setPageLabel(this.router.url, name, name);
+          this.roleForm.markAsPristine();
+          this.roleForm.markAsUntouched();
+          this.untouched = this.state();
+        }),
+        // Saving again without the ids would add the new rows twice.
+        catchError(() => {
+          this.goBack();
+          return EMPTY;
+        })
+      );
   }
 
   /** Map server validation errors onto controls; banner shows whatever
@@ -331,7 +430,7 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   hasUnsavedChanges(): boolean {
-    return this.roleForm.dirty;
+    return this.state() !== this.untouched;
   }
 
   goBack() {
@@ -340,5 +439,13 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
 
   viewScope() {
     this.router.navigate(['scope'], { relativeTo: this.activatedRoute });
+  }
+}
+
+function remembersPaths(): boolean {
+  try {
+    return !!localStorage.getItem(PATHS_OPEN);
+  } catch {
+    return false;
   }
 }

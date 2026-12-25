@@ -321,6 +321,28 @@ describe('DfAiUsageComponent data states', () => {
     );
   });
 
+  it('keeps the look-ups of this console apart from the clients', () => {
+    load(
+      { body: null },
+      {
+        body: {
+          ...MCP_POPULATED,
+          total_requests: 20,
+          by_client: [
+            ...MCP_POPULATED.by_client,
+            { client_id: null, client_name: 'admin', requests: 8 },
+          ],
+        },
+      }
+    );
+    const summary = el().querySelector('.usage__mcp-summary')?.textContent;
+    expect(summary).toContain('12');
+    expect(summary).toContain('8 more by this console');
+    expect(
+      el().querySelector('.usage__mcp df-usage-bars')?.textContent
+    ).toContain('This console');
+  });
+
   // A body that is an object but misses fields is passed through as before,
   // not swapped for the zeroed fallback.
   it('renders the dashboard for a partial response', () => {

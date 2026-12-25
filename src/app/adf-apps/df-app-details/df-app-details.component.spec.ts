@@ -165,19 +165,34 @@ describe('DfAppDetailsComponent - Edit', () => {
     expect(component.appForm.valid).toBeTruthy();
   });
 
+  it('stays after saving and leaves the state of the key alone', () => {
+    const update = jest
+      .spyOn(DfBaseCrudService.prototype, 'update')
+      .mockReturnValue(of({}));
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
+    expect(component.hasUnsavedChanges()).toBe(false);
+    component.appForm.patchValue({ name: 'renamed' });
+    expect(component.hasUnsavedChanges()).toBe(true);
+    component.save();
+    expect(update.mock.calls[0][1]).toMatchObject({ name: 'renamed' });
+    expect(update.mock.calls[0][1]).not.toHaveProperty('is_active');
+    expect(component.hasUnsavedChanges()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('shows the key and leaves out the role sections without a role', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-testid="api-key-panel"]')).not.toBeNull();
     expect(el.querySelector('#metering-reach')).toBeNull();
   });
 
-  it('shows what the role of the key can reach, with a count', () => {
+  it('shows what the role of the key can reach', () => {
     component.appForm.patchValue({ defaultRole: ROLES[0] });
     component.reachSummary = { services: 152, entries: 152 };
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('#metering-reach')).not.toBeNull();
-    expect(el.querySelector('.metering-count')).not.toBeNull();
+    expect(el.querySelector('#metering-reach .paths')).not.toBeNull();
   });
 });
 

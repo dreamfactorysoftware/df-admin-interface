@@ -4,90 +4,90 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { NgFor, NgIf } from '@angular/common';
+import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { DfPortComponent } from './df-port.component';
+import { DfGoalStepsComponent } from './df-goal-steps.component';
 import { DfSetupService } from './df-setup.service';
 import { DfSetupTextService } from './setup-text.service';
-import { SetupItem } from './setup.types';
+import { AwayStep, Goal } from './setup.types';
+import { markOf } from './goals.logic';
 
-/** Every step in order, from any page. */
+/** The goals and their steps, from any page. */
 @Component({
   selector: 'df-setup-sheet',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DatePipe,
     NgFor,
     NgIf,
-    RouterLink,
     MatButtonModule,
     MatDialogModule,
     MatIconModule,
     TranslocoPipe,
-    DfPortComponent,
+    DfGoalStepsComponent,
   ],
   template: `
-    <ng-container *ngIf="setup.state() as s">
+    <ng-container *ngIf="setup.goals() as s">
       <header>
-        <h2 tabindex="-1">
-          {{ 'setup.meter' | transloco: { done: s.done, total: s.total } }}
-        </h2>
+        <h2 tabindex="-1">{{ 'setup.goals' | transloco }}</h2>
         <button
           mat-icon-button
           mat-dialog-close
           type="button"
-          [aria-label]="'close' | transloco">
+          [attr.aria-label]="'close' | transloco">
           <mat-icon svgIcon="close"></mat-icon>
         </button>
       </header>
-      <ol data-testid="setup-list">
-        <li
-          *ngFor="let item of s.items; trackBy: trackItem"
-          [attr.data-testid]="'setup-' + item.id"
-          [attr.data-state]="item.locked ? 'locked' : item.state">
-          <a
-            [routerLink]="item.link.path"
-            [queryParams]="item.link.query"
-            (click)="ref.close()">
-            <df-port [state]="item.state"></df-port>
-            <span class="name">
-              {{ text.name(item.id) }}
-              <span class="cdk-visually-hidden">{{
-                (item.locked
-                  ? 'shell.locked'
-                  : item.dismissed
-                    ? 'setup.idle.dismissed'
-                    : 'setup.state.' + item.state
-                ) | transloco
-              }}</span>
-            </span>
-            <mat-icon *ngIf="item.locked" svgIcon="lock"></mat-icon>
-          </a>
-          <button
-            *ngIf="canDismiss(item)"
-            type="button"
-            class="dismiss"
-            [attr.aria-label]="
-              ((item.dismissed ? 'setup.needed' : 'setup.notNeeded')
-                | transloco) +
-              ': ' +
-              text.name(item.id)
-            "
-            (click)="setup.setDismissed(item.id, !item.dismissed)">
-            {{
-              (item.dismissed ? 'setup.needed' : 'setup.notNeeded') | transloco
-            }}
-          </button>
-          <span class="count" *ngIf="item.of && !item.dismissed"
-            >{{ item.done }}/{{ item.of }}</span
-          >
-        </li>
-      </ol>
+      <div class="body" data-testid="setup-list">
+        <section
+          *ngFor="let goal of s.goals; trackBy: trackGoal"
+          [attr.data-testid]="'sheet-goal-' + goal.id"
+          [attr.data-finished]="goal.finished">
+          <h3>
+            {{ 'setup.goal.' + goal.id | transloco }}
+            <span>{{ goal.done }}/{{ goal.steps.length }}</span>
+          </h3>
+          <df-goal-steps
+            *ngIf="!goal.finished"
+            [steps]="goal.steps"
+            [next]="s.next?.id"
+            (followed)="ref.close()"></df-goal-steps>
+        </section>
+        <section *ngIf="s.away.length" data-testid="setup-away">
+          <h3>{{ 'setup.away' | transloco }}</h3>
+          <ul>
+            <li *ngFor="let step of s.away; trackBy: trackAway">
+              <span>
+                {{ text.stepDone(step.id) }}
+                <small>{{
+                  step.until === 'never'
+                    ? ('setup.awayNever' | transloco)
+                    : step.until === 'everyone'
+                      ? ('setup.awayEveryone' | transloco)
+                      : ('setup.awayUntil'
+                        | transloco: { date: step.until | date: 'MMMM d' })
+                }}</small>
+              </span>
+              <button
+                mat-button
+                type="button"
+                [attr.aria-label]="
+                  ('setup.bringBack' | transloco) +
+                  ': ' +
+                  text.stepDone(step.id)
+                "
+                (click)="bringBack(step)">
+                {{ 'setup.bringBack' | transloco }}
+              </button>
+            </li>
+          </ul>
+        </section>
+      </div>
       <footer>
         <button
           mat-stroked-button
@@ -121,77 +121,48 @@ import { SetupItem } from './setup.types';
         font-size: var(--df-font-size-xl);
         outline: none;
       }
-      ol {
+      .body {
         flex: 1;
-        margin: 0;
-        padding: 0;
         overflow-y: auto;
-        list-style: none;
         border-top: 1px solid var(--df-border-2);
+      }
+      section {
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--df-border-2);
+      }
+      h3 {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0;
+        font-size: var(--df-font-size-lg);
+        line-height: 1.3;
+      }
+      h3 span {
+        color: var(--df-text-2);
+        font: 400 var(--df-font-size-xs) var(--df-font-mono);
+        letter-spacing: normal;
+      }
+      df-goal-steps {
+        display: block;
+        margin-top: 10px;
+      }
+      ul {
+        margin: 6px 0 0;
+        padding: 0;
+        list-style: none;
       }
       li {
         display: flex;
         align-items: center;
-        border-bottom: 1px solid var(--df-border-2);
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 44px;
       }
-      li:hover {
-        background: var(--df-hover);
-      }
-      a {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        min-height: 47px;
-        padding: 0 16px 0 24px;
-        text-decoration: none;
-        font-size: var(--df-font-size-md);
-      }
-      a:focus-visible {
-        outline-offset: -2px;
-      }
-      .name {
-        flex: 1;
-      }
-      li:not([data-state='open']) .name {
+      small {
+        display: block;
         color: var(--df-text-2);
-      }
-      .count {
-        padding-right: 24px;
-        font: 400 var(--df-font-size-xs) var(--df-font-mono);
-        color: var(--df-text-2);
-      }
-      a .mat-icon {
-        width: 14px;
-        height: 14px;
-        color: var(--df-text-2);
-      }
-      .dismiss {
-        margin-right: 8px;
-        padding: 8px;
-        border: 0;
-        background: none;
-        color: var(--df-text-2);
-        font: 400 var(--df-font-size-xs) var(--df-font);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-        cursor: pointer;
-      }
-      .dismiss:hover {
-        color: var(--df-text);
-      }
-      @media (pointer: coarse), (max-width: 599px) {
-        a {
-          min-height: 54px;
-        }
-        .dismiss {
-          min-height: 44px;
-        }
-      }
-      @media (hover: hover) {
-        li:not(:hover):not(:focus-within) .dismiss {
-          opacity: 0;
-        }
+        font-size: var(--df-font-size-xs);
       }
       footer {
         display: flex;
@@ -209,14 +180,13 @@ export class DfSetupSheetComponent {
   private clipboard = inject(Clipboard);
   readonly copied = signal(false);
 
-  trackItem = (_: number, item: SetupItem) => item.id;
+  trackGoal = (_: number, goal: Goal) => goal.id;
+  trackAway = (_: number, step: AwayStep) => step.id;
 
-  canDismiss(item: SetupItem): boolean {
-    return (
-      item.id !== 'api' &&
-      !item.locked &&
-      (item.dismissed || item.state === 'open')
-    );
+  bringBack(step: AwayStep): void {
+    const mark = markOf(step.id);
+    if (step.until !== 'everyone') this.setup.putAway(step.id, null);
+    else if (mark) this.setup.setDismissed(mark, false);
   }
 
   copy(): void {

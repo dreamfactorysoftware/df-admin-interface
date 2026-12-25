@@ -2,7 +2,7 @@
   "formControls": {
     "path": "Path",
     "description": "Description",
-    "origins": "Origins",
+    "origins": "Address of the web app",
     "headers": "Headers",
     "exposedHeaders": "Exposed headers",
     "maxAge": "Max age",
@@ -15,8 +15,15 @@
     "updateSuccess": "CORS entry saved",
     "deleteSuccess": "CORS entry deleted"
   },
-  "pathHint": "For example api/*",
-  "originsHint": "Comma separated, * for all",
+  "pathHint": "Which calls, for example api/*",
+  "originsHint": "The pages there may call your APIs from the browser. Separate several with commas; * is any.",
   "headersHint": "Comma separated, * for all",
-  "seconds": "seconds"
+  "seconds": "seconds",
+  "addressInvalid": "Enter an address such as https://app.example.com",
+  "advanced": "Advanced",
+  "summaryAll": "{{path}}, all methods",
+  "allMethods": "All methods",
+  "all": "All",
+  "existing": "Only one entry counts for {{path}}, and it allows {{origin}}.",
+  "addToExisting": "Add this address to it"
 }

@@ -50,6 +50,7 @@ import {
   serializeMcpConfig,
 } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
+import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
 import {
   DfMcpHousekeepingDialogComponent,
   McpHousekeepingDialogData,
@@ -221,6 +222,17 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     this.store.touch();
   }
 
+  /** About the saved server first, then about what a save would change. */
+  get activeText(): string {
+    const { service, draftIsActive } = this.store;
+    if (service.isActive === draftIsActive) {
+      return service.isActive ? '' : 'Stopped: clients cannot connect.';
+    }
+    return service.isActive
+      ? 'Still running. It stops when you save.'
+      : 'Still stopped. It starts when you save.';
+  }
+
   setActive(event: MatSlideToggleChange): void {
     this.store.draftIsActive = event.checked;
     this.store.touch();
@@ -308,16 +320,19 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
   }
 
   regenerateSecret(): void {
-    const ok = window.confirm(
-      'Clients using the old secret will stop connecting. Regenerate?'
-    );
-    if (!ok) return;
-    this.store.cfg.oauthClientSecret = randomHex64();
-    this.store.touch(); // dirty bar picks it up — the shell owns Save
-    this.snackbarService.openSnackBar(
-      'New client secret generated. Save to apply.',
-      'success'
-    );
+    mcpConfirm(this.dialog, {
+      title: 'Regenerate the client secret?',
+      text: 'Clients using the old secret stop connecting once you save.',
+      action: 'Regenerate',
+    }).subscribe(yes => {
+      if (!yes) return;
+      this.store.cfg.oauthClientSecret = randomHex64();
+      this.store.touch(); // dirty bar picks it up — the shell owns Save
+      this.snackbarService.openSnackBar(
+        'New client secret generated. Save to apply.',
+        'success'
+      );
+    });
   }
 
   /* ------------------------------- serving ------------------------------ */

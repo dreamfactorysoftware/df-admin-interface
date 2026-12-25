@@ -1,3 +1,4 @@
+import { isConsoleRow } from '../../adf-mcp/mcp-usage-view';
 import {
   UsageBarRow,
   formatBytes,
@@ -47,9 +48,17 @@ export type McpDimension =
   | 'app'
   | 'method';
 
-export const MCP_DIMENSIONS: { key: McpDimension; label: string }[] = [
+export const MCP_DIMENSIONS: {
+  key: McpDimension;
+  label: string;
+  empty?: string;
+}[] = [
   { key: 'client', label: 'Client' },
-  { key: 'tool', label: 'Tool' },
+  {
+    key: 'tool',
+    label: 'Tool',
+    empty: 'No tool was called. Clients only listed them.',
+  },
   { key: 'user', label: 'User' },
   { key: 'service', label: 'Service' },
   { key: 'app', label: 'App' },
@@ -289,17 +298,47 @@ export function summaryCells(r: UsageResponse, slots: DaySlots): SummaryCell[] {
   ];
 }
 
+/** What this console asked the MCP servers itself, to list and try tools. */
+export function consoleTraffic(m: McpUsageResponse) {
+  const rows = (m.by_client ?? []).filter(isConsoleRow);
+  const sum = (value: (x: (typeof rows)[number]) => number | string) =>
+    rows.reduce((all, x) => all + n(value(x)), 0);
+  return {
+    requests: sum(x => x.requests),
+    bytes_in: sum(x => x.bytes_in),
+    bytes_out: sum(x => x.bytes_out),
+  };
+}
+
 export function mcpCells(m: McpUsageResponse): SummaryCell[] {
+  const own = consoleTraffic(m);
   return [
-    { label: 'Requests', value: COUNT.format(n(m.total_requests)) },
-    { label: 'Received', value: formatBytes(n(m.total_bytes_in)) },
-    { label: 'Sent', value: formatBytes(n(m.total_bytes_out)) },
-    { label: 'Average latency', value: duration(n(m.avg_duration_ms)) },
+    {
+      label: 'Requests from clients',
+      value: COUNT.format(Math.max(0, n(m.total_requests) - own.requests)),
+      note: own.requests
+        ? `${COUNT.format(own.requests)} more by this console`
+        : undefined,
+    },
+    {
+      label: 'Received',
+      value: formatBytes(Math.max(0, n(m.total_bytes_in) - own.bytes_in)),
+    },
+    {
+      label: 'Sent',
+      value: formatBytes(Math.max(0, n(m.total_bytes_out) - own.bytes_out)),
+    },
+    {
+      label: 'Average latency',
+      value: duration(n(m.avg_duration_ms)),
+      note: own.requests ? 'With this console' : undefined,
+    },
   ];
 }
 
 export function mcpRows(b: UsageBundle): Record<McpDimension, UsageBarRow[]> {
   const m = b.mcp;
+  const own = consoleTraffic(m);
   const row = (
     key: string,
     label: string,
@@ -320,13 +359,18 @@ export function mcpRows(b: UsageBundle): Record<McpDimension, UsageBarRow[]> {
     return [key, memberLabel(b, dim, key)] as const;
   };
   return {
-    client: (m.by_client ?? []).map(x =>
-      row(
-        x.client_id ?? 'unknown',
-        x.client_name || x.client_id || 'Unknown client',
-        x
-      )
-    ),
+    client: [
+      ...(m.by_client ?? [])
+        .filter(x => !isConsoleRow(x))
+        .map(x =>
+          row(
+            x.client_id ?? x.client_name ?? '',
+            x.client_name || x.client_id || '',
+            x
+          )
+        ),
+      ...(own.requests ? [row('console', 'This console', own)] : []),
+    ],
     tool: (m.by_tool ?? []).map(x => row(x.tool_name, x.tool_name, x)),
     user: (m.by_user ?? []).map(x => row(...id('user', x.user_id), x)),
     service: (m.by_service ?? []).map(x =>
@@ -339,7 +383,7 @@ export function mcpRows(b: UsageBundle): Record<McpDimension, UsageBarRow[]> {
 
 /** Failure causes as the server classifies them, and where to look. */
 const CAUSES: Record<string, [label: string, check: string]> = {
-  timeout: ['Timeout', 'The provider answered too slowly'],
+  timeout: ['Timeout', 'The provider did not answer'],
   rate_limit: ['Rate limited', 'The provider quota is used up'],
   auth: ['Rejected API key', 'Check the key on the connection'],
   model_not_found: ['Unknown model', 'Check the model name on the connection'],

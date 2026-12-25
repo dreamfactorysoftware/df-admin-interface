@@ -59,7 +59,7 @@
   padding-bottom: var(--df-space-2);
 }
 .palette-group__label {
-  padding: var(--df-space-3) var(--df-space-4) var(--df-space-1);
+  padding: var(--df-space-1) var(--df-space-4);
   font-size: var(--df-font-size-xs);
   color: var(--df-text-2);
 }
@@ -101,8 +101,20 @@
   color: var(--df-text-2);
   text-align: right;
 }
-.palette-none {
+.palette-group {
+  padding-top: var(--df-space-2);
+}
+.palette-none p {
   margin: 0;
-  padding: var(--df-space-5) var(--df-space-4);
-  color: var(--df-text-2);
+  padding: var(--df-space-4) var(--df-space-4) var(--df-space-1);
+  overflow-wrap: anywhere;
+}
+.palette-docs {
+  display: inline-block;
+  margin: var(--df-space-2) var(--df-space-4) var(--df-space-3);
+  font-size: var(--df-font-size-sm);
+
+  @media (pointer: coarse), (max-width: 599px) {
+    padding: 12px 0;
+  }
 }

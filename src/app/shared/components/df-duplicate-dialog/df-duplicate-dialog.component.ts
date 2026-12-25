@@ -19,10 +19,13 @@ import { TranslocoPipe } from '@ngneat/transloco';
 import { NgIf } from '@angular/common';
 
 export interface DuplicateDialogData {
+  /** No longer shown; the name of the original is the title. */
   title: string;
   /** No longer shown. */
   message?: string;
   label: string;
+  /** What the copy keeps, in the reader's language. */
+  note?: string;
   originalName: string;
   existingNames?: string[];
 }

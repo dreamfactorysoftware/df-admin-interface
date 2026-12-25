@@ -60,7 +60,10 @@
     "spendLabel": "Spend",
     "requestsLabel": "Requests",
     "perPeriod": "per {{period}}",
-    "reachCount": "Services: {{services}}, paths: {{entries}}"
+    "reachCount": "APIs: {{services}}, paths: {{entries}}",
+    "paths": "Paths",
+    "changeRole": "Change role {{role}}",
+    "limitsSet": "Set a limit"
   },
   "key": {
     "copy": "Copy key",
@@ -69,12 +72,96 @@
     "commandCopied": "Command copied.",
     "urlCopied": "URL copied",
     "replace": "Replace key",
-    "replaceTitle": "Replace this key?",
-    "replaceMessage": "Every app that uses the current key stops working until it gets the new one.",
-    "replaced": "Key replaced",
-    "noRole": "This key has no role yet, so it reads nothing by itself.",
+    "replaceTitle": "Replace the key of {{name}}?",
+    "replaceMessage": "Every app that uses the current key stops working until it gets the new one. The role stays.",
+    "replaced": "Key replaced. The old one never works again.",
     "noRead": "The role of this key reads nothing, so there is no sample call.",
-    "copyOf": "Copy the key of {{name}}"
+    "copyOf": "Copy the key of {{name}}",
+    "developer": "Copy for developer",
+    "developerCopied": "Copied, with the key in it",
+    "test": "Send a test call",
+    "replaceStopped": "The current key never works again. The new one is stopped too, until you start it."
   },
-  "deleteSuccess": "Key deleted"
+  "deleteSuccess": "Key deleted",
+  "settings": "Settings",
+  "state": {
+    "working": {
+      "word": "Working",
+      "text": "Calls with this key get an answer."
+    },
+    "waiting": {
+      "word": "No calls yet",
+      "text": "The key is ready to use."
+    },
+    "refused": {
+      "word": "Refused",
+      "text": "The key works, but a call was turned down."
+    },
+    "stopped": {
+      "word": "Stopped",
+      "text": "Every call with this key is refused."
+    },
+    "stoppedCalled": {
+      "word": "Stopped, still called",
+      "text": "Every call with this key is refused.",
+      "when": "The last one came {{ago}}."
+    },
+    "roleOff": {
+      "word": "Refused",
+      "text": "Its role is off, so every call is refused."
+    },
+    "noRole": {
+      "word": "No role",
+      "text": "It only works for people who sign in."
+    },
+    "startRole": "Turn on the role {{name}}",
+    "roleStarted": "Role turned on",
+    "header": "State",
+    "roleIsOff": "(off)"
+  },
+  "stop": {
+    "title": "Stop {{name}}?",
+    "effect": "Calls with this key are refused at once. You can start it again at any time; the key stays the same.",
+    "calls": "{{count}} calls in 30 days",
+    "lastCall": "Last call {{ago}}.",
+    "unused": "Nothing has called with it yet.",
+    "action": "Stop key",
+    "start": "Start key",
+    "stopped": "Key stopped",
+    "started": "Key started",
+    "ownKey": "This console calls with this key. Once it is stopped nothing here works, and you cannot start it again from here."
+  },
+  "check": {
+    "sending": "Calling with this key",
+    "refused": "Test call at {{time}} was refused, {{status}}.",
+    "answered": "Test call at {{time}} was answered, {{status}}.",
+    "arrived": "Test call at {{time}} got through, but the API answered {{status}}.",
+    "stillWorks": "Test call at {{time}} still got through, {{status}}. Try again in a moment.",
+    "noAnswer": "The test call got no answer."
+  },
+  "facts": {
+    "calls": "Calls in 30 days",
+    "lastUsed": "Last call",
+    "lastRefused": "Last refused",
+    "own": "{{count}} more sent from here"
+  },
+  "refused": {
+    "whereWhen": "A call to {{api}} was refused {{ago}}.",
+    "when": "A call was refused {{ago}}.",
+    "why": "The role {{role}} does not allow what it asked for. Which table that was is not recorded. If it should work, add it:",
+    "api": "API",
+    "table": "Table",
+    "action": "To",
+    "actions": {
+      "read": "Read",
+      "create": "Create",
+      "change": "Change",
+      "delete": "Delete"
+    },
+    "add": "Add {{table}} to the role {{role}}",
+    "addTable": "Choose a table",
+    "others": "{{names}} will get it too.",
+    "nothingMissing": "The role already allows this for every table.",
+    "added": "Added to the role"
+  }
 }

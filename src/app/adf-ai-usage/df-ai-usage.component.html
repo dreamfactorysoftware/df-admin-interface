@@ -225,6 +225,7 @@
           *ngIf="d.key === mcpDimension"
           [name]="d.label"
           [rows]="mcpRows"
+          [empty]="d.empty ?? 'Nothing recorded in this period.'"
           unit="bytes"></df-usage-bars>
       </ng-container>
     </section>

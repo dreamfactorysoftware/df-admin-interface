@@ -8,11 +8,13 @@ import {
   HttpClientTestingModule,
   HttpTestingController,
 } from '@angular/common/http/testing';
+import { RouterTestingModule } from '@angular/router/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSlideToggleChange } from '@angular/material/slide-toggle';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { of } from 'rxjs';
+import { eventsMatching } from './alert-text';
 import { DfAlertsComponent } from './df-alerts.component';
 
 const API = '/_internal/alerts';
@@ -62,6 +64,7 @@ describe('DfAlertsComponent', () => {
         DfAlertsComponent,
         HttpClientTestingModule,
         NoopAnimationsModule,
+        RouterTestingModule,
         TranslocoTestingModule.forRoot({ langs: { en: {} } }),
       ],
     });
@@ -167,6 +170,54 @@ describe('DfAlertsComponent', () => {
       'Enter a name',
       'Enter the full URL, starting with https://',
     ]);
+  });
+
+  it('leaves an untouched field alone when another one is used first', async () => {
+    answer({});
+    button('Create channel')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const name = page.querySelector<HTMLInputElement>('[name=channelName]');
+    name?.dispatchEvent(new Event('focus'));
+    name?.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(page.querySelector('mat-error')).toBeNull();
+  });
+
+  it('asks for the address the chosen service gives out', async () => {
+    answer({});
+    button('Create channel')?.click();
+    const draft = fixture.componentInstance.channelDraft;
+    if (!draft) throw new Error('no form');
+    draft.type = 'pagerduty';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const form = page.querySelector('form');
+    expect(form?.textContent).toContain('PagerDuty integration URL');
+    expect(
+      page.querySelector<HTMLInputElement>('[name=channelUrl]')?.placeholder
+    ).toContain('events.pagerduty.com');
+    draft.url = 'https://events.pagerduty.com/v2/enqueue';
+    fixture.detectChanges();
+    expect(form?.textContent).toContain('does not take text messages');
+  });
+
+  it('names the events a pattern covers', () => {
+    const events = [
+      { label: 'Role created', pattern: 'system.role.created' },
+      { label: 'Role deleted', pattern: 'system.role.deleted' },
+      { label: 'User deleted', pattern: 'system.user.deleted' },
+      { label: 'Any role change', pattern: 'system.role.*' },
+    ];
+    expect(eventsMatching('system.*.deleted', events)).toEqual([
+      'Role deleted',
+      'User deleted',
+    ]);
+    expect(eventsMatching('system.role.created', events)).toEqual([
+      'Role created',
+    ]);
+    expect(eventsMatching('systemXrole.*', events)).toEqual([]);
+    expect(eventsMatching('system.(', events)).toEqual([]);
   });
 
   it('puts the switch back when a rule could not be saved', () => {

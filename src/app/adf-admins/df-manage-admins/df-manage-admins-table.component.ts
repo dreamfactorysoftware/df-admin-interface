@@ -15,6 +15,13 @@ import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
 import { UntilDestroy } from '@ngneat/until-destroy';
 
+import { inviteState } from 'src/app/adf-users/people';
+
+type AdminListRow = UserRow &
+  Pick<UserProfile, 'confirmed' | 'expired'> & {
+    access: 'root' | 'all' | 'some';
+  };
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-manage-admins-table',
@@ -26,7 +33,7 @@ import { UntilDestroy } from '@ngneat/until-destroy';
   standalone: true,
   imports: DfManageTableModules,
 })
-export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow> {
+export class DfManageAdminsTableComponent extends DfManageTableComponent<AdminListRow> {
   override emptyStateMessage = 'emptyState.admins.message';
   override emptyStateActionLabel = 'emptyState.admins.action';
   constructor(
@@ -41,7 +48,28 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
     this.enableAccessUsage('user', { header: 'accessUsage.lastActive' });
   }
-  override columns = USER_COLUMNS;
+  override columns = [
+    ...USER_COLUMNS.filter(
+      ({ columnDef }) => !['registration', 'actions'].includes(columnDef)
+    ),
+    {
+      columnDef: 'access',
+      cell: (row: AdminListRow) =>
+        this.translate(`admins.access.${row.access}`),
+      header: 'admins.access.header',
+    },
+    {
+      columnDef: 'state',
+      cell: (row: AdminListRow) =>
+        this.translate(`userManagement.invite.${inviteState(row)}`),
+      header: 'registration',
+    },
+    { columnDef: 'actions' },
+  ];
+
+  private translate = (key: string): string =>
+    this._translateService.translate(key);
+
   protected override compactColumns = ['lastUsed'];
 
   private readonly manageActions = this.actions;
@@ -57,7 +85,7 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow
       : this.manageActions;
   }
 
-  mapDataToTable(data: Array<UserProfile>): UserRow[] {
+  mapDataToTable(data: Array<UserProfile>): AdminListRow[] {
     return data.map(user => {
       return {
         id: user.id,
@@ -66,6 +94,14 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow
         firstName: user.firstName,
         lastName: user.lastName,
         registration: user.confirmed,
+        confirmed: user.confirmed,
+        expired: user.expired,
+        // A role of their own is what holds an admin to some areas.
+        access: user.isRootAdmin
+          ? 'root'
+          : user.userToAppToRoleByUserId?.length
+            ? 'some'
+            : 'all',
         active: user.isActive,
       };
     });
@@ -73,7 +109,7 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow
 
   filterQuery = getFilterQuery('user');
 
-  override deleteRow(row: UserRow): void {
+  override deleteRow(row: AdminListRow): void {
     this.adminService
       .delete(row.id, { snackbarSuccess: 'admins.alerts.deleteSuccess' })
       .subscribe(() => {
@@ -86,7 +122,12 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow
     offset?: number,
     filter = this.searchFilter()
   ): void {
-    this.fetchTable(this.adminService, { limit, offset, filter });
+    this.fetchTable(this.adminService, {
+      limit,
+      offset,
+      filter,
+      related: 'user_to_app_to_role_by_user_id',
+    });
   }
 
   uploadAdminList(files: FileList) {

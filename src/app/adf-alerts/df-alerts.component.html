@@ -271,32 +271,46 @@
     <div class="df-form-row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Name</mat-label>
-        <input matInput name="channelName" required [(ngModel)]="d.name" />
+        <input
+          matInput
+          name="channelName"
+          required
+          [errorStateMatcher]="whenUsed"
+          [(ngModel)]="d.name" />
         <mat-error>Enter a name</mat-error>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Type</mat-label>
         <mat-select name="channelType" [(ngModel)]="d.type">
           <mat-option
-            *ngFor="let t of types; trackBy: trackEntry"
-            [value]="t[0]"
-            >{{ t[1] }}</mat-option
+            *ngFor="let t of types; trackBy: trackType"
+            [value]="t.value"
+            >{{ t.label }}</mat-option
           >
         </mat-select>
       </mat-form-field>
     </div>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Webhook URL</mat-label>
+    <mat-form-field
+      floatLabel="always"
+      appearance="outline"
+      subscriptSizing="dynamic">
+      <mat-label>{{ typeOf(d).field }}</mat-label>
       <input
         matInput
         type="url"
         name="channelUrl"
         required
         pattern="\s*https?://\S+\s*"
-        placeholder="https://hooks.slack.com/services/…"
+        [placeholder]="typeOf(d).example"
+        [errorStateMatcher]="whenUsed"
         [(ngModel)]="d.url" />
+      <mat-hint *ngIf="typeOf(d).hint as hint">{{ hint }}</mat-hint>
       <mat-error>Enter the full URL, starting with https://</mat-error>
     </mat-form-field>
+    <p *ngIf="refusesText(d)" class="alerts__warn" role="status">
+      This address does not take text messages. Use the URL of a Custom Event
+      Transformer integration.
+    </p>
     <p *ngIf="channelError" class="alerts__failed" role="alert">
       {{ channelError | transloco }}
     </p>
@@ -321,7 +335,12 @@
     <div class="df-form-row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Name</mat-label>
-        <input matInput name="ruleName" required [(ngModel)]="d.value.name" />
+        <input
+          matInput
+          name="ruleName"
+          required
+          [errorStateMatcher]="whenUsed"
+          [(ngModel)]="d.value.name" />
         <mat-error>Enter a name</mat-error>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -349,10 +368,22 @@
         name="rulePattern"
         required
         placeholder="system.*"
-        [(ngModel)]="d.value.event_pattern" />
+        [errorStateMatcher]="whenUsed"
+        [(ngModel)]="d.value.event_pattern"
+        (ngModelChange)="showCovered($event)" />
       <mat-hint>* stands for any part of the event name</mat-hint>
       <mat-error>Enter an event name or pattern, such as system.*</mat-error>
     </mat-form-field>
+    <p
+      *ngIf="d.choice === CUSTOM || d.value.event_pattern.endsWith('*')"
+      class="alerts__quiet"
+      aria-live="polite">
+      {{ covers }}
+    </p>
+    <p class="alerts__quiet">
+      Refused calls, errors and changes of keys send no alert.
+      <a routerLink="/activity">See them in Activity</a>
+    </p>
     <div class="df-form-row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Send to</mat-label>

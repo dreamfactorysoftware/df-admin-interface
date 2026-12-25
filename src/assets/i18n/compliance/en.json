@@ -22,9 +22,11 @@
   "manual": "Manual checks",
   "status": {
     "pass": "Passes",
-    "fail": "Fails",
+    "fail": "Open",
     "manual": "Check manually",
-    "na": "Not applicable"
+    "na": "Not applicable",
+    "inactive": "Not in force",
+    "empty": "Nothing to check yet"
   },
   "verticals": {
     "healthcare": "Healthcare",
@@ -44,7 +46,13 @@
     "applied": "{{name}} baseline applied",
     "appliedOn": "{{name}} baseline applied. Masking is on.",
     "appliedScanning": "{{name}} baseline applied. Scanning…",
-    "stopped": "Stopped tracking {{name}}"
+    "stopped": "Stopped tracking {{name}}",
+    "fixed": {
+      "pass": "Saved. The check passes now.",
+      "inactive": "Saved. It takes effect when masking is on.",
+      "open": "Saved. The check is still open."
+    },
+    "exported": "Saved as {{file}}"
   },
   "empty": {
     "loadFailed": "Couldn't load compliance baselines",
@@ -52,5 +60,94 @@
     "none": "No baselines"
   },
   "applyN": "Apply {{count}} changes",
-  "applyOne": "Apply 1 change"
+  "applyOne": "Apply 1 change",
+  "exportReport": "Report",
+  "askSomeone": "Ask someone else",
+  "askFor": "Ask someone else: {{title}}",
+  "disclaimer": "Shows the DreamFactory settings that support these requirements. It is not a certification and does not cover anything outside DreamFactory.",
+  "rest": {
+    "fail": "{{count}} open",
+    "inactive": "{{count}} not in force",
+    "empty": "{{count}} with nothing to check yet"
+  },
+  "finding": {
+    "inactive": {
+      "preview": "Not in force: masking is in Preview.",
+      "off": "Not in force: masking is off."
+    },
+    "empty": "Nothing to check yet: no scan has found a column."
+  },
+  "fixDialog": {
+    "confirm": "Change setting",
+    "affected": "Preview shows who notices: {{names}}.",
+    "nobody": "Nobody who read these columns so far is affected.",
+    "unknown": "Couldn't read who is affected.",
+    "later": "It takes effect when masking is on. Nothing else changes.",
+    "change": {
+      "ai": "AI and MCP sessions always get masked values.",
+      "admins": "Only admins you pick see real values, instead of all of them.",
+      "grants": "Longer access to real values ends after {{hours}} hours.",
+      "roles": "These roles no longer see restricted real values: {{roles}}.",
+      "format": "{{lines}}"
+    }
+  },
+  "ask": {
+    "why": "This is set on the server, not here. Send this text to the person who runs it.",
+    "intro": "A setting on our DreamFactory server ({{instance}}) needs to change.",
+    "check": "Check: {{title}} ({{name}} baseline)",
+    "found": "Found: {{detail}}",
+    "refs": "Reference: {{refs}}",
+    "after": "Afterwards, the check shows the result here: {{page}}",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "notCopied": "Couldn't copy. Select the text instead.",
+    "close": "Close",
+    "link": "Open the logs"
+  },
+  "report": {
+    "back": "Back to the checks",
+    "print": "Print or save as PDF",
+    "title": "{{name}} baseline report",
+    "scope": "This report shows how DreamFactory is set up against the baseline. It helps with an audit. It is not a certification and covers nothing outside DreamFactory.",
+    "instance": "Instance",
+    "date": "Date",
+    "preparedBy": "Prepared by",
+    "masking": "Masking",
+    "mode": {
+      "on": "On. Personal data is masked in API responses.",
+      "preview": "Preview. Real values are returned; nothing is masked.",
+      "off": "Off. Real values are returned; nothing is masked."
+    },
+    "counts": "{{pass}} of {{checked}} pass. {{fail}} open, {{inactive}} not in force, {{empty}} with nothing to check yet, {{manual}} to check by hand.",
+    "open": "Open items",
+    "noOpen": "None of the checks DreamFactory can run is open.",
+    "passed": "Checks that pass",
+    "manual": "To check by hand",
+    "result": "Result, date, initials",
+    "state": "State",
+    "check": "Check",
+    "refs": "Reference",
+    "columns": "Personal data",
+    "column": "Column",
+    "class": "Kind",
+    "returns": "Returned as",
+    "keys": "Keys that can read it",
+    "real": "Real value",
+    "unknown": "Not known",
+    "noKey": "None",
+    "unread": "The columns could not be read when this report was made.",
+    "noColumns": "The scan recognized no personal data in {{columns}}.",
+    "nothingScanned": "No column has been scanned, so nothing is known about personal data.",
+    "who": "Who can read it",
+    "others": {
+      "now": "Admins and AI sessions get real values too, because masking is not on.",
+      "on": "The real value goes only to admins and roles that were given access under Data Masking."
+    },
+    "keysUnread": "The keys could not be read when this report was made.",
+    "noKeys": "No active key can read these columns.",
+    "role": "Role",
+    "canRead": "Can read",
+    "unchecked": "Columns not checked",
+    "uncheckedWhy": "The scan recognized nothing in these columns, or had too few values. They may still hold personal data."
+  }
 }

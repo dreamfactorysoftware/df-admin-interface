@@ -79,7 +79,10 @@ describe('DfDmColumnsComponent (review flow)', () => {
           provide: DfSnackbarService,
           useValue: { openSnackBar: jest.fn(), openError: jest.fn() },
         },
-        { provide: DmUndoToastService, useValue: { open: jest.fn() } },
+        {
+          provide: DmUndoToastService,
+          useValue: { open: jest.fn(), close: jest.fn() },
+        },
       ],
     });
     store = TestBed.inject(DataMaskingStore);
@@ -193,7 +196,7 @@ describe('DfDmColumnsComponent (review flow)', () => {
     );
     expect(chips).toEqual([
       'To review 2',
-      'Masked 1',
+      'Personal data 1',
       'Not sensitive 1',
       'All 4',
     ]);
@@ -323,7 +326,10 @@ describe('DfDmColumnsComponent (wide tables)', () => {
           provide: DfSnackbarService,
           useValue: { openSnackBar: jest.fn(), openError: jest.fn() },
         },
-        { provide: DmUndoToastService, useValue: { open: jest.fn() } },
+        {
+          provide: DmUndoToastService,
+          useValue: { open: jest.fn(), close: jest.fn() },
+        },
       ],
     });
     const store = TestBed.inject(DataMaskingStore);

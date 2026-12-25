@@ -1,0 +1,90 @@
+<h2 mat-dialog-title>{{ 'dataMasking.mode.confirmOn.title' | transloco }}</h2>
+<div mat-dialog-content>
+  <p>
+    {{
+      'dataMasking.mode.confirmOn.' +
+        (data.seesReal ? 'messageWithAccess' : 'message')
+        | transloco: { columns: data.columns, databases: data.databases }
+    }}
+    <ng-container *ngIf="data.review">{{
+      'dataMasking.mode.confirmOn.review' | transloco: { review: data.review }
+    }}</ng-container>
+  </p>
+
+  <ng-container *ngIf="data.impact$ | async as impact; else looking">
+    <ng-container *ngIf="impact.callers as callers; else unknown">
+      <div class="scroll" *ngIf="callers.length; else nobody">
+        <table data-testid="dm-impact">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'dataMasking.impact.key' | transloco }}</th>
+              <th scope="col">{{ 'dataMasking.impact.change' | transloco }}</th>
+              <th scope="col">{{ 'dataMasking.impact.seen' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of callers; trackBy: trackCaller">
+              <th scope="row">{{ c.name }}</th>
+              <td>
+                <span *ngIf="c.masked.length">
+                  {{ 'dataMasking.impact.masked' | transloco }}
+                  <code>{{ names(c.masked) }}</code>
+                </span>
+                <span *ngIf="c.real.length" class="keeps">
+                  {{ 'dataMasking.impact.real' | transloco }}
+                  <code>{{ names(c.real) }}</code>
+                </span>
+              </td>
+              <td class="seen">
+                <span class="narrow">{{
+                  'dataMasking.impact.seen' | transloco
+                }}</span>
+                {{
+                  c.lastSeen
+                    ? ago(c.lastSeen)
+                    : ('dataMasking.impact.' +
+                        (impact.logKnown ? 'notSeen' : 'seenUnknown')
+                      | transloco)
+                }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #nobody>
+        <p>{{ 'dataMasking.impact.nobody' | transloco }}</p>
+      </ng-template>
+    </ng-container>
+    <ng-template #unknown>
+      <p>{{ 'dataMasking.impact.unknown' | transloco }}</p>
+    </ng-template>
+  </ng-container>
+  <ng-template #looking>
+    <df-skeleton variant="table-row" [count]="3"></df-skeleton>
+  </ng-template>
+
+  <p class="note">
+    {{ 'dataMasking.impact.search' | transloco }}
+    {{
+      'dataMasking.impact.' + (data.canLower ? 'back' : 'backLocked')
+        | transloco
+    }}
+  </p>
+</div>
+<div mat-dialog-actions align="end">
+  <button
+    mat-button
+    type="button"
+    [mat-dialog-close]="false"
+    data-testid="dm-confirm-cancel">
+    {{ 'dataMasking.cancel' | transloco }}
+  </button>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    [mat-dialog-close]="true"
+    data-testid="dm-confirm-ok">
+    {{ 'dataMasking.mode.confirmOn.confirm' | transloco }}
+  </button>
+</div>

@@ -1,6 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { Component, Inject } from '@angular/core';
+import { Component, ElementRef, Inject, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   DfManageTableComponent,
@@ -12,13 +12,16 @@ import {
   LIMIT_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
-import { GenericListResponse } from 'src/app/shared/types/generic-http';
+import {
+  GenericCreateResponse,
+  GenericListResponse,
+} from 'src/app/shared/types/generic-http';
 import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { generateApiKey } from 'src/app/shared/utilities/hash';
-import { AdditonalAction } from 'src/app/shared/types/table';
+import { AdditonalAction, Column } from 'src/app/shared/types/table';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfDuplicateDialogComponent } from 'src/app/shared/components/df-duplicate-dialog/df-duplicate-dialog.component';
 import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
@@ -28,6 +31,12 @@ import { catchError, filter, forkJoin, of, switchMap, throwError } from 'rxjs';
 import { UsageService, n } from 'src/app/adf-ai-usage/services/usage.service';
 import { LimitType } from 'src/app/shared/types/limit';
 import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
+import { DfAccessUsageService } from 'src/app/shared/services/df-access-usage.service';
+import { isBuiltIn } from 'src/app/shared/utilities/built-in-key';
+import { ownCalls } from 'src/app/shared/live/own-calls';
+import { parseDfDate } from 'src/app/shared/utilities/access-usage';
+import { DfKeyControlService } from '../key-control/df-key-control.service';
+import { KeyState, keyState } from '../key-control/key-state';
 import { DfSecretComponent } from 'src/app/shared/components/df-secret/df-secret.component';
 
 /** Threshold state for a key's rate-limit meter. */
@@ -61,6 +70,9 @@ interface VirtualKeyRow {
   tokens: number | null;
   spendUsd: number | null;
   meter: KeyMeter | null;
+  roleActive: boolean;
+  changedAt: Date | null;
+  roleChangedAt: Date | null;
 }
 
 @UntilDestroy({ checkProperties: true })
@@ -87,6 +99,10 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
   // asynchronously; every fetch reads through these so re-fetches stay enriched.
   private usageByApp = new Map<number, { tokens: number; spend: number }>();
   private meterByRole = new Map<number, KeyMeter>();
+  private control = inject(DfKeyControlService);
+  private table = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** The copy that was just made, until its row is shown. */
+  private newId: number | null = null;
 
   constructor(
     @Inject(APP_SERVICE_TOKEN)
@@ -119,7 +135,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
       {
         label: 'apps.key.replace',
         function: (row: VirtualKeyRow) => this.replaceKey(row),
-        disabled: row => row.createdById === null,
+        disabled: row => isBuiltIn(row),
       },
     ];
 
@@ -151,15 +167,48 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     this.loadMetrics();
     this.enableAccessUsage('app', {
       header: 'accessUsage.lastUsed',
-      before: 'tokens',
+      before: 'meter',
     });
+    inject(DfAccessUsageService)
+      .load('app')
+      .subscribe(({ available }) => {
+        if (available) this.insert('meter', this.callsColumn);
+      });
   }
 
-  override columns = [
+  private readonly callsColumn = {
+    columnDef: 'calls',
+    cell: (row: VirtualKeyRow) => this.accessUsage?.get(row.id)?.requests30d,
+    header: 'apps.facts.calls',
+  };
+  /** Only shown when some key has used AI. */
+  private readonly aiColumns = [
+    {
+      columnDef: 'tokens',
+      cell: (row: VirtualKeyRow) => row.tokens,
+      header: 'apps.virtualKey.tokens',
+    },
+    {
+      columnDef: 'spend',
+      cell: (row: VirtualKeyRow) => row.spendUsd,
+      header: 'apps.virtualKey.spend',
+    },
+  ];
+
+  private insert(before: string, ...added: Array<Column<VirtualKeyRow>>): void {
+    const at = this.columns.findIndex(c => c.columnDef === before);
+    this.columns = [
+      ...this.columns.slice(0, at),
+      ...added,
+      ...this.columns.slice(at),
+    ];
+  }
+
+  override columns: Array<Column<VirtualKeyRow>> = [
     {
       columnDef: 'active',
       cell: (row: VirtualKeyRow) => row.active,
-      header: 'active',
+      header: 'apps.state.header',
     },
     {
       columnDef: 'name',
@@ -177,16 +226,6 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
       header: 'apiKey',
     },
     {
-      columnDef: 'tokens',
-      cell: (row: VirtualKeyRow) => row.tokens,
-      header: 'apps.virtualKey.tokens',
-    },
-    {
-      columnDef: 'spend',
-      cell: (row: VirtualKeyRow) => row.spendUsd,
-      header: 'apps.virtualKey.spend',
-    },
-    {
       columnDef: 'meter',
       cell: (row: VirtualKeyRow) => row.meter,
       header: 'apps.virtualKey.rateLimit',
@@ -197,7 +236,9 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
   ];
 
   mapDataToTable(data: AppType[]): VirtualKeyRow[] {
-    return data.map((app: AppType) => this.enrich(this.baseRow(app)));
+    const rows = data.map((app: AppType) => this.enrich(this.baseRow(app)));
+    this.goToNew(rows);
+    return rows;
   }
 
   private baseRow(app: AppType): VirtualKeyRow {
@@ -211,6 +252,9 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
       active: app.isActive,
       launchUrl: app.launchUrl,
       createdById: app.createdById,
+      roleActive: app.roleByRoleId?.isActive !== false,
+      changedAt: parseDfDate(app.lastModifiedDate),
+      roleChangedAt: parseDfDate(app.roleByRoleId?.lastModifiedDate),
       tokens: null,
       spendUsd: null,
       meter: null,
@@ -256,6 +300,9 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
             spend: n(row.cost_usd),
           });
         }
+      }
+      if ([...this.usageByApp.values()].some(u => u.tokens || u.spend)) {
+        this.insert('actions', ...this.aiColumns);
       }
       if (limits) {
         this.meterByRole = this.buildMeters(limits.resource ?? []);
@@ -320,6 +367,37 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
 
   protected override deleteNote = () => 'deleteNote.app';
 
+  /** How the key is doing, by the same rule as on its own page. */
+  stateOf(row: VirtualKeyRow): KeyState {
+    const usage = this.accessUsage?.get(row.id);
+    const lastDeniedAt = parseDfDate(usage?.lastDeniedAt);
+    return keyState(
+      {
+        ...row,
+        // A key it does not list yet was only just made.
+        usageKnown: !!this.accessUsage?.available,
+        lastUsedAt: parseDfDate(usage?.lastUsedAt),
+        lastDeniedAt,
+        ownRefusalAt: ownCalls(row.id, lastDeniedAt).refusedAt,
+      },
+      Date.now()
+    );
+  }
+
+  /** Where there is no room for a column, only this is worth a word. */
+  refuses({ word }: KeyState): boolean {
+    return ['stopped', 'stoppedCalled', 'refused', 'roleOff'].includes(word);
+  }
+
+  /** Stopping asks first; starting takes nothing away. */
+  toggle(row: VirtualKeyRow): void {
+    (row.active ? this.control.stop(row) : this.control.start(row)).subscribe({
+      next: () => this.refreshTable(),
+      // The interceptor has said what went wrong.
+      error: () => undefined,
+    });
+  }
+
   copyKey(row: VirtualKeyRow): void {
     if (this.clipboard.copy(row.apiKey)) {
       this.snackbarService.openSnackBar('apps.key.copied', 'success');
@@ -331,8 +409,11 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
       .open(DfConfirmDialogComponent, {
         data: {
           title: 'apps.key.replaceTitle',
-          message: 'apps.key.replaceMessage',
+          message: row.active
+            ? 'apps.key.replaceMessage'
+            : 'apps.key.replaceStopped',
           confirm: 'apps.key.replace',
+          item: row.name,
           destructive: true,
         },
         restoreFocus: dialogOpener(),
@@ -395,6 +476,9 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
                 title: 'apps.duplicate.title',
                 message: 'apps.duplicate.message',
                 label: 'apps.duplicate.nameLabel',
+                note: app.roleId
+                  ? this._translateService.translate('apps.duplicate.note')
+                  : undefined,
                 originalName: app.name,
                 existingNames: existingNames,
               },
@@ -404,10 +488,10 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
               if (newName) {
                 // Create a copy of the app with the new name
                 // Using snake_case as expected by the API
-                // Note: API key is generated server-side, not sent in payload
                 const duplicatedApp = {
                   name: newName,
-                  description: `${app.description || ''} (copy)`,
+                  description: app.description,
+                  api_key: generateApiKey(),
                   is_active: app.isActive,
                   type: app.type,
                   role_id: app.roleId || null,
@@ -429,7 +513,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
 
                 // Create the new app
                 this.appsService
-                  .create(payload, {
+                  .create<GenericCreateResponse>(payload, {
                     snackbarSuccess: 'apps.alerts.duplicateSuccess',
                     fields: '*',
                     related: 'role_by_role_id',
@@ -440,12 +524,43 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
                       return throwError(() => error);
                     })
                   )
-                  .subscribe(() => {
-                    this.refreshTable();
+                  .subscribe(({ resource }) => {
+                    this.newId = resource[0].id;
+                    this.showAll();
                   });
               }
             });
           });
       });
+  }
+
+  /** A search or filter would hide the row that was just made. */
+  private showAll(): void {
+    this.accessUsage?.filter.setValue('any');
+    this.currentFilter.setValue('', { emitEvent: false });
+    this.refreshTable();
+  }
+
+  /** Turns to the page of the new row and puts the focus on its name. */
+  private goToNew(rows: VirtualKeyRow[]): void {
+    const at = rows.findIndex(row => row.id === this.newId);
+    if (at < 0) return;
+    this.newId = null;
+    setTimeout(() => {
+      // Sorted by something else, it is where the sorting puts it.
+      const shown = this.dataSource.sortData(rows, this.sort);
+      const page = Math.floor(
+        shown.findIndex(row => row.id === rows[at].id) / this.paginator.pageSize
+      );
+      if (page !== this.paginator.pageIndex) {
+        this.paginator.pageIndex = page;
+        this.dataSource.paginator = this.paginator;
+      }
+      setTimeout(() =>
+        this.table.nativeElement
+          .querySelector<HTMLElement>(`a.row-link[href$="/${rows[at].id}"]`)
+          ?.focus()
+      );
+    });
   }
 }

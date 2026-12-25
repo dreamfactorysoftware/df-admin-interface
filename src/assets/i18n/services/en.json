@@ -8,7 +8,7 @@
     "probe": {
       "checking": "Checking the connection…",
       "ok": "Connected",
-      "failed": "Cannot reach this service."
+      "failed": "This API does not answer."
     },
     "rules": {
       "noAccess": "No role grants access. This service is unreachable by any key.",
@@ -30,9 +30,6 @@
   },
   "definition": "OpenAPI definition",
   "options": "Advanced",
-  "overview": {
-    "title": "Sample call"
-  },
   "controls": {
     "serviceType": {
       "label": "Type"
@@ -106,18 +103,12 @@
     "search": "Search types",
     "locked": "Not in your license",
     "none": "No type matches “{{term}}”.",
-    "change": "Change"
-  },
-  "steps": {
-    "label": "Steps",
-    "database": "Database",
-    "connection": "Connection",
-    "access": "Access"
+    "change": "Change",
+    "searchOrPaste": "Search, or paste a connection string"
   },
   "summary": {
     "copyUrl": "Copy base URL",
-    "links": "Open this API in",
-    "data": "Data"
+    "links": "Open this API in"
   },
   "connect": {
     "check": "The database did not answer. Check host, port, user name, password and database name.",
@@ -125,28 +116,165 @@
     "notCreated": "Not created.",
     "createAnyway": "Create anyway",
     "testing": "Testing connection…",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "problem": {
+      "host": "No server has this host name.",
+      "local": "“localhost” is the DreamFactory server itself. Enter the address of the database server.",
+      "refused": "The server does not accept connections on this port.",
+      "silent": "The server does not answer. Check the host, or its firewall.",
+      "login": "The database does not accept this user name and password.",
+      "address": "The database does not let this user connect from the DreamFactory server.",
+      "database": "The server has no database with this name.",
+      "permission": "This user has no access to the database.",
+      "encryption": "The database wants an encrypted connection."
+    }
   },
-  "security": {
-    "title": "What may a key reach in {{name}}?",
-    "part": {
-      "all": "Everything",
-      "tables": "Tables",
-      "schema": "Schema",
-      "procedures": "Stored procedures",
-      "functions": "Functions"
+  "baseUrlHint": "Leave empty only if the OpenAPI definition contains the address",
+  "hub": {
+    "docs": "Docs",
+    "settings": "Settings",
+    "settingsOf": "{{name}} settings",
+    "openSettings": "Open settings",
+    "giveAccess": "Give access",
+    "off": "This API is off. Calls to it are refused.",
+    "delete": "Delete API",
+    "explorer": "Data explorer",
+    "callers": "Who can call it",
+    "callersFailed": "The keys could not be read.",
+    "nobody": "No key can call this API yet.",
+    "agents": "AI agents, over MCP",
+    "showAll": "Show all {{count}}",
+    "showAs": "Show data as this key",
+    "openKey": "Open key",
+    "openRole": "Open role",
+    "stop": "Stop key",
+    "start": "Start key",
+    "stopped": "{{name}} is stopped",
+    "started": "{{name}} works again",
+    "protection": "Protection",
+    "open": "Open",
+    "change": "Change",
+    "copy": {
+      "button": "Copy for developer",
+      "withKey": "With key: {{name}}",
+      "withoutKey": "Without a key",
+      "code": "Show code",
+      "done": "Copied, with key {{name}}",
+      "doneNoKey": "Copied, without a key",
+      "failed": "The browser did not allow copying.",
+      "accessFirst": "Give access first"
     },
-    "level": {
-      "label": "Access to {{part}}",
-      "read": "Read",
-      "write": "Read, create and change",
-      "full": "Read, create, change and delete"
+    "code": {
+      "title": "Call {{name}}"
     },
-    "create": "Create role and key",
-    "skip": "Skip",
-    "created": "Role and key created",
-    "createdCopied": "Role and key created. Key copied.",
-    "chooseOne": "Choose at least one"
+    "when": {
+      "today": "today {{time}}",
+      "yesterday": "yesterday {{time}}",
+      "on": "{{date}}"
+    },
+    "limit": {
+      "minute": "{{rate}} a minute",
+      "hour": "{{rate}} an hour",
+      "day": "{{rate}} a day",
+      "7-day": "{{rate}} in 7 days",
+      "30-day": "{{rate}} in 30 days",
+      "none": "No limit",
+      "add": "Add a limit",
+      "some": "{{limited}} of {{keys}} keys have a limit"
+    },
+    "use": {
+      "stopped": "Stopped",
+      "roleOff": "Its role is off",
+      "refused": "Last call refused",
+      "call": "{{count}} call",
+      "calls": "{{count}} calls",
+      "last": "Last call",
+      "waiting": "Waiting for the first call"
+    },
+    "guard": {
+      "personalData": "Personal data",
+      "limit": "Rate limit",
+      "contract": "Schema contract"
+    },
+    "data": {
+      "scan": "Scan now",
+      "again": "Scan again",
+      "scanning": "Looking through the tables…",
+      "notScanned": "Not scanned yet",
+      "failed": "The last scan could not read this database",
+      "none": "None found",
+      "masked": {
+        "one": "1 column masked",
+        "many": "{{columns}} columns masked"
+      },
+      "open": {
+        "one": "1 column found, not masked",
+        "many": "{{columns}} columns found, not masked"
+      },
+      "key": {
+        "one": "{{name}} reads 1 column unmasked",
+        "many": "{{name}} reads {{columns}} columns unmasked"
+      },
+      "two": {
+        "one": "{{name}} and {{other}} read 1 column unmasked",
+        "many": "{{name}} and {{other}} read {{columns}} columns unmasked"
+      },
+      "keys": {
+        "one": "{{keys}} keys read 1 column unmasked",
+        "many": "{{keys}} keys read {{columns}} columns unmasked"
+      },
+      "review": "Review columns"
+    },
+    "contract": {
+      "off": "Tells you when a table changes",
+      "start": "Start",
+      "review": "Review",
+      "changed": {
+        "one": "1 table changed",
+        "many": "{{changed}} tables changed"
+      },
+      "same": {
+        "one": "1 table watched, unchanged",
+        "many": "{{watched}} tables watched, unchanged"
+      }
+    }
   },
-  "baseUrlHint": "Leave empty only if the OpenAPI definition contains the address"
+  "paste": {
+    "button": "Paste connection string",
+    "label": "Connection string",
+    "hint": "Fills in the fields below",
+    "unknown": "This is not a connection string we can read. Fill in the fields below.",
+    "done": "Filled in: {{fields}}",
+    "whichType": "The connection string is ready. Choose its database type."
+  },
+  "ask": {
+    "button": "Ask someone else",
+    "intro": "We are connecting our {{type}} database to DreamFactory. Can you send me:",
+    "password": "{{label}} (send it separately)",
+    "wrong": "{{label}} (\"{{value}}\" did not work)",
+    "user": "A user that can only read is enough. The database has to allow connections from the DreamFactory server.",
+    "copied": "Request copied. Send it to whoever runs the database.",
+    "notCopied": "The browser did not allow copying."
+  },
+  "sample": {
+    "title": "Sample data",
+    "about": "Two made-up tables to try things with",
+    "use": "Use sample data",
+    "step": {
+      "api": "Creating the API…",
+      "tables": "Creating the tables…",
+      "members": "Adding members…",
+      "claims": "Adding claims…"
+    }
+  },
+  "deleteSuccessMsg": "Deleted",
+  "list": {
+    "calls": "Calls, 7 days",
+    "keys": "Keys",
+    "changed": "Changed"
+  },
+  "agentServer": {
+    "stop": "Stop server",
+    "start": "Start server"
+  }
 }

@@ -1,55 +1,22 @@
-<!-- Creating a database API is three steps; the third runs on the saved API. -->
-<ol
-  *ngIf="isDatabase && !edit"
-  class="steps"
-  [attr.aria-label]="'services.steps.label' | transloco">
-  <li
-    *ngFor="let name of steps; let i = index"
-    [class.done]="i < stepIndex"
-    [attr.aria-current]="i === stepIndex ? 'step' : null">
-    <span class="steps__no">{{ i + 1 }}</span>
-    {{ 'services.steps.' + name | transloco }}
-  </li>
-</ol>
+<df-api-hub
+  *ngIf="!settings; else form"
+  [service]="serviceData"
+  [typeLabel]="typeLabel"
+  [group]="serviceGroup"
+  [isDatabase]="isDatabase"
+  (openSettings)="openSettings()"></df-api-hub>
 
-<df-security-config
-  *ngIf="createdId && createdName"
-  [serviceName]="createdName"
-  [serviceId]="createdId"
-  (done)="finish($event)">
-</df-security-config>
-
-<ng-container *ngIf="!createdId">
+<ng-template #form>
   <ng-container *ngIf="edit && serviceData?.id">
-    <df-api-summary [service]="serviceData" [typeLabel]="typeLabel">
-      <a
-        mat-button
-        [routerLink]="['/api-connections/api-docs', serviceData.name]"
-        (click)="rememberForDocs()"
-        >{{ 'apiDocs' | transloco }}</a
-      >
-      <ng-container *ngIf="isDatabase">
-        <a
-          mat-button
-          routerLink="/api-connections/data-explorer"
-          [queryParams]="{ service: serviceData.name }"
-          >{{ 'services.summary.data' | transloco }}</a
-        >
-        <a
-          mat-button
-          [routerLink]="['/admin-settings/schema', serviceData.name]"
-          >{{ 'schema' | transloco }}</a
-        >
-        <a
-          *ngIf="semanticAvailable$ | async"
-          mat-button
-          data-testid="semantic-jump"
-          [routerLink]="[semanticCatalogPath, serviceData.name]"
-          >{{ 'services.semanticCatalog' | transloco }}</a
-        >
-      </ng-container>
-    </df-api-summary>
-
+    <a
+      *ngIf="hasHub"
+      mat-button
+      class="back"
+      routerLink="."
+      data-testid="settings-back">
+      <mat-icon svgIcon="arrow_back"></mat-icon>
+      {{ serviceData.label || serviceData.name }}
+    </a>
     <!-- The DreamFactory platform APIs are not role-governed. -->
     <df-service-health-panel
       *ngIf="!isPlatformService"
@@ -59,25 +26,9 @@
       [serviceGroup]="serviceGroup"
       [active]="serviceData.isActive"
       [deprecated]="$any(serviceData).deprecated"
-      [connectionOnly]="true">
+      [connectionOnly]="true"
+      (probed)="onProbed($event)">
     </df-service-health-panel>
-    <df-disclosure
-      *ngIf="isDatabase"
-      class="sample"
-      data-testid="sample-call"
-      [title]="'services.overview.title' | transloco"
-      [(open)]="sampleOpen"
-      (openChange)="loadSampleCall()">
-      <df-artifact-card
-        *ngIf="sampleOpen"
-        [serviceName]="serviceData.name"
-        [baseUrl]="artifactBaseUrl"
-        [sampleTable]="artifactSampleTable"
-        [noTables]="artifactNoTables"
-        [keys]="artifactKeys"
-        (createKey)="createKey()">
-      </df-artifact-card>
-    </df-disclosure>
   </ng-container>
 
   <!-- Script engines turned off with DF_SCRIPTING_DISABLE. -->
@@ -115,8 +66,16 @@
     </df-alert>
   </ng-container>
 
+  <df-sample-offer
+    *ngIf="choosing && isDatabase"
+    (created)="openCreated($event)"></df-sample-offer>
+  <p *ngIf="choosing && pendingPaste" class="note" role="status">
+    {{ 'services.paste.whichType' | transloco }}
+  </p>
   <df-service-type-picker
     *ngIf="choosing"
+    [takesConnection]="isDatabase"
+    (pasted)="usePasted($event)"
     [types]="offeredTypes"
     [lockedTypes]="lockedTypes"
     (picked)="chooseType($event)"
@@ -138,6 +97,24 @@
           (click)="changeType()">
           {{ 'services.type.change' | transloco }}
         </button>
+      </div>
+      <div class="tools" *ngIf="canPaste">
+        <df-connection-paste (parsed)="usePasted($event)"></df-connection-paste>
+        <button
+          *ngIf="canAsk"
+          mat-button
+          type="button"
+          data-testid="ask-someone-else"
+          (click)="askSomeoneElse()">
+          {{ 'services.ask.button' | transloco }}
+        </button>
+        <p class="note" role="status" data-testid="connection-pasted">
+          {{
+            pasted
+              ? ('services.paste.done' | transloco: { fields: pasted })
+              : ''
+          }}
+        </p>
       </div>
       <mat-form-field
         *ngIf="!edit && !usePicker && serviceTypes.length > 1"
@@ -387,9 +364,11 @@
               | transloco
           }}
           {{
-            (connectionFailed && !saveError.message.startsWith('errors.db')
-              ? 'services.connect.check'
-              : saveError.message
+            (problem
+              ? 'services.connect.problem.' + problem.id
+              : connectionFailed && !saveError.message.startsWith('errors.db')
+                ? 'services.connect.check'
+                : saveError.message
             ) | transloco
           }}
         </p>
@@ -435,13 +414,22 @@
       <button mat-button type="button" (click)="goBack()">
         {{ 'cancel' | transloco }}
       </button>
+      <button
+        *ngIf="hasHub && serviceData.deletable"
+        mat-button
+        type="button"
+        class="delete"
+        data-testid="service-delete"
+        (click)="deleteApi()">
+        {{ 'services.hub.delete' | transloco }}
+      </button>
     </div>
   </form>
 
   <df-paywall
     *ngIf="!choosing && subscriptionRequired"
     [serviceName]="typeLabel"></df-paywall>
-</ng-container>
+</ng-template>
 
 <ng-template #labelField>
   <ng-container [formGroup]="serviceForm">
@@ -478,11 +466,8 @@
         [attr.data-field]="item.name"
         [class.full]="item.type.startsWith('file')"
         [schema]="item"
-        [hint]="
-          type === 'rws' && item.name === 'baseUrl'
-            ? ('services.baseUrlHint' | transloco)
-            : undefined
-        "
+        [class.wrong]="wrongField === item.name"
+        [hint]="(hintFor(item) ?? '' | transloco) || undefined"
         [formControl]="getConfigControl(item.name)"></df-dynamic-field>
       <df-array-field
         *ngIf="item.type === 'array' || item.type === 'object'"

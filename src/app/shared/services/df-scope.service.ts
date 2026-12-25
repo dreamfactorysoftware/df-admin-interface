@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@angular/core';
 import { Observable, forkJoin, of } from 'rxjs';
-import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
+import {
+  catchError,
+  filter,
+  map,
+  shareReplay,
+  switchMap,
+} from 'rxjs/operators';
+import { systemWrites$ } from '../utilities/system-writes';
 import {
   APP_SERVICE_TOKEN,
   ROLE_SERVICE_TOKEN,
@@ -102,7 +109,11 @@ export class DfScopeService {
     @Inject(ROLE_SERVICE_TOKEN) private roleService: DfBaseCrudService,
     @Inject(SERVICES_SERVICE_TOKEN) private servicesService: DfBaseCrudService,
     @Inject(APP_SERVICE_TOKEN) private appService: DfBaseCrudService
-  ) {}
+  ) {
+    systemWrites$
+      .pipe(filter(url => /\/system\/(role|service|app)(\/|\?|$)/.test(url)))
+      .subscribe(() => this.refresh());
+  }
 
   /** Drop every cache so the next derivation refetches (post-edit refresh). */
   refresh(): void {

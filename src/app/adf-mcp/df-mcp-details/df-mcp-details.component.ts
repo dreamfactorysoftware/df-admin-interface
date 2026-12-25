@@ -6,11 +6,12 @@
 import { CommonModule, Location } from '@angular/common';
 import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription, forkJoin } from 'rxjs';
+import { Observable, Subscription, forkJoin, of } from 'rxjs';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import {
   CACHE_SERVICE_TOKEN,
@@ -20,8 +21,12 @@ import {
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
+import { DfServiceHealthService } from '../../adf-services/df-manage-services/df-service-health.service';
+import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
+import { DfMcpActivityComponent } from '../df-mcp-activity/df-mcp-activity.component';
+import { McpAddress, addressFor } from '../mcp-address';
+import { McpServerSwitchService } from '../mcp-server-switch.service';
 import {
-  appUrlOrigin,
   healthLevel,
   serializeMcpConfig,
   toBackendServices,
@@ -32,7 +37,8 @@ import { DfMcpConnectComponent } from '../df-mcp-connect/df-mcp-connect.componen
 import { DfMcpToolsComponent } from '../df-mcp-tools/df-mcp-tools.component';
 import { DfMcpSettingsComponent } from '../df-mcp-settings/df-mcp-settings.component';
 
-export type McpTab = 'connect' | 'tools' | 'settings';
+const TABS = ['connect', 'tools', 'activity', 'settings'] as const;
+export type McpTab = (typeof TABS)[number];
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -48,7 +54,9 @@ export type McpTab = 'connect' | 'tools' | 'settings';
     DfAlertComponent,
     DfMcpConnectComponent,
     DfMcpToolsComponent,
+    DfMcpActivityComponent,
     DfMcpSettingsComponent,
+    MatDialogModule,
   ],
 })
 export class DfMcpDetailsComponent implements OnInit, OnDestroy {
@@ -56,6 +64,11 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
   tab: McpTab = 'connect';
   loading = true;
   saving = false;
+  /** Which address the snippets use; null until the server has said. */
+  address: McpAddress | null = null;
+  /** ?service= names an API this server does not offer. */
+  wantedApi: { id: number | null; name: string; label: string } | null = null;
+  private wanted = '';
   private sub?: Subscription;
   private routeSub?: Subscription;
 
@@ -68,7 +81,10 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     @Inject(CACHE_SERVICE_TOKEN) private cacheService: DfBaseCrudService,
     private snackbarService: DfSnackbarService,
     private mcpApi: McpServerApiService,
-    private location: Location
+    private location: Location,
+    private dialog: MatDialog,
+    private serverSwitch: McpServerSwitchService,
+    private listHealth: DfServiceHealthService
   ) {}
 
   ngOnInit(): void {
@@ -106,12 +122,12 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     this.saving = false;
     this.tab = 'connect';
     const requestedTab = qp.get('tab') as McpTab | null;
-    if (
-      requestedTab &&
-      ['connect', 'tools', 'settings'].includes(requestedTab)
-    ) {
-      this.tab = requestedTab;
-    }
+    if (requestedTab && TABS.includes(requestedTab)) this.tab = requestedTab;
+    this.address = null;
+    this.wantedApi = null;
+    this.wanted = type === 'mcp' ? (qp.get('service') ?? '') : '';
+    // The list keeps who has access; a new server or role is not in there yet.
+    this.listHealth.reset();
     // The shell H1 falls back to the raw :id URL segment on detail pages;
     // publish the human label keyed to this URL, like the legacy editor.
     this.snackbarService.setPageLabel(
@@ -128,6 +144,9 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
       store.health = h;
       store.healthChecked = true;
       store.touch();
+      void addressFor(h, window.location.origin).then(address => {
+        if (this.store === store) this.address = address;
+      });
     });
   }
 
@@ -142,6 +161,8 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // Whatever was granted or renamed here has to show in the list.
+    this.listHealth.reset();
     this.sub?.unsubscribe();
     this.routeSub?.unsubscribe();
   }
@@ -169,6 +190,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
         );
         this.store.backendLoaded = true;
         this.loading = false;
+        this.checkWanted();
         this.store.touch();
       },
       error: () => {
@@ -180,27 +202,39 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
   }
 
   /* ------------------------------ header ------------------------------ */
-  /**
-   * Endpoint clients should use: APP_URL-based when the health report has
-   * it (OAuth redirects go to APP_URL), else this page's origin.
-   */
+  /** The address that answers: see mcp-address.ts. */
   get mcpUrl(): string {
-    const origin = appUrlOrigin(this.store.health) ?? window.location.origin;
+    const origin = this.address?.origin ?? window.location.origin;
     return `${origin}/mcp/${this.store.service.name}`;
   }
 
-  /** The APP_URL check when it is not ok, with the two addresses it compared. */
-  get appUrlIssue(): { appUrl: string; seen: string } | null {
-    const c = this.store.health?.checks?.find(
-      x => x.id === 'app_url' && (x.status || '').toLowerCase() !== 'ok'
-    );
-    if (!c) return null;
-    const d: Record<string, any> = c.details ?? {};
-    return {
-      appUrl: typeof d['app_url'] === 'string' ? d['app_url'] : '',
-      seen:
-        d['forwarded_origin'] || d['request_origin'] || window.location.origin,
+  private checkWanted(): void {
+    const { wanted, store } = this;
+    if (!wanted || store.cfg.exposedServices.includes(wanted)) return;
+    const svc = store.backendServices.find(s => s.name === wanted);
+    this.wantedApi = {
+      id: svc?.id ?? null,
+      name: wanted,
+      label: svc?.label || wanted,
     };
+  }
+
+  offerApi(name: string): void {
+    this.store.exposeServices([name], 'ro');
+    this.wantedApi = null;
+    this.setTab('tools');
+  }
+
+  /** At once, and whatever is still being edited stays as it is. */
+  switchServer(): void {
+    const s = this.store;
+    this.serverSwitch.set(s.service, !s.service.isActive).subscribe(on => {
+      s.service.isActive = on;
+      s.draftIsActive = on;
+      if (s.service.raw) s.service.raw.isActive = on;
+      if (on) this.loadServerCatalog(s);
+      s.touch();
+    });
   }
 
   /** First failing check other than APP_URL (daemon down, key unreadable...). */
@@ -219,7 +253,9 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
   get healthNote(): string {
     const h = this.store.health;
     if (!h) return this.store.healthChecked ? 'Health unavailable' : '';
-    if (healthLevel(h) === 'ok' || this.appUrlIssue || this.otherHealthIssue) {
+    if (healthLevel(h) === 'ok' || this.otherHealthIssue) return '';
+    // Connect says it, with what to do about it.
+    if (h.checks?.every(c => c.id === 'app_url' || c.status === 'ok')) {
       return '';
     }
     return 'MCP health check failed';
@@ -227,7 +263,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
 
   copyUrl(): void {
     navigator.clipboard?.writeText(this.mcpUrl).catch(() => undefined);
-    this.store.copiedUrl = true;
+    this.store.copied = true;
     this.snackbarService.openSnackBar('Endpoint URL copied.', 'success');
   }
 
@@ -252,16 +288,23 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
   save(): void {
     if (this.saving || !this.store.dirty()) return;
     const s = this.store;
+    this.mayRename(s).subscribe(ok => {
+      if (ok) this.write(s);
+    });
+  }
+
+  private mayRename(s: McpEditorStore): Observable<boolean> {
+    if (s.draftName === s.service.name) return of(true);
+    return mcpConfirm(this.dialog, {
+      title: `Rename the server to ${s.draftName}?`,
+      text: `Its endpoint becomes …/mcp/${s.draftName}. Connected clients stop working until they use it.`,
+      action: 'Rename and save',
+    });
+  }
+
+  private write(s: McpEditorStore): void {
     const wasTools = s.savedTotalTools();
-    const renamed = s.draftName !== s.service.name;
     const connectionAffecting = s.connectionAffecting();
-    if (renamed) {
-      const ok = window.confirm(
-        `Renaming changes your endpoint URL to …/mcp/${s.draftName}. ` +
-          'Connected clients will break until they update. Rename?'
-      );
-      if (!ok) return;
-    }
     this.saving = true;
     const payload: any = {
       ...s.service.raw,
@@ -320,19 +363,25 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
 
   /** Delete server (Settings danger zone calls this). */
   deleteServer(): void {
-    const s = this.store;
-    const typed = window.prompt(
-      `Delete this MCP server? Clients lose access immediately.\n` +
-        `Type the server name (${s.service.name}) to confirm:`
-    );
-    if (typed !== s.service.name) return;
-    this.servicesService.delete(s.service.id).subscribe({
-      next: () => {
-        this.deleted = true;
-        this.snackbarService.openSnackBar('Server deleted.', 'success');
-        this.router.navigate(['../'], { relativeTo: this.activatedRoute });
-      },
-      error: () => this.snackbarService.openSnackBar('Delete failed.', 'error'),
+    const { service } = this.store;
+    mcpConfirm(this.dialog, {
+      title: `Delete ${service.label || service.name}?`,
+      text: 'Clients lose access at once. This cannot be undone.',
+      action: 'Delete server',
+      destructive: true,
+      typeName: service.name,
+    }).subscribe(yes => {
+      if (!yes) return;
+      this.servicesService.delete(service.id).subscribe({
+        next: () => {
+          this.deleted = true;
+          this.listHealth.reset();
+          this.snackbarService.openSnackBar('Server deleted.', 'success');
+          this.router.navigate(['../'], { relativeTo: this.activatedRoute });
+        },
+        error: () =>
+          this.snackbarService.openSnackBar('Delete failed.', 'error'),
+      });
     });
   }
 }

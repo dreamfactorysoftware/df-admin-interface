@@ -150,7 +150,13 @@ export class DfPipelineStripComponent implements OnChanges, OnDestroy {
       SCOPE_VERBS.some(v => r.verbs[v] === 'filtered')
     );
     const keys = apps?.filter(app => app.isActive !== false);
-    const limit = limits?.find(l => appliesTo(l, serviceId));
+    const everyone = limits?.find(l => appliesTo(l, serviceId));
+    // Every key calls with a role, so a limit on one of them counts here too.
+    const role = granting.find(({ roleId }) =>
+      limits?.some(l => limitsRole(l, roleId))
+    );
+    const limit =
+      everyone ?? limits?.find(l => role && limitsRole(l, role.roleId));
 
     const keysPath = ['/', ROUTES.API_CONNECTIONS, ROUTES.API_KEYS];
     const rolesPath = ['/', ROUTES.API_CONNECTIONS, ROUTES.ROLE_BASED_ACCESS];
@@ -192,13 +198,22 @@ export class DfPipelineStripComponent implements OnChanges, OnDestroy {
         { count: granting.length },
         [...rolesPath, ROUTES.CREATE]
       ),
-      node(
-        'rate',
-        limits ? !!limit : null,
-        limit ? [...limitsPath, String(limit.id)] : limitsPath,
-        limit ? { rate: limit.rate, period: limit.period } : undefined,
-        [...limitsPath, ROUTES.CREATE]
-      ),
+      {
+        ...node(
+          'rate',
+          limits ? !!limit : null,
+          limit ? [...limitsPath, String(limit.id)] : limitsPath,
+          limit
+            ? {
+                rate: limit.rate,
+                period: limit.period,
+                role: role?.roleName ?? '',
+              }
+            : undefined,
+          [...limitsPath, ROUTES.CREATE]
+        ),
+        ...(limit && !everyone ? { detailKey: 'nodes.rate.role' } : {}),
+      },
       // Rows and fields are narrowed inside a role.
       node('filter', filtered.length > 0, rolesPath, {
         count: filtered.length,
@@ -213,8 +228,16 @@ export class DfPipelineStripComponent implements OnChanges, OnDestroy {
   }
 }
 
-/** A limit for the whole instance or for this API. Limits for one user or role
- *  say nothing about everyone else's requests. */
+function limitsRole(limit: LimitType, roleId: number): boolean {
+  return (
+    limit.isActive !== false &&
+    limit.type === 'instance.role' &&
+    limit.roleId === roleId
+  );
+}
+
+/** A limit for the whole instance or for this API. Limits for one user say
+ *  nothing about everyone else's requests. */
 function appliesTo(limit: LimitType, serviceId: number): boolean {
   if (limit.isActive === false) return false;
   return (

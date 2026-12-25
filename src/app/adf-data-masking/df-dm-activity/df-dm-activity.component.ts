@@ -8,6 +8,7 @@ import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-sk
 import { DataMaskingStore } from '../data-masking.store';
 import { ActivityEvent, ActivityKind } from '../data-masking.types';
 import { relTime } from '../dm-time';
+import { MaskingPeople, SeenCaller, previewReaders } from '../masking-impact';
 import { DfDmRuleSentenceComponent } from '../df-dm-detection/df-dm-rule-sentence.component';
 
 export type ActivityFilter =
@@ -62,6 +63,41 @@ export class DfDmActivityComponent implements OnInit {
   filter: ActivityFilter = 'all';
   private sawPreview = false;
 
+  private memo?: {
+    people: MaskingPeople | null;
+    services: unknown;
+    split: { now: SeenCaller[]; gone: SeenCaller[] };
+  };
+
+  /** Who read personal data while masking was in Preview, one line each. */
+  get seen(): { now: SeenCaller[]; gone: SeenCaller[] } {
+    const { people, services } = this.store;
+    if (this.memo?.people !== people || this.memo?.services !== services) {
+      this.memo = {
+        people,
+        services,
+        split: previewReaders(people, services),
+      };
+    }
+    return this.memo.split;
+  }
+
+  readWhat(c: SeenCaller): string {
+    return this.store.t('activity.inTables', {
+      columns: this.store.plural('columns', c.columns),
+      tables: this.store.plural('tables', c.tables.length),
+    });
+  }
+
+  tables(c: SeenCaller): string {
+    const names = c.tables.map(t => t.target);
+    return names.length > 3
+      ? `${names.slice(0, 3).join(', ')} +${names.length - 3}`
+      : names.join(', ');
+  }
+
+  trackSeen = (_: number, c: SeenCaller) => c.id;
+
   /**
    * Preview's "would mask" rows get their own chip while Preview is on, or
    * once any have been listed.
@@ -106,7 +142,7 @@ export class DfDmActivityComponent implements OnInit {
     return out;
   }
 
-  ago(e: ActivityEvent): string {
+  ago(e: { at: string }): string {
     return relTime(e.at);
   }
 

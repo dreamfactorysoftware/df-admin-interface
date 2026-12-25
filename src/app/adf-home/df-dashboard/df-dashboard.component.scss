@@ -1,47 +1,124 @@
-.next {
-  display: grid;
-  gap: 20px;
-  padding: 12px 0 40px;
+:host {
+  display: block;
 }
 h1 {
-  margin: 0;
-  max-width: 24ch;
-  font-size: clamp(30px, 3.4vw, 44px);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-}
-.plain {
-  margin-bottom: 28px;
-}
-df-alert button {
-  margin: 0 8px;
-}
-.next-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  .mat-mdc-button-base.mat-primary {
-    height: 40px;
-  }
-  @media (max-width: 720px) {
-    .mat-mdc-button-base.mat-primary {
-      height: 44px;
-    }
-  }
-}
-.platform {
-  margin-top: 40px;
+  margin: 0 0 24px;
+  padding-top: 4px;
+  font-size: var(--df-font-size-2xl);
+  line-height: 1.15;
 }
 h2 {
   margin: 0 0 16px;
   font-size: var(--df-font-size-xl);
 }
+df-alert button {
+  margin: 0 8px;
+}
+.quiet {
+  color: var(--df-text-2);
+}
 
-/* Nothing connected yet: the four ways to start. */
-.first {
+.news {
+  margin-bottom: 48px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 0 8px 0 16px;
+    font-size: var(--df-font-size-md);
+  }
+  .detail {
+    display: block;
+    color: var(--df-text-2);
+    font-size: var(--df-font-size-sm);
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  time {
+    color: var(--df-text-2);
+    white-space: nowrap;
+  }
+  a {
+    min-width: 84px;
+  }
+}
+/* A quiet heading is one line; the table follows closer. */
+h1 + df-home-apis {
+  margin-top: 36px;
+}
+
+.goals {
+  margin-top: 48px;
+
+  > button {
+    margin-top: 8px;
+  }
+}
+.surface {
+  overflow: hidden;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-surface);
+}
+.open {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1px;
+
+  section {
+    padding: 18px 20px 20px;
+    /* Drawn outside, so a row of any length has its hairlines. */
+    box-shadow: 0 0 0 1px var(--df-border-2);
+  }
+}
+h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  font-size: var(--df-font-size-lg);
+  line-height: 1.3;
+
+  span {
+    color: var(--df-text-2);
+    font: 400 var(--df-font-size-xs) var(--df-font-mono);
+    letter-spacing: normal;
+  }
+}
+.finished {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+  padding: 14px 20px;
+  list-style: none;
+  color: var(--df-text-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  i {
+    width: 11px;
+    height: 11px;
+    background: var(--df-led-on);
+  }
+}
+.open + .finished {
+  border-top: 1px solid var(--df-border-2);
+}
+
+.shortcuts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1px;
+  overflow: hidden;
   border: 1px solid var(--df-border);
   border-radius: var(--df-radius);
   background: var(--df-surface);
@@ -49,15 +126,31 @@ h2 {
   a {
     display: flex;
     align-items: center;
-    gap: 12px;
     min-height: 88px;
     padding: 0 24px;
     font-size: var(--df-font-size-lg);
     text-decoration: none;
-    box-shadow: 1px 0 0 var(--df-border);
+    box-shadow: 0 0 0 1px var(--df-border-2);
 
     &:hover {
       background: var(--df-hover);
+    }
+  }
+}
+
+@media (max-width: 720px) {
+  .news li {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 12px 8px 8px 16px;
+
+    .text {
+      flex-basis: calc(100% - 40px);
+    }
+    time {
+      flex: 1;
+      padding-left: 32px;
+      font-size: var(--df-font-size-sm);
     }
   }
 }

@@ -1,3 +1,7 @@
+import {
+  ProviderFailure,
+  explainProviderFailure,
+} from '../shared/components/df-ai-test-connection/provider-failure';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { NgFor, NgIf } from '@angular/common';
 import {
@@ -113,6 +117,8 @@ export class DfSemanticDraftDialogComponent implements OnInit, OnDestroy {
   /** Seconds since the model was asked. */
   elapsed = 0;
   error = '';
+  /** The error in a sentence; the words of the provider go below it. */
+  problem: ProviderFailure = { text: '', detail: null };
   report: SemanticDraftReport | null = null;
 
   private cancelled = false;
@@ -297,6 +303,7 @@ export class DfSemanticDraftDialogComponent implements OnInit, OnDestroy {
         error: err => {
           this.stop();
           this.error = serverMessage(err, this.t);
+          this.problem = explainProviderFailure(this.error);
           // "has no default model": the one answer that asks for an option.
           if (/default model/i.test(this.error) && !this.model.trim()) {
             this.moreOptions = true;

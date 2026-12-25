@@ -1,0 +1,97 @@
+@use '../../shared/components/df-dialog-surface' as *;
+@use '../dm-controls' as *;
+@include df-dialog-surface;
+
+p {
+  margin: 0 0 var(--df-space-4);
+  max-width: 68ch;
+}
+
+.note {
+  color: var(--df-text-2);
+  margin: var(--df-space-4) 0 0;
+}
+
+.scroll {
+  border-bottom: 1px solid var(--df-border);
+  max-height: 320px;
+  overflow: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--df-border-2);
+  padding: var(--df-space-2) var(--df-space-3) var(--df-space-2) 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  @include dm-head;
+  background: var(--df-field);
+  position: sticky;
+  top: 0;
+}
+
+tbody th {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+td span {
+  display: block;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+.keeps,
+.seen {
+  color: var(--df-text-2);
+}
+
+.seen {
+  white-space: nowrap;
+}
+
+td .narrow {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  td .narrow {
+    display: inline;
+
+    &::after {
+      content: ': ';
+    }
+  }
+
+  thead {
+    clip: rect(0 0 0 0);
+    position: absolute;
+  }
+
+  tr,
+  tbody th,
+  td {
+    display: block;
+  }
+
+  tr {
+    border-bottom: 1px solid var(--df-border-2);
+    padding: var(--df-space-2) 0;
+  }
+
+  tbody th,
+  td {
+    border: 0;
+    padding: 0;
+  }
+}

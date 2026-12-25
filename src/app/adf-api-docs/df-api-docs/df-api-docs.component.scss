@@ -37,6 +37,18 @@
   align-items: start;
 }
 
+::ng-deep .docs-specs .mat-mdc-menu-item {
+  padding-block: var(--df-space-2);
+}
+::ng-deep .docs-specs small {
+  display: block;
+  color: var(--df-text-2);
+  font: 400 var(--df-font-size-xs) / 1.4 var(--df-font);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+}
+
 /* the endpoint list */
 .docs-nav {
   position: sticky;

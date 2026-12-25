@@ -1,15 +1,13 @@
 import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
-import { inject } from '@angular/core';
 import { tap } from 'rxjs';
-import { DfSetupService } from './df-setup.service';
+import { systemWrites$ } from '../utilities/system-writes';
 
-/** Keeps the setup lights live: a successful write re-reads what it changed. */
-export const setupInterceptor: HttpInterceptorFn = (req, next) => {
-  if (req.method === 'GET') return next(req);
-  const setup = inject(DfSetupService);
-  return next(req).pipe(
-    tap(event => {
-      if (event instanceof HttpResponse) setup.noteWrite(req.url);
-    })
-  );
-};
+/** Tells of every successful write, so nothing on screen stays out of date. */
+export const setupInterceptor: HttpInterceptorFn = (req, next) =>
+  req.method === 'GET'
+    ? next(req)
+    : next(req).pipe(
+        tap(event => {
+          if (event instanceof HttpResponse) systemWrites$.next(req.url);
+        })
+      );

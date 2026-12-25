@@ -105,14 +105,18 @@
             role="cell"
             *ngIf="showAgents()"
             [attr.data-label]="'semanticCatalog.index.agents' | transloco"
-            [class.sem-index__zero]="!row.agents">
+            [class.sem-index__zero]="!row.agents || !row.approved">
             <ng-container *ngIf="row.agents !== null">
               <span
                 class="port"
-                [attr.data-st]="row.agents ? 'ok' : 'idle'"
+                [attr.data-st]="row.agents && row.approved ? 'ok' : 'idle'"
                 aria-hidden="true"
                 ><i class="lk"></i><i class="ac"></i></span
               >{{ row.agents || ('semanticCatalog.index.off' | transloco) }}
+              <span *ngIf="row.agents && !row.approved"
+                >·
+                {{ 'semanticCatalog.index.nothingApproved' | transloco }}</span
+              >
             </ng-container>
           </td>
         </tr>

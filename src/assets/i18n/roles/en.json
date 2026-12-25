@@ -3,7 +3,7 @@
   "role": "Role",
   "app": "App",
   "appRoleAssigned": "{{assigned}} of {{total}} apps",
-  "noRoles": "No roles. This user can reach nothing with an app.",
+  "noRoles": "No role of their own. This user can do what the key in use allows.",
   "createSuccess": "Role created",
   "rolesOverview": {
     "error": {
@@ -13,24 +13,22 @@
   "accessOverview": {
     "heading": "Access",
     "tableHeadings": {
-      "service": "Service",
+      "service": "API",
       "component": "Path",
       "access": "Verbs",
       "requester": "Called by",
       "advancedFilters": "Rows"
     },
     "noAccessRules": "No access yet. This role can reach nothing.",
-    "add": "Add access",
+    "add": "Add a path",
     "remove": "Remove access row {{row}}",
-    "allServices": "All services",
-    "chooseService": "Choose a service",
+    "allServices": "Every API, also new ones",
+    "chooseService": "Choose an API",
     "choosePath": "Choose a path",
     "chooseVerb": "Choose a verb",
     "chooseRequester": "Choose a caller",
-    "rootPath": "Service root only",
-    "everything": "everything",
     "loadingPaths": "Loading paths",
-    "pathsFailed": "The paths of this service could not be loaded.",
+    "pathsFailed": "The paths of this API could not be loaded.",
     "api": "API",
     "script": "Script",
     "filter": "All rows",
@@ -45,19 +43,22 @@
     "operator": "Operator",
     "value": "Value",
     "fieldRequired": "Enter a field",
-    "valueRequired": "Enter a value"
+    "valueRequired": "Enter a value",
+    "pointless": "This row changes nothing: {{path}} already allows it."
   },
   "roleScope": {
     "loading": "Loading access",
     "heading": "What {{name}} can reach",
     "deniedHeading": "No access",
-    "noAccess": "This role grants no service access.",
+    "noAccess": "This role reaches no API.",
     "noVerbs": "no verbs",
     "back": "Edit role",
     "action": "View scope",
     "errorRecovery": "All roles",
-    "wildcard": "This role reaches every service, including ones added later.",
-    "deniedCount": "{{count}} services"
+    "wildcard": "This role reaches every API, including ones added later.",
+    "deniedCount": "{{count}} APIs",
+    "roleFailed": "The role could not be read.",
+    "apisFailed": "The APIs could not be read."
   },
   "create": "Create role",
   "updateSuccess": "Role saved",
@@ -71,5 +72,69 @@
   "outdated": "Someone changed this role since you opened it",
   "reload": "Reload",
   "saveAnyway": "Save anyway",
-  "nameTaken": "Another role has this name"
+  "nameTaken": "Another role has this name",
+  "pathMeaning": {
+    "root": "the API itself, nothing below it",
+    "everything": "everything",
+    "table": {
+      "all": "names of the tables",
+      "allStar": "every table, also new ones",
+      "one": "only the list, no single records",
+      "oneStar": "the list and single records"
+    },
+    "schema": {
+      "all": "names of the tables",
+      "allStar": "structure of every table",
+      "one": "structure of the table",
+      "oneStar": "structure, and each column by itself"
+    },
+    "proc": {
+      "all": "names of the procedures",
+      "allStar": "every procedure",
+      "one": "this procedure",
+      "oneStar": "this procedure"
+    },
+    "func": {
+      "all": "names of the functions",
+      "allStar": "every function",
+      "one": "this function",
+      "oneStar": "this function"
+    },
+    "folder": "only this level",
+    "folderStar": "this level and everything below"
+  },
+  "reach": {
+    "everyApi": "Every API, also new ones",
+    "scripts": "(from scripts only)",
+    "filtered": "(some records only)",
+    "tables": "Choose tables",
+    "change": "Change",
+    "close": "Close",
+    "remove": "Remove {{api}}",
+    "what": "Table",
+    "read": "Read",
+    "create": "Create",
+    "delete": "Delete",
+    "everything": "Everything, not only tables",
+    "whole": "The whole API",
+    "everyTable": "Every table, also new ones",
+    "listOnly": "Only the list, no single records",
+    "fromWider": "Allowed by a wider line",
+    "failed": "The tables could not be read.",
+    "add": "Add an API"
+  },
+  "keys": {
+    "heading": "Keys with this role",
+    "stopped": "Stopped",
+    "waiting": "No calls yet",
+    "used": "Last call {{ago}}",
+    "calls": "{{count}} calls in 30 days, the last {{ago}}",
+    "none": "No key uses this role.",
+    "failed": "The keys could not be read.",
+    "give": "Give a key"
+  },
+  "paths": "Paths",
+  "pathCount": "Rows: {{count}}",
+  "settings": "Settings",
+  "off": "This role is off. Every call with it is refused."
 }

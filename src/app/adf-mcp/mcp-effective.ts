@@ -734,17 +734,37 @@ export interface ServerCatalog {
   count: number | null;
   bytes: number;
   lazy: boolean;
+  /** Each tool with what it takes; missing when only the size was asked for. */
+  tools?: McpServedTool[];
+}
+
+/** One entry of the server's tool list. */
+export interface McpServedTool {
+  name: string;
+  description?: string;
+  inputSchema?: McpToolSchema;
+}
+
+/** The part of JSON Schema that tool arguments use. */
+export interface McpToolSchema {
+  type?: string | string[];
+  description?: string;
+  enum?: Array<string | number>;
+  /** An empty object arrives as an empty list. */
+  properties?: Record<string, McpToolSchema> | [];
+  required?: string[];
+  items?: McpToolSchema;
 }
 
 /** Shape a JSON-RPC tools/list result: a facade answer means lazy engaged. */
 export function serverCatalogFromToolsList(
-  tools: Array<{ name: string }>
+  tools: McpServedTool[]
 ): ServerCatalog | null {
   if (!tools.length) return null;
   const bytes = JSON.stringify({ tools }).length;
   const facade = new Set(LAZY_FACADE_TOOLS.map(t => t.verb));
   const lazy = tools.some(t => facade.has(t.name));
-  return { count: lazy ? null : tools.length, bytes, lazy };
+  return { count: lazy ? null : tools.length, bytes, lazy, tools };
 }
 
 /**
@@ -807,6 +827,34 @@ export function healthLevel(h: McpHealth): HealthLevel {
   if (s === 'ok' || s === 'healthy' || s === 'pass') return 'ok';
   if (s === 'warn' || s === 'warning' || s === 'degraded') return 'warn';
   return 'error';
+}
+
+/** An address that means "this very computer" to whoever opens it. */
+export function isLoopback(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname.replace(/^\[|\]$/g, '');
+    return host === 'localhost' || host === '::1' || /^127\./.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a service on the internet could open this address. */
+export function isPublicAddress(origin: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(origin);
+    return (
+      protocol === 'https:' &&
+      !isLoopback(origin) &&
+      hostname.includes('.') &&
+      !/^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+        hostname
+      ) &&
+      !/\.(local|internal|lan|home|corp)$/.test(hostname)
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** APP_URL origin from the app_url check (no trailing slash), or null. */

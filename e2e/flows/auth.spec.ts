@@ -123,7 +123,7 @@ test('logout ends the session and protected pages ask for login again', async ({
   watch.allowHttp({
     status: [400, 401, 403],
     method: 'GET',
-    url: /^\/(api\/v2\/system\/(role|service|service_type)|_internal\/ai\/usage)\b/,
+    url: /^\/(api\/v2\/system\/(role|service|service_type|statistics)|_internal\/ai\/usage)\b/,
     reason:
       'df-admin-interface#580: data requests sent during and after logout',
     optional: true,

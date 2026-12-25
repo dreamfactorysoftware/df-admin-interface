@@ -66,25 +66,6 @@ describe('DfArtifactCardComponent', () => {
     expect(component.javascriptSnippet).toContain('res.text()');
   });
 
-  it('derives the MCP endpoint and emits a valid streamable-http config', () => {
-    const parsed = JSON.parse(component.mcpSnippet);
-    expect(parsed.mcpServers['dreamfactory-db'].url).toBe(
-      'https://api.example.com/api/v2/db/_mcp'
-    );
-    expect(parsed.mcpServers['dreamfactory-db'].type).toBe('http');
-    expect(parsed.mcpServers['dreamfactory-db'].headers[API_KEY_HEADER]).toBe(
-      'abc123'
-    );
-  });
-
-  it('honors an explicit mcpUrl override', () => {
-    component.mcpUrl = 'https://gw.example.com/mcp/';
-    const parsed = JSON.parse(component.mcpSnippet);
-    expect(parsed.mcpServers['dreamfactory-db'].url).toBe(
-      'https://gw.example.com/mcp'
-    );
-  });
-
   it('falls back to a placeholder and reports no key when apiKey is absent', () => {
     component.apiKey = undefined;
     component.keys = [];

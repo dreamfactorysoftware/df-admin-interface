@@ -26,6 +26,22 @@
     </ng-template>
 
     <ng-template #panes>
+      <df-compliance-report
+        *ngIf="report; else checks"
+        [detail]="store.detail"
+        [store]="store"
+        (back)="showReport(false)"></df-compliance-report>
+    </ng-template>
+
+    <ng-template #checks>
+      <df-dm-status
+        *ngIf="store.overview as o"
+        [overview]="o"
+        [services]="store.facts?.services ?? []"
+        [impact]="store.impact"
+        [busy]="!!store.busy || store.scanning"
+        (next)="onNext($event)"></df-dm-status>
+
       <!-- Narrow screens: the rail collapses to a baseline picker. -->
       <mat-form-field
         class="baseline-select"
@@ -123,6 +139,13 @@
                   <button
                     mat-menu-item
                     type="button"
+                    (click)="showReport(true)"
+                    data-testid="cp-export-report">
+                    {{ 'compliance.exportReport' | transloco }}
+                  </button>
+                  <button
+                    mat-menu-item
+                    type="button"
                     (click)="exportReport(d, 'json')"
                     data-testid="cp-export-json">
                     {{ 'compliance.exportJson' | transloco }}
@@ -137,8 +160,7 @@
                 </mat-menu>
                 <button
                   *ngIf="canApply(d)"
-                  mat-flat-button
-                  color="primary"
+                  mat-stroked-button
                   type="button"
                   [disabled]="!!store.busy"
                   (click)="apply(d)"
@@ -185,6 +207,9 @@
                 "
                 ><span [style.width.%]="s.pct"></span
               ></span>
+              <span class="rest" *ngIf="rest(s) as r" data-testid="cp-rest">{{
+                r
+              }}</span>
             </div>
 
             <ul
@@ -263,7 +288,7 @@
     </span>
     <span class="body">
       <span class="c-title">{{ c.title }}</span>
-      <span class="c-detail" *ngIf="showDetail(c)">{{ c.detail }}</span>
+      <span class="c-detail" *ngIf="finding(c) as f">{{ f }}</span>
     </span>
     <span class="refs">
       <span class="ref" *ngFor="let r of c.refs; trackBy: trackRef">{{
@@ -273,7 +298,7 @@
     <span class="act">
       <ng-container *ngIf="action(c) as a">
         <a
-          *ngIf="a.kind === 'link'; else applyFix"
+          *ngIf="a.kind === 'link'; else own"
           class="fix"
           [routerLink]="a.path"
           [queryParams]="a.query"
@@ -283,17 +308,21 @@
           data-testid="cp-fix">
           {{ 'compliance.fix' | transloco }}
         </a>
-        <ng-template #applyFix>
+        <ng-template #own>
           <button
             type="button"
             class="fix"
             [disabled]="!!store.busy"
-            (click)="fixWithApply(store.detail!, a)"
+            (click)="run(store.detail!, c, a)"
             [attr.aria-label]="
-              'compliance.fixFor' | transloco: { title: c.title }
+              (a.kind === 'ask' ? 'compliance.askFor' : 'compliance.fixFor')
+                | transloco: { title: c.title }
             "
-            data-testid="cp-fix">
-            {{ 'compliance.fix' | transloco }}
+            [attr.data-testid]="a.kind === 'ask' ? 'cp-ask' : 'cp-fix'">
+            {{
+              (a.kind === 'ask' ? 'compliance.askSomeone' : 'compliance.fix')
+                | transloco
+            }}
           </button>
         </ng-template>
       </ng-container>

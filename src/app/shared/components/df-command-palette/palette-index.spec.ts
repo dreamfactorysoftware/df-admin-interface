@@ -1,107 +1,145 @@
 import {
-  PaletteGroup,
-  PaletteItem,
-} from '../../services/action-registry.service';
-import { Nav } from '../../types/nav';
-import { ROUTES } from '../../types/routes';
-import { mergeResults, navEntries } from './palette-index';
+  PaletteEntry,
+  PaletteKind,
+  closest,
+  normalize,
+  search,
+  visitAddress,
+} from './palette-index';
+import { PAGE_NAMES, PAGE_WORDS } from './palette-words';
 
-const item = (
-  kind: PaletteItem['kind'],
+const entry = (
+  kind: PaletteKind,
   label: string,
-  path: string,
-  keywords = ''
-): PaletteItem => ({ id: `${kind}.${label}`, kind, label, path, keywords });
-const group = (...items: PaletteItem[]): PaletteGroup => ({
-  kind: items[0].kind,
-  labelKey: '',
-  items,
-});
-const labels = (groups: PaletteGroup[]) =>
-  groups.map(g => [g.kind, ...g.items.map(i => i.label)]);
+  over: Partial<PaletteEntry> = {}
+): PaletteEntry => ({ id: `${kind}.${label}`, kind, label, ...over });
+const page = (label: string, route: string) =>
+  entry('page', label, { words: PAGE_WORDS[route], names: PAGE_NAMES[route] });
 
-const NAV: Nav[] = [
-  {
-    path: '/system-settings',
-    route: ROUTES.SYSTEM_SETTINGS,
-    subRoutes: [
-      {
-        path: '/system-settings/config',
-        route: ROUTES.CONFIG,
-        subRoutes: [{ path: '/system-settings/cache', route: ROUTES.CACHE }],
-      },
-      {
-        path: '/system-settings/file-logs',
-        linkPath: '/admin-settings/logs',
-        route: ROUTES.FILE_LOGS,
-      },
-    ],
-  },
+const ENTRIES = [
+  page('Activity', 'activity'),
+  page('All APIs', 'api-types'),
+  page('API docs', 'api-docs'),
+  page('Keys', 'api-keys'),
+  page('Roles', 'role-based-access'),
+  page('Rate limits', 'rate-limiting'),
+  page('Data masking', 'data-masking'),
+  page('Compliance', 'compliance'),
+  page('Single sign-on', 'authentication'),
+  page('CORS', 'cors'),
+  page('Config import / export', 'config-package'),
+  page('Global lookup keys', 'global-lookup-keys'),
+  page('MCP servers', 'mcp'),
+  entry('action', 'Connect Claude, ChatGPT or Cursor'),
+  entry('action', 'Create key', { words: 'new key' }),
+  entry('action', 'Create rate limit'),
+  entry('action', 'Stop Lending portal', { names: ['Stop key'], low: true }),
+  entry('setting', 'Keys hidden'),
+  entry('api', 'Commercial lending', { names: ['lending'] }),
+  entry('key', 'Lending portal'),
+  entry('table', 'members'),
+  entry('table', 'active_members'),
+  entry('column', 'member_id'),
+  entry('person', 'José Núñez', { names: ['jose@example.com'] }),
 ];
-const NAMES: Record<string, string> = {
-  'nav.system-settings.nav': 'System',
-  'nav.system-settings.cache.nav': 'Cache',
-  'nav.system-settings.file-logs.nav': 'Logs',
-};
-const pages = navEntries(NAV, key => NAMES[key] ?? key);
-const reload = item('action', 'Reload with a clean cache', '', 'refresh stale');
+const labels = (text: string) => search(ENTRIES, text).map(e => e.label);
 
-describe('command palette index', () => {
-  it('names sidebar pages as the sidebar does and follows their link', () => {
-    expect(pages.map(p => [p.label, p.sublabel, p.path])).toEqual([
-      ['System', undefined, '/system-settings'],
-      ['Cache', 'System', '/system-settings/cache'],
-      ['Logs', 'System', '/admin-settings/logs'],
-    ]);
+describe('palette search', () => {
+  it.each([
+    ['keys', 'Keys'],
+    ['API key', 'Keys'],
+    ['consumer', 'Keys'],
+    ['subscription', 'Keys'],
+    ['app', 'Keys'],
+    ['credential', 'Keys'],
+    ['policy', 'Roles'],
+    ['permissions', 'Roles'],
+    ['RLS', 'Roles'],
+    ['throttle', 'Rate limits'],
+    ['quota', 'Rate limits'],
+    ['rate limit', 'Rate limits'],
+    ['postman', 'API docs'],
+    ['Swagger', 'API docs'],
+    ['OpenAPI', 'API docs'],
+    ['claude', 'Connect Claude, ChatGPT or Cursor'],
+    ['okta', 'Single sign-on'],
+    ['entra', 'Single sign-on'],
+    ['saml', 'Single sign-on'],
+    ['preflight', 'CORS'],
+    ['metrics', 'Activity'],
+    ['traffic', 'Activity'],
+    ['usage', 'Activity'],
+    ['logs', 'Activity'],
+    ['audit', 'Activity'],
+    ['history', 'Activity'],
+    ['who changed', 'Activity'],
+    ['health', 'All APIs'],
+    ['status', 'All APIs'],
+    ['backup', 'Config import / export'],
+    ['export', 'Config import / export'],
+    ['pii', 'Data masking'],
+    ['mask', 'Data masking'],
+    ['stop key', 'Stop Lending portal'],
+    ['members', 'members'],
+    ['jose', 'José Núñez'],
+    ['lending', 'Commercial lending'],
+  ])('%s opens %s', (text, label) => expect(labels(text)[0]).toBe(label));
+
+  it('keeps a setting below pages and records of the same name', () => {
+    expect(labels('keys')).toContain('Keys hidden');
+    expect(labels('keys').indexOf('Keys hidden')).toBeGreaterThan(
+      labels('keys').indexOf('Create key')
+    );
   });
 
-  it('finds pages and actions by name and by synonym', () => {
-    expect(labels(mergeResults([], pages, [reload], 'cache'))).toEqual([
-      ['doc', 'Cache'],
-      ['action', 'Reload with a clean cache'],
-    ]);
-    expect(labels(mergeResults([], pages, [reload], 'redis'))).toEqual([
-      ['doc', 'Cache'],
-    ]);
-    expect(labels(mergeResults([], pages, [reload], 'refresh'))).toEqual([
-      ['action', 'Reload with a clean cache'],
-    ]);
+  it('puts whole names before names that contain the word', () => {
+    const found = labels('members');
+    expect(found.indexOf('members')).toBeLessThan(
+      found.indexOf('active_members')
+    );
   });
 
-  it('puts name hits before synonym hits', () => {
-    const found = [
-      group(item('action', 'New service', '/x', 'create')),
-      group(item('service', 'CRM', '/crm')),
-    ];
-    expect(labels(mergeResults(found, [], [], 'cr'))).toEqual([
-      ['service', 'CRM'],
-      ['action', 'New service'],
-    ]);
+  it('counts letters inside a word only when nothing else matches', () => {
+    expect(labels('port')).not.toContain('All APIs');
+    expect(labels('ending')[0]).toBe('Lending portal');
   });
 
-  it('puts the start of a word before letters inside one', () => {
-    const found = [
-      group(item('doc', 'Semantic Catalog', '/c'), item('doc', 'Logs', '/l')),
-    ];
-    expect(labels(mergeResults(found, [], [], 'log'))).toEqual([
-      ['doc', 'Logs', 'Semantic Catalog'],
-    ]);
+  it('shows a few of a kind, so one kind cannot fill the list', () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      entry('column', `member ${i}`)
+    );
+    expect(search([...many, ...ENTRIES], 'member')).toHaveLength(5);
   });
 
-  it('shows loose matches only when nothing else matches', () => {
-    const loose = group(item('role', 'Customer reader', '/r'));
-    expect(labels(mergeResults([loose], pages, [], 'cache'))).toEqual([
-      ['doc', 'Cache'],
-    ]);
-    expect(labels(mergeResults([loose], pages, [], 'cstmr'))).toEqual([
-      ['role', 'Customer reader'],
-    ]);
+  it('ignores the small words of a question', () => {
+    expect(labels('who can read')).toEqual(['Roles']);
+    expect(labels('where are my keys')[0]).toBe('Keys');
+    expect(search(ENTRIES, '  ')).toEqual([]);
   });
 
-  it('leaves out pages the sidebar does not offer', () => {
-    const jump = group(item('doc', 'Cached reports', '/system-settings/other'));
-    expect(labels(mergeResults([jump], pages, [], 'cache'))).toEqual([
-      ['doc', 'Cache'],
-    ]);
+  it('offers the closest when nothing matches', () => {
+    const near = (text: string) => closest(ENTRIES, text)[0]?.label;
+    expect(labels('roels')).toEqual([]);
+    expect(near('roels')).toBe('Roles');
+    expect(near('postmna')).toBe('API docs');
+    expect(near('members invoices')).toBe('members');
+    expect(closest(ENTRIES, 'xyzzy')).toEqual([]);
+  });
+
+  it('reads one form of a word', () => {
+    expect(normalize('API-Keys')).toBe('api key');
+    expect(normalize('Émail_templates')).toBe('email template');
+  });
+});
+
+describe('visitAddress', () => {
+  it('keeps the page and, for the explorer, the table', () => {
+    expect(visitAddress('/activity?days=30&q=x')).toBe('/activity');
+    expect(
+      visitAddress('/api-connections/data-explorer?table=t&service=s&page=2')
+    ).toBe('/api-connections/data-explorer?service=s&table=t');
+    expect(visitAddress('/api-connections/data-explorer?service=s')).toBe(
+      '/api-connections/data-explorer'
+    );
   });
 });

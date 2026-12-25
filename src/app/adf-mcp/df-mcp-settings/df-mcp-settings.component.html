@@ -44,8 +44,8 @@
         data-testid="mcp-set-active"
         >Active</mat-slide-toggle
       >
-      <span class="mcp-hint" *ngIf="!store.draftIsActive">
-        This server is inactive and refuses connections.
+      <span class="mcp-hint" *ngIf="activeText" data-testid="mcp-active-text">
+        {{ activeText }}
       </span>
     </div>
   </section>
@@ -117,7 +117,8 @@
     </ul>
     <ng-template #noRedirects>
       <p class="mcp-hint" data-testid="mcp-redirect-list">
-        None yet. Clients that sign in through a browser need theirs here.
+        None yet. Claude needs none; add the callback address that ChatGPT
+        shows.
       </p>
     </ng-template>
     <div class="mcp-redirect-addrow">

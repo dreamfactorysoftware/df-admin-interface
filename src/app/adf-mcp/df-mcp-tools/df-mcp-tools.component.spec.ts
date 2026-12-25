@@ -6,6 +6,9 @@
  */
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { TranslocoTestingModule } from '@ngneat/transloco';
+import { McpContextService } from '../mcp-context.service';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideRouter } from '@angular/router';
 import { of, Subject } from 'rxjs';
@@ -56,7 +59,11 @@ describe('DfMcpToolsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DfMcpToolsComponent, NoopAnimationsModule],
+      imports: [
+        DfMcpToolsComponent,
+        NoopAnimationsModule,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+      ],
       providers: [
         { provide: DfSnackbarService, useValue: snackbar },
         {
@@ -66,6 +73,10 @@ describe('DfMcpToolsComponent', () => {
             roles: () => of([]),
             apps: () => of([]),
           },
+        },
+        {
+          provide: McpContextService,
+          useValue: { load: () => of({ identities: [], tables: new Map() }) },
         },
         provideRouter([]),
       ],
@@ -78,6 +89,14 @@ describe('DfMcpToolsComponent', () => {
     component.store = store;
     component.loading = false;
     fixture.detectChanges();
+  }
+
+  /** What the confirmation is answered with. */
+  function answer(yes: boolean) {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    return jest
+      .spyOn(dialog, 'open')
+      .mockReturnValue({ afterClosed: () => of(yes) } as never);
   }
 
   function q(testid: string): HTMLElement | null {
@@ -165,13 +184,12 @@ describe('DfMcpToolsComponent', () => {
     expect(q('mcp-rail-readonly')!.textContent).toContain('write tools active');
     expect(q('mcp-make-readonly')).toBeTruthy();
 
-    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    answer(true);
     q('mcp-make-readonly')!.click();
     fixture.detectChanges();
     expect(store.effective().readOnly).toBe(true);
     expect(q('mcp-rail-readonly')!.textContent).toContain('Read-only');
     expect(q('mcp-make-readonly')).toBeNull();
-    (window.confirm as jest.Mock).mockRestore();
   });
 
   it('shows the filter strip and bulk checkboxes only above 8 exposed rows', () => {
@@ -247,9 +265,10 @@ describe('DfMcpToolsComponent', () => {
       svc('s3', 'file'),
     ]);
     render(store);
-    // One header per kind, databases first.
+    // A matrix compares; the only file API lists its tools instead.
     expect(q('mcp-grid-head-db')).toBeTruthy();
-    expect(q('mcp-grid-head-file')).toBeTruthy();
+    expect(q('mcp-grid-head-file')).toBeNull();
+    expect(q('mcp-svc-row-s3')!.textContent).toContain('list_files');
 
     const cell = q('mcp-cell-crm-get_tables') as HTMLButtonElement;
     expect(cell.dataset['state']).toBe('on');
@@ -400,8 +419,7 @@ describe('DfMcpToolsComponent', () => {
         [svc('crm')]
       );
       render(store);
-      component.toggleExpand('crm');
-      fixture.detectChanges();
+      // The only database is open from the start.
       const row = q('mcp-svc-row-crm')!;
       expect(row.textContent).toContain('Read data');
       expect(row.textContent).toContain('1 of 2 on');
@@ -540,14 +558,13 @@ describe('DfMcpToolsComponent', () => {
         [svc('crm')]
       );
       render(store);
-      const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(true);
+      const asked = answer(true);
       component.makeReadOnly();
-      expect(confirmSpy).toHaveBeenCalledWith(
-        expect.stringContaining('and 1 custom tool?')
-      );
+      expect(asked.mock.calls[0][1]?.data).toMatchObject({
+        text: expect.stringContaining('and 1 custom tool.'),
+      });
       expect(store.cfg.customTools[0].enabled).toBe(false);
       expect(store.effective().readOnly).toBe(true);
-      confirmSpy.mockRestore();
     });
   });
 

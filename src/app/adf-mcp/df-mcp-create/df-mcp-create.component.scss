@@ -26,3 +26,31 @@
 .mcp-create-consequence {
   margin: 24px 0 0;
 }
+
+.mcp-create-clients {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.mcp-create-new {
+  margin: 8px 0;
+
+  .df-form {
+    margin: 8px 0 8px 40px;
+
+    @media (max-width: 599px) {
+      margin-left: 0;
+    }
+  }
+}
+.mcp-create-reach {
+  display: grid;
+  gap: 12px;
+  margin-top: 32px;
+
+  p {
+    margin: 0;
+    font-size: var(--df-font-size-lg);
+    line-height: 1.4;
+    white-space: pre-line;
+  }
+}

@@ -33,6 +33,7 @@ export const usersResolver =
       .getAll<GenericListResponse<UserProfile>>({
         limit,
         sort: 'name',
+        related: 'user_to_app_to_role_by_user_id',
         errorHandling: listErrorHandling(route),
       })
       .pipe(catchError(err => of(emptyListWithError(err))));

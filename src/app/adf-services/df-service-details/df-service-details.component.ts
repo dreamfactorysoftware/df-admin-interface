@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
@@ -19,29 +20,25 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import {
-  ActivatedRoute,
-  ParamMap,
-  Params,
-  Router,
-  RouterLink,
-} from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import {
   Subscription,
   catchError,
+  filter,
   finalize,
   map,
   of,
   switchMap,
+  take,
   throwError,
 } from 'rxjs';
 import { DfAiChatPrereqsComponent } from 'src/app/adf-ai-chat/components/df-ai-chat-prereqs/df-ai-chat-prereqs.component';
-import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
 import { DfAceEditorComponent } from 'src/app/shared/components/df-ace-editor/df-ace-editor.component';
 import { DfAiAllowedRolesComponent } from 'src/app/shared/components/df-ai-allowed-roles/df-ai-allowed-roles.component';
 import { DfAiDataServicesComponent } from 'src/app/shared/components/df-ai-data-services/df-ai-data-services.component';
@@ -49,12 +46,8 @@ import { DfAiMcpServersComponent } from 'src/app/shared/components/df-ai-mcp-ser
 import { DfAiModelPickerComponent } from 'src/app/shared/components/df-ai-model-picker/df-ai-model-picker.component';
 import { DfAiTestConnectionComponent } from 'src/app/shared/components/df-ai-test-connection/df-ai-test-connection.component';
 import { focusFirstInvalid } from 'src/app/shared/utilities/invalid-fields';
+import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
 import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
-import {
-  ArtifactKeyOption,
-  DfArtifactCardComponent,
-} from 'src/app/shared/components/df-artifact-card/df-artifact-card.component';
-import { DfCelebrationDialogComponent } from 'src/app/shared/components/df-celebration-dialog/df-celebration-dialog.component';
 import { DfCurlImportDialogComponent } from 'src/app/shared/components/df-curl-import-dialog/df-curl-import-dialog.component';
 import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
 import { DfDynamicFieldComponent } from 'src/app/shared/components/df-dynamic-field/df-dynamic-field.component';
@@ -67,7 +60,6 @@ import { DfPipelineStripComponent } from 'src/app/shared/components/df-pipeline-
 import { DfRoleScopeComponent } from 'src/app/shared/components/df-role-scope/df-role-scope.component';
 import { DfScopeMatrixComponent } from 'src/app/shared/components/df-scope-matrix/df-scope-matrix.component';
 import { DfScriptEditorComponent } from 'src/app/shared/components/df-script-editor/df-script-editor.component';
-import { DfSecurityConfigComponent } from 'src/app/shared/components/df-security-config/df-security-config.component';
 import {
   GOLD_SERVICES,
   SILVER_SERVICES,
@@ -79,9 +71,7 @@ import {
 import { BASE_URL } from 'src/app/shared/constants/urls';
 import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
 import { DfAnalyticsService } from 'src/app/shared/services/df-analytics.service';
-import { DfArtifactResolverService } from 'src/app/shared/services/df-artifact-resolver.service';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
-import { DfCurrentServiceService } from 'src/app/shared/services/df-current-service.service';
 import {
   DfScopeService,
   ScopeVerb,
@@ -89,9 +79,7 @@ import {
 import { DfScriptEnginesService } from 'src/app/shared/services/df-script-engines.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
-import { DfSetupService } from 'src/app/shared/setup/df-setup.service';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
-import { ROUTES } from 'src/app/shared/types/routes';
 import { AceEditorMode } from 'src/app/shared/types/scripts';
 import {
   ConfigSchema,
@@ -99,8 +87,6 @@ import {
   ServiceType,
 } from 'src/app/shared/types/service';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
-import { snakeToCamelString } from 'src/app/shared/utilities/case';
-import { sentenceCase } from 'src/app/shared/utilities/sentence-case';
 import { ParsedCurl } from 'src/app/shared/utilities/curl-parser';
 import { toastOff } from 'src/app/shared/utilities/http-contexts';
 import {
@@ -110,6 +96,8 @@ import {
   offeredServiceTypes,
   scriptingOffError,
 } from 'src/app/shared/utilities/script-engines';
+import { DfApiHubComponent } from '../df-api-hub/df-api-hub.component';
+import { ProbeState } from '../df-manage-services/df-service-probe.service';
 import { DfServiceHealthPanelComponent } from '../df-service-health-panel/df-service-health-panel.component';
 import {
   backendAuthDefaultsToApply,
@@ -117,15 +105,31 @@ import {
   missingBackendAuthFields,
   pickBackendAuthFields,
 } from './backend-auth-fields';
-import { DfApiSummaryComponent } from './df-api-summary.component';
 import { DfServiceRoleScopeDialogComponent } from './df-service-role-scope-dialog.component';
 import { DfServiceTypePickerComponent } from './df-service-type-picker.component';
-import { isRequired, splitFields } from './service-fields';
+import { DfSampleOfferComponent } from './df-sample-offer.component';
+import { connectionRequest, isOpen } from './connection-request';
+import { ConnectionProblem, connectionProblem } from './connection-problem';
+import { ConnectionParts } from './connection-string';
+import { DfConnectionPasteComponent } from './df-connection-paste.component';
+import {
+  configFromCurl,
+  configSchemaOf,
+  isLikelyOpenApiSpec,
+  scriptModeOf,
+  toServiceName,
+  usualPort,
+} from './service-config';
+import { splitFields } from './service-fields';
 
 /** Up to this many types fit a select; more get the searchable picker. */
 const SELECT_MAX = 4;
 
-/** The create and edit page of every service type but MCP. */
+const NONE: string[] = [];
+/** Types with a page of their own; the others open on their form. */
+const HUB_GROUPS = ['Database', 'Remote Service', 'File', 'Cache'];
+
+/** The page of every service but MCP: create, look at, and set up. */
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-service-details',
@@ -140,6 +144,7 @@ const SELECT_MAX = 4;
     MatButtonToggleModule,
     MatDialogModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatSelectModule,
     MatSlideToggleModule,
@@ -152,9 +157,9 @@ const SELECT_MAX = 4;
     DfAiModelPickerComponent,
     DfAiTestConnectionComponent,
     DfAlertComponent,
-    DfApiSummaryComponent,
+    DfApiHubComponent,
     DfArrayFieldComponent,
-    DfArtifactCardComponent,
+    DfConnectionPasteComponent,
     DfDisclosureComponent,
     DfDynamicFieldComponent,
     DfErrorDetailComponent,
@@ -162,9 +167,9 @@ const SELECT_MAX = 4;
     DfPaywallComponent,
     DfPipelineStripComponent,
     DfRoleScopeComponent,
+    DfSampleOfferComponent,
     DfScopeMatrixComponent,
     DfScriptEditorComponent,
-    DfSecurityConfigComponent,
     DfServiceHealthPanelComponent,
     DfServiceTypePickerComponent,
   ],
@@ -192,11 +197,10 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
   choosing = false;
   typeLabel = '';
 
-  readonly steps = ['database', 'connection', 'access'];
-  /** The new database API, while its access is being set up. */
-  createdId: number | null = null;
-  createdName = '';
-  private firstApi = false;
+  /** An API opens on what it does; its form is behind Settings. */
+  settings = true;
+  /** A saved API of a type that has such a page. */
+  hasHub = false;
 
   serviceForm: FormGroup;
   serviceData: Service;
@@ -231,18 +235,22 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
   connectionMissing = false;
   /** The database did not answer; what was typed is kept. */
   connectionFailed = false;
+  /** What is wrong with the connection. */
+  problem: ConnectionProblem | null = null;
+  /** The field to change first, until it is changed. */
+  wrongField: string | null = null;
+  /** Labels of the fields a pasted connection filled in. */
+  pasted = '';
+  /** A pasted connection that waits for its database type. */
+  pendingPaste: ConnectionParts | null = null;
 
   advancedOpen = false;
-  sampleOpen = false;
   pipelineOpen = false;
   accessOpen = false;
 
   /** Counts for the closed Access section's header line; the template
    *  translates them, see loadAccessSummary(). */
   accessCounts: { granted: number; total: number } | null = null;
-  artifactKeys: ArtifactKeyOption[] = [];
-  artifactSampleTable = 'your_table';
-  artifactNoTables = false;
 
   /** Script engines available on this instance (scripted services only);
    *  null until read, or when the list cannot be read. */
@@ -257,9 +265,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
   /** Service types of the route, before engines are taken into account. */
   private scriptRouteServiceTypes: ServiceType[] = [];
 
-  readonly semanticAvailable$ = inject(SemanticAvailabilityService).available$;
-  readonly semanticCatalogPath = `/${ROUTES.AI}/${ROUTES.AI_SEMANTIC_CATALOG}`;
-  private readonly setup = inject(DfSetupService);
+  private readonly clipboard = inject(Clipboard);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly scope = inject(DfScopeService);
   private readonly transloco = inject(TranslocoService);
@@ -278,9 +284,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     private http: HttpClient,
     public dialog: MatDialog,
     private snackbarService: DfSnackbarService,
-    private currentServiceService: DfCurrentServiceService,
-    private analyticsService: DfAnalyticsService,
-    private artifactResolver: DfArtifactResolverService
+    private analyticsService: DfAnalyticsService
   ) {
     this.serviceForm = this.fb.group({
       type: ['', Validators.required],
@@ -303,7 +307,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     this.serviceForm.controls['name'].valueChanges
       .pipe(untilDestroyed(this))
       .subscribe(name => {
-        const path = this.edit ? name : this.formatServiceName(name ?? '');
+        const path = this.edit ? name : toServiceName(name ?? '');
         this.apiPath = path ? `${BASE_URL}/${path}` : '';
       });
     if (!this.edit) {
@@ -331,13 +335,16 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
           false;
         this.setTypes(route['serviceTypes'], groups, env.platform?.license);
         this.serviceData = route['data'];
-        this.publishTitle();
+        this.hasHub =
+          this.edit &&
+          !this.isPlatformService &&
+          HUB_GROUPS.includes(this.serviceGroup ?? '');
         if (this.edit) {
           this.loadService();
         } else {
           this.selectDefaultType();
-          this.followAddress();
         }
+        this.followAddress();
       });
   }
 
@@ -347,10 +354,6 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
 
   get type(): string {
     return this.serviceForm.controls['type'].value;
-  }
-
-  get stepIndex(): number {
-    return this.createdId ? 2 : this.choosing ? 0 : 1;
   }
 
   private setTypes(
@@ -390,7 +393,11 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     if (this.edit && this.serviceData) {
       this.snackbarService.setPageLabel(
         this.router.url,
-        label || name || String(id ?? '')
+        this.hasHub && this.settings
+          ? this.transloco.translate('services.hub.settingsOf', {
+              name: label || name,
+            })
+          : label || name || String(id ?? '')
       );
     }
   }
@@ -429,13 +436,6 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     this.serviceForm.controls['type'].disable();
 
     this.loadAccessSummary();
-    if (
-      this.isDatabase &&
-      this.activatedRoute.snapshot.queryParamMap?.has('created')
-    ) {
-      this.sampleOpen = true;
-      this.loadSampleCall();
-    }
   }
 
   /** Type and fields follow from each other; the fields come from the server. */
@@ -448,7 +448,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       this.isNetworkService = group === 'Remote Service';
       this.isScriptService = group === SCRIPT_SERVICE_GROUP;
     }
-    this.configSchema = this.getConfigSchema(type);
+    this.configSchema = configSchemaOf(serviceType);
     this.initializeConfig();
     this.carryOver(before);
     this.saveError = null;
@@ -470,7 +470,8 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       config.addControl(
         field.name,
         new FormControl(
-          field.default ?? this.usualPort(field),
+          field.default ??
+            (this.edit || !this.isDatabase ? null : usualPort(field)),
           field.required ? [Validators.required] : []
         )
       )
@@ -505,45 +506,29 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     this.serviceForm.setControl('config', config);
   }
 
-  /** The schema names a database's usual port only in prose: "i.e. 3306". */
-  private usualPort(field: ConfigSchema): number | null {
-    if (this.edit || !this.isDatabase || field.name !== 'port') {
-      return field.default;
-    }
-    const port = field.description?.match(/\bi\.e\.\s*(\d{2,5})\b/)?.[1];
-    return port ? Number(port) : null;
-  }
-
   setDefinitionType(value: string): void {
     this.serviceDefinitionType = value;
     this.definitionFormat.setValue(this.serviceDefinitionMode);
   }
 
-  /** The steps are in the address, so Back and a reload keep their place. */
+  /** Step and view are in the address: Back and a reload keep their place. */
   private followAddress(): void {
     this.address?.unsubscribe();
     this.address = this.activatedRoute.queryParamMap
       .pipe(untilDestroyed(this))
-      .subscribe(query => this.showStep(query));
+      .subscribe(query => {
+        if (!this.edit) {
+          this.showStep(query.get('type'));
+          return;
+        }
+        this.settings = !this.hasHub || query.get('view') === 'settings';
+        this.explain();
+        this.publishTitle();
+      });
   }
   private address?: Subscription;
 
-  private showStep(query: ParamMap): void {
-    const created = this.isDatabase ? Number(query.get('created')) : 0;
-    if (created) {
-      if (created !== this.createdId) this.resumeAccess(created);
-      return;
-    }
-    if (this.createdId) {
-      // Back from the last step: the API is saved, so there is no form to
-      // go back to. The list has it.
-      this.router.navigate(['../'], {
-        relativeTo: this.activatedRoute,
-        replaceUrl: true,
-      });
-      return;
-    }
-    const name = query.get('type');
+  private showStep(name: string | null): void {
     const type = this.offeredTypes.find(t => t.name === name);
     if (type) {
       this.pickType(type);
@@ -551,17 +536,6 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       this.choosing = this.usePicker && (name !== null || !this.defaultType);
       if (!this.choosing) this.selectDefaultType();
     }
-  }
-
-  /** A reload in the access step comes back to it. */
-  private resumeAccess(id: number): void {
-    this.createdId = id;
-    this.servicesService
-      .get<Service>(id, { fields: 'id,name', errorHandling: 'silent' })
-      .subscribe({
-        next: ({ name }) => (this.createdName = name),
-        error: () => this.goBack(),
-      });
   }
 
   private goToStep(queryParams: Params, replaceUrl = false): void {
@@ -572,28 +546,139 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     });
   }
 
+  /** The query parameter is the only thing that tells the views apart. */
+  openSettings(open = true): void {
+    this.goToStep({ view: open ? 'settings' : null });
+  }
+
   chooseType(type: ServiceType): void {
+    const pasted = this.pendingPaste;
     this.pickType(type);
+    if (pasted) this.fillIn(pasted);
     this.goToStep({ type: type.name });
+  }
+
+  /** Fills host, user and the rest from a pasted connection string. */
+  usePasted(parts: ConnectionParts): void {
+    const type = this.offeredTypes.find(({ name }) => name === parts.engine);
+    if (type && (this.choosing || type.name !== this.type)) {
+      // From the form, Back leads to the types, not to the form before.
+      const replace = !this.choosing;
+      this.pickType(type);
+      this.goToStep({ type: type.name }, replace);
+    }
+    if (type || !this.choosing) this.fillIn(parts);
+    else this.pendingPaste = parts;
+  }
+
+  private fillIn(parts: ConnectionParts): void {
+    this.pendingPaste = null;
+    const filled: string[] = [];
+    for (const { name, label } of this.configSchema) {
+      const value = parts.values[name];
+      if (value === undefined) continue;
+      const control = this.getConfigControl(name);
+      control.setValue(value);
+      control.markAsDirty();
+      filled.push(label);
+    }
+    this.pasted = filled.join(', ');
+    // The field it was pasted into is gone.
+    this.focusName();
+    const name = this.getControl('name');
+    const database = parts.values['database'];
+    if (!name.value && typeof database === 'string') {
+      name.setValue(database.split(/[\\/]/).pop());
+      name.markAsDirty();
+    }
+  }
+
+  get canPaste(): boolean {
+    return (
+      !this.edit &&
+      this.isDatabase &&
+      !!this.getConfigControl('host') &&
+      !!this.getConfigControl('database')
+    );
+  }
+
+  /** Offered while something is missing or did not work. */
+  get canAsk(): boolean {
+    const values = this.serviceForm.controls['config'].value;
+    return this.basicFields.some(field =>
+      isOpen(field, values, this.problem?.fields ?? NONE)
+    );
+  }
+
+  askSomeoneElse(): void {
+    const translate = (key: string, params?: Record<string, unknown>) =>
+      this.transloco.translate(`services.ask.${key}`, params);
+    const copied = this.clipboard.copy(
+      connectionRequest(
+        this.typeLabel,
+        this.basicFields.filter(({ type }) => this.simpleTypes.has(type)),
+        this.serviceForm.controls['config'].value,
+        this.problem?.fields ?? NONE,
+        translate
+      )
+    );
+    this.snackbarService.openSnackBar(
+      translate(copied ? 'copied' : 'notCopied'),
+      copied ? 'success' : 'error'
+    );
+  }
+
+  /** The sentence about the connection stands at the field to change. */
+  hintFor(field: ConfigSchema): string | undefined {
+    if (this.problem && this.wrongField === field.name) {
+      return `services.connect.problem.${this.problem.id}`;
+    }
+    return this.type === 'rws' && field.name === 'baseUrl'
+      ? 'services.baseUrlHint'
+      : undefined;
+  }
+
+  /** The saved connection was tried; says which setting is wrong. */
+  onProbed(state: ProbeState | 'idle'): void {
+    const error = this.healthPanel?.probeError;
+    this.explain(state === 'failed' && this.isDatabase ? error : null);
+  }
+
+  private explain(error?: AppError | null): void {
+    this.problem = error
+      ? connectionProblem(error, this.serviceForm.getRawValue().config)
+      : null;
+    const field = this.problem?.fields[0] ?? null;
+    this.wrongField = field;
+    if (!field) return;
+    this.getConfigControl(field)
+      .valueChanges.pipe(take(1), untilDestroyed(this))
+      .subscribe(() => (this.wrongField = null));
   }
 
   changeType(): void {
     this.choosing = true;
+    this.pasted = '';
     this.goToStep({ type: '' });
   }
 
   private pickType(type: ServiceType): void {
     if (type.name !== this.type) {
       this.serviceForm.controls['type'].setValue(type.name);
+      this.pasted = '';
     }
     if (this.choosing) {
       this.choosing = false;
-      setTimeout(() =>
-        this.host.nativeElement
-          .querySelector<HTMLElement>('[formControlName="name"]')
-          ?.focus()
-      );
+      this.focusName();
     }
+  }
+
+  private focusName(): void {
+    setTimeout(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>('[formControlName="name"]')
+        ?.focus()
+    );
   }
 
   showPaywall(type: ServiceType): void {
@@ -713,55 +798,14 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     );
   }
 
-  get scriptMode() {
-    const type = this.serviceForm.getRawValue().type;
-    if (type === 'nodejs') {
-      return AceEditorMode.NODEJS;
-    }
-    if (type === 'python') {
-      return AceEditorMode.PYTHON;
-    }
-    if (type === 'python3') {
-      return AceEditorMode.PYTHON3;
-    }
-    if (type === 'php') {
-      return AceEditorMode.PHP;
-    }
-    return AceEditorMode.TEXT;
+  get scriptMode(): AceEditorMode {
+    return scriptModeOf(this.serviceForm.getRawValue().type);
   }
 
   get serviceDefinitionMode(): AceEditorMode {
     return this.serviceDefinitionType === '0'
       ? AceEditorMode.JSON
       : AceEditorMode.YAML;
-  }
-
-  getConfigSchema(type: string) {
-    return (
-      this.serviceTypes
-        .find(serviceType => serviceType.name === type)
-        ?.configSchema.map(control => {
-          const items =
-            control.type === 'array' && Array.isArray(control.items)
-              ? control.items.map((each: ConfigSchema) => ({
-                  ...each,
-                  name: snakeToCamelString(each.name),
-                  label: sentenceCase(each.label),
-                }))
-              : control.items;
-
-          return {
-            ...control,
-            name: snakeToCamelString(control.name),
-            // "Base URL (required if not defined in Service Definition)"
-            label: sentenceCase(
-              control.label.replace(/ \(required if .*\)$/, '')
-            ),
-            items: items,
-          };
-        })
-        .map(field => ({ ...field, required: isRequired(type, field) })) ?? []
-    );
   }
 
   /** Open state of the Backend Authentication disclosure. */
@@ -809,64 +853,15 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       });
   }
 
-  // Verb bitmask used by rws_parameters_config.action / rws_headers_config.action.
-  private static readonly VERB_MASK: Record<string, number> = {
-    GET: 1,
-    POST: 2,
-    PUT: 4,
-    PATCH: 8,
-    DELETE: 16,
-  };
-
   private applyCurlImport(parsed: ParsedCurl): void {
-    const config = this.serviceForm.get('config');
-    if (!config) {
-      return;
+    const options = this.getConfigControl('options')?.value;
+    for (const [name, value] of Object.entries(
+      configFromCurl(parsed, options)
+    )) {
+      const control = this.getConfigControl(name);
+      control?.setValue(value);
+      control?.markAsDirty();
     }
-
-    const setIfPresent = (name: string, value: any) => {
-      const control = config.get(name);
-      if (control) {
-        control.setValue(value);
-        control.markAsDirty();
-      }
-    };
-
-    // A verb we cannot represent (HEAD, OPTIONS) leaves action at 0, which the
-    // backend treats as "applies to every verb".
-    const action = DfServiceDetailsComponent.VERB_MASK[parsed.method] ?? 0;
-
-    setIfPresent('baseUrl', parsed.baseUrl);
-
-    setIfPresent(
-      'parameters',
-      parsed.parameters.map(param => ({
-        name: param.name,
-        value: param.value,
-        exclude: false,
-        outbound: true,
-        cacheKey: false,
-        action,
-      }))
-    );
-
-    setIfPresent(
-      'headers',
-      parsed.headers.map(header => ({
-        name: header.name,
-        value: header.value,
-        passFromClient: false,
-        action,
-      }))
-    );
-
-    if (Object.keys(parsed.options).length) {
-      // CURL options are an object field, so merge rather than clobber whatever
-      // the user already configured.
-      const existing = config.get('options')?.value ?? {};
-      setIfPresent('options', { ...existing, ...parsed.options });
-    }
-
     this.serviceForm.markAsDirty();
   }
 
@@ -875,7 +870,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   // df-service-details camelCases all schema field names when building the
-  // form (see getConfigSchema -> snakeToCamelString). So ai_role_id is
+  // form (see configSchemaOf). So ai_role_id is
   // exposed on the form as aiRoleId, ai_service_id as aiServiceId, etc.
   get aiRoleId(): number | null {
     const c = this.serviceForm.get('config.aiRoleId');
@@ -965,6 +960,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     this.saving = true;
     this.saveError = null;
     this.connectionFailed = false;
+    this.explain();
     this.scriptSaveRefused = null;
     if (this.edit) {
       this.update(data, clearCache);
@@ -1006,6 +1002,8 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
             label,
             description,
             isActive,
+            // What "Cancel" goes back to.
+            ...(payload.config && { config: payload.config }),
           };
           this.serviceForm.markAsPristine();
           this.publishTitle();
@@ -1023,8 +1021,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
 
   private create(data: any, test: boolean): void {
     const typedName: string = data.name;
-    // The server accepts only what can stand in a URL.
-    const name = this.formatServiceName(typedName);
+    const name = toServiceName(typedName);
     const payload = {
       ...data,
       id: null,
@@ -1040,7 +1037,6 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       }),
     };
     const testing = test && this.isDatabase;
-    this.firstApi = this.setup.state()?.rows.length === 0;
     this.servicesService
       .create<GenericListResponse<{ id: number }>>(
         { resource: [payload] },
@@ -1057,13 +1053,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
           // The cached API count predates this one.
           this.analyticsService.clearCache();
           this.serviceForm.markAsPristine();
-          if (this.isDatabase && id) {
-            this.createdName = name;
-            this.createdId = id;
-            this.goToStep({ created: id }, true);
-          } else {
-            this.openCreated(id);
-          }
+          this.openCreated(id);
         },
         error: error => this.onSaveError(error),
       });
@@ -1104,6 +1094,19 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       return;
     }
     this.saveError = normalized;
+    if (!this.connectionFailed) return;
+    this.explain(normalized);
+    const field = this.wrongField;
+    if (!field) return;
+    this.advancedOpen ||= this.advancedFields.some(f => f.name === field);
+    // Read out with the field, where the hint now says what is wrong.
+    setTimeout(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>(
+          `[data-field="${field}"] :is(input, select)`
+        )
+        ?.focus()
+    );
   }
 
   /** A required field is empty. Creating, opens Advanced when it is there. */
@@ -1120,51 +1123,57 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     return [...this.basicFields, ...this.advancedFields].some(missing);
   }
 
-  /** On the new API's own page, which offers its next open step. */
-  openCreated(id: number | null = this.createdId): Promise<boolean> {
+  /** On the new API's own page; Back must not offer its form again. */
+  openCreated(id?: number | null): Promise<boolean> {
     return this.router.navigate(id ? ['../', id] : ['../'], {
       relativeTo: this.activatedRoute,
-      // The access step is done: Back must not offer it again.
-      replaceUrl: !!this.createdId,
-      ...(id && { queryParams: { created: 1 } }),
+      replaceUrl: true,
     });
   }
 
-  /** The access step is done, or skipped when there is no key. */
-  async finish(apiKey: string | null): Promise<void> {
-    await this.openCreated();
-    if (apiKey && this.firstApi) {
-      this.dialog.open(DfCelebrationDialogComponent, {
-        width: '550px',
-        maxWidth: '90vw',
-        data: { serviceName: this.createdName, apiKey, isFirstTime: true },
-      });
-    }
-  }
-
-  formatServiceName(name: string): string {
-    return name
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, '_')
-      .replace(/[^a-z0-9_-]/g, '');
-  }
-
   goBack(): void {
-    this.router.navigate(['../'], { relativeTo: this.activatedRoute });
+    if (this.hasHub) {
+      // Cancel: the form goes back to what is saved.
+      this.loadService();
+      this.serviceForm.markAsPristine();
+      this.openSettings(false);
+      return;
+    }
+    this.leave();
   }
 
-  /** The API docs page opens on this service. */
-  rememberForDocs(): void {
-    this.currentServiceService.setCurrentServiceId(this.serviceData.id);
+  private leave(): Promise<boolean> {
+    return this.router.navigate(['../'], { relativeTo: this.activatedRoute });
   }
 
-  createKey(): void {
-    this.router.navigate(['/api-connections/api-keys/create']);
-  }
-
-  get artifactBaseUrl(): string {
-    return `${window.location.origin}${BASE_URL}/${this.serviceData?.name}`;
+  deleteApi(): void {
+    const { id, name } = this.serviceData;
+    this.dialog
+      .open(DfConfirmDialogComponent, {
+        data: {
+          title: 'confirmDeleteItem',
+          message: 'deleteNote.service',
+          item: name,
+        },
+      })
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() =>
+          this.servicesService.delete(id, {
+            snackbarSuccess: 'services.deleteSuccessMsg',
+          })
+        )
+      )
+      .subscribe({
+        next: () => {
+          this.analyticsService.clearCache();
+          this.serviceForm.markAsPristine();
+          void this.leave();
+        },
+        // The interceptor has said why.
+        error: () => undefined,
+      });
   }
 
   private loadAccessSummary(): void {
@@ -1200,26 +1209,4 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       },
     });
   }
-
-  /** A table and a key that work together; tries keys, so only when asked. */
-  async loadSampleCall(): Promise<void> {
-    if (!this.sampleOpen || this.artifactKeys.length) return;
-    const found = await this.artifactResolver.resolveWorkingKeyAndTable(
-      this.serviceData.id,
-      this.serviceData.name,
-      this.artifactSampleTable
-    );
-    this.artifactSampleTable = found.sampleTable;
-    this.artifactNoTables = !!found.noTables;
-    this.artifactKeys = found.keys;
-  }
-}
-
-/** Tells an OpenAPI document from a script. */
-function isLikelyOpenApiSpec(content: string): boolean {
-  return [
-    /^\s*\{?\s*["']?(openapi|swagger)["']?\s*:/im,
-    /["']paths["']\s*:\s*\{/i,
-    /^\s*paths\s*:/im,
-  ].some(pattern => pattern.test(content));
 }

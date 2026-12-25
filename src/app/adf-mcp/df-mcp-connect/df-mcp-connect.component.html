@@ -25,256 +25,257 @@
     below.
   </df-alert>
 
-  <section class="mcp-endpoint" data-testid="mcp-endpoint-card">
-    <div class="df-code mcp-endpoint-row">
-      <code class="mcp-endpoint-url" data-testid="mcp-endpoint-url">{{
-        mcpUrl
-      }}</code>
-      <button
-        type="button"
-        class="mcp-code-copy"
-        (click)="copyEndpointUrl()"
-        data-testid="mcp-endpoint-copy">
-        Copy
-      </button>
-    </div>
-    <!-- Only a live 401/403 challenge earns the sign-in claim. -->
-    <p class="mcp-probe" data-testid="mcp-probe-chip" role="status">
-      <span
-        class="port"
-        [attr.data-st]="
-          probe === 'auth' ? 'ok' : probe === 'pending' ? 'idle' : 'warn'
-        "
-        aria-hidden="true"
-        ><i class="lk"></i><i class="ac"></i
-      ></span>
-      {{ PROBE_TEXT[probe] }}
-    </p>
-  </section>
+  <section class="mcp-lead">
+    <mat-button-toggle-group
+      class="mcp-clients"
+      aria-label="Client"
+      [value]="selectedClient"
+      (change)="selectClient($event.value)">
+      <mat-button-toggle
+        *ngFor="let c of clients; trackBy: trackById"
+        [value]="c.id"
+        [attr.data-testid]="'mcp-client-chip-' + c.id"
+        >{{ c.label }}</mat-button-toggle
+      >
+    </mat-button-toggle-group>
 
-  <!-- First visit after creating the server -->
-  <section
-    class="mcp-checklist"
-    *ngIf="checklistVisible"
-    aria-label="First steps"
-    data-testid="mcp-checklist">
-    <ol class="df-list mcp-checklist-steps">
-      <li [class.done]="store.copiedUrl">
-        <ng-container
-          *ngTemplateOutlet="light; context: { $implicit: store.copiedUrl }">
-        </ng-container>
-        <span>Copy the endpoint</span>
-      </li>
-      <li [class.done]="store.copiedClient">
-        <ng-container
-          *ngTemplateOutlet="light; context: { $implicit: store.copiedClient }">
-        </ng-container>
-        <span>Add it to a client</span>
-      </li>
-      <li [class.done]="step3Done">
-        <ng-container
-          *ngTemplateOutlet="light; context: { $implicit: step3Done }">
-        </ng-container>
-        <span *ngIf="step3Done; else exposePrompt">
-          {{ exposedSummary }},
-          <button
-            type="button"
-            class="mcp-link"
-            (click)="goToTab.emit('tools')">
-            refine in Tools
-          </button>
-        </span>
-        <ng-template #exposePrompt>
-          <span>
-            <button
-              type="button"
-              class="mcp-link"
-              (click)="goToTab.emit('tools')">
-              Expose your first service
-            </button>
-            0 services exposed. <b>Empty never means every service.</b>
-          </span>
-        </ng-template>
-      </li>
-    </ol>
-    <button
-      mat-icon-button
-      type="button"
-      (click)="dismissChecklist()"
-      data-testid="mcp-checklist-dismiss"
-      aria-label="Dismiss first steps">
-      <mat-icon svgIcon="close"></mat-icon>
-    </button>
-  </section>
-
-  <!-- Endpoint -->
-  <!-- Clients -->
-  <section class="df-section">
-    <h2>Connect a client</h2>
-    <div class="mcp-client-bar">
-      <mat-button-toggle-group
-        aria-label="Client"
-        [value]="selectedClient"
-        (change)="selectClient($event.value)">
-        <mat-button-toggle
-          *ngFor="let c of clients"
-          [value]="c.id"
-          [attr.data-testid]="'mcp-client-chip-' + c.id"
-          >{{ c.label }}</mat-button-toggle
-        >
-      </mat-button-toggle-group>
+    <div class="mcp-choice" *ngIf="context || showAuthToggle">
+      <div class="mcp-auth-toggle" *ngIf="showAuthToggle">
+        <span id="mcp-auth-toggle-label">Connect with:</span>
+        <mat-button-toggle-group
+          aria-labelledby="mcp-auth-toggle-label"
+          [value]="authVariant"
+          (change)="setAuthVariant($event.value)">
+          <mat-button-toggle value="apikey">API key</mat-button-toggle>
+          <mat-button-toggle value="oauth">OAuth</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+      <mat-form-field
+        *ngIf="context"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-label>{{
+          keyMode ? 'With the key of' : 'Signed in with the role'
+        }}</mat-label>
+        <mat-select
+          [value]="who.id"
+          (selectionChange)="setWho($event.value)"
+          data-testid="mcp-who">
+          <mat-option
+            *ngFor="let i of identities; trackBy: trackById"
+            [value]="i.id"
+            >{{ keyMode ? identityLabel(i) : i.name }}</mat-option
+          >
+        </mat-select>
+      </mat-form-field>
     </div>
 
-    <div class="mcp-auth-toggle" *ngIf="showAuthToggle">
-      <span id="mcp-auth-toggle-label">Connect with:</span>
-      <mat-button-toggle-group
-        aria-labelledby="mcp-auth-toggle-label"
-        [value]="authVariant"
-        (change)="setAuthVariant($event.value)">
-        <mat-button-toggle value="oauth">OAuth</mat-button-toggle>
-        <mat-button-toggle value="apikey">API key</mat-button-toggle>
-      </mat-button-toggle-group>
-    </div>
+    <ng-container *ngIf="reach as r">
+      <p class="mcp-reach" data-testid="mcp-reach">{{ r.sentence }}</p>
+      <ul class="mcp-reach-apis" *ngIf="r.apis.length">
+        <li *ngFor="let api of r.apis; trackBy: trackByName">
+          <span>{{ api.label }}</span>
+          <span>{{ api.words.key | transloco: api.words.params }}</span>
+        </li>
+      </ul>
+      <df-mcp-personal
+        [tables]="r.personal"
+        [maskingOn]="context?.maskingOn ?? null"
+        [withApi]="r.apis.length > 1"></df-mcp-personal>
+    </ng-container>
 
     <div
       class="mcp-client-panel"
       data-testid="mcp-client-panel"
-      [ngSwitch]="selectedClient">
-      <ol class="mcp-steps" *ngSwitchCase="'claude'">
-        <li>In Claude: Settings, Connectors, Add custom connector.</li>
-        <li>
-          Paste the URL.
+      *ngIf="snippet as s">
+      <p class="mcp-state" *ngIf="cannotReach" data-testid="mcp-needs-public">
+        <span class="port" data-st="open" aria-hidden="true"
+          ><i class="lk"></i><i class="ac"></i
+        ></span>
+        {{ clientLabel }} connects from the internet and cannot open
+        {{ origin }}. Use Claude Code or Cursor on this network, or give the
+        server a public https address.
+      </p>
+
+      <div class="mcp-snippet-head">
+        <span>{{ s.where }}</span>
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          *ngIf="!needsKey; else makeKey"
+          (click)="copyForClient(s.text)"
+          data-testid="mcp-copy-snippet">
+          Copy
+        </button>
+        <ng-template #makeKey>
           <button
-            mat-stroked-button
+            mat-flat-button
+            color="primary"
             type="button"
-            (click)="copyForClient(mcpUrl, true)">
-            Copy URL
+            [attr.aria-disabled]="creatingKey || null"
+            (click)="createKey()"
+            data-testid="mcp-create-key">
+            {{ creatingKey ? 'Creating…' : 'Create a key for ' + who.name }}
           </button>
-        </li>
-        <li>
-          Under Advanced settings, paste the client ID and secret.
-          <button mat-stroked-button type="button" (click)="copyClientId()">
-            Copy ID
-          </button>
-          <button mat-stroked-button type="button" (click)="copySecret()">
-            Copy secret
-          </button>
-        </li>
-        <li>
-          Allow Claude's callback here:
-          <code>{{ claudeCallback }}</code>
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="claudeCallbackAdded"
-            (click)="addClaudeCallback()"
-            data-testid="mcp-add-redirect">
-            {{
-              claudeCallbackAdded ? 'In redirect URIs' : 'Add to redirect URIs'
-            }}
-          </button>
-        </li>
-        <li>Connect and sign in with DreamFactory.</li>
-      </ol>
+        </ng-template>
+      </div>
+      <pre class="df-code" tabindex="0"><code>{{ shown(s.text) }}</code></pre>
 
-      <ng-container *ngSwitchCase="'claude-code'">
-        <ng-container
-          *ngTemplateOutlet="
-            snippet;
-            context: { where: 'Terminal', text: claudeCodeSnippet }
-          "></ng-container>
-      </ng-container>
+      <p
+        class="mcp-hint"
+        *ngIf="keyMode && who.apiKey"
+        data-testid="mcp-created-key-caption">
+        The copy contains the key {{ who.keyName }}.
+      </p>
+      <p class="mcp-hint" *ngIf="keyMode && !hasKey && !needsKey">
+        Replace YOUR_API_KEY with a key whose role may use the exposed services.
+      </p>
 
-      <ng-container *ngSwitchCase="'cursor'">
-        <ng-container
-          *ngTemplateOutlet="
-            snippet;
-            context: {
-              where: '~/.cursor/mcp.json, or .cursor/mcp.json in a project',
-              text: cursorSnippet,
-            }
-          "></ng-container>
-      </ng-container>
-
-      <ng-container *ngSwitchCase="'vscode'">
-        <ng-container
-          *ngTemplateOutlet="
-            snippet;
-            context: { where: 'Terminal', text: vscodeSnippet }
-          "></ng-container>
-      </ng-container>
-
-      <ol class="mcp-steps" *ngSwitchCase="'chatgpt'">
-        <li>In ChatGPT: Settings, Connectors, Create.</li>
-        <li>
-          Paste the URL.
-          <button
-            mat-stroked-button
-            type="button"
-            (click)="copyForClient(mcpUrl, true)">
-            Copy URL
-          </button>
-        </li>
-        <li>Authentication: OAuth. Create, connect and sign in.</li>
-      </ol>
-
-      <ng-container *ngSwitchCase="'json'">
-        <ng-container
-          *ngTemplateOutlet="
-            snippet;
-            context: {
-              where: 'Any client that reads mcpServers',
-              text: genericSnippet,
-            }
-          "></ng-container>
-        <p class="mcp-hint">
-          Legacy alias (same server): <code>{{ legacyAlias }}</code>
+      <ng-container [ngSwitch]="selectedClient">
+        <p class="mcp-hint" *ngSwitchCase="'claude'">
+          Then connect and sign in with DreamFactory.
         </p>
-        <p class="mcp-hint">
-          Test with <code>{{ genericCurl }}</code
-          >: a 401 answer means it works.
+        <p
+          class="mcp-hint"
+          *ngSwitchCase="'chatgpt'"
+          data-testid="mcp-redirect-jump-prompt">
+          Choose OAuth. ChatGPT shows a callback address: add it under
           <button
             type="button"
             class="mcp-link"
-            (click)="copyForClient(genericCurl)">
-            Copy
-          </button>
+            (click)="goToTab.emit('settings')">
+            Redirect URIs in Settings</button
+          >, then connect and sign in.
+        </p>
+        <p class="mcp-hint" *ngSwitchDefault>
+          <ng-container *ngIf="!keyMode"
+            >On first use a browser opens to sign in.</ng-container
+          >
         </p>
       </ng-container>
+      <p class="mcp-hint" *ngIf="selectedClient === 'json'">
+        Legacy alias (same server): <code>{{ legacyAlias }}</code>
+      </p>
+    </div>
 
-      <p
-        class="mcp-hint"
-        *ngIf="needsRedirectPrompt"
-        data-testid="mcp-redirect-jump-prompt">
-        If sign-in fails, add the client's redirect URI in
-        <button
-          type="button"
-          class="mcp-link"
-          (click)="goToTab.emit('settings')">
-          Settings</button
-        >.
+    <p
+      class="mcp-live"
+      *ngIf="live as l"
+      role="status"
+      data-testid="mcp-live"
+      [attr.data-state]="l.state">
+      <span class="port" [attr.data-st]="LIVE_LIGHT[l.state]" aria-hidden="true"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      {{ l.text }}
+      <button
+        type="button"
+        class="mcp-link"
+        *ngIf="l.state === 'works'"
+        (click)="goToTab.emit('activity')">
+        See activity
+      </button>
+    </p>
+
+    <div
+      class="mcp-address"
+      *ngIf="address?.differs && address as a"
+      data-testid="mcp-health-message">
+      <p>
+        <ng-container *ngIf="a.configured; else noAppUrl">
+          The server is set up as <code>{{ a.configured }}</code
+          >, but answers at <code>{{ a.origin }}</code
+          >. The snippets use the address that answers.
+        </ng-container>
+        <ng-template #noAppUrl>
+          The server has no address of its own set. The snippets use
+          <code>{{ a.origin }}</code
+          >, where this page is open.
+        </ng-template>
+        {{
+          store.cfg.allowApiKeyAuth
+            ? 'Keys work now; signing in through a browser needs the setting changed.'
+            : 'Signing in through a browser needs the setting changed.'
+        }}
       </p>
-      <p class="mcp-hint" *ngIf="signsInWithOAuth">
-        On first use a browser opens to sign in.
-      </p>
-      <p class="mcp-hint" *ngIf="keyMode && !store.createdApiKey">
-        Replace YOUR_API_KEY with a key whose role may use the exposed services.
-      </p>
-      <p
-        class="mcp-hint"
-        *ngIf="keyMode && store.createdApiKey"
-        data-testid="mcp-created-key-caption">
-        Contains the API key you just created. It is not shown again after you
-        leave this page.
-      </p>
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="copyAddressRequest()"
+        data-testid="mcp-copy-address-request">
+        Copy the request for whoever runs the server
+      </button>
     </div>
   </section>
 
   <!-- Credentials -->
   <section class="df-section">
-    <h2>Sign-in</h2>
+    <h2>Connection details</h2>
     <div class="df-list">
-      <div class="mcp-creds" data-testid="mcp-oauth-card">
+      <div class="mcp-cred-row" data-testid="mcp-endpoint-card">
+        <span class="mcp-cred-label">Endpoint</span>
+        <span class="mcp-cred-value">
+          <code class="mcp-endpoint-url" data-testid="mcp-endpoint-url">{{
+            mcpUrl
+          }}</code>
+          <!-- Only a live 401/403 challenge earns the sign-in claim. -->
+          <span class="mcp-probe" data-testid="mcp-probe-chip" role="status">
+            <span
+              class="port"
+              [attr.data-st]="
+                probe === 'auth'
+                  ? 'ok'
+                  : probe === 'pending' || probe === 'stopped'
+                    ? 'idle'
+                    : 'warn'
+              "
+              aria-hidden="true"
+              ><i class="lk"></i><i class="ac"></i
+            ></span>
+            {{ PROBE_TEXT[probe] }}
+          </span>
+        </span>
+        <span class="mcp-cred-actions">
+          <button
+            mat-button
+            type="button"
+            (click)="copyEndpointUrl()"
+            data-testid="mcp-endpoint-copy">
+            Copy
+          </button>
+        </span>
+      </div>
+      <div class="mcp-cred-row" data-testid="mcp-apikey-card">
+        <span class="mcp-cred-label">API keys</span>
+        <ng-container *ngIf="store.cfg.allowApiKeyAuth; else apiKeyOff">
+          <span class="mcp-cred-value">
+            On. The URL plus any valid key grants access. Treat the pair like a
+            password.
+          </span>
+          <span class="mcp-cred-actions">
+            <a mat-button [routerLink]="['/api-connections/api-keys']">
+              Manage API keys
+            </a>
+          </span>
+        </ng-container>
+        <ng-template #apiKeyOff>
+          <span class="mcp-cred-value">Off</span>
+          <span class="mcp-cred-actions">
+            <button mat-button type="button" (click)="goToTab.emit('settings')">
+              Turn on in Settings
+            </button>
+          </span>
+        </ng-template>
+      </div>
+    </div>
+
+    <!-- Clients register themselves; these are for one that cannot. -->
+    <df-disclosure
+      class="mcp-manual"
+      title="Set up a sign-in by hand"
+      data-testid="mcp-oauth-card">
+      <div class="df-list mcp-creds">
         <div class="mcp-cred-row">
           <span class="mcp-cred-label">Client ID</span>
           <code class="mcp-cred-value">{{
@@ -312,38 +313,24 @@
         <div class="mcp-cred-row">
           <span class="mcp-cred-label">Redirect URIs</span>
           <span class="mcp-cred-value">{{
-            store.cfg.redirectUris.length
+            store.cfg.redirectUris.length || 'none added'
           }}</span>
           <span class="mcp-cred-actions">
+            <button
+              mat-button
+              type="button"
+              [disabled]="claudeCallbackAdded"
+              (click)="addClaudeCallback()"
+              data-testid="mcp-add-redirect">
+              {{ claudeCallbackAdded ? "Claude's is added" : "Add Claude's" }}
+            </button>
             <button mat-button type="button" (click)="goToTab.emit('settings')">
               Manage
             </button>
           </span>
         </div>
       </div>
-      <div class="mcp-cred-row" data-testid="mcp-apikey-card">
-        <span class="mcp-cred-label">API key</span>
-        <ng-container *ngIf="store.cfg.allowApiKeyAuth; else apiKeyOff">
-          <span class="mcp-cred-value">
-            On. The URL plus any valid key grants access. Treat the pair like a
-            password.
-          </span>
-          <span class="mcp-cred-actions">
-            <a mat-button [routerLink]="['/api-connections/api-keys']">
-              Manage API keys
-            </a>
-          </span>
-        </ng-container>
-        <ng-template #apiKeyOff>
-          <span class="mcp-cred-value">Off</span>
-          <span class="mcp-cred-actions">
-            <button mat-button type="button" (click)="goToTab.emit('settings')">
-              Turn on in Settings
-            </button>
-          </span>
-        </ng-template>
-      </div>
-    </div>
+    </df-disclosure>
     <a
       class="mcp-docs-link"
       [routerLink]="['/api-connections/api-docs', store.service.name]"
@@ -351,25 +338,3 @@
     >
   </section>
 </div>
-
-<ng-template #light let-done>
-  <span
-    class="port"
-    role="img"
-    [attr.data-st]="done ? 'ok' : 'open'"
-    [attr.aria-label]="done ? 'Done' : 'To do'"
-    ><i class="lk"></i><i class="ac"></i
-  ></span>
-</ng-template>
-
-<ng-template #snippet let-where="where" let-text="text">
-  <div class="mcp-snippet-head">
-    <span>{{ where }}</span>
-    <button mat-stroked-button type="button" (click)="copyForClient(text)">
-      Copy
-    </button>
-  </div>
-  <pre
-    class="df-code"
-    tabindex="0"><code>{{ maskIfPresenting(text) }}</code></pre>
-</ng-template>

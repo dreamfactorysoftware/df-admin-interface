@@ -51,7 +51,10 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
           provide: DfSnackbarService,
           useValue: { openSnackBar: jest.fn(), openError: jest.fn() },
         },
-        { provide: DmUndoToastService, useValue: { open: jest.fn() } },
+        {
+          provide: DmUndoToastService,
+          useValue: { open: jest.fn(), close: jest.fn() },
+        },
       ],
     });
     store = TestBed.inject(DataMaskingStore);
@@ -310,7 +313,7 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
             ?.textContent?.trim()}`
       );
       expect(rows).toEqual([
-        'Inventory: Nothing sensitive',
+        'Inventory: Nothing recognized',
         'Local SQL Database: No tables',
       ]);
     });

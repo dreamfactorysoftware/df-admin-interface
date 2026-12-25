@@ -41,6 +41,11 @@
                   <code>{{ t.name }}</code>
                 </mat-checkbox>
                 <span class="mcp-hint">{{ t.description }}</span>
+                <ng-container
+                  *ngTemplateOutlet="
+                    tryTool;
+                    context: { $implicit: t.name, on: bareEnabled(t.name) }
+                  "></ng-container>
               </div>
             </div>
           </div>
@@ -169,7 +174,7 @@
                      here turns the whole column or group on or off. -->
                 <div
                   class="mcp-grid-head"
-                  *ngIf="startsKind(i)"
+                  *ngIf="startsKind(i) && inGrid(row.svc)"
                   [attr.data-testid]="'mcp-grid-head-' + row.svc.kind">
                   <span class="mcp-grid-title">{{
                     row.svc.kind === 'db' ? 'Databases' : 'File storage'
@@ -227,7 +232,7 @@
                       <button
                         type="button"
                         class="mcp-row-main"
-                        [attr.aria-expanded]="isExpanded(row.name)"
+                        [attr.aria-expanded]="isExpanded(row.svc)"
                         (click)="toggleExpand(row.name)">
                         <mat-icon svgIcon="chevron_right"></mat-icon>
                         <span>{{ row.svc.label }}</span>
@@ -258,7 +263,7 @@
                           <button
                             mat-menu-item
                             type="button"
-                            (click)="expanded.add(row.name)">
+                            (click)="openTools(row.svc)">
                             Choose tools…
                           </button>
                         </mat-menu>
@@ -274,6 +279,7 @@
                     </div>
                     <div
                       class="mcp-cells"
+                      *ngIf="inGrid(row.svc)"
                       role="group"
                       [attr.aria-label]="'Tools of ' + row.name">
                       <div
@@ -349,13 +355,15 @@
                     </span>
                   </div>
 
-                  <div class="mcp-drill" *ngIf="isExpanded(row.name)">
+                  <div class="mcp-drill" *ngIf="isExpanded(row.svc)">
                     <p class="mcp-hint" *ngIf="accessKind(row.svc) === 'zero'">
                       Agents see this service but can call nothing.
                     </p>
                     <p
                       class="mcp-hint"
-                      *ngIf="store.cfg.toolStyle === 'merged'">
+                      *ngIf="
+                        store.cfg.toolStyle === 'merged' && inGrid(row.svc)
+                      ">
                       {{
                         row.svc.kind === 'db' ? 'Databases' : 'File services'
                       }}
@@ -387,6 +395,15 @@
                           <code>{{ emittedName(row.svc, v.verb) }}</code>
                         </mat-checkbox>
                         <span class="mcp-hint">{{ v.description }}</span>
+                        <ng-container
+                          *ngTemplateOutlet="
+                            tryTool;
+                            context: {
+                              $implicit: emittedName(row.svc, v.verb),
+                              api: row.name,
+                              on: cellState(row.svc, v.verb) === 'on',
+                            }
+                          "></ng-container>
                       </div>
                     </ng-container>
                   </div>
@@ -397,7 +414,7 @@
                 No exposed service matches the filter.
               </p>
             </div>
-            <div class="mcp-legend" *ngIf="serviceRows().length > 0">
+            <div class="mcp-legend" *ngIf="anyGrid()">
               <span><i class="mcp-dot" data-state="on"></i>reads</span>
               <span
                 ><i class="mcp-dot write" data-state="on"></i>writes or
@@ -429,6 +446,14 @@
                   <code>{{ entry.tool.verb }}</code>
                 </mat-checkbox>
                 <span class="mcp-hint">{{ entry.tool.description }}</span>
+                <ng-container
+                  *ngTemplateOutlet="
+                    tryTool;
+                    context: {
+                      $implicit: entry.tool.verb,
+                      on: bareEnabled(entry.tool.verb),
+                    }
+                  "></ng-container>
               </div>
             </div>
           </df-disclosure>
@@ -454,6 +479,11 @@
                 <code>{{ tool.name }}</code>
                 <span class="mcp-hint">{{ customSummary(tool) }}</span>
                 <span class="mcp-row-end">
+                  <ng-container
+                    *ngTemplateOutlet="
+                      tryTool;
+                      context: { $implicit: tool.name, on: customEnabled(tool) }
+                    "></ng-container>
                   <button
                     mat-button
                     type="button"
@@ -509,9 +539,10 @@
             <span class="port" data-st="ok" aria-hidden="true"
               ><i class="lk"></i><i class="ac"></i
             ></span>
-            Read-only
-            <span *ngIf="writesOff()" data-testid="mcp-writes-off"
-              >(writes are off in Settings)</span
+            <span
+              >Read-only<span *ngIf="writesOff()" data-testid="mcp-writes-off"
+                >, writes are off in Settings</span
+              ></span
             >
           </span>
           <ng-template #writesActive>
@@ -565,3 +596,16 @@
     </div>
   </ng-container>
 </div>
+
+<ng-template #tryTool let-name let-api="api" let-on="on">
+  <button
+    mat-button
+    class="mcp-tool-try"
+    type="button"
+    *ngIf="on"
+    [attr.aria-label]="'Try ' + name"
+    [attr.data-testid]="'mcp-try-open-' + name"
+    (click)="tryIt(name, api)">
+    Try
+  </button>
+</ng-template>

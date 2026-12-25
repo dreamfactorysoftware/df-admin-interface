@@ -11,6 +11,7 @@ import {
 } from '@ngneat/transloco';
 import { BehaviorSubject, of } from 'rxjs';
 import { DfSideNavComponent } from 'src/app/shared/components/df-side-nav/df-side-nav.component';
+import { DfNavService } from 'src/app/shared/components/df-side-nav/df-nav.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { Nav } from 'src/app/shared/types/nav';
 import { ROUTES } from 'src/app/shared/types/routes';
@@ -42,8 +43,9 @@ describe('side nav: AI Budgets entry', () => {
 
   const aiRoutes = (): ROUTES[] =>
     (
-      component.nav.find((item: Nav) => item.route === ROUTES.AI)?.subRoutes ??
-      []
+      TestBed.inject(DfNavService)
+        .nav()
+        .find((item: Nav) => item.route === ROUTES.AI)?.subRoutes ?? []
     ).map((item: Nav) => item.route);
 
   function create(user: Partial<UserSession>, tabs: string[] = []) {
@@ -124,10 +126,10 @@ describe('side nav: AI Budgets entry', () => {
 
   it('leaves every other nav entry as it was', () => {
     create(rootAdmin);
-    const hidden = JSON.stringify(component.nav);
+    const hidden = JSON.stringify(TestBed.inject(DfNavService).nav());
     available$.next(true);
     fixture.detectChanges();
-    const shown = component.nav;
+    const shown = TestBed.inject(DfNavService).nav();
     const ai = shown.find((item: Nav) => item.route === ROUTES.AI) as Nav;
     ai.subRoutes = ai.subRoutes?.filter(
       (item: Nav) => item.route !== ROUTES.AI_BUDGETS
@@ -149,8 +151,10 @@ describe('side nav: AI Budgets entry', () => {
     expect(aiRoutes()).toContain(ROUTES.AI_USAGE);
     expect(aiRoutes()).toContain(ROUTES.AI_BUDGETS);
     // The tab filter did run: a section with no allowed tab is gone.
-    expect(component.nav.map((item: Nav) => item.route)).not.toContain(
-      ROUTES.ADMIN_SETTINGS
-    );
+    expect(
+      TestBed.inject(DfNavService)
+        .nav()
+        .map((item: Nav) => item.route)
+    ).not.toContain(ROUTES.API_SECURITY);
   });
 });

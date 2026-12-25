@@ -311,6 +311,12 @@ $tail: 44px;
 .df-list > .mcp-tool-row {
   padding: 2px 16px 2px 6px;
 }
+.mcp-tool-row .mcp-hint {
+  flex: 1 1 200px;
+}
+.mcp-tool-try {
+  flex: none;
+}
 .mcp-warn-tag {
   color: var(--df-warning);
   font-size: var(--df-font-size-xs);

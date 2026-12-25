@@ -35,6 +35,7 @@ import { normalizeError } from './shared/utilities/app-error';
 import { AppUpdateService } from './shared/services/app-update.service';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { filter } from 'rxjs';
+import { saveFormInView } from './shared/components/df-shortcuts/save-shortcut';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -85,19 +86,34 @@ export class AppComponent implements OnInit {
   ) {}
 
   /**
-   * Global Cmd/Ctrl-K opens the command palette from any surface. Bound on
-   * the shell root so it works regardless of focus, except inside the palette
-   * itself (its own input handles Escape). Only when authenticated - there is
-   * nothing to jump to on the login screen.
+   * Ctrl/Cmd-K opens the search and Ctrl/Cmd-S saves the form in view, from
+   * wherever the focus is. Not on the login screen: there is nothing to find
+   * or to save.
    */
   @HostListener('document:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent): void {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-      if (!this.authService.isAuthenticated()) {
-        return;
-      }
+    if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if ((key !== 'k' && key !== 's') || !this.authService.isAuthenticated()) {
+      return;
+    }
+    if (key === 'k') {
       event.preventDefault();
       this.commandPalette.toggle();
+      return;
+    }
+    if (event.repeat) {
+      event.preventDefault();
+      return;
+    }
+    const result = saveFormInView();
+    if (result !== 'none') event.preventDefault();
+    // What was said before is not about this attempt.
+    if (result === 'saved') this.snackbar.dismiss();
+    if (result === 'unchanged') {
+      this.snackbar.openSnackBar('shell.noChanges', 'info');
     }
   }
 

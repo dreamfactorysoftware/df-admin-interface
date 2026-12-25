@@ -1,3 +1,26 @@
+<div class="address" *ngIf="type === 'edit'">
+  <code
+    ><span>GET</span>
+    <span data-testid="table-address">{{ address }}</span></code
+  >
+  <button
+    mat-stroked-button
+    type="button"
+    data-testid="copy-address"
+    (click)="copyAddress()">
+    {{ (copied ? 'schema.addressCopied' : 'schema.copyAddress') | transloco }}
+  </button>
+  <a
+    mat-stroked-button
+    data-testid="see-rows"
+    routerLink="/api-connections/data-explorer"
+    [queryParams]="{
+      service: dbName,
+      table: tableDetailsForm.getRawValue().name,
+    }"
+    >{{ 'schema.seeRows' | transloco }}</a
+  >
+</div>
 <mat-tab-group
   mat-stretch-tabs="false"
   mat-align-tabs="start"

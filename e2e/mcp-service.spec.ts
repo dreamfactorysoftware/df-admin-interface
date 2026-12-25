@@ -202,8 +202,10 @@ test.describe('MCP editor — Connect tab', () => {
     );
     expect(await panel.textContent()).not.toMatch(/[0-9a-f]{32}/);
 
-    // The OAuth card renders credentials from config with the secret masked.
+    // For a client that cannot register itself: the credentials from config,
+    // with the secret masked.
     const oauthCard = page.getByTestId('mcp-oauth-card');
+    await oauthCard.getByRole('button', { name: /by hand/ }).click();
     await expect(oauthCard).toContainText(snapshot.config.oauth_client_id);
     expect(await oauthCard.textContent()).not.toContain(
       snapshot.config.oauth_client_secret
@@ -493,7 +495,7 @@ test.describe('legacy regression guard', () => {
 
   test('a non-MCP service still gets the legacy editor', async ({ page }) => {
     await page.goto(
-      `/dreamfactory/dist/#/api-connections/api-types/database/${fx.dbId}`
+      `/dreamfactory/dist/#/api-connections/api-types/database/${fx.dbId}?view=settings`
     );
     const legacy = page.locator('df-service-details');
     await expect(legacy).toBeVisible({ timeout: 15_000 });

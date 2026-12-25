@@ -333,3 +333,12 @@
     grid-area: exp;
   }
 }
+
+.reading {
+  align-items: center;
+  color: var(--df-text-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-space-2) var(--df-space-3);
+  margin: 0 0 var(--df-space-3);
+}

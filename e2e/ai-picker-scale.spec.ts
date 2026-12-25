@@ -89,7 +89,7 @@ test('Database service Access matrix stays bounded', async ({ page }) => {
   );
   test.skip(!db, 'no database service on this instance');
   await page.goto(
-    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}`,
+    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}?view=settings`,
     { waitUntil: 'domcontentloaded' }
   );
 
@@ -180,7 +180,7 @@ test('Access matrix with twelve roles or fewer lists every role', async ({
   );
   test.skip(!db, 'no database service on this instance');
   await page.goto(
-    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}`,
+    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}?view=settings`,
     { waitUntil: 'domcontentloaded' }
   );
 

@@ -4,18 +4,29 @@ import {
   HttpTestingController,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, of } from 'rxjs';
+import { of } from 'rxjs';
 import { DfSystemOverviewComponent } from './df-system-overview.component';
 import { DfSetupService } from '../shared/setup/df-setup.service';
 import { TranslocoTestingModule, Translation } from '@ngneat/transloco';
-import { DfServerSettingsService } from '../shared/services/df-server-settings.service';
+import { RouterTestingModule } from '@angular/router/testing';
+import { DfNavService } from '../shared/components/df-side-nav/df-nav.service';
+import { navSections } from '../shared/components/df-side-nav/nav-sections';
+import { ROUTES } from '../shared/types/routes';
+import { transformRoutes, withoutRoute } from '../shared/utilities/route';
+import { routes } from '../routes';
 import { DfSystemConfigDataService } from '../shared/services/df-system-config-data.service';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const ROOT: Translation = require('../../assets/i18n/en.json');
 
 describe('DfSystemOverviewComponent Server Settings card', () => {
-  const canOpen$ = new BehaviorSubject(false);
+  /** The sidebar offers the page or not; this page lists what it lists. */
+  const offer = (canOpen: boolean) => {
+    const all = transformRoutes(routes);
+    TestBed.inject(DfNavService).nav.set(
+      navSections(canOpen ? all : withoutRoute(all, ROUTES.SERVER_SETTINGS))
+    );
+  };
   const environment = { authentication: {}, server: {} };
   let component: DfSystemOverviewComponent;
 
@@ -23,10 +34,10 @@ describe('DfSystemOverviewComponent Server Settings card', () => {
   const titles = () => cards().map(card => card.title);
 
   beforeEach(() => {
-    canOpen$.next(false);
     TestBed.configureTestingModule({
       imports: [
         HttpClientTestingModule,
+        RouterTestingModule,
         TranslocoTestingModule.forRoot({
           langs: { en: ROOT },
           translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
@@ -42,9 +53,9 @@ describe('DfSystemOverviewComponent Server Settings card', () => {
           provide: DfSystemConfigDataService,
           useValue: { environment, environment$: of(environment) },
         },
-        { provide: DfServerSettingsService, useValue: { canOpen$ } },
       ],
     });
+    offer(false);
     component = TestBed.runInInjectionContext(
       () => new DfSystemOverviewComponent()
     );
@@ -58,7 +69,7 @@ describe('DfSystemOverviewComponent Server Settings card', () => {
 
   it('adds the card, right after System Info, once it can be opened', () => {
     const before = titles();
-    canOpen$.next(true);
+    offer(true);
 
     expect(titles()).toContain('Server settings');
     expect(titles().filter(title => title !== 'Server settings')).toEqual(
@@ -75,19 +86,15 @@ describe('DfSystemOverviewComponent Server Settings card', () => {
   it('counts the records of a page, and says None for an empty one', () => {
     const meta = (title: string) =>
       cards().find(card => card.title === title)?.meta;
-    expect(meta('CORS')).toBeUndefined();
+    expect(meta('Email templates')).toBeUndefined();
     const http = TestBed.inject(HttpTestingController);
     http
-      .expectOne(r => r.url === '/api/v2/system/cors')
-      .flush({ resource: [], meta: { count: 0 } });
-    http
       .expectOne(r => r.url === '/api/v2/system/email_template')
-      .flush({ resource: [{ id: 1 }], meta: { count: 3 } });
+      .flush({ resource: [], meta: { count: 0 } });
     http
       .expectOne(r => r.url === '/api/v2/system/lookup')
       .flush(null, { status: 403, statusText: 'x' });
-    expect(meta('CORS')).toBe('None');
-    expect(meta('Email templates')).toBe('3');
+    expect(meta('Email templates')).toBe('None');
     expect(meta('Global lookup keys')).toBeUndefined();
   });
 
@@ -100,22 +107,22 @@ describe('DfSystemOverviewComponent Server Settings card', () => {
     // two with the setup state; this test has neither.
     expect(bare.map(card => card.title)).toEqual([
       'System info',
-      'Cache',
-      'Scheduler',
       'Alerts',
+      'Scheduler',
+      'Cache',
     ]);
   });
 
   it('removes the card again when access goes away', () => {
-    canOpen$.next(true);
-    canOpen$.next(false);
+    offer(true);
+    offer(false);
     expect(titles()).not.toContain('Server settings');
   });
 
   it('keeps the cards array stable between changes', () => {
     const first = component.groups();
     expect(component.groups()).toBe(first);
-    canOpen$.next(true);
+    offer(true);
     const second = component.groups();
     expect(second).not.toBe(first);
     expect(component.groups()).toBe(second);

@@ -1,7 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslocoService } from '@ngneat/transloco';
 import { DfSetupService } from './df-setup.service';
-import { API_PORTS, ApiPort, ApiRow, PortCell, SetupItem } from './setup.types';
+import {
+  API_PORTS,
+  ApiPort,
+  ApiRow,
+  GoalStep,
+  SetupItem,
+  StepId,
+} from './setup.types';
 
 /** The words for setup items, and the plain-text version for agents. */
 @Injectable({ providedIn: 'root' })
@@ -9,15 +16,21 @@ export class DfSetupTextService {
   private transloco = inject(TranslocoService);
   private setup = inject(DfSetupService);
 
-  /** "Health claims has no rate limit" */
-  headline(item: SetupItem): string {
+  /** What to do: "Limit calls to Health claims" */
+  step({ id, api, count }: Pick<GoalStep, 'id' | 'api' | 'count'>): string {
     const key =
-      item.id !== 'mask' || (item.count ?? 0) > 1
-        ? item.id
-        : item.count
-          ? 'maskOne'
-          : 'maskUnscanned';
-    return this.t(`setup.headline.${key}`, { api: item.api, n: item.count });
+      id === 'scan' && count
+        ? 'scanReview'
+        : id === 'access' && !api
+          ? 'accessAny'
+          : id;
+    const one = (key === 'scanReview' || key === 'mask') && count === 1;
+    return this.t(`setup.step.${key}${one ? 'One' : ''}`, { api, n: count });
+  }
+
+  /** What is in place once it is done: "Rate limit" */
+  stepDone(id: StepId): string {
+    return this.t(`setup.done.${id}`);
   }
 
   /** "Create rate limit" */
@@ -40,37 +53,13 @@ export class DfSetupTextService {
     return this.t(`setup.name.${id}`);
   }
 
-  /** "Health claims, rate limit: to do" for tooltips and screen readers. */
-  cell(row: ApiRow, port: ApiPort): string {
-    return this.t('setup.cell', {
-      api: row.label,
-      port: lowerFirst(this.name(port)),
-      state: lowerFirst(this.status(port, row.ports[port])),
-    });
-  }
-
-  /** "3 columns masked" */
-  status(port: ApiPort, cell: PortCell): string {
-    const state = cell.idle
-      ? `setup.idle.${cell.idle}`
-      : cell.warn
-        ? 'setup.state.wide'
-        : port === 'mask' && cell.count
-          ? cell.state === 'ok'
-            ? 'setup.state.masked'
-            : 'setup.state.unmasked'
-          : `setup.state.${cell.state}`;
-    const one = port === 'mask' && cell.count === 1 && !cell.idle && !cell.warn;
-    return this.t(one ? `${state}One` : state, { n: cell.count });
-  }
-
   /** The setup state as markdown, with the calls that finish each step. */
   forAgent(): string {
     const state = this.setup.state();
     if (!state) return '';
     const origin = window.location.origin;
     const lines = [
-      `# DreamFactory setup: ${state.done} of ${state.total} in place`,
+      '# DreamFactory setup',
       '',
       `Instance: ${origin}/api/v2`,
       'Auth: header X-DreamFactory-Session-Token (POST /api/v2/system/admin/session)',
@@ -109,13 +98,6 @@ export class DfSetupTextService {
   private t(key: string, params?: Record<string, unknown>): string {
     return this.transloco.translate(key, params);
   }
-}
-
-/** Inside a sentence; abbreviations such as MCP keep their capitals. */
-function lowerFirst(text: string): string {
-  return /^\p{Lu}\p{Lu}/u.test(text)
-    ? text
-    : text.charAt(0).toLocaleLowerCase() + text.slice(1);
 }
 
 /** Reference for agents, not interface copy, so it is not translated. */

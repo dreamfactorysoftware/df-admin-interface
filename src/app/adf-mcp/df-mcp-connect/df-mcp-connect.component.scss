@@ -8,87 +8,111 @@
   }
 }
 
-.mcp-checklist {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 24px;
-
-  ol {
-    flex: 1;
-  }
-  li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: var(--df-row-height);
-    padding: 6px 16px;
-  }
-  li.done {
-    color: var(--df-text-2);
-  }
+.mcp-lead {
+  display: grid;
+  gap: 16px;
 }
-
-.mcp-endpoint-row {
+.mcp-clients {
+  justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.mcp-choice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 24px;
-  font-size: var(--df-font-size-md);
+
+  mat-form-field {
+    flex: 0 1 320px;
+  }
 }
+.mcp-auth-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* The answer to "what will it be able to do", before anything is copied. */
+.mcp-reach {
+  margin: 8px 0 0;
+  font-size: var(--df-font-size-lg);
+  line-height: 1.4;
+}
+.mcp-reach-apis {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 16px;
+  }
+  span:first-child {
+    min-width: 160px;
+  }
+  span:last-child {
+    color: var(--df-text-2);
+  }
+}
+
+.mcp-client-panel {
+  min-width: 0;
+  margin-top: 8px;
+
+  .mcp-hint {
+    margin-top: 8px;
+  }
+  > .mcp-state {
+    display: flex;
+    align-items: baseline;
+    margin: 0 0 16px;
+  }
+  /* One command is easier to check when all of it is in view. */
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+.mcp-live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+}
+.mcp-address {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px 0;
+  border-top: 1px solid var(--df-border);
+
+  p {
+    max-width: 72ch;
+    margin: 0;
+  }
+  code {
+    overflow-wrap: anywhere;
+  }
+}
+
 .mcp-endpoint-url {
-  flex: 1 1 280px;
+  display: block;
   overflow-wrap: anywhere;
-  font-size: inherit;
-}
-/* A control on the black panel, which is black in every theme. */
-.mcp-code-copy {
-  flex: none;
-  height: 28px;
-
-  @media (pointer: coarse), (max-width: 599px) {
-    height: 44px;
-  }
-
-  padding: 0 14px;
-  border: 1px solid currentColor;
-  border-radius: var(--df-radius-sm);
-  background: none;
-  color: inherit;
-  font: 500 var(--df-font-size-2xs) var(--df-font-mono);
-  letter-spacing: var(--df-tracking-eyebrow);
-  text-transform: uppercase;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--df-code-text);
-    color: var(--df-code-bg);
-  }
-  &:focus-visible {
-    outline-color: var(--df-code-text);
-  }
 }
 .mcp-probe {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 8px 0 0;
   color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
 }
 
-.mcp-auth-toggle {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-}
-.mcp-client-panel {
-  margin-top: 16px;
-
-  .mcp-hint {
-    margin-top: 8px;
-  }
-}
 .mcp-snippet-head {
   display: flex;
   align-items: center;
@@ -97,37 +121,6 @@
   margin-bottom: 8px;
   color: var(--df-text-2);
 }
-.mcp-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    position: relative;
-    min-height: var(--df-row-height);
-    padding: 6px 0 6px 28px;
-    border-bottom: 1px solid var(--df-border);
-    counter-increment: step;
-
-    &::before {
-      content: counter(step);
-      position: absolute;
-      left: 0;
-      color: var(--df-text-2);
-      font-family: var(--df-font-mono);
-      font-size: var(--df-font-size-xs);
-    }
-  }
-  code {
-    overflow-wrap: anywhere;
-  }
-}
-
 .mcp-cred-row {
   display: flex;
   flex-wrap: wrap;
@@ -136,7 +129,7 @@
   min-height: var(--df-row-height);
   padding: 4px 8px 4px 16px;
 }
-.mcp-creds .mcp-cred-row + .mcp-cred-row {
+.mcp-cred-row + .mcp-cred-row {
   border-top: 1px solid var(--df-border-2);
 }
 .mcp-cred-label {
@@ -156,4 +149,9 @@
   display: inline-block;
   margin-top: 4px;
   padding: 12px 0;
+}
+
+.mcp-manual {
+  display: block;
+  margin-top: 16px;
 }

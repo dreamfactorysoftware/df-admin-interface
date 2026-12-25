@@ -1,14 +1,11 @@
 @use '../../shared/components/df-rows' as *;
 
-df-key-panel {
-  margin-bottom: 40px;
+df-key-state {
+  margin-bottom: 32px;
 }
-
-.metering-count {
-  margin-left: 8px;
-  font-size: var(--df-font-size-sm);
-  letter-spacing: normal;
-  color: var(--df-text-2);
+.paths {
+  display: block;
+  margin: 24px 0 16px;
 }
 
 @include df-rows;

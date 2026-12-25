@@ -231,7 +231,8 @@
   role="alert"
   data-testid="semantic-draft-error"
   *ngIf="error">
-  {{ error }}
+  {{ problem.text }}
+  <span *ngIf="problem.detail" class="draft__detail">{{ problem.detail }}</span>
 </p>
 
 <mat-dialog-actions align="end">

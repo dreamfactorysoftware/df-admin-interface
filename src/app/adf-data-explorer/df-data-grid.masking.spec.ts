@@ -27,6 +27,9 @@ import {
   DataExplorerService,
   TableDataResponse,
 } from './services/data-explorer.service';
+import { TableReadersService } from './services/table-readers.service';
+import { DfGiveAccessDialog } from 'src/app/shared/access/df-give-access.component';
+import { ReaderSources } from './table-readers';
 import { readMaskingNotice } from './masking-notice';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -37,9 +40,20 @@ const ROWS = [
   { id: 2, email: 'EMAIL_0b9d', last_name: 'NAME_44e1' },
 ];
 
+const NOBODY: ReaderSources = {
+  keys: [],
+  roles: [],
+  people: [],
+  admins: [],
+  agents: [],
+  servers: [],
+  masking: { on: false, access: null },
+};
+
 describe('DfDataGridComponent and Data Masking headers', () => {
   let fixture: ComponentFixture<DfDataGridComponent>;
   let api: Record<string, jest.Mock>;
+  let readers: Record<string, jest.Mock>;
   let response: TableDataResponse;
 
   const el = () => fixture.nativeElement as HTMLElement;
@@ -62,6 +76,8 @@ describe('DfDataGridComponent and Data Masking headers', () => {
       providers: [
         provideRouter([]),
         { provide: DataExplorerService, useValue: api },
+        { provide: TableReadersService, useValue: readers },
+        { provide: DfGiveAccessDialog, useValue: { open: jest.fn() } },
       ],
     });
     fixture = TestBed.createComponent(DfDataGridComponent);
@@ -79,8 +95,12 @@ describe('DfDataGridComponent and Data Masking headers', () => {
       getTableSchema: jest.fn(() =>
         of({ name: 'customers', field: [], related: [] })
       ),
-      findReadKeys: jest.fn(() => of([])),
     };
+    readers = {
+      sources: jest.fn(() => of(NOBODY)),
+      personal: jest.fn(() => of(new Map([['customers', []]]))),
+    };
+    sessionStorage.clear();
   });
 
   it('shows the columns of an empty table and says so when a filter matches nothing', () => {
@@ -90,7 +110,7 @@ describe('DfDataGridComponent and Data Masking headers', () => {
     );
     create();
     expect(text(el().querySelector('th.header-cell'))).toBe('first_name');
-    expect(text(el().querySelector('.grid-empty'))).toBe(DE['noData']);
+    expect(text(el().querySelector('.grid-empty'))).toContain(DE['noData']);
 
     const c = fixture.componentInstance;
     c.columnFilters = { first_name: { op: 'is_null', value: '' } };
@@ -268,6 +288,57 @@ describe('DfDataGridComponent and Data Masking headers', () => {
     expect(q('de-masked')).toBeNull();
     expect(q('de-masked-col')).toBeNull();
     expect(q('de-masking-dropped')).toBeNull();
+  });
+
+  describe('personal data the server sends as it is', () => {
+    beforeEach(() => {
+      readers['personal'].mockReturnValue(
+        of(new Map([['customers', [{ name: 'email', tier: 'identity' }]]]))
+      );
+    });
+
+    it('is marked and hidden until asked for, and stays shown for the session', () => {
+      create();
+      expect(text(q('de-personal-col'))).toBe('Personal');
+      expect(el().textContent).not.toContain('EMAIL_7f3a');
+      expect(el().innerHTML).not.toContain('EMAIL_7f3a');
+      expect(el().textContent).toContain('NAME_19c2');
+
+      q('de-show-values')?.click();
+      fixture.detectChanges();
+      expect(el().textContent).toContain('EMAIL_7f3a');
+
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      create();
+      expect(el().textContent).toContain('EMAIL_7f3a');
+    });
+
+    it('does not find rows by a hidden value', () => {
+      create();
+      const c = fixture.componentInstance;
+      const input = document.createElement('input');
+      input.value = 'email_7f3a';
+      c.onQuickSearch({ target: input } as unknown as Event);
+      expect(c.rows).toHaveLength(0);
+      c.toggleValues();
+      expect(c.rows).toHaveLength(1);
+    });
+
+    it('leaves a column the server masks already as it comes', () => {
+      response.masking = readMaskingNotice(
+        new HttpHeaders({ 'X-DreamFactory-Masked-Fields': 'email' })
+      );
+      create();
+      expect(q('de-personal')).toBeNull();
+      expect(el().textContent).toContain('EMAIL_7f3a');
+    });
+
+    it('goes by the names of the columns when there is no scan', () => {
+      readers['personal'].mockReturnValue(of(null));
+      create();
+      expect(el().textContent).not.toContain('EMAIL_7f3a');
+    });
   });
 });
 

@@ -9,6 +9,20 @@
   }
 }
 
+.paths {
+  display: block;
+  margin-top: 24px;
+}
+.first {
+  margin-top: 0;
+}
+.off {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 24px;
+}
+
 .next {
   display: flex;
   flex-wrap: wrap;

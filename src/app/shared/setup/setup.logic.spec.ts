@@ -34,6 +34,7 @@ const facts = (over: Partial<SetupFacts> = {}): SetupFacts => ({
   scripts: 0,
   tasks: 0,
   aauth: { enabled: false },
+  agentCalls: 0,
   locked: [],
   ...over,
 });

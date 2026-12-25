@@ -1,0 +1,148 @@
+:host {
+  display: block;
+}
+
+[mat-dialog-title] {
+  overflow-wrap: anywhere;
+}
+
+/* Room for the label on the edge of the first field, and for focus rings. */
+mat-dialog-content {
+  padding-top: 8px !important;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+
+  &[inert] {
+    opacity: 0.6;
+  }
+}
+
+mat-button-toggle-group {
+  display: flex;
+}
+mat-button-toggle {
+  flex: 1 1 0;
+  box-sizing: border-box;
+  min-width: 50%;
+}
+
+.level {
+  display: grid;
+  gap: 4px;
+}
+
+.tables {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+
+  &.missing .df-list {
+    border-color: var(--df-danger);
+  }
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ten rows and a half, so that it shows there are more. */
+.scroll {
+  max-height: 388px;
+  overflow-y: auto;
+
+  li + li {
+    border-top: 1px solid var(--df-border-2);
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 36px;
+  padding: 0 14px 0 4px;
+
+  mat-checkbox {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  &.note {
+    padding-left: 14px;
+  }
+  &.part {
+    padding: 8px 8px 8px 14px;
+
+    mat-form-field {
+      flex: none;
+      width: min(220px, 56%);
+    }
+  }
+}
+
+.note {
+  color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
+}
+.row .note {
+  flex: 1;
+  text-align: right;
+}
+.may-change {
+  flex: none;
+}
+.exposed .note {
+  color: var(--df-danger);
+}
+
+p {
+  margin: 0;
+}
+.limit {
+  color: var(--df-text-2);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--df-text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.limit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+}
+
+df-alert {
+  display: block;
+  max-height: 40vh;
+  margin: 12px 24px 4px;
+  overflow-y: auto;
+}
+
+@media (pointer: coarse), (max-width: 599px) {
+  .row {
+    min-height: 48px;
+  }
+  .link {
+    min-height: 44px;
+    padding: 0 4px;
+  }
+}

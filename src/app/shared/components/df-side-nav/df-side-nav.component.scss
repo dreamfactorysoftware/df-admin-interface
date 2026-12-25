@@ -89,6 +89,10 @@ $bar-height: 52px;
     text-overflow: ellipsis;
   }
 }
+/* A phone has room for the way back or for the goal. */
+.small .beside-crumb {
+  --goal-display: none;
+}
 .small .breadcrumb-sep {
   display: none;
 }
@@ -252,15 +256,14 @@ $bar-height: 52px;
 }
 
 .nav-item,
-.nav-section,
-.nav-sub-label {
+.nav-section {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   box-sizing: border-box;
   min-height: 30px;
-  padding: 4px 10px 4px 38px;
+  padding: 4px 10px 4px 24px;
   border: 0;
   border-radius: var(--df-radius-sm);
   background: none;
@@ -268,6 +271,12 @@ $bar-height: 52px;
   font: 400 var(--df-font-size-sm) / 1.3 var(--df-font);
   text-align: left;
   text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--df-shell-hover);
+    color: var(--df-shell-text);
+  }
 }
 .nav-section,
 .nav-item.top {
@@ -275,24 +284,9 @@ $bar-height: 52px;
   padding-left: 10px;
   color: var(--df-shell-text);
 }
-.nav-section {
-  margin-top: 6px;
-}
-.nav-item,
-.nav-section {
-  cursor: pointer;
-
-  &:hover {
-    background: var(--df-shell-hover);
-    color: var(--df-shell-text);
-  }
-  .mat-icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-  }
-}
-.nav-item.active {
+.nav-item.active,
+.nav-section.current,
+.nav-section.active[aria-expanded='false'] {
   background: var(--df-shell-active-bg);
   color: var(--df-shell-text);
 }
@@ -300,41 +294,78 @@ $bar-height: 52px;
   flex: 1;
   min-width: 0;
 }
-.nav-section .chevron {
+.nav-children {
+  padding-bottom: 8px;
+}
+.nav-children[hidden],
+.nav-nested[hidden] {
+  display: none;
+}
+.nav-parent {
+  position: relative;
+
+  .nav-item {
+    padding-right: 36px;
+  }
+}
+.nav-expand {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--df-radius-sm);
+  background: none;
+  cursor: pointer;
+}
+.chevron.mat-icon {
+  flex: none;
   width: 14px;
   height: 14px;
   color: var(--df-shell-text-muted);
   transition: transform var(--df-duration-fast) var(--df-ease-standard);
-}
-.nav-section[aria-expanded='true'] .chevron {
-  transform: rotate(90deg);
+
+  [aria-expanded='true'] > & {
+    transform: rotate(90deg);
+  }
 }
 .nav-item .lock {
+  flex: none;
   width: 14px;
   height: 14px;
   color: var(--df-shell-text-muted);
 }
-.nav-children[hidden] {
-  display: none;
-}
-.nav-sub-label {
-  color: var(--df-shell-text-muted);
-}
 .nav-nested .nav-item {
-  padding-left: 52px;
+  padding-left: 38px;
 }
-.small .nav-item,
-.small .nav-section {
-  min-height: 44px;
+.small {
+  .nav-item,
+  .nav-section {
+    min-height: 44px;
+  }
+  .nav-expand {
+    width: 44px;
+  }
 }
 
-/* Something in here is still to do. */
-.todo-dot {
+/* Orange: needs a person now. A hollow circle: available, not used yet. */
+.nav-mark {
   flex: none;
+  box-sizing: border-box;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--df-led-open);
+
+  &[data-mark='needs'] {
+    background: var(--df-led-open);
+  }
+  &[data-mark='new'] {
+    border: 1px solid var(--df-shell-text-muted);
+  }
 }
 
 /* ---- content ---- */

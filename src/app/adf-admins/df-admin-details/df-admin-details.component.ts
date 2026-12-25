@@ -24,6 +24,7 @@ import { NgIf, NgFor } from '@angular/common';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { DfProfileDetailsComponent } from '../../shared/components/df-profile-details/df-profile-details.component';
 import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.component';
+import { DfErrorDetailComponent } from '../../shared/components/df-error-detail/df-error-detail.component';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfPasswordToggleComponent } from 'src/app/shared/components/df-password-toggle/df-password-toggle.component';
 import { UntilDestroy } from '@ngneat/until-destroy';
@@ -44,6 +45,7 @@ import {
   standalone: true,
   imports: [
     DfAlertComponent,
+    DfErrorDetailComponent,
     ReactiveFormsModule,
     DfProfileDetailsComponent,
     MatSlideToggleModule,
@@ -70,19 +72,11 @@ export class DfAdminDetailsComponent extends DfUserDetailsBaseComponent<UserProf
     activatedRoute: ActivatedRoute,
     systemConfigDataService: DfSystemConfigDataService,
     @Inject(ADMIN_SERVICE_TOKEN)
-    private adminService: DfBaseCrudService,
+    protected people: DfBaseCrudService,
     private router: Router,
     paywallService: DfPaywallService
   ) {
     super(fb, activatedRoute, systemConfigDataService, paywallService);
-  }
-
-  sendInvite() {
-    this.adminService
-      .patch(this.currentProfile.id, null, {
-        snackbarSuccess: 'inviteSent',
-      })
-      .subscribe();
   }
 
   save() {
@@ -107,7 +101,7 @@ export class DfAdminDetailsComponent extends DfUserDetailsBaseComponent<UserProf
       if (!sendInvite) {
         data.password = this.userForm.value.password;
       }
-      this.adminService
+      this.people
         .create<GenericCreateResponse>(
           { resource: [data] },
           {
@@ -132,7 +126,7 @@ export class DfAdminDetailsComponent extends DfUserDetailsBaseComponent<UserProf
       if (this.userForm.value.setPassword) {
         data.password = this.userForm.value.password;
       }
-      this.adminService
+      this.people
         .update<GenericUpdateResponse, AdminProfile>(
           this.currentProfile.id,
           data,

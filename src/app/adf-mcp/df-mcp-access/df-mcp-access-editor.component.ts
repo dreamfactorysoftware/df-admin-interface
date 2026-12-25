@@ -50,6 +50,8 @@ export interface McpAccessEditorData {
   /** Exposed backends that carry a service id. */
   backends: McpBackendService[];
   allowWrites: boolean;
+  /** Create: begin with read on every API. */
+  readAll?: boolean;
   roles: McpRole[];
   /** The role being edited (edit mode). */
   role?: McpRole;
@@ -127,7 +129,12 @@ export class DfMcpAccessEditorComponent {
       this.roleId = data.role.id;
       this.seed(data.role);
     }
-    if (data.mode === 'create') this.name = roleNameFrom(this.serviceLabel);
+    if (data.mode === 'create') {
+      this.name = roleNameFrom(this.serviceLabel);
+      if (data.readAll) {
+        for (const b of data.backends) this.levels[b.id as number] = 'read';
+      }
+    }
   }
 
   get title(): string {

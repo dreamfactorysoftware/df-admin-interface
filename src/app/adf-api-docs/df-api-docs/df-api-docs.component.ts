@@ -6,18 +6,25 @@ import {
   OnDestroy,
 } from '@angular/core';
 import type SwaggerUI from 'swagger-ui';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIf, NgFor, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpBackend, HttpHeaders } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { TranslocoModule } from '@ngneat/transloco';
+import { TranslocoModule, TranslocoService } from '@ngneat/transloco';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { Observable, Subscription, of } from 'rxjs';
-import { catchError, shareReplay } from 'rxjs/operators';
+import { Observable, Subscription, forkJoin, of } from 'rxjs';
+import {
+  catchError,
+  finalize,
+  map,
+  shareReplay,
+  timeout,
+} from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
 import {
   DfSearchPipe,
@@ -37,10 +44,15 @@ import {
   SESSION_TOKEN_HEADER,
   API_KEY_HEADER,
 } from 'src/app/shared/constants/http-headers';
-import { BASE_URL } from 'src/app/shared/constants/urls';
+import { SERVICE_GROUPS } from 'src/app/shared/constants/serviceGroups';
+import { BASE_URL, URLS } from 'src/app/shared/constants/urls';
+import { canCall } from 'src/app/shared/access/access-rule';
+import { Caller } from 'src/app/shared/access/access.types';
+import { DfCallersService } from 'src/app/shared/access/df-callers.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { ApiDocJson } from 'src/app/shared/types/files';
+import { ROUTES } from 'src/app/shared/types/routes';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import { saveRawAsFile } from 'src/app/shared/utilities/file';
 import { silent, toastOff } from 'src/app/shared/utilities/http-contexts';
@@ -94,6 +106,23 @@ interface PathSegment {
 /** `unknown`: this type of API has no cheap read to check it with. */
 type HealthStatus = 'loading' | 'healthy' | 'unhealthy' | 'unknown';
 
+/** The kinds of API with a page under All APIs. */
+const API_TYPES = [
+  ROUTES.DATABASE,
+  ROUTES.SCRIPTING,
+  ROUTES.NETWORK,
+  ROUTES.FILE,
+  ROUTES.UTILITY,
+  ROUTES.API_BUILDER,
+] as const;
+
+/** The calls show without the keys when those take longer. */
+const KEYS_MS = 3_000;
+
+/** Rows come before the shape of the database, and the root last. A group not
+ *  named here goes before the root. */
+const GROUP_ORDER = ['_table', '_proc', '_func', '_schema', '', '/'];
+
 const KNOWN_METHODS: TryItMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 @UntilDestroy({ checkProperties: true })
@@ -110,7 +139,9 @@ const KNOWN_METHODS: TryItMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
     TranslocoModule,
     MatButtonModule,
     MatIconModule,
+    MatMenuModule,
     MatSelectModule,
+    RouterLink,
     MatSlideToggleModule,
     DfSearchPipe,
     DfSelectSearchComponent,
@@ -161,6 +192,9 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
   showAdvanced = false;
   private swaggerRendered = false;
   expandSchema = false;
+  downloading = false;
+  downloadError: AppError | null = null;
+  apiLink: unknown[] | null = null;
 
   private subscriptions: Subscription[] = [];
   healthStatus: HealthStatus = 'loading';
@@ -174,6 +208,8 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     private userDataService: DfUserDataService,
     private snackbarService: DfSnackbarService,
     private http: HttpClient,
+    private callers: DfCallersService,
+    private transloco: TranslocoService,
     httpBackend: HttpBackend
   ) {
     this.rawHttp = new HttpClient(httpBackend);
@@ -188,6 +224,8 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
         this.lists.clear();
         this.opQuery = '';
         this.showAdvanced = false;
+        this.expandSchema = false;
+        this.downloadError = null;
         this.swaggerRendered = false;
         this.swaggerHost?.clear();
         if (data) {
@@ -203,6 +241,7 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
           }
           this.buildOperations();
           this.checkApiHealth();
+          this.findApi();
         }
       })
     );
@@ -257,7 +296,9 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
       }
     });
     const rank = (name: string) =>
-      name === '_table' ? 0 : name === '/' ? 2 : 1;
+      GROUP_ORDER.includes(name)
+        ? GROUP_ORDER.indexOf(name)
+        : GROUP_ORDER.indexOf('');
     this.groups = [...byName.entries()]
       .map(([tag, ops]) => ({
         tag,
@@ -334,7 +375,15 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     this.tableFields = null;
     this.tableColumns = [];
     this.pathTokens = this.parsePathTokens(op.path);
-    this.tokenValues = {};
+    // The table stays chosen from one operation to the next, but nothing is
+    // made ready for deleting.
+    const { table_name } = this.tokenValues;
+    this.tokenValues =
+      table_name &&
+      op.method.toUpperCase() !== 'DELETE' &&
+      this.pathTokens.some(({ token }) => token === 'table_name')
+        ? { table_name }
+        : {};
     this.tokenOptions = {};
     this.pathSegments = this.buildPathSegments(op);
     this.updateCall();
@@ -486,7 +535,8 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     }
   }
 
-  private setOptions(t: PathToken, names: string[]): void {
+  /** `keyed`: the value to start with instead of the first. */
+  private setOptions(t: PathToken, names: string[], keyed?: string): void {
     this.tokenOptions[t.token] = names;
     // A read is safe to prepare; anything that writes waits for a choice.
     if (
@@ -494,7 +544,7 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
       !this.tokenValues[t.token] &&
       this.selectedOp?.method === 'GET'
     ) {
-      this.onTokenSelected(t, names[0]);
+      this.onTokenSelected(t, keyed ?? names[0]);
     }
   }
 
@@ -551,22 +601,52 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     t: PathToken
   ): void {
     const op = this.selectedOp;
+    const names$ = this.list<{ resource?: Array<string | { name?: string }> }>(
+      resource,
+      resource === '_table' ? { fields: 'name' } : {}
+    ).pipe(
+      map(res =>
+        (res?.resource ?? [])
+          .map(r => (typeof r === 'string' ? r : r?.name))
+          .filter((n): n is string => !!n)
+      )
+    );
     this.subscriptions.push(
-      this.list<{ resource?: Array<string | { name?: string }> }>(
-        resource,
-        resource === '_table' ? { fields: 'name' } : {}
-      ).subscribe(res => {
+      forkJoin([
+        names$,
+        resource === '_table' && op?.method === 'GET' ? this.keys() : of([]),
+      ]).subscribe(([names, keys]) => {
         if (op !== this.selectedOp) {
           return;
         }
-        this.setOptions(
-          t,
-          (res?.resource ?? [])
-            .map(r => (typeof r === 'string' ? r : r?.name))
-            .filter((n): n is string => !!n)
-        );
+        this.setOptions(t, names, this.keyedTable(names, keys));
       })
     );
+  }
+
+  /** The keys of this API, the one used last first. */
+  private keys(): Observable<Caller[]> {
+    return this.callers.forService(this.serviceName ?? '').pipe(
+      map(callers =>
+        callers
+          .filter(caller => caller.active)
+          .sort((a, b) => +(b.lastUsedAt ?? 0) - +(a.lastUsedAt ?? 0))
+      ),
+      timeout(KEYS_MS),
+      catchError(() => of([]))
+    );
+  }
+
+  /** A sample call is worth copying when a key may make it, so the page opens
+   *  on a table that one can read. */
+  private keyedTable(names: string[], keys: Caller[]): string | undefined {
+    for (const { rows } of keys) {
+      const table = names.find(name =>
+        canCall(rows, this.serviceName ?? '', 'GET', `_table/${name}`)
+      );
+      if (table) return table;
+    }
+    return undefined;
   }
 
   /** The columns of one table: filter fields, sample body, `{field_name}`. */
@@ -745,11 +825,58 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
 
   // ---- top actions ---------------------------------------------------------
 
-  downloadApiDoc(): void {
-    saveRawAsFile(
-      JSON.stringify(this.apiDocJson, undefined, 2),
-      'api-spec.json',
-      'json'
+  /** Only a database has a second spec, with its tables spelled out. */
+  get isDatabase(): boolean {
+    return this.apiDocJson?.info?.group === 'Database';
+  }
+
+  downloadApiDoc(withTables = this.expandSchema): void {
+    this.downloadError = null;
+    if (withTables === this.expandSchema) {
+      this.saveSpec(this.apiDocJson, withTables);
+      return;
+    }
+    this.downloading = true;
+    this.subscriptions.push(
+      this.readSpec(withTables)
+        .pipe(finalize(() => (this.downloading = false)))
+        .subscribe({
+          next: spec => this.saveSpec(spec, withTables),
+          error: (error: unknown) =>
+            (this.downloadError = normalizeError(error)),
+        })
+    );
+  }
+
+  private saveSpec(spec: ApiDocJson, withTables: boolean): void {
+    const file = `${this.serviceName}-openapi${withTables ? '-tables' : ''}.json`;
+    saveRawAsFile(JSON.stringify(spec, undefined, 2), file, 'json');
+    this.snackbarService.openSnackBar(
+      this.transloco.translate('apiDocs.saved', { file }),
+      'success'
+    );
+  }
+
+  /** Where this API is set up, and its rows. */
+  private findApi(): void {
+    this.apiLink = null;
+    const name = this.serviceName;
+    const group = this.apiDocJson.info?.group;
+    const type = API_TYPES.find(route => SERVICE_GROUPS[route].includes(group));
+    if (!name || !type) return;
+    this.subscriptions.push(
+      this.http
+        .get<{ resource?: Array<{ id: number }> }>(URLS.SYSTEM_SERVICE, {
+          params: { filter: `name="${name}"`, fields: 'id' },
+          context: silent(),
+        })
+        .pipe(catchError(() => of(null)))
+        .subscribe(res => {
+          const id = res?.resource?.[0]?.id;
+          if (id && name === this.serviceName) {
+            this.apiLink = ['/api-connections/api-types', type, id];
+          }
+        })
     );
   }
 
@@ -766,25 +893,28 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     if (!this.serviceName) {
       return;
     }
-    const params = this.expandSchema ? '?expand_schema=true' : '';
+    this.readSpec(this.expandSchema).subscribe(data => {
+      if (data) {
+        this.apiDocJson = data;
+        this.buildOperations();
+      }
+      this.swaggerRendered = false;
+      if (this.showAdvanced) {
+        void this.renderSwagger();
+      }
+    });
+  }
+
+  private readSpec(withTables: boolean): Observable<ApiDocJson> {
+    const params = withTables ? '?expand_schema=true' : '';
     const headers = new HttpHeaders({
       'X-DreamFactory-API-Key': environment.dfApiDocsApiKey,
       'X-DreamFactory-Session-Token': this.userDataService.token || '',
     });
-    this.rawHttp
-      .get<any>(`${BASE_URL}/api_docs/${this.serviceName}${params}`, {
-        headers,
-      })
-      .subscribe(data => {
-        if (data) {
-          this.apiDocJson = data;
-          this.buildOperations();
-        }
-        this.swaggerRendered = false;
-        if (this.showAdvanced) {
-          void this.renderSwagger();
-        }
-      });
+    return this.rawHttp.get<ApiDocJson>(
+      `${BASE_URL}/api_docs/${this.serviceName}${params}`,
+      { headers }
+    );
   }
 
   private async renderSwagger(): Promise<void> {

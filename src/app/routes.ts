@@ -132,6 +132,14 @@ export const routes: Routes = [
     },
   },
   {
+    path: ROUTES.ACTIVITY,
+    loadComponent: () =>
+      import('./adf-activity/df-activity.component').then(
+        m => m.DfActivityComponent
+      ),
+    canActivate: [trialGuard, loggedInGuard, licenseGuard, globalLicenseGuard],
+  },
+  {
     path: ROUTES.ALERTS,
     loadComponent: () =>
       import('./adf-alerts/df-alerts.component').then(m => m.DfAlertsComponent),
@@ -1085,6 +1093,7 @@ export const routes: Routes = [
           },
           {
             path: ':sessionId',
+            data: { followsAddress: true },
             loadComponent: () =>
               import('./adf-ai-chat/df-ai-chat.component').then(
                 m => m.DfAiChatComponent

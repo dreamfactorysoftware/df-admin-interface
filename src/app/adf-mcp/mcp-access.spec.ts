@@ -25,6 +25,32 @@ describe('mcp-access: model (ported)', () => {
     expect(maskForLevel('none')).toBe(0);
   });
 
+  it('leaves a role alone when a row takes something away', () => {
+    const grant = classifyServiceGrant([
+      { id: 1, serviceId: 5, component: '*', verbMask: 1 },
+      { id: 2, serviceId: 5, component: '_table/salaries/*', verbMask: 0 },
+    ]);
+    expect(grant).toMatchObject({ level: 'read', editable: false });
+  });
+
+  it('says so when a limit to tables is lifted', () => {
+    const summary = summarizeAccessChanges(
+      [
+        {
+          serviceId: 5,
+          label: 'Claims',
+          before: 'read',
+          after: 'read',
+          beforeTables: ['orders'],
+        },
+      ],
+      1
+    );
+    expect(summaryText(summary, { mode: 'edit' })).toBe(
+      'every table on Claims'
+    );
+  });
+
   it('summarises a save: server grant, new levels, and edit deltas', () => {
     const s = summarizeAccessChanges(
       [
@@ -140,6 +166,13 @@ describe('mcp-access: model (ported)', () => {
         verb_mask: 1,
       }),
       expect.objectContaining({ component: '_table/', verb_mask: 1 }),
+      // An agent asks for the columns and the data model too.
+      expect.objectContaining({ component: '_schema/orders/*', verb_mask: 1 }),
+      expect.objectContaining({
+        component: '_schema/customers/*',
+        verb_mask: 1,
+      }),
+      expect.objectContaining({ component: '_spec', verb_mask: 1 }),
     ]);
     expect(rows.some(r => r['component'] === '*')).toBe(false);
     const rw = accessRowsForChanges(
@@ -167,7 +200,11 @@ describe('mcp-access: model (ported)', () => {
       { id: 1, serviceId: 50, component: '_table/orders/*', verbMask: 1 },
       { id: 2, serviceId: 50, component: '_table/customers/*', verbMask: 1 },
       { id: 3, serviceId: 50, component: '_table/', verbMask: 1 },
+      { id: 4, serviceId: 50, component: '_schema/orders/*', verbMask: 1 },
+      { id: 5, serviceId: 50, component: '_schema/customers/*', verbMask: 1 },
+      { id: 6, serviceId: 50, component: '_spec', verbMask: 1 },
     ];
+    expect(classifyServiceGrant(existing).editable).toBe(true);
     expect(
       accessRowsForChanges(
         [
@@ -187,6 +224,9 @@ describe('mcp-access: model (ported)', () => {
       { id: 1, role_id: null },
       { id: 2, role_id: null },
       { id: 3, role_id: null },
+      { id: 4, role_id: null },
+      { id: 5, role_id: null },
+      { id: 6, role_id: null },
     ]);
     expect(
       accessRowsForChanges(
@@ -205,6 +245,11 @@ describe('mcp-access: model (ported)', () => {
     ).toEqual([
       { id: 2, role_id: null },
       expect.objectContaining({ component: '_table/products/*', verb_mask: 1 }),
+      { id: 5, role_id: null },
+      expect.objectContaining({
+        component: '_schema/products/*',
+        verb_mask: 1,
+      }),
     ]);
     expect(
       accessRowsForChanges(
@@ -238,6 +283,9 @@ describe('mcp-access: model (ported)', () => {
       { id: 1, role_id: null },
       { id: 2, role_id: null },
       { id: 3, role_id: null },
+      { id: 4, role_id: null },
+      { id: 5, role_id: null },
+      { id: 6, role_id: null },
     ]);
   });
 

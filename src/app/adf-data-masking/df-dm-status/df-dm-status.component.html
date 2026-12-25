@@ -1,0 +1,37 @@
+<div class="status" *ngIf="status as s" data-testid="dm-status">
+  <span class="port" [attr.data-st]="s.light" aria-hidden="true"
+    ><i class="lk"></i><i class="ac"></i
+  ></span>
+  <div class="words">
+    <p class="line" role="status">
+      {{
+        'dataMasking.status.' + s.title + '.' + one(s.columns)
+          | transloco: words
+      }}
+      <ng-container *ngIf="s.who">{{
+        'dataMasking.status.' + s.who + '.' + one(s.callers) | transloco: words
+      }}</ng-container>
+    </p>
+    <p class="detail" *ngIf="s.detail" data-testid="dm-status-mode">
+      {{ 'dataMasking.status.' + s.detail | transloco }}
+    </p>
+  </div>
+  <a
+    *ngIf="!step && masked as table"
+    mat-stroked-button
+    [routerLink]="explorer"
+    [queryParams]="table"
+    data-testid="dm-see-masked">
+    {{ 'dataMasking.status.next.see' | transloco }}
+  </a>
+  <button
+    *ngIf="step as n"
+    mat-flat-button
+    color="primary"
+    type="button"
+    [disabled]="busy"
+    (click)="next.emit(n)"
+    [attr.data-testid]="'dm-next-' + n">
+    {{ 'dataMasking.status.next.' + n | transloco: { count: s.review } }}
+  </button>
+</div>

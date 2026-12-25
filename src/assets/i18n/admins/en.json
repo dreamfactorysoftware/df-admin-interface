@@ -30,5 +30,11 @@
   },
   "create": "Create admin",
   "allAreas": "All areas",
-  "someAreas": "{{count}} of {{total}}"
+  "someAreas": "{{count}} of {{total}}",
+  "access": {
+    "header": "Access",
+    "root": "Root",
+    "all": "All areas",
+    "some": "Some areas"
+  }
 }

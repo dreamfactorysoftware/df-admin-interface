@@ -17,6 +17,8 @@ import {
   toBackendServices,
 } from '../mcp-effective';
 import { DfMcpAccessApiService } from '../mcp-access-api.service';
+import { McpAgentApiService } from '../mcp-agent-api.service';
+import { McpContextService } from '../mcp-context.service';
 import { DfMcpCreateComponent } from './df-mcp-create.component';
 
 const TYPE_ROWS = [
@@ -77,7 +79,13 @@ describe('DfMcpCreateComponent', () => {
   let cmp: DfMcpCreateComponent;
 
   const snackbar = { openSnackBar: jest.fn() };
-  const router = { navigate: jest.fn() };
+  const router = {
+    navigate: jest.fn(),
+    // What a link in the page asks for.
+    events: of(),
+    createUrlTree: jest.fn(),
+    serializeUrl: jest.fn(() => '/'),
+  };
   const route: Record<string, any> = {};
   const ROLES = [
     {
@@ -91,6 +99,23 @@ describe('DfMcpCreateComponent', () => {
   const accessApi = {
     roles: jest.fn(() => of(ROLES)),
     patchRoleAccess: jest.fn(() => of({})),
+    createRole: jest.fn(() => of(77)),
+    createAppKey: jest.fn(() => of('k3y')),
+  };
+  const agentApi = {
+    maskingOn: jest.fn(() => of(false)),
+    tables: jest.fn((apis: string[]) =>
+      of(new Map(apis.map(api => [api, ['invoices', 'people']])))
+    ),
+  };
+  const contexts = {
+    personal: jest.fn((apis: Array<{ name: string }>) =>
+      of(
+        apis
+          .filter(a => a.name === 'billing')
+          .map(a => ({ api: a.name, table: 'people', columns: ['email'] }))
+      )
+    ),
   };
   const serviceTypeService = {
     getAll: jest.fn(() => of({ resource: TYPE_ROWS })),
@@ -121,6 +146,8 @@ describe('DfMcpCreateComponent', () => {
         { provide: SERVICE_TYPE_SERVICE_TOKEN, useValue: serviceTypeService },
         { provide: SERVICES_SERVICE_TOKEN, useValue: servicesService },
         { provide: DfMcpAccessApiService, useValue: accessApi },
+        { provide: McpAgentApiService, useValue: agentApi },
+        { provide: McpContextService, useValue: contexts },
       ],
     }).compileComponents();
     render();
@@ -325,7 +352,7 @@ describe('DfMcpCreateComponent', () => {
               toolStyle: 'merged',
               lazyMode: 'auto',
               allowApiKeyAuth: false,
-              allowWrites: true,
+              allowWrites: false,
               requireRoleAccess: true,
             },
           },
@@ -473,14 +500,84 @@ describe('DfMcpCreateComponent', () => {
       expect(accessApi.patchRoleAccess).not.toHaveBeenCalled();
     });
 
-    it('tells which selected API a role cannot use yet', () => {
+    it('says what each role can do on the selected APIs', () => {
+      const words = (role: number) =>
+        cmp.roleDoes[role].map(d => [d.api, d.words.key]);
       cmp.toggle('billing');
+      expect(words(1)).toEqual([['', 'access.words.readsAll']]);
       cmp.toggle('hr');
-      expect(cmp.roleGaps).toEqual({
-        1: 'no access to hr',
-        2: 'no access to 2 of 2 APIs',
-      });
+      expect(words(1)).toEqual([
+        ['Billing', 'access.words.readsAll'],
+        ['HR', 'access.words.none'],
+      ]);
+      expect(words(2).map(([, key]) => key)).toEqual([
+        'access.words.none',
+        'access.words.none',
+      ]);
     });
+  });
+
+  describe('a read-only role along with the server', () => {
+    it('reads the picked APIs without personal data and gets a key', () => {
+      cmp.toggle('billing');
+      press('mcp-create-new-role');
+      expect(cmp.newRoleName).toBe('Billing MCP reader');
+      expect(textOf(byTestId('mcp-create-reach'))).toMatch(
+        /^Claude can read 1 table with \d+ tools\. It cannot change anything\.$/
+      );
+      submit();
+      const body = (servicesService.create as jest.Mock).mock.calls[0][0];
+      expect(body.resource[0].config.allowApiKeyAuth).toBe(true);
+      const [name, , rows] = accessApi.createRole.mock.calls[0] as unknown as [
+        string,
+        string,
+        any[],
+      ];
+      expect(name).toBe('Billing MCP reader');
+      expect(rows.map(r => [r.service_id, r.component, r.verb_mask])).toEqual([
+        [1, '_table/', 1],
+        [1, '_table/invoices/*', 1],
+        [1, '_schema/invoices/*', 1],
+        [1, '_spec', 1],
+        [9, '*', 1],
+      ]);
+      expect(accessApi.createAppKey).toHaveBeenCalledWith(name, 77);
+    });
+
+    it('says which personal data it reads when nothing is left out', () => {
+      cmp.toggle('billing');
+      fixture.detectChanges();
+      // Nobody chosen: an administrator reads all of it.
+      expect(byTestId('mcp-personal')).toBeTruthy();
+      press('mcp-create-new-role');
+      expect(byTestId('mcp-personal')).toBeNull();
+      press('mcp-create-leave-personal');
+      expect(textOf(byTestId('mcp-personal'))).toContain(
+        'people holds personal data (email), readable in full.'
+      );
+    });
+  });
+
+  describe('writing', () => {
+    it('stays off for the whole server when it is read-only', () => {
+      const saved = () =>
+        (servicesService.create as jest.Mock).mock.calls.at(-1)[0].resource[0]
+          .config.allowWrites;
+      setName('one');
+      submit();
+      expect(saved()).toBe(false);
+      press('mcp-create-access-rw');
+      submit();
+      expect(saved()).toBe(true);
+    });
+  });
+
+  it('takes its name from the first API until one is typed', () => {
+    cmp.toggle('billing');
+    expect(cmp.name).toBe('billing_mcp');
+    setName('mine');
+    cmp.toggle('hr');
+    expect(cmp.name).toBe('mine');
   });
 
   describe('clone', () => {

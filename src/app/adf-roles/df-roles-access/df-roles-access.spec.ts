@@ -16,7 +16,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { EventEmitter } from '@angular/core';
-import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { DfApiLookupService } from 'src/app/shared/components/df-scope-map/api-lookup.service';
 import { accessGroup, filterGroup, maskToBits } from './access-row';
 import { PathSearchPipe } from './path-search.pipe';
 
@@ -177,53 +177,47 @@ describe('DfRolesAccessComponent', () => {
     expect(component.formArray.length).toBe(2);
   });
 
-  it('should call getComponents() but not baseCrudService()', () => {
-    const getComponentsSpy = jest.spyOn(component, 'getComponents');
-    const getCrudSpy = jest.spyOn(DfBaseCrudService.prototype, 'get');
+  const pathsOf = (...paths: string[]) => {
+    const read = jest
+      .spyOn(TestBed.inject(DfApiLookupService), 'paths')
+      .mockReturnValue(of(paths));
+    read.mockClear();
+    return read;
+  };
+  const choose = (row: (typeof component.rows)[number], service: number) => {
+    row.form.get('service')?.setValue(service);
+    component.onServiceChange(row);
+  };
 
-    component.formArray.controls[0].get('service')?.setValue(6);
-    component.getComponents(0);
-
-    expect(getComponentsSpy).toHaveBeenCalled();
-    expect(getCrudSpy).not.toHaveBeenCalled();
-    expect(component.componentOptions.length).toBe(2);
-  });
-
-  it('should call getComponents() and baseCrudService()', () => {
-    const getComponentsSpy = jest.spyOn(component, 'getComponents');
-    const getCrudSpy = jest.spyOn(DfBaseCrudService.prototype, 'get');
-
-    component.formArray.controls[0].get('service')?.setValue(2);
-    component.getComponents(0);
-
-    expect(getComponentsSpy).toHaveBeenCalled();
-    expect(getCrudSpy).toHaveBeenCalled();
+  it('does not ask the email service for paths', () => {
+    const read = pathsOf('');
+    const [row] = component.rows;
+    choose(row, 6);
+    expect(read).not.toHaveBeenCalled();
+    expect(row.paths).toEqual(['*']);
   });
 
   it('asks for the paths of a service once, however many rows use it', () => {
-    const getCrudSpy = jest
-      .spyOn(DfBaseCrudService.prototype, 'get')
-      .mockReturnValue(of({ resource: ['', '*', '_table/loan/'] }));
-    getCrudSpy.mockClear();
+    const read = pathsOf('', '*', '_table/loan/');
     component.add();
+    choose(component.rows[1], 5);
     component.rows.forEach(row => component.listPaths(row));
-    expect(getCrudSpy).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith('db');
   });
 
   it('keeps showing a saved path the service does not list', () => {
-    jest
-      .spyOn(DfBaseCrudService.prototype, 'get')
-      .mockReturnValue(of({ resource: ['', '*'] }));
+    pathsOf('', '*');
     const [row] = component.rows;
     expect(row.paths).toEqual(['_schema/']);
     component.listPaths(row);
     expect(row.paths).toEqual(['_schema/', '', '*']);
   });
 
-  it('starts a new row at the service above, reading only', () => {
+  it('starts a new row empty, reading only', () => {
     component.add();
     expect(component.rows[1].form.value).toMatchObject({
-      service: 5,
+      service: null,
       component: null,
       access: [1],
       requester: [1],
@@ -231,11 +225,34 @@ describe('DfRolesAccessComponent', () => {
     expect(rootForm.valid).toBe(false);
   });
 
-  it('clears a specific path when the service changes', () => {
-    const [row] = component.rows;
-    row.form.get('service')?.setValue(6);
-    component.onServiceChange(row);
-    expect(row.form.get('component')?.value).toBeNull();
+  it.each(['_schema/', '*'])(
+    'asks for a path again when the service changes from %s',
+    path => {
+      pathsOf('', '*');
+      const [row] = component.rows;
+      row.form.get('component')?.setValue(path);
+      choose(row, 2);
+      expect(row.form.get('component')?.value).toBeNull();
+    }
+  );
+
+  it('says when a wider row makes one pointless', () => {
+    component.add();
+    component.rows[0].form.get('component')?.setValue('_table/loan/*');
+    component.rows[1].form.patchValue({ service: 5, component: '_table/*' });
+    expect(component.rows.map(row => row.pointless)).toEqual([
+      '_table/*',
+      null,
+    ]);
+    component.rows[0].form.get('access')?.setValue([1, 2]);
+    expect(component.rows[0].pointless).toBeNull();
+  });
+
+  it('shows rows that were added elsewhere', () => {
+    component.visible.push(true);
+    component.formArray.push(accessGroup({ serviceId: 2, component: '*' }));
+    expect(component.rows).toHaveLength(2);
+    expect(component.rows[1].paths).toEqual(['*']);
   });
 
   it('drops an unsaved row and hides a saved one', () => {
@@ -324,7 +341,7 @@ describe('path search', () => {
   const paths = ['', '*', '_table/', '_table/*', '_table/loan/'];
   const search = (query: string, type = '') =>
     new PathSearchPipe().transform(paths, query, type, {
-      '': 'Service root only',
+      '': 'the root only',
       '*': 'everything',
     });
 
@@ -332,6 +349,21 @@ describe('path search', () => {
     expect(search('')).toEqual(paths);
     expect(search('loan')).toEqual(['', '*', '_table/loan/']);
     expect(search('loan', '_table/')).toEqual(paths.slice(2));
+  });
+
+  it('puts the table with this very name first', () => {
+    const found = new PathSearchPipe().transform(
+      ['', '_table/loan_log/*', '_table/loan/*', '_schema/loan/'],
+      'loan',
+      '',
+      {}
+    );
+    expect(found).toEqual([
+      '',
+      '_table/loan/*',
+      '_schema/loan/',
+      '_table/loan_log/*',
+    ]);
   });
 
   it('finds the wildcards by the text they show', () => {

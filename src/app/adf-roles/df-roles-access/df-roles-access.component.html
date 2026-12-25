@@ -24,6 +24,11 @@
             (focus)="listServices(row)"
             (openedChange)="$event && listServices(row)"
             (selectionChange)="onServiceChange(row)">
+            <mat-select-trigger>{{
+              row.form.value.service === 0
+                ? ('roles.accessOverview.allServices' | transloco)
+                : nameOf(row.form.value.service)
+            }}</mat-select-trigger>
             <df-select-search #serviceSearch></df-select-search>
             <mat-option
               *ngFor="
@@ -36,11 +41,12 @@
             <mat-option
               *ngFor="
                 let option of row.services
-                  | dfSearch: serviceSearch.query : '' : 'name';
+                  | dfSearch: serviceSearch.query : '' : 'text';
                 trackBy: trackById
               "
               [value]="option.id"
-              >{{ option.name }}</mat-option
+              >{{ option.name }}
+              <span class="beside">{{ option.label }}</span></mat-option
             >
           </mat-select>
           <mat-error>{{
@@ -62,6 +68,18 @@
             <df-select-search
               #pathSearch
               [types]="row.types"></df-select-search>
+            <mat-select-trigger
+              >{{ row.form.value.component }}
+              <ng-container
+                *ngIf="
+                  row.form.value.component === '' ||
+                  row.form.value.component === '*'
+                "
+                >{{
+                  meaningOf(row.form.value.component)! | transloco
+                }}</ng-container
+              ></mat-select-trigger
+            >
             <mat-option
               *ngFor="
                 let option of row.paths
@@ -69,20 +87,18 @@
                     : pathSearch.query
                     : pathSearch.type
                     : {
-                        '': 'roles.accessOverview.rootPath' | transloco,
-                        '*': 'roles.accessOverview.everything' | transloco,
+                        '': 'roles.pathMeaning.root' | transloco,
+                        '*': 'roles.pathMeaning.everything' | transloco,
                       };
                 trackBy: trackByValue
               "
-              [value]="option">
-              {{ option }}
-              <ng-container *ngIf="option === ''">{{
-                'roles.accessOverview.rootPath' | transloco
-              }}</ng-container>
-              <ng-container *ngIf="option === '*'">{{
-                'roles.accessOverview.everything' | transloco
-              }}</ng-container>
-            </mat-option>
+              class="path-option"
+              [value]="option"
+              ><span class="df-mono">{{ option }}</span>
+              <span *ngIf="meaningOf(option) as key" class="beside">{{
+                key | transloco
+              }}</span></mat-option
+            >
             <mat-option disabled *ngIf="loading.has(row.form.value.service)">{{
               'roles.accessOverview.loadingPaths' | transloco
             }}</mat-option>
@@ -166,6 +182,12 @@
           (click)="remove(row)">
           <mat-icon svgIcon="close"></mat-icon>
         </button>
+      </td>
+    </tr>
+
+    <tr class="detail" *ngIf="row.pointless as wider">
+      <td colspan="6" class="note" data-testid="role-row-pointless">
+        {{ 'roles.accessOverview.pointless' | transloco: { path: wider } }}
       </td>
     </tr>
 

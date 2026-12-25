@@ -65,17 +65,27 @@ export class DfDmUndoToastComponent {
 @Injectable({ providedIn: 'root' })
 export class DmUndoToastService {
   private injector = inject(Injector);
+  private ref?: MatSnackBarRef<DfDmUndoToastComponent>;
+
+  /** What it offers to undo changed since. */
+  close(): void {
+    this.ref?.dismiss();
+    this.ref = undefined;
+  }
 
   open(message: string, action: string, onUndo: () => void): void {
-    this.injector
+    const ref = this.injector
       .get(MatSnackBar)
       .openFromComponent(DfDmUndoToastComponent, {
         duration: 8000,
         horizontalPosition: 'left',
         verticalPosition: 'bottom',
         data: { message, action },
-      })
-      .onAction()
-      .subscribe(onUndo);
+      });
+    this.ref = ref;
+    ref.onAction().subscribe(onUndo);
+    ref.afterDismissed().subscribe(() => {
+      if (this.ref === ref) this.ref = undefined;
+    });
   }
 }

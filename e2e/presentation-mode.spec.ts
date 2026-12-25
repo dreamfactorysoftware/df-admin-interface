@@ -156,6 +156,11 @@ test.describe('presentation mode', () => {
     await expect(snippet).toBeVisible({ timeout: 20_000 });
     await expect(snippet).toContainText('curl');
 
+    // As yourself there is nothing secret in the command, so send as a key.
+    await page.getByTestId('try-it-identity').click();
+    await page.getByRole('option').nth(1).click();
+    await expect(snippet).toContainText(HEX_KEY);
+
     // The real command, captured before anything is masked.
     const realSnippet = await snippet.innerText();
     const credential = realSnippet.match(CREDENTIAL)?.[0];

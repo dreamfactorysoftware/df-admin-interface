@@ -1,107 +1,79 @@
-import { Component, Inject } from '@angular/core';
-import {
-  DfManageTableComponent,
-  DfManageTableModules,
-  IN_PLACE,
-} from '../../shared/components/df-manage-table/df-manage-table.component';
-import { MatDialog } from '@angular/material/dialog';
-import { TranslocoService } from '@ngneat/transloco';
-import { DatabaseTableRowData } from '../../shared/types/schema';
-import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Router, ActivatedRoute } from '@angular/router';
-import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
-import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
-import { GenericListResponse } from 'src/app/shared/types/generic-http';
-import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { TableRow } from '../df-table-details/df-table-details.types';
-@UntilDestroy({ checkProperties: true })
+import { ChangeDetectorRef, Component, ViewChild, inject } from '@angular/core';
+import { NgIf } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
+import { ActivatedRoute, Router } from '@angular/router';
+import { TranslocoModule } from '@ngneat/transloco';
+import { DfDatabaseProblemComponent } from 'src/app/adf-data-explorer/df-database-problem.component';
+import { DfImportCsvDialog } from 'src/app/adf-data-explorer/df-import-csv.component';
+import { DfTablesListComponent } from './df-tables-list.component';
+
+/** The tables of one database. */
 @Component({
   selector: 'df-manage-tables-table',
-  templateUrl:
-    '../../shared/components/df-manage-table/df-manage-table.component.html',
-  styleUrls: [
-    '../../shared/components/df-manage-table/df-manage-table.component.scss',
-  ],
   standalone: true,
-  imports: DfManageTableModules,
+  imports: [
+    NgIf,
+    MatButtonModule,
+    TranslocoModule,
+    DfDatabaseProblemComponent,
+    DfTablesListComponent,
+  ],
+  template: `
+    <ng-container *transloco="let t; scope: 'dataExplorer'">
+      <df-database-problem
+        *ngIf="list?.tableState === 'error' && list?.tableError as error"
+        [error]="error"
+        [service]="service"
+        [message]="false"></df-database-problem>
+      <df-tables-list>
+        <button
+          *ngIf="list && list.tableState !== 'error'"
+          topActions
+          mat-stroked-button
+          type="button"
+          data-testid="tables-import"
+          (click)="importCsv()">
+          {{ t('dataExplorer.import.button') }}
+        </button>
+      </df-tables-list>
+    </ng-container>
+  `,
+  styles: [
+    `
+      df-database-problem {
+        display: block;
+        margin-bottom: var(--df-space-4);
+      }
+    `,
+  ],
 })
-export class DfManageTablesTableComponent extends DfManageTableComponent<DatabaseTableRowData> {
-  constructor(
-    @Inject(BASE_SERVICE_TOKEN)
-    private service: DfBaseCrudService,
-    router: Router,
-    activatedRoute: ActivatedRoute,
-    liveAnnouncer: LiveAnnouncer,
-    translateService: TranslocoService,
-    dialog: MatDialog
-  ) {
-    super(router, activatedRoute, liveAnnouncer, translateService, dialog);
-  }
+export class DfManageTablesTableComponent {
+  private cdr = inject(ChangeDetectorRef);
+  private router = inject(Router);
+  private importer = inject(DfImportCsvDialog);
+  readonly service: string =
+    inject(ActivatedRoute).snapshot?.paramMap.get('name') ?? '';
 
-  override emptyStateMessage = 'schema.noTables';
-  override emptyStateActionLabel = 'schema.createTable';
-  override allowFilter = false;
-  override schema = true;
+  list?: DfTablesListComponent;
 
-  override columns = [
-    {
-      columnDef: 'name',
-      cell: (row: DatabaseTableRowData) => row.name,
-      header: 'schema.name',
-    },
-    {
-      columnDef: 'label',
-      cell: (row: DatabaseTableRowData) => row.label,
-      header: 'schema.label',
-    },
-    {
-      columnDef: 'actions',
-    },
-  ];
-
-  override deleteRow(row: TableRow): void {
-    const dbName = this._activatedRoute.snapshot.paramMap.get('name');
-    this.service
-      .delete(`${dbName}/_schema/${row.id}`, {
-        snackbarSuccess: 'schema.alerts.deleteSuccess',
-      })
-      .subscribe(() => this.refreshTable());
-  }
-
-  mapDataToTable(data: any[]): DatabaseTableRowData[] {
-    return data.map((item: any) => {
-      return {
-        label: item.label,
-        name: item.name,
-        id: item.name,
-      };
+  @ViewChild(DfTablesListComponent)
+  set shownList(list: DfTablesListComponent | undefined) {
+    // The list knows whether it failed once it is there.
+    if (list === this.list) return;
+    void Promise.resolve().then(() => {
+      this.list = list;
+      this.cdr.markForCheck();
     });
   }
-  refreshTable(
-    limit?: number,
-    offset?: number,
-    filter?: string,
-    refresh?: true
-  ): void {
-    const dbName = this._activatedRoute.snapshot.paramMap.get('name');
-    this.read(() =>
-      this.service.get<GenericListResponse<DatabaseTableRowData>>(
-        `${dbName}/_schema`,
-        {
-          ...IN_PLACE,
-          fields: 'name,label',
-          refresh,
-          limit,
-          offset,
-          filter,
-          snackbarSuccess: refresh && 'schemaRefreshed',
-        }
-      )
-    );
+
+  importCsv(): void {
+    this.importer
+      .open({ service: this.service, label: this.service })
+      .subscribe(table => {
+        if (!table) return;
+        void this.router.navigate(['/api-connections/data-explorer'], {
+          queryParams: { service: this.service, table },
+        });
+      });
   }
-
-  protected override deleteNote = () => 'deleteNote.table';
-
-  filterQuery = getFilterQuery();
 }

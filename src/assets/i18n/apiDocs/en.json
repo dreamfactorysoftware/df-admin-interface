@@ -35,5 +35,15 @@
     "unhealthy": "Not responding"
   },
   "operations": "Endpoints",
-  "search": "Search endpoints"
+  "search": "Search endpoints",
+  "openApi": "API page",
+  "seeRows": "See rows",
+  "preparing": "Preparing spec",
+  "spec": {
+    "paths": "Without table names",
+    "pathsNote": "Small. Calls read _table/{table_name}.",
+    "tables": "With table and field names",
+    "tablesNote": "For Postman or generated clients. Slow on large databases."
+  },
+  "saved": "{{file}} saved"
 }
