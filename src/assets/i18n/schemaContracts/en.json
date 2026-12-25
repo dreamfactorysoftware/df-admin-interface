@@ -1,0 +1,103 @@
+{
+  "service": "Database",
+  "pick": "Pick a database to lock the shape of its API and see where the tables have drifted from it.",
+  "noServices": "No database is connected.",
+  "connect": "Connect a database",
+  "checkAgain": "Check again",
+  "promote": "Promote safe changes",
+  "loadFailed": "The tables could not be loaded. {{message}}",
+  "describeFailed": "The database did not answer, so drift is unknown. Locked versions are still shown.",
+  "summary": {
+    "tables": "Tables {{n}}",
+    "locked": "Locked {{n}}",
+    "drift": "With drift {{n}}",
+    "breaking": "Breaking {{n}}",
+    "archived": "Older versions {{n}}",
+    "last": "Last locked {{date}}"
+  },
+  "table": "Table",
+  "version": "Version",
+  "drift": "Drift",
+  "actionsFor": "More actions for {{name}}",
+  "lock": "Lock",
+  "lockAgain": "Lock as it is now",
+  "showDrift": "Show drift",
+  "preview": "Preview lock",
+  "openapi": "OpenAPI schema",
+  "history": "History",
+  "unlock": "Unlock",
+  "state": {
+    "unlocked": "Not locked",
+    "none": "No drift",
+    "breaking": "Breaking",
+    "potentially_breaking": "Possibly breaking",
+    "additive": "Added",
+    "cosmetic": "Cosmetic"
+  },
+  "settings": {
+    "heading": "Rules for {{name}}",
+    "mode": "When a table changes",
+    "modes": {
+      "none": "Do nothing",
+      "auto": "Promote additions, hold the rest",
+      "strict": "Hold every change"
+    },
+    "enforcement": "In API calls",
+    "enforcements": {
+      "off": "Do not enforce",
+      "shape_response": "Hide fields outside the contract",
+      "strict": "Hide them and refuse writes to them"
+    },
+    "retention": "Versions kept per table",
+    "retentionHint": "Empty keeps all",
+    "retentionError": "Enter 0 or more",
+    "saved": "Rules saved",
+    "unlockAll": "Unlock all tables"
+  },
+  "confirm": {
+    "unlockTitle": "Unlock {{name}}?",
+    "unlock": "The table can then change freely. Its locked versions stay in the history.",
+    "unlockAllTitle": "Unlock all tables of {{name}}?",
+    "unlockAll": "The rules are cleared as well. Locked versions stay in the history."
+  },
+  "result": {
+    "locked": "{{name}} locked as version {{version}}",
+    "no_change": "{{name}} has not changed since version {{version}}",
+    "unlocked": "{{name}} unlocked",
+    "unlockedAll": "All tables of {{name}} unlocked",
+    "promoted": "{{n}} promoted",
+    "review": "{{n}} need review",
+    "unchanged": "{{n}} unchanged",
+    "nothing": "Nothing to promote"
+  },
+  "diff": {
+    "title": "Drift of {{name}}",
+    "previewTitle": "Lock preview of {{name}}",
+    "since": "Compared with version {{version}}",
+    "next": "This would be version {{version}}.",
+    "same": "Nothing has changed since version {{version}}.",
+    "candidate": "New version",
+    "lock": "Lock this version"
+  },
+  "openapiDialog": {
+    "title": "OpenAPI schema of {{name}}",
+    "snapshot": "Locked, version {{version}}. It changes only when a new version is locked.",
+    "live": "Follows the database. To freeze it, lock the table and set a rule for changes.",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "historyDialog": {
+    "title": "Versions of {{name}}",
+    "empty": "This table has never been locked.",
+    "status": "Status",
+    "active": "Active",
+    "archived": "Archived",
+    "hash": "Hash",
+    "locked": "Locked",
+    "show": "Show",
+    "hide": "Hide"
+  },
+  "noTables": "This database has no tables.",
+  "lockName": "Lock {{name}}",
+  "showDriftName": "Show drift of {{name}}"
+}

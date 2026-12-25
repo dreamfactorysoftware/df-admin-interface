@@ -1,74 +1,50 @@
 import {
+  Component,
+  OnInit,
+  ViewChild,
+  ViewContainerRef,
+  OnDestroy,
+} from '@angular/core';
+import type SwaggerUI from 'swagger-ui';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NgIf, NgFor, NgClass } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { HttpClient, HttpBackend, HttpHeaders } from '@angular/common/http';
+import { MatButtonModule } from '@angular/material/button';
+import { MatSelectModule } from '@angular/material/select';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { TranslocoModule } from '@ngneat/transloco';
+import { UntilDestroy } from '@ngneat/until-destroy';
+import { Observable, Subscription, of } from 'rxjs';
+import { catchError, shareReplay } from 'rxjs/operators';
+import { environment } from '../../../../environments/environment';
+import {
   DfSearchPipe,
   DfSelectSearchComponent,
 } from 'src/app/shared/components/df-select-search/df-select-search.component';
-import {
-  Component,
-  ElementRef,
-  OnInit,
-  ViewChild,
-  OnDestroy,
-} from '@angular/core';
-import SwaggerUI from 'swagger-ui';
-import { ActivatedRoute, Router } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatListModule } from '@angular/material/list';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { TranslocoModule } from '@ngneat/transloco';
-import { saveRawAsFile } from 'src/app/shared/utilities/file';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
-import {
-  SESSION_TOKEN_HEADER,
-  API_KEY_HEADER,
-} from 'src/app/shared/constants/http-headers';
-import { NgIf, NgFor, NgClass } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { environment } from '../../../../environments/environment';
-import { ApiKeysService } from '../services/api-keys.service';
-import { ApiKeyInfo } from 'src/app/shared/types/api-keys';
-import { Clipboard } from '@angular/cdk/clipboard';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { DfCurrentServiceService } from 'src/app/shared/services/df-current-service.service';
-import {
-  tap,
-  switchMap,
-  map,
-  distinctUntilChanged,
-  catchError,
-} from 'rxjs/operators';
-import { HttpClient, HttpBackend, HttpHeaders } from '@angular/common/http';
-import { normalizeError } from 'src/app/shared/utilities/app-error';
-import { toastOff } from 'src/app/shared/utilities/http-contexts';
-import { BASE_URL } from 'src/app/shared/constants/urls';
-import { Subscription, of } from 'rxjs';
-import { ApiDocJson } from 'src/app/shared/types/files';
-import { healthCheckEndpointsInfo } from '../constants/health-check-endpoints';
-
 import { DfBadgeComponent } from 'src/app/shared/components/df-badge/df-badge.component';
-import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
-import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
+import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
 import { DfPageHeaderComponent } from 'src/app/shared/components/df-page-header/df-page-header.component';
 import {
   DfTryItComponent,
   TryItMethod,
-  TryItResult,
+  TryItParameter,
 } from 'src/app/shared/components/df-try-it/df-try-it.component';
-import { DfFilterBuilderComponent } from 'src/app/shared/components/df-filter-builder/df-filter-builder.component';
-
-interface ServiceResponse {
-  resource: Array<{
-    id: number;
-    name: string;
-    [key: string]: any;
-  }>;
-}
+import { DfCodeTextDirective } from 'src/app/shared/components/df-try-it/df-code-text.directive';
+import {
+  SESSION_TOKEN_HEADER,
+  API_KEY_HEADER,
+} from 'src/app/shared/constants/http-headers';
+import { BASE_URL } from 'src/app/shared/constants/urls';
+import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
+import { ApiDocJson } from 'src/app/shared/types/files';
+import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
+import { saveRawAsFile } from 'src/app/shared/utilities/file';
+import { silent, toastOff } from 'src/app/shared/utilities/http-contexts';
+import { healthCheckEndpoints } from '../constants/health-check-endpoints';
 
 /** One documented operation, flattened out of the OpenAPI paths map. */
 interface DocOperation {
@@ -79,17 +55,9 @@ interface DocOperation {
   summary: string;
   description: string;
   tag: string;
-  parameters: DocParameter[];
+  parameters: TryItParameter[];
   requestBodySchema: string | null;
   responses: DocResponse[];
-}
-
-interface DocParameter {
-  name: string;
-  location: string;
-  required: boolean;
-  type: string;
-  description: string;
 }
 
 interface DocResponse {
@@ -109,7 +77,8 @@ interface PathToken {
   labelKey: string | null;
 }
 
-/** A left-nav group: a resource/tag and the operations under it. */
+/** Operations under one tag, or under one resource (`_table`) when the spec
+ *  has a single tag. */
 interface DocGroup {
   tag: string;
   operations: DocOperation[];
@@ -122,7 +91,8 @@ interface PathSegment {
   token: PathToken | null;
 }
 
-type HealthStatus = 'loading' | 'healthy' | 'unhealthy' | 'warning';
+/** `unknown`: this type of API has no cheap read to check it with. */
+type HealthStatus = 'loading' | 'healthy' | 'unhealthy' | 'unknown';
 
 const KNOWN_METHODS: TryItMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -133,88 +103,68 @@ const KNOWN_METHODS: TryItMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
   styleUrls: ['./df-api-docs.component.scss'],
   standalone: true,
   imports: [
-    DfSearchPipe,
-    DfSelectSearchComponent,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatIconModule,
-    MatButtonToggleModule,
-    MatListModule,
-    MatTooltipModule,
-    MatSlideToggleModule,
-    TranslocoModule,
-    FormsModule,
     NgIf,
     NgFor,
     NgClass,
+    FormsModule,
+    TranslocoModule,
+    MatButtonModule,
+    MatIconModule,
+    MatSelectModule,
+    MatSlideToggleModule,
+    DfSearchPipe,
+    DfSelectSearchComponent,
     DfBadgeComponent,
-    DfSkeletonComponent,
-    DfEmptyStateComponent,
+    DfCodeTextDirective,
+    DfDisclosureComponent,
+    DfErrorDetailComponent,
     DfPageHeaderComponent,
     DfTryItComponent,
-    DfFilterBuilderComponent,
   ],
 })
 export class DfApiDocsComponent implements OnInit, OnDestroy {
-  // Swagger container only exists once the raw-spec panel is opened.
-  @ViewChild('apiDocumentation') apiDocElement: ElementRef | undefined;
+  @ViewChild('apiDocumentation', { read: ViewContainerRef })
+  swaggerHost: ViewContainerRef | undefined;
 
-  // Live console handle: lets a metadata click (a parameter/filter) push a row
-  // straight into the test call below.
   @ViewChild(DfTryItComponent) tryIt?: DfTryItComponent;
 
   apiDocJson: ApiDocJson;
-  apiKeys: ApiKeyInfo[] = [];
+  serviceName: string | null = null;
 
-  // Path-token pickers (FB12): every `{token}` an operation's path presents gets
-  // a control so the call can be made concrete. Enumerable tokens (table / field
-  // / procedure / function names) become dropdowns backed by live introspection;
-  // anything else stays an editable text input. `pathTokens` is the ordered set
-  // parsed from the op path, `tokenValues` the chosen substitution per token, and
-  // `tokenOptions` the resolved dropdown choices per token.
+  // Every `{token}` in an operation's path gets a control so the call can be
+  // made concrete. Table / field / procedure / function names become dropdowns
+  // of live values; anything else stays a text input.
   pathTokens: PathToken[] = [];
   tokenValues: Record<string, string> = {};
   tokenOptions: Record<string, string[]> = {};
-  // Real columns (name + type) of the selected table, driving both the filter
-  // builder field list, the prefilled sample body, AND the `{field_name}` picker.
+  /** Columns of the chosen table: the filter fields, the sample body and the
+   *  `{field_name}` picker. */
   tableColumns: Array<{ name: string; type: string }> = [];
-  // Guards async schema introspection against cascade races: a newer table pick
-  // must win over an in-flight response for the previously selected one.
+  /** Column names for the visual filter; null when this call takes none. */
+  tableFields: string[] | null = null;
+  // A newer table pick must win over a response still on its way.
   private tableSeq = 0;
+  /** Table, procedure and column lists of this service, read once. */
+  private lists = new Map<string, Observable<unknown>>();
 
-  // Three-column model.
-  loading = true;
   groups: DocGroup[] = [];
-  /** Left-nav filter text (matches operation paths). */
+  /** Endpoint list filter (matches paths). */
   opQuery = '';
   selectedOp: DocOperation | null = null;
 
-  // Request builder (right column), computed once per selected operation so the
-  // *ngFor lists never re-allocate on every change-detection pass (the getter-
-  // in-*ngFor CD-loop trap): the request line split into inline segments, and
-  // the operation's parameters partitioned into the addable list (query/header,
-  // section 2) vs the path params shown in the tamed reference.
+  // Computed when they change, never in the template: a list rebuilt on every
+  // change detection pass re-renders the page.
   pathSegments: PathSegment[] = [];
-  addableParams: DocParameter[] = [];
-  pathParams: DocParameter[] = [];
+  effectivePath = '';
+  sampleBody: string | undefined;
 
-  // Filter builder (spec 3.5): compiled ?filter= string + the current table's
-  // columns (when the selected op is a table GET the schema is introspectable).
-  currentFilter = '';
-  tableFields: string[] = [];
-
-  // Raw-spec (advanced) demotion.
   showAdvanced = false;
   private swaggerRendered = false;
   expandSchema = false;
 
   private subscriptions: Subscription[] = [];
   healthStatus: HealthStatus = 'loading';
-  healthError: string | null = null;
-  serviceName: string | null = null;
-  showUnhealthyErrorDetails = false;
+  healthError: AppError | null = null;
 
   private rawHttp: HttpClient;
 
@@ -222,12 +172,9 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     private activatedRoute: ActivatedRoute,
     private router: Router,
     private userDataService: DfUserDataService,
-    private apiKeysService: ApiKeysService,
-    private clipboard: Clipboard,
-    private snackBar: MatSnackBar,
-    private currentServiceService: DfCurrentServiceService,
+    private snackbarService: DfSnackbarService,
     private http: HttpClient,
-    private httpBackend: HttpBackend
+    httpBackend: HttpBackend
   ) {
     this.rawHttp = new HttpClient(httpBackend);
   }
@@ -235,34 +182,29 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.subscriptions.push(
       this.activatedRoute.data.subscribe(({ data }) => {
-        // Read the current service on EVERY navigation, not once: Angular
-        // reuses this component across /api-docs/:name changes, so a snapshot
-        // read in ngOnInit went stale and the token pickers kept introspecting
-        // the previously-loaded service's tables/fields/procs.
+        // Angular reuses this component across /api-docs/:name changes, so
+        // everything that belongs to one service starts over here.
         this.serviceName = this.activatedRoute.snapshot.params['name'];
-        this.resolveServiceId();
+        this.lists.clear();
+        this.opQuery = '';
+        this.showAdvanced = false;
+        this.swaggerRendered = false;
+        this.swaggerHost?.clear();
         if (data) {
           this.apiDocJson = data;
+          if (data.info?.title) {
+            // After this pass: the shell above has already drawn its title.
+            setTimeout(() =>
+              this.snackbarService.setPageLabel(
+                this.router.url,
+                data.info.title
+              )
+            );
+          }
           this.buildOperations();
           this.checkApiHealth();
         }
       })
-    );
-
-    this.subscriptions.push(
-      this.currentServiceService
-        .getCurrentServiceId()
-        .pipe(
-          distinctUntilChanged(),
-          switchMap(serviceId =>
-            this.apiKeysService.getApiKeysForService(serviceId)
-          )
-        )
-        .subscribe(keys => {
-          // Do NOT pre-select a key: the console defaults to the session
-          // identity so a call returns data out of the box.
-          this.apiKeys = keys;
-        })
     );
   }
 
@@ -270,94 +212,95 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     this.subscriptions.forEach(sub => sub.unsubscribe());
   }
 
-  // Resolve the current service's id for the api-key loader. Runs on every
-  // navigation so a service switch re-scopes the keys too.
-  private resolveServiceId(): void {
-    if (!this.serviceName) {
-      return;
-    }
-    this.subscriptions.push(
-      this.http
-        .get<ServiceResponse>(
-          `${BASE_URL}/system/service?filter=name=${this.serviceName}`
-        )
-        .pipe(
-          map(response => response?.resource?.[0]?.id || -1),
-          tap(id => {
-            if (id !== -1) {
-              this.currentServiceService.setCurrentServiceId(id);
-            }
-          })
-        )
-        .subscribe()
-    );
-  }
-
   // ---- spec -> operations -------------------------------------------------
 
   private buildOperations(): void {
-    this.loading = true;
-    const groupMap = new Map<string, DocOperation[]>();
+    const operations: DocOperation[] = [];
     const paths = this.apiDocJson?.paths ?? {};
 
     Object.keys(paths).forEach(path => {
-      const methods = paths[path] ?? {};
+      const methods: Record<string, any> = paths[path] ?? {};
+      // OpenAPI allows parameters on the path, shared by its methods.
+      const shared = this.buildParameters(methods['parameters']);
       Object.keys(methods).forEach(rawMethod => {
         const method = rawMethod.toUpperCase() as TryItMethod;
         if (!KNOWN_METHODS.includes(method)) {
           return;
         }
         const op = methods[rawMethod];
-        const tag = op?.tags?.[0] || this.serviceName || 'default';
-        const operation: DocOperation = {
+        operations.push({
           id: `${method} ${path}`,
           method,
           path,
           operationId: op?.operationId || '',
           summary: op?.summary || '',
-          description: op?.description || '',
-          tag,
-          parameters: this.buildParameters(op?.['parameters']),
+          // The spec writes markdown; the page shows plain text.
+          description: (op?.description || '').replace(/\*\*/g, ''),
+          tag: op?.tags?.[0] || this.serviceName || 'default',
+          parameters: [...shared, ...this.buildParameters(op?.['parameters'])],
           requestBodySchema: this.buildRequestBody(op?.['requestBody']),
           responses: this.buildResponses(op?.['responses']),
-        };
-        const bucket = groupMap.get(tag) ?? [];
-        bucket.push(operation);
-        groupMap.set(tag, bucket);
+        });
       });
     });
 
-    this.groups = [...groupMap.entries()]
-      .map(([tag, operations]) => ({
+    // One tag for everything says nothing; the first path segment does.
+    const oneTag = new Set(operations.map(op => op.tag)).size === 1;
+    const byName = new Map<string, DocOperation[]>();
+    operations.forEach(op => {
+      const name = oneTag ? op.path.split('/')[1] || '/' : op.tag;
+      const group = byName.get(name);
+      if (group) {
+        group.push(op);
+      } else {
+        byName.set(name, [op]);
+      }
+    });
+    const rank = (name: string) =>
+      name === '_table' ? 0 : name === '/' ? 2 : 1;
+    this.groups = [...byName.entries()]
+      .map(([tag, ops]) => ({
         tag,
-        operations: operations.sort(
+        operations: ops.sort(
           (a, b) =>
             a.path.localeCompare(b.path) ||
             KNOWN_METHODS.indexOf(a.method) - KNOWN_METHODS.indexOf(b.method)
         ),
       }))
-      .sort((a, b) => a.tag.localeCompare(b.tag));
+      .sort((a, b) => rank(a.tag) - rank(b.tag) || a.tag.localeCompare(b.tag));
 
-    const first = this.groups[0]?.operations[0] ?? null;
+    // Open on a call that works with one click: the records of a table, else
+    // the first read without placeholders.
+    const all = this.groups.flatMap(g => g.operations);
+    const reads = all.filter(op => op.method === 'GET');
+    const first =
+      reads.find(op => /^\/_table\/[^/]+$/.test(op.path)) ??
+      reads.find(op => !op.path.includes('{')) ??
+      all[0];
     if (first) {
       this.selectOperation(first);
     } else {
       this.selectedOp = null;
     }
-    this.loading = false;
   }
 
-  private buildParameters(params: any[] | undefined): DocParameter[] {
+  private buildParameters(params: any[] | undefined): TryItParameter[] {
     if (!Array.isArray(params)) {
       return [];
     }
-    return params.map(p => ({
-      name: p?.name || '',
-      location: p?.in || '',
-      required: !!p?.required,
-      type: p?.schema?.type || p?.type || p?.schema?.items?.type || '',
-      description: p?.description || '',
-    }));
+    return params.map(p => {
+      const type = p?.schema?.type || p?.type || p?.schema?.items?.type || '';
+      const options: unknown[] | undefined =
+        p?.schema?.enum ?? (type === 'boolean' ? ['true', 'false'] : undefined);
+      return {
+        name: p?.name || '',
+        location: p?.in || '',
+        required: !!p?.required,
+        type,
+        description: p?.description || '',
+        options: options?.map(String),
+      };
+    });
   }
 
   private buildRequestBody(requestBody: any): string | null {
@@ -388,25 +331,17 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
 
   selectOperation(op: DocOperation): void {
     this.selectedOp = op;
-    // A new operation resets the filter, the token pickers, and the introspected
-    // columns. Then re-hydrate for the new op.
-    this.currentFilter = '';
-    this.tableFields = [];
+    this.tableFields = null;
     this.tableColumns = [];
     this.pathTokens = this.parsePathTokens(op.path);
     this.tokenValues = {};
     this.tokenOptions = {};
-    // Precompute the request-line segments + the parameter partition (stable for
-    // the life of the selected op; values live in tokenValues / df-try-it).
     this.pathSegments = this.buildPathSegments(op);
-    this.addableParams = op.parameters.filter(p => this.isAddableParam(p));
-    this.pathParams = op.parameters.filter(p => !this.isAddableParam(p));
+    this.updateCall();
     if (this.pathTokens.length) {
-      // Templated path — resolve every `{token}` into its picker.
       this.pathTokens.forEach(t => this.resolveToken(t));
     } else {
-      // Concrete `/_table/<name>` — introspect its columns for the filter
-      // builder + sample body.
+      // Concrete `/_table/<name>`: its columns feed the filter and the body.
       const table = this.tableFromPath(op.path);
       if (table) {
         this.loadTableSchema(table);
@@ -414,7 +349,21 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     }
   }
 
-  // ---- path tokens (FB12) --------------------------------------------------
+  /** The path actually called (unset tokens keep their braces) and the body
+   *  it starts with. */
+  private updateCall(): void {
+    const op = this.selectedOp;
+    this.effectivePath = (op?.path ?? '').replace(
+      /\{([^}]+)\}/g,
+      (whole, token) =>
+        // A file path keeps its slashes.
+        this.tokenValues[token]?.split('/').map(encodeURIComponent).join('/') ||
+        whole
+    );
+    this.sampleBody = this.buildSampleBody();
+  }
+
+  // ---- path tokens ---------------------------------------------------------
 
   /** Parse `{token}` placeholders out of a path, in order, de-duplicated. */
   private parsePathTokens(path: string): PathToken[] {
@@ -525,76 +474,35 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     return token.replace(/_/g, ' ');
   }
 
-  /** Kick off the resolver for a token when the operation is selected. Field
-   *  tokens wait for a table to be chosen (the cascade), unless the path already
-   *  carries a concrete table. */
+  /** Load the values of a token when the operation is selected. Field tokens
+   *  wait for a table to be chosen. */
   private resolveToken(t: PathToken): void {
-    switch (t.kind) {
-      case 'table':
-        this.loadTableOptions(t);
-        break;
-      case 'proc':
-        this.loadResourceOptions('_proc', t);
-        break;
-      case 'func':
-        this.loadResourceOptions('_func', t);
-        break;
-      case 'field': {
-        const table = this.tableFromPath(this.effectivePath);
-        if (table) {
-          this.loadTableSchema(table);
-        }
-        break;
-      }
-      default:
-        break;
+    if (t.kind === 'table') {
+      this.loadOptions('_table', t);
+    } else if (t.kind === 'proc') {
+      this.loadOptions('_proc', t);
+    } else if (t.kind === 'func') {
+      this.loadOptions('_func', t);
     }
   }
 
-  /** Show the token-picker block whenever the selected op carries a placeholder. */
-  get showTokenPickers(): boolean {
-    return !!this.selectedOp && this.pathTokens.length > 0;
-  }
-
-  /** True while any enumerable token has no chosen value: the effective path is
-   *  not yet concrete, so surface the hint. */
-  get hasUnresolvedToken(): boolean {
-    return this.pathTokens.some(
-      t => this.isEnumerableToken(t) && !this.tokenValues[t.token]
-    );
-  }
-
-  /** The path actually run: every `{token}` replaced by its chosen value.
-   *  Unset tokens keep their `{token}` placeholder. */
-  get effectivePath(): string {
-    const op = this.selectedOp;
-    if (!op) {
-      return '';
+  private setOptions(t: PathToken, names: string[]): void {
+    this.tokenOptions[t.token] = names;
+    // A read is safe to prepare; anything that writes waits for a choice.
+    if (
+      names.length &&
+      !this.tokenValues[t.token] &&
+      this.selectedOp?.method === 'GET'
+    ) {
+      this.onTokenSelected(t, names[0]);
     }
-    let path = op.path;
-    this.pathTokens.forEach(t => {
-      const value = this.tokenValues[t.token];
-      if (value) {
-        path = path.replace(`{${t.token}}`, value);
-      }
-    });
-    return path;
-  }
-
-  /** True when a `?filter=` actually shapes the (effective) response: a table
-   *  collection GET. Gates the filter builder in the console. */
-  get showFilterBuilder(): boolean {
-    const op = this.selectedOp;
-    return !!op && op.method === 'GET' && /_table\//.test(this.effectivePath);
   }
 
   onTokenSelected(t: PathToken, value: string): void {
     this.tokenValues[t.token] = value;
     if (t.kind === 'table') {
-      // Cascade: a new table resets the filter, the introspected columns, and
-      // any dependent `{field_name}` token, then refreshes them for the pick.
-      this.currentFilter = '';
-      this.tableFields = [];
+      // A new table clears the filter, its columns and a dependent field.
+      this.tryIt?.clearFilter();
       this.tableColumns = [];
       const fieldTok = this.pathTokens.find(x => x.kind === 'field');
       if (fieldTok) {
@@ -603,6 +511,7 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
       }
       this.loadTableSchema(value);
     }
+    this.updateCall();
   }
 
   /** Pull the table name out of a `/_table/<name>` path. Braced OpenAPI
@@ -613,102 +522,91 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     return m ? m[1] : null;
   }
 
-  /** List the service's real tables so a `{table_name}` token becomes a picker.
-   *  Silent on failure. */
-  private loadTableOptions(t: PathToken): void {
-    if (!this.serviceName) {
-      return;
-    }
-    this.subscriptions.push(
-      this.http
-        .get<{ resource?: Array<{ name: string }> }>(
-          `${BASE_URL}/${this.serviceName}/_table`,
-          { params: { fields: 'name' }, context: toastOff() }
-        )
+  /** One list request per service and resource, shared by all operations. */
+  private list<T>(
+    path: string,
+    params: Record<string, string> = {}
+  ): Observable<T | null> {
+    let list = this.lists.get(path) as Observable<T | null> | undefined;
+    if (!list) {
+      list = this.http
+        .get<T>(`${BASE_URL}/${this.serviceName}/${path}`, {
+          params,
+          context: silent(),
+        })
         .pipe(
-          map(res => (res.resource ?? []).map(r => r.name).filter(Boolean)),
-          catchError(() => of([] as string[]))
-        )
-        .subscribe(names => (this.tokenOptions[t.token] = names))
+          catchError(() => of(null)),
+          shareReplay(1)
+        );
+      this.lists.set(path, list);
+    }
+    return list;
+  }
+
+  /** The service's tables, procedures or functions, so the token becomes a
+   *  picker. The endpoint returns bare names or `{name}` objects. A failed or
+   *  empty list leaves a text input (see usePicker). */
+  private loadOptions(
+    resource: '_table' | '_proc' | '_func',
+    t: PathToken
+  ): void {
+    const op = this.selectedOp;
+    this.subscriptions.push(
+      this.list<{ resource?: Array<string | { name?: string }> }>(
+        resource,
+        resource === '_table' ? { fields: 'name' } : {}
+      ).subscribe(res => {
+        if (op !== this.selectedOp) {
+          return;
+        }
+        this.setOptions(
+          t,
+          (res?.resource ?? [])
+            .map(r => (typeof r === 'string' ? r : r?.name))
+            .filter((n): n is string => !!n)
+        );
+      })
     );
   }
 
-  /** List a service's stored procedures / functions (`_proc` / `_func`) so those
-   *  tokens become pickers. A service with none silently yields an empty list.
-   *  The endpoint may return bare name strings or `{name}` objects; handle both. */
-  private loadResourceOptions(resource: '_proc' | '_func', t: PathToken): void {
-    if (!this.serviceName) {
-      return;
-    }
-    this.subscriptions.push(
-      this.http
-        .get<{ resource?: Array<string | { name?: string }> }>(
-          `${BASE_URL}/${this.serviceName}/${resource}`,
-          { context: toastOff() }
-        )
-        .pipe(
-          map(res =>
-            (res.resource ?? [])
-              .map(r => (typeof r === 'string' ? r : r?.name))
-              .filter((n): n is string => !!n)
-          ),
-          catchError(() => of([] as string[]))
-        )
-        .subscribe(names => (this.tokenOptions[t.token] = names))
-    );
-  }
-
-  /** Introspect one table's schema. Feeds the filter builder + sample body
-   *  columns AND, when the path carries a `{field_name}` token, that token's
-   *  dropdown (the cascade). Sequence-guarded so a superseded pick never wins.
-   *  Silent on failure. */
+  /** The columns of one table: filter fields, sample body, `{field_name}`. */
   private loadTableSchema(table: string): void {
-    if (!this.serviceName) {
-      return;
-    }
+    const op = this.selectedOp;
     const seq = ++this.tableSeq;
     this.subscriptions.push(
-      this.http
-        .get<{ field?: Array<{ name: string; type?: string }> }>(
-          `${BASE_URL}/${this.serviceName}/_schema/${table}`,
-          { params: { fields: 'name,type' }, context: toastOff() }
-        )
-        .pipe(
-          map(res => res.field ?? []),
-          catchError(() => of([] as Array<{ name: string; type?: string }>))
-        )
-        .subscribe(fields => {
-          if (seq !== this.tableSeq) {
-            return;
-          }
-          this.tableColumns = fields.map(f => ({
-            name: f.name,
-            type: f.type ?? '',
-          }));
-          this.tableFields = this.tableColumns.map(c => c.name);
-          const fieldTok = this.pathTokens.find(x => x.kind === 'field');
-          if (fieldTok) {
-            this.tokenOptions[fieldTok.token] = this.tableFields;
-          }
-        })
+      this.list<{ field?: Array<{ name: string; type?: string }> }>(
+        `_schema/${encodeURIComponent(table)}`,
+        { fields: 'name,type' }
+      ).subscribe(res => {
+        if (seq !== this.tableSeq || op !== this.selectedOp) {
+          return;
+        }
+        this.tableColumns = (res?.field ?? []).map(f => ({
+          name: f.name,
+          type: f.type ?? '',
+        }));
+        const names = this.tableColumns.map(c => c.name);
+        // Only the records of a table take a filter that a GET applies.
+        this.tableFields =
+          op?.method === 'GET' && op.path.startsWith('/_table/') ? names : null;
+        const fieldTok = this.pathTokens.find(x => x.kind === 'field');
+        if (fieldTok) {
+          this.setOptions(fieldTok, names);
+        }
+        this.updateCall();
+      })
     );
   }
 
-  onFilterChange(filter: string): void {
-    this.currentFilter = filter;
-  }
-
-  // ---- sample request body (FB6.6) ----------------------------------------
+  // ---- sample request body -------------------------------------------------
 
   private methodTakesBody(method: string): boolean {
     return method === 'POST' || method === 'PUT' || method === 'PATCH';
   }
 
-  /** A prefilled, helpful request body for write operations. Real table columns
-   *  win (wrapped in the DreamFactory `{resource:[...]}` envelope); otherwise
-   *  the operation's own request-body schema is sampled. Undefined = no body,
-   *  so the console leaves its editor untouched. */
-  get sampleBody(): string | undefined {
+  /** A body to start from: a row of the chosen table's columns, else a sample
+   *  of the operation's own schema. */
+  private buildSampleBody(): string | undefined {
     const op = this.selectedOp;
     if (!op || !this.methodTakesBody(op.method)) {
       return undefined;
@@ -798,149 +696,54 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     return this.sampleForType(schema.type);
   }
 
-  // ---- metadata -> test call (FB6.8) --------------------------------------
-
-  /** Only query/header params meaningfully add to the request builder; path
-   *  params are resolved by the table picker / path field. */
-  isAddableParam(p: DocParameter): boolean {
-    return p.location === 'query' || p.location === 'header';
-  }
-
-  private paramLocation(p: DocParameter): 'query' | 'header' {
-    return p.location === 'header' ? 'header' : 'query';
-  }
-
-  /** Is this parameter already a row in the console's request? Drives the
-   *  always-visible add/remove toggle in the compact parameter list. */
-  isParamAdded(p: DocParameter): boolean {
-    return this.tryIt?.isInjected(p.name, this.paramLocation(p)) ?? false;
-  }
-
-  /** One obvious control per parameter row: add it to the call, or (if already
-   *  added) pull it back out. Values are then filled in the console's Params /
-   *  Headers tab. */
-  toggleParam(p: DocParameter): void {
-    if (!this.isAddableParam(p)) {
-      return;
-    }
-    const location = this.paramLocation(p);
-    if (this.tryIt?.isInjected(p.name, location)) {
-      this.tryIt.removeInjected(p.name, location);
-    } else {
-      this.tryIt?.injectParam(p.name, location);
-    }
-  }
-
-  /** True when the tamed reference disclosure has anything to show (long prose,
-   *  path params, request-body schema, or response codes). */
-  get hasReference(): boolean {
-    const op = this.selectedOp;
-    return (
-      !!op &&
-      (!!op.description ||
-        !!op.requestBodySchema ||
-        op.responses.length > 0 ||
-        this.pathParams.length > 0)
-    );
-  }
-
   isSelected(op: DocOperation): boolean {
     return this.selectedOp?.id === op.id;
   }
 
-  /** Method -> category tint class (punch item 22: GET=data, POST=security,
-   *  PUT=system, PATCH=docs, DELETE=danger). Class only, no literals. */
   methodClass(method: string): string {
     return `m-${(method || '').toLowerCase()}`;
   }
 
-  // ---- right column: base URL ---------------------------------------------
-  // The curl / Python / JS / MCP export moved into df-try-it, which generates
-  // its snippets from the ACTUAL composed request (path + added params +
-  // identity) rather than a re-derived one. This component only supplies the
-  // service base URL the console builds on.
-
-  // Absolute on purpose: df-try-it uses this verbatim in its curl / Python /
-  // JS snippets and the resolved-URL line, and a host-less '/api/v2/...' is
-  // not copy-pasteable (#519).
+  // Absolute on purpose: df-try-it uses this verbatim in its snippets, and a
+  // host-less '/api/v2/...' is not copy-pasteable.
   get serviceBaseUrl(): string {
     return `${window.location.origin}${BASE_URL}/${this.serviceName ?? ''}`;
   }
 
-  // ---- df-try-it host log --------------------------------------------------
-
-  onTryItSent(_result: TryItResult): void {
-    // Placeholder for a future "Recent Requests" tab (spec 3.5). Kept as a
-    // typed sink so the console's `sent` output is bound and observable.
-  }
-
   // ---- health -------------------------------------------------------------
 
-  get healthVariant(): 'neutral' | 'success' | 'warning' | 'danger' {
-    switch (this.healthStatus) {
-      case 'healthy':
-        return 'success';
-      case 'unhealthy':
-        return 'danger';
-      case 'warning':
-        return 'warning';
-      default:
-        return 'neutral';
-    }
-  }
-
   private checkApiHealth(): void {
-    const endpointsInfoToValidate =
-      healthCheckEndpointsInfo[this.apiDocJson.info.group];
-    if (this.serviceName && endpointsInfoToValidate) {
-      this.performHealthCheck(endpointsInfoToValidate[0].endpoint);
-    } else {
-      this.setHealthState('warning');
-    }
-  }
-
-  private setHealthState(
-    status: 'healthy' | 'unhealthy' | 'warning',
-    error: string | null = null
-  ): void {
-    this.healthStatus = status;
-    this.healthError = error;
-  }
-
-  private performHealthCheck(endpoint: string): void {
-    this.healthStatus = 'loading';
     this.healthError = null;
-
+    const endpoint = healthCheckEndpoints[this.apiDocJson.info?.group];
+    if (!this.serviceName || !endpoint) {
+      this.healthStatus = 'unknown';
+      return;
+    }
+    const name = this.serviceName;
+    this.healthStatus = 'loading';
     this.subscriptions.push(
       this.http
-        .get(`${BASE_URL}/${this.serviceName}${endpoint}`, {
+        .get(`${BASE_URL}/${name}${endpoint}`, {
           responseType: 'text',
           context: toastOff(),
         })
-        .pipe(
-          tap(() => this.setHealthState('healthy')),
-          catchError((error: unknown) => {
-            this.setHealthState(
-              'unhealthy',
-              `${endpoint}: ${normalizeError(error).message}`
-            );
-            return of(null);
-          })
-        )
-        .subscribe()
+        .subscribe({
+          next: () => {
+            if (name === this.serviceName) {
+              this.healthStatus = 'healthy';
+            }
+          },
+          error: (error: unknown) => {
+            if (name === this.serviceName) {
+              this.healthStatus = 'unhealthy';
+              this.healthError = normalizeError(error);
+            }
+          },
+        })
     );
   }
 
-  toggleUnhealthyErrorDetails(): void {
-    this.showUnhealthyErrorDetails = !this.showUnhealthyErrorDetails;
-  }
-
-  // ---- nav + top actions ---------------------------------------------------
-
-  goBackToList(): void {
-    this.currentServiceService.clearCurrentServiceId();
-    this.router.navigate(['../'], { relativeTo: this.activatedRoute });
-  }
+  // ---- top actions ---------------------------------------------------------
 
   downloadApiDoc(): void {
     saveRawAsFile(
@@ -950,20 +753,12 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     );
   }
 
-  copyApiKey(key: string): void {
-    this.clipboard.copy(key);
-    this.snackBar.open('API Key copied to clipboard', 'Close', {
-      duration: 2000,
-    });
-  }
-
-  // ---- raw spec (demoted swagger) -----------------------------------------
+  // ---- raw spec (Swagger UI) -----------------------------------------------
 
   toggleAdvanced(): void {
     this.showAdvanced = !this.showAdvanced;
     if (this.showAdvanced && !this.swaggerRendered) {
-      // Wait for the *ngIf container to enter the DOM, then render once.
-      setTimeout(() => this.renderSwagger());
+      void this.renderSwagger();
     }
   }
 
@@ -987,19 +782,24 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
         }
         this.swaggerRendered = false;
         if (this.showAdvanced) {
-          setTimeout(() => this.renderSwagger());
+          void this.renderSwagger();
         }
       });
   }
 
-  private renderSwagger(): void {
-    if (!this.apiDocElement?.nativeElement) {
+  private async renderSwagger(): Promise<void> {
+    const spec = this.apiDocJson;
+    this.swaggerRendered = true;
+    const { DfSwaggerEmbedComponent } =
+      await import('./df-swagger-embed.component');
+    // Another API may have been opened while the chunk loaded.
+    if (!this.swaggerHost || spec !== this.apiDocJson) {
       return;
     }
-    this.swaggerRendered = true;
-    SwaggerUI({
-      spec: absolutizeServers(this.apiDocJson),
-      domNode: this.apiDocElement.nativeElement,
+    this.swaggerHost.clear();
+    const embed = this.swaggerHost.createComponent(DfSwaggerEmbedComponent);
+    embed.setInput('options', {
+      spec: absolutizeServers(spec),
       requestInterceptor: (req: SwaggerUI.Request) => {
         req['headers'][SESSION_TOKEN_HEADER] = this.userDataService.token;
         req['headers'][API_KEY_HEADER] = environment.dfApiDocsApiKey;
@@ -1016,13 +816,11 @@ export class DfApiDocsComponent implements OnInit, OnDestroy {
     });
   }
 
-  trackByApiKey = (_: number, key: ApiKeyInfo): string => key.apiKey;
   trackBySegment = (i: number): number => i;
-  trackByToken = (_: number, t: PathToken): string => t.token;
   trackByOption = (_: number, option: string): string => option;
   trackByGroup = (_: number, group: DocGroup): string => group.tag;
   trackByOperation = (_: number, op: DocOperation): string => op.id;
-  trackByParam = (_: number, p: DocParameter): string =>
+  trackByParam = (_: number, p: TryItParameter): string =>
     `${p.location}:${p.name}`;
   trackByResponse = (_: number, r: DocResponse): string => r.code;
 }

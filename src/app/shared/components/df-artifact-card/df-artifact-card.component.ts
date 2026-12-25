@@ -1,16 +1,12 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { faCheck, faCopy, faPlus } from '@fortawesome/free-solid-svg-icons';
-import { DfBadgeComponent } from '../df-badge/df-badge.component';
+import { MatIconModule } from '@angular/material/icon';
 import { BASE_URL } from 'src/app/shared/constants/urls';
 import { API_KEY_HEADER } from 'src/app/shared/constants/http-headers';
 import { DfSecretComponent } from '../df-secret/df-secret.component';
@@ -27,13 +23,8 @@ export interface ArtifactKeyOption {
   apiKey: string;
   /** Optional role name shown as a hint beside the label. */
   role?: string;
-  /**
-   * True only when this key was PROVEN to return 200 by the resolver's
-   * session-less probe. Drives whether the card may claim "returns 200"; an
-   * unproven or placeholder key gets a neutral note instead. Never assert the
-   * status code for a key we did not actually run.
-   */
-  verified?: boolean;
+  /** A table its role can read; default: the card's sample table. */
+  table?: string;
 }
 
 /** Framework/tab identity for the emitted copy events and per-block state. */
@@ -48,31 +39,9 @@ export type ArtifactBlock =
 export type ArtifactFormat = 'json' | 'xml';
 
 /**
- * df-artifact-card — the Live API Card (Meridian Phase 1 hero proof-of-life).
- *
- * The instant a service exists this card shows the real base URL
- * (`/api/v2/{serviceName}`), the API key header, and a runnable request that
- * hits a real endpoint (`GET {baseUrl}/_table/{sampleTable}?limit=5`). Framework
- * tabs rewrite the same request as curl / JavaScript fetch / Python requests /
- * an MCP-client config block — the MCP tab is positioning no competitor has, so
- * it is a first-class tab, not a footnote. Role/key and response-format
- * switchers re-slice every snippet in place; each block has its own copy button.
- *
- * The card does NOT fetch its own key — the mounting surface passes `apiKey`
- * (or a `keys` list for the switcher). When no key is present it still renders
- * the full shape with a `YOUR_API_KEY` placeholder and a quiet "create one"
- * affordance, so the surface never dead-ends.
- *
- * Tokens only (code panels on `--df-code-bg` / `--df-code-text` / `--df-font-mono`),
- * so it is legible in light, dark, and phosphor. i18n via transloco.
- *
- * @example
- *   <df-artifact-card
- *     serviceName="db"
- *     sampleTable="customers"
- *     [apiKey]="key"
- *     (createKey)="openKeyDialog()">
- *   </df-artifact-card>
+ * A working request for one API: base URL, key header, and the same call as
+ * curl, JavaScript, Python and an MCP client configuration. The host passes
+ * the key; without one the snippets carry a placeholder.
  */
 @Component({
   selector: 'df-artifact-card',
@@ -83,15 +52,12 @@ export type ArtifactFormat = 'json' | 'xml';
     DfSecretComponent,
     NgIf,
     NgFor,
-    NgTemplateOutlet,
     TranslocoModule,
     MatTabsModule,
     MatSelectModule,
     MatFormFieldModule,
     MatButtonModule,
-    MatTooltipModule,
-    FontAwesomeModule,
-    DfBadgeComponent,
+    MatIconModule,
   ],
 })
 export class DfArtifactCardComponent {
@@ -106,6 +72,8 @@ export class DfArtifactCardComponent {
   @Input() apiKey?: string;
   /** Table the sample request reads from. */
   @Input() sampleTable = 'your_table';
+  /** The database is empty, so the sample path names no real table. */
+  @Input() noTables = false;
   /**
    * Optional role/key switcher options. With 0-1 entries the switcher collapses
    * to the single `apiKey`; with 2+ it becomes a live `mat-select`.
@@ -130,9 +98,7 @@ export class DfArtifactCardComponent {
   copiedBlock: ArtifactBlock | null = null;
 
   readonly headerName = API_KEY_HEADER;
-  readonly faCopy: IconDefinition = faCopy;
-  readonly faCheck: IconDefinition = faCheck;
-  readonly faPlus: IconDefinition = faPlus;
+  readonly tabs = ['curl', 'javascript', 'python', 'mcp'] as const;
 
   private readonly origin =
     typeof window !== 'undefined' && window.location
@@ -164,17 +130,12 @@ export class DfArtifactCardComponent {
     return (chosen ?? this.keyOptions[0]).apiKey;
   }
 
-  /**
-   * Whether the active key was proven to return 200 by the resolver. Only then
-   * may the run note assert the status code; the placeholder and any unproven
-   * key fall back to a neutral note so the card never fabricates a 200.
-   */
-  get activeKeyVerified(): boolean {
-    if (!this.hasKey) {
-      return false;
-    }
-    const chosen = this.keyOptions.find(k => k.apiKey === this.selectedKey);
-    return !!(chosen ?? this.keyOptions[0]).verified;
+  /** A table the chosen key can read. */
+  get activeTable(): string {
+    return (
+      this.keyOptions.find(k => k.apiKey === this.activeKey)?.table ??
+      this.sampleTable
+    );
   }
 
   /** Service base with any trailing slash trimmed. */
@@ -188,7 +149,7 @@ export class DfArtifactCardComponent {
 
   /** The exact URL the sample request hits. */
   get endpointUrl(): string {
-    return `${this.resolvedBase}/_table/${this.sampleTable}?limit=5`;
+    return `${this.resolvedBase}/_table/${this.activeTable}?limit=5`;
   }
 
   get resolvedMcpUrl(): string {
@@ -257,6 +218,19 @@ export class DfArtifactCardComponent {
       `  }`,
       `}`,
     ].join('\n');
+  }
+
+  snippet(tab: DfArtifactCardComponent['tabs'][number]): string {
+    switch (tab) {
+      case 'curl':
+        return this.curlSnippet;
+      case 'javascript':
+        return this.javascriptSnippet;
+      case 'python':
+        return this.pythonSnippet;
+      case 'mcp':
+        return this.mcpSnippet;
+    }
   }
 
   onCopy(block: ArtifactBlock, text: string): void {

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnInit } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
@@ -18,20 +18,21 @@ import { getIcon, iconExist } from '../../shared/utilities/icons';
 import { LoginCredentials } from '../../shared/types/user-management';
 import { REDIRECT_URL_KEY } from '../../shared/utilities/url';
 
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { FontAwesomeModule } from 'src/app/shared/icons';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { NgIf, NgFor, NgTemplateOutlet } from '@angular/common';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatCardModule } from '@angular/material/card';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { DfPasswordToggleComponent } from 'src/app/shared/components/df-password-toggle/df-password-toggle.component';
 import { AuthService, LdapService } from 'src/app/shared/types/service';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
 import { CommonModule } from '@angular/common';
+import { DfSessionService } from 'src/app/shared/services/df-session.service';
+import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { PopupOverlayService } from 'src/app/shared/components/df-popup/popup-overlay.service';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
@@ -40,12 +41,11 @@ import { normalizeError } from 'src/app/shared/utilities/app-error';
 @Component({
   selector: 'df-user-login',
   templateUrl: './df-login.component.html',
-  styleUrls: ['../adf-user-management.scss', './df-login.component.scss'],
+  styleUrls: ['../adf-user-management.scss'],
   standalone: true,
   imports: [
     MatCardModule,
     DfAlertComponent,
-    MatDividerModule,
     ReactiveFormsModule,
     NgIf,
     MatFormFieldModule,
@@ -57,11 +57,12 @@ import { normalizeError } from 'src/app/shared/utilities/app-error';
     NgTemplateOutlet,
     RouterLink,
     FontAwesomeModule,
+    DfPasswordToggleComponent,
     TranslocoPipe,
     CommonModule,
   ],
 })
-export class DfLoginComponent implements OnInit {
+export class DfLoginComponent implements OnInit, AfterViewInit {
   private readonly MINIMUM_PASSWORD_LENGTH = 16;
   alertMsg = '';
   showAlert = false;
@@ -76,9 +77,9 @@ export class DfLoginComponent implements OnInit {
 
   fpRoute = `/${ROUTES.AUTH}/${ROUTES.FORGOT_PASSWORD}`;
 
-  isDarkMode = this.themeService.darkMode$;
-
   loginForm: FormGroup;
+  /** Who used this tab before. Someone else starts on a fresh page. */
+  private readonly lastUserId = this.userData.lastUserId;
   /** OAuth/SSO error handed over by AppComponent in the navigation itself
    * (router state), so no shared error bus can race a NavigationStart clear. */
   private navLoginError: string | null = null;
@@ -88,9 +89,11 @@ export class DfLoginComponent implements OnInit {
     private authService: DfAuthService,
     private router: Router,
     private activatedRoute: ActivatedRoute,
-    private themeService: DfThemeService,
     private snackbarService: DfSnackbarService,
-    private popupOverlay: PopupOverlayService
+    private popupOverlay: PopupOverlayService,
+    private userData: DfUserDataService,
+    private session: DfSessionService,
+    private element: ElementRef<HTMLElement>
   ) {
     this.loginForm = this.fb.group({
       services: [''],
@@ -110,6 +113,10 @@ export class DfLoginComponent implements OnInit {
   getIcon = getIcon;
 
   ngOnInit() {
+    if (history.state?.['sessionEnded']) {
+      this.alertType = 'info';
+      this.showAlert = true;
+    }
     if (this.navLoginError) {
       // Decode the error message properly (remove URL encoding)
       this.alertMsg = decodeURIComponent(
@@ -137,6 +144,15 @@ export class DfLoginComponent implements OnInit {
       }
     );
     this.snackbarService.setSnackbarLastEle('', false);
+  }
+
+  /** The dialog that led here took the focus with it. */
+  ngAfterViewInit(): void {
+    if (history.state?.['sessionEnded']) {
+      setTimeout(() =>
+        this.element.nativeElement.querySelector('input')?.focus()
+      );
+    }
   }
 
   setLoginAttribute(attribute: string) {
@@ -201,11 +217,16 @@ export class DfLoginComponent implements OnInit {
           // only mistyped into the reset flow.
           const appError = normalizeError(err);
           this.alertMsg = appError.message;
+          this.alertType = 'error';
           this.showAlert = true;
           return throwError(() => appError);
         })
       )
-      .subscribe(() => {
+      .subscribe(user => {
+        if (this.lastUserId && this.lastUserId !== user?.id) {
+          this.session.startOver();
+          return;
+        }
         this.showAlert = false;
         if (isPasswordTooShort) {
           this.popupOverlay.open({

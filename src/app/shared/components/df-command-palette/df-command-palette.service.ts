@@ -3,6 +3,7 @@ import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { Router } from '@angular/router';
 import { DfCommandPaletteComponent } from './df-command-palette.component';
+import { Nav } from '../../types/nav';
 
 /**
  * Owns the single Cmd/Ctrl-K overlay so the app shell only has to call
@@ -14,6 +15,9 @@ export class DfCommandPaletteService {
   private overlay = inject(Overlay);
   private router = inject(Router);
   private ref?: OverlayRef;
+
+  /** What the sidebar offers this person; the sidebar keeps it up to date. */
+  nav: readonly Nav[] = [];
 
   toggle(): void {
     if (this.ref) {
@@ -27,6 +31,7 @@ export class DfCommandPaletteService {
     if (this.ref) {
       return;
     }
+    const focused = document.activeElement as HTMLElement | null;
     const positionStrategy = this.overlay
       .position()
       .global()
@@ -36,8 +41,6 @@ export class DfCommandPaletteService {
     const ref = this.overlay.create({
       positionStrategy,
       scrollStrategy: this.overlay.scrollStrategies.block(),
-      // Default CDK dark backdrop (already themed by the prebuilt overlay CSS
-      // that MatDialog relies on) so no global stylesheet edit is needed.
       hasBackdrop: true,
       panelClass: 'df-palette-panel',
       disposeOnNavigation: true,
@@ -48,10 +51,12 @@ export class DfCommandPaletteService {
     const componentRef = ref.attach(portal);
     componentRef.instance.overlayRef = ref;
     componentRef.instance.currentUrl = this.router.url;
+    componentRef.instance.nav = this.nav;
 
     ref.backdropClick().subscribe(() => this.close());
     ref.detachments().subscribe(() => {
       this.ref = undefined;
+      focused?.focus();
     });
   }
 

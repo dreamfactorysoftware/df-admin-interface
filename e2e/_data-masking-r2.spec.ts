@@ -715,10 +715,7 @@ for (const theme of ['light', 'dark'] as Theme[]) {
     await page.getByTestId('dm-filter-all').click();
     await page.mouse.move(2, 890);
     const clear = await contrastOf(page, '.chip.is-clear .chip-label');
-    const identity = await contrastOf(
-      page,
-      '.mv.dm-tier-identity .mv-token, .mv.dm-tier-identity .mv-null'
-    );
+    const identity = await contrastOf(page, '.mv .mv-token, .mv .mv-null');
     const chip = await contrastOf(page, '.chip.dm-tier-identity .chip-label');
     const badge = await contrastOf(page, '.rail-badge .badge');
     expect(clear).toBeGreaterThanOrEqual(4.5);

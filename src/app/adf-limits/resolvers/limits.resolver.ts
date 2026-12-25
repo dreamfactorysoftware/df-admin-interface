@@ -6,6 +6,7 @@ import { LIMIT_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfPaywallService } from 'src/app/shared/services/df-paywall.service';
 import { catchError, of, switchMap } from 'rxjs';
 import { emptyListWithError } from 'src/app/shared/utilities/app-error';
+import { LIMIT_RELATIONS } from '../types';
 
 export const limitsResolver =
   (
@@ -28,7 +29,8 @@ export const limitsResolver =
               .getAll<GenericListResponse<LimitType>>({
                 limit,
                 sort: 'name',
-                related: 'limit_cache_by_limit_id',
+                related: LIMIT_RELATIONS,
+                errorHandling: 'toast-off',
               })
               .pipe(catchError(err => of(emptyListWithError(err))));
           }

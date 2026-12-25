@@ -407,7 +407,7 @@ test.describe.serial('semantic catalog', () => {
 
     await page.getByTestId('nav-group-ai').click();
     const link = page.getByTestId('nav-ai-semantic-catalog');
-    await expect(link).toHaveText(/Semantic Catalog/);
+    await expect(link).toHaveText(/Semantic catalog/);
     await link.click();
 
     // A server with one database opens it directly.
@@ -464,7 +464,7 @@ test.describe.serial('semantic catalog', () => {
     // ---- term ----
     await add(page, 'term');
     await expect(dialog.getByTestId('semantic-editor-title')).toHaveText(
-      /New term/
+      /Create term/
     );
     await dialog.getByTestId('semantic-editor-name').fill(TERM);
     await dialog
@@ -765,7 +765,7 @@ test.describe.serial('semantic catalog', () => {
 
     await add(page, 'note');
     await expect(dialog.getByTestId('semantic-editor-title')).toHaveText(
-      /New note/
+      /Create note/
     );
     await dialog.getByTestId('semantic-editor-text').fill(NOTE_TEXT);
     await dialog.getByTestId('semantic-editor-options').click();
@@ -1066,7 +1066,7 @@ test.describe.serial('semantic catalog', () => {
 
     // Checked here first: what is missing is said next to its field.
     await dialog.getByTestId('semantic-editor-save').click();
-    await expect(dialog).toContainText('Pick a table.');
+    await expect(dialog).toContainText('Choose a table');
     await expect(dialog.getByTestId('semantic-editor-table')).toBeFocused();
 
     const columns = page.waitForResponse(r =>
@@ -1090,7 +1090,7 @@ test.describe.serial('semantic catalog', () => {
     await choose(page, fn, 'Average');
     await expect(field).toHaveValue('');
     await dialog.getByTestId('semantic-editor-save').click();
-    await expect(dialog).toContainText('Pick a column.');
+    await expect(dialog).toContainText('Choose a column');
     await expect(field).toBeFocused();
 
     // The list stays closed, so it does not cover what is wrong.

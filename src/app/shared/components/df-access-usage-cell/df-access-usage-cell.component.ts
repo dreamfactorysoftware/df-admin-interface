@@ -9,8 +9,6 @@ import {
 } from '@angular/core';
 import { NgIf } from '@angular/common';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { Subscription } from 'rxjs';
@@ -21,25 +19,15 @@ import {
 } from '../../utilities/access-usage';
 import { DfBadgeComponent } from '../df-badge/df-badge.component';
 
-/**
- * "Last used" / "Last active" cell: relative time or "Never", with the exact
- * timestamp, last service/status and last denial in a tooltip. Stale and
- * never-used subjects render muted; an inactive credential that clients still
- * send gets a warning icon; an unreferenced role gets a badge.
- */
+/** "Last used" cell: relative time or "Never", the details in a tooltip. An
+ *  inactive key that clients still send gets a light. */
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-access-usage-cell',
   templateUrl: './df-access-usage-cell.component.html',
   styleUrls: ['./df-access-usage-cell.component.scss'],
   standalone: true,
-  imports: [
-    NgIf,
-    MatTooltipModule,
-    FontAwesomeModule,
-    TranslocoPipe,
-    DfBadgeComponent,
-  ],
+  imports: [NgIf, MatTooltipModule, TranslocoPipe, DfBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DfAccessUsageCellComponent implements OnInit, OnChanges {
@@ -47,7 +35,6 @@ export class DfAccessUsageCellComponent implements OnInit, OnChanges {
   @Input() staleDays: number | null = null;
   @Input() trackingStartedAt: string | null = null;
 
-  faTriangleExclamation = faTriangleExclamation;
   view: AccessUsageCellView = describeAccessUsage(undefined, Date.now());
   tooltip = '';
 

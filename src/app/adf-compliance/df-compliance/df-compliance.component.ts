@@ -7,7 +7,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { Subscription } from 'rxjs';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
@@ -36,11 +35,12 @@ export type CheckAction =
   | { kind: 'link'; path: string; query: Record<string, string> }
   | { kind: 'apply'; turnOn: boolean };
 
-const STATUS_ICON: Record<ControlStatus, string> = {
-  pass: 'check_circle',
-  fail: 'cancel',
-  manual: 'radio_button_unchecked',
-  na: 'remove_circle_outline',
+/** A manual or n/a check has no state of its own to show. */
+const STATUS_LIGHT: Record<ControlStatus, 'ok' | 'open' | 'idle'> = {
+  pass: 'ok',
+  fail: 'open',
+  manual: 'idle',
+  na: 'idle',
 };
 
 /**
@@ -65,7 +65,6 @@ const STATUS_ICON: Record<ControlStatus, string> = {
     MatMenuModule,
     MatProgressBarModule,
     MatSelectModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfEmptyStateComponent,
     DfPaywallComponent,
@@ -170,8 +169,8 @@ export class DfComplianceComponent implements OnInit, OnDestroy {
     return !!c.detail && c.status !== 'pass';
   }
 
-  statusIcon(c: BaselineControl): string {
-    return STATUS_ICON[c.status] ?? 'help_outline';
+  statusLight(c: BaselineControl): 'ok' | 'open' | 'idle' {
+    return STATUS_LIGHT[c.status] ?? 'idle';
   }
 
   statusLabel(c: BaselineControl): string {
@@ -212,7 +211,7 @@ export class DfComplianceComponent implements OnInit, OnDestroy {
       : { kind: 'link', path: '/api-security/data-masking', query: {} };
   }
 
-  trackingTip(d: BaselineDetail): string {
+  trackingSince(d: BaselineDetail): string {
     return d.adoptedAt
       ? this.store.t('trackingSince', { when: shortWhen(d.adoptedAt) })
       : this.store.t('tracking');
@@ -229,6 +228,11 @@ export class DfComplianceComponent implements OnInit, OnDestroy {
       d.changes.length > 0 ||
       d.controls.some(c => c.status === 'fail' && c.fix?.kind === 'apply')
     );
+  }
+
+  applyKey(d: BaselineDetail): string {
+    const n = d.changes.length;
+    return `compliance.${n > 1 ? 'applyN' : n ? 'applyOne' : 'apply'}`;
   }
 
   // -------------------------------------------------------------- actions

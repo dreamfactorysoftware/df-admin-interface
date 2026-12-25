@@ -142,7 +142,7 @@ describe('DfMcpToolsComponent', () => {
     );
     render(store);
     expect(q('mcp-svc-fraction-crm')!.textContent).toContain('11 of 16');
-    expect(q('mcp-svc-access-crm')!.textContent).toContain('Custom ◐ 11 of 16');
+    expect(q('mcp-svc-access-crm')!.textContent).toContain('Custom');
   });
 
   it('marks the inactive service and keeps it out of the rail total', () => {
@@ -169,7 +169,8 @@ describe('DfMcpToolsComponent', () => {
     q('mcp-make-readonly')!.click();
     fixture.detectChanges();
     expect(store.effective().readOnly).toBe(true);
-    expect(q('mcp-rail-readonly')!.textContent).toContain('Read-only ✓');
+    expect(q('mcp-rail-readonly')!.textContent).toContain('Read-only');
+    expect(q('mcp-make-readonly')).toBeNull();
     (window.confirm as jest.Mock).mockRestore();
   });
 
@@ -309,7 +310,8 @@ describe('DfMcpToolsComponent', () => {
       );
       render(store);
       expect(component.sysModifyOn()).toBe(0);
-      expect(q('mcp-rail-readonly')!.textContent).toContain('Read-only ✓');
+      expect(q('mcp-rail-readonly')!.textContent).toContain('Read-only');
+      expect(q('mcp-make-readonly')).toBeNull();
     });
   });
 
@@ -344,44 +346,50 @@ describe('DfMcpToolsComponent', () => {
       expect(overlay.textContent).toContain('Choose tools…');
     });
 
-    it('offers no redundant Reset-to-all in the row kebab', () => {
+    it('row menu: only what the access menu does not already offer', () => {
       const store = makeStore({ exposed_services: ['crm'] }, [svc('crm')]);
       render(store);
       (q('mcp-svc-menu-crm') as HTMLButtonElement).click();
       fixture.detectChanges();
       const overlay = TestBed.inject(OverlayContainer).getContainerElement();
       const menu = overlay.querySelector('.mat-mdc-menu-panel')!;
-      expect(menu.textContent).toContain('Full access');
-      expect(menu.textContent).not.toContain('Reset to all');
+      expect(menu.textContent).toContain('Remove from server');
+      expect(menu.textContent).not.toContain('Full access');
+    });
+
+    it('grid models keep their identity until the store changes', () => {
+      const store = makeStore({ exposed_services: ['crm'] }, [svc('crm')]);
+      render(store);
+      const crm = store.backendServices[0];
+      const cells = component.rowCells(crm);
+      expect(component.rowCells(crm)).toBe(cells);
+      expect(component.gridHead('db')).toBe(component.gridHead('db'));
+      store.setTool('crm', 'get_tables', false);
+      expect(component.rowCells(crm)).not.toBe(cells);
     });
   });
 
-  describe('access chip semantics', () => {
-    it('green Read-only, neutral Full, indigo Custom, warn zero', () => {
+  describe('access level', () => {
+    it('names the level; only a service without tools is a warning', () => {
       const store = makeStore({ exposed_services: ['crm'] }, [svc('crm')]);
       render(store);
-      const chip = () => q('mcp-svc-access-crm')!;
-      // Full (most permissive) is neutral — never green.
-      expect(chip().textContent).toContain('Full');
-      expect(chip().classList.contains('good')).toBe(false);
-      expect(chip().classList.contains('primary')).toBe(false);
-      expect(chip().classList.contains('warn')).toBe(false);
-      // Read-only is the safe state — green.
+      const level = () => q('mcp-svc-access-crm')!;
+      const warns = () => level().classList.contains('warn');
+      expect(level().textContent).toContain('Full');
+      expect(warns()).toBe(false);
       store.setServiceReadOnly(store.backendServices[0]);
       fixture.detectChanges();
-      expect(chip().textContent).toContain('Read-only');
-      expect(chip().classList.contains('good')).toBe(true);
-      // Custom ◐ is indigo.
+      expect(level().textContent).toContain('Read-only');
+      expect(warns()).toBe(false);
       store.setTool('crm', 'get_table_data', false);
       fixture.detectChanges();
-      expect(chip().textContent).toContain('Custom ◐');
-      expect(chip().classList.contains('primary')).toBe(true);
-      expect(chip().classList.contains('good')).toBe(false);
-      // 0 of m is warn.
+      expect(level().textContent).toContain('Custom');
+      expect(warns()).toBe(false);
       for (const v of verbsFor('db')) store.setTool('crm', v.verb, false);
       fixture.detectChanges();
-      expect(chip().textContent).toContain('0 of 16 ⚠');
-      expect(chip().classList.contains('warn')).toBe(true);
+      expect(level().textContent).toContain('No tools');
+      expect(q('mcp-svc-fraction-crm')!.textContent).toContain('0 of 16');
+      expect(warns()).toBe(true);
     });
   });
 
@@ -654,13 +662,14 @@ describe('dialog templates render', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-testid="mcp-picker-dialog"]')).toBeTruthy();
-    expect(el.querySelector('[data-testid="mcp-picker-search"]')).toBeTruthy();
+    // Three services need no search box.
+    expect(el.querySelector('[data-testid="mcp-picker-search"]')).toBeNull();
     expect(
       el.querySelector('[data-testid="mcp-picker-access-ro"]')
     ).toBeTruthy();
     expect(el.textContent).toContain('Databases (2)');
     expect(el.textContent).toContain('File storage (1)');
-    expect(el.textContent).toContain('saved curation: 1 tools off');
+    expect(el.textContent).toContain('1 tools stay off as before');
     expect(
       el.querySelector('[data-testid="mcp-picker-consequence"]')!.textContent
     ).toContain('0 selected');
@@ -782,8 +791,8 @@ describe('dialog templates render', () => {
     expect(removeFx.nativeElement.textContent).toContain(
       'Remove crm from this server?'
     );
-    expect(removeFx.nativeElement.textContent).toContain(
-      'Keep its tool curation (recommended)'
+    expect(removeFx.nativeElement.textContent.replace(/\s+/g, ' ')).toContain(
+      'Keep the tool settings in case you expose it again'
     );
     expect(removeFx.componentInstance.clear).toBe(false);
     TestBed.resetTestingModule();
@@ -803,8 +812,8 @@ describe('dialog templates render', () => {
     ]);
     renameFx.componentInstance.newName = 'hr';
     renameFx.detectChanges();
-    expect(renameFx.nativeElement.textContent).toContain(
-      'Point this entry at hr and rename its 1 saved tool settings (legacy_dw_* → hr_*)?'
+    expect(renameFx.nativeElement.textContent.replace(/\s+/g, ' ')).toContain(
+      '1 saved tool setting moves to hr.'
     );
     TestBed.resetTestingModule();
 
@@ -899,19 +908,10 @@ describe('dialog templates render', () => {
     expect(c.lazyEngaged).toBe(true);
     expect(c.view).toBe('first');
     expect(c.lazyLabel()).toMatch(
-      /^Lazy loading: engaged \(always on\) — .* facade instead of /
+      /^on demand \(always on\): .* first instead of /
     );
     // Identity-stable groups feed trackBy'd ngFors.
     expect(c.visibleGroups()).toBe(c.visibleGroups());
-    expect(fx.nativeElement.textContent).toContain(
-      'First response — discovery tools (5)'
-    );
-    // One-line polish: the description carries its full text in title.
-    c.view = 'full';
-    fx.detectChanges();
-    const desc = fx.nativeElement.querySelector(
-      '.mcp-preview-desc'
-    ) as HTMLElement;
-    expect(desc.getAttribute('title')).toBe(desc.textContent!.trim());
+    expect(fx.nativeElement.textContent).toContain('Discovery tools (5)');
   });
 });

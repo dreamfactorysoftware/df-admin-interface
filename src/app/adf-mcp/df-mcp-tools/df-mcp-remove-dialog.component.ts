@@ -1,7 +1,6 @@
 /**
- * Remove-from-server confirm (§3.8 rule 2): a default-safe radio choice —
- * "Keep its tool curation (recommended)" (default) vs "Also clear its saved
- * tool settings". Used for single rows, orphaned entries and bulk removal.
+ * Remove-from-server confirm: keep the saved tool settings (default) or
+ * delete them too. Used for single rows, orphaned entries and bulk removal.
  * Returns { clear: boolean } or undefined on cancel.
  */
 import { CommonModule } from '@angular/common';
@@ -36,73 +35,33 @@ export interface McpRemoveDialogResult {
     MatRadioModule,
   ],
   template: `
-    <div class="mcp-remove-dialog">
-      <h2>{{ title }}</h2>
-      <mat-radio-group [(ngModel)]="clear" class="mcp-remove-choices">
+    <h2 mat-dialog-title>{{ title }}</h2>
+    <div mat-dialog-content>
+      <mat-radio-group [(ngModel)]="clear" aria-label="Saved tool settings">
         <mat-radio-button [value]="false">
-          {{
-            data.names.length === 1
-              ? 'Keep its tool curation (recommended)'
-              : 'Keep their tool curation (recommended)'
-          }}
+          Keep the tool settings in case you expose
+          {{ data.names.length === 1 ? 'it' : 'them' }} again
         </mat-radio-button>
         <mat-radio-button [value]="true">
-          {{
-            data.names.length === 1
-              ? 'Also clear its saved tool settings'
-              : 'Also clear their saved tool settings'
-          }}
+          Delete the tool settings too
         </mat-radio-button>
       </mat-radio-group>
-      <p class="mcp-remove-note">
-        Kept curation restores automatically if you expose
-        {{ data.names.length === 1 ? 'the service' : 'a service' }} again.
-      </p>
-      <div class="mcp-remove-actions">
-        <button mat-button type="button" (click)="dialogRef.close()">
-          Cancel
-        </button>
-        <button
-          mat-flat-button
-          color="warn"
-          type="button"
-          data-testid="mcp-remove-confirm"
-          (click)="dialogRef.close({ clear })">
-          Remove from server
-        </button>
-      </div>
+    </div>
+    <div mat-dialog-actions align="end">
+      <button mat-button type="button" (click)="dialogRef.close()">
+        Cancel
+      </button>
+      <button
+        mat-flat-button
+        color="warn"
+        type="button"
+        data-testid="mcp-remove-confirm"
+        (click)="dialogRef.close({ clear })">
+        Remove from server
+      </button>
     </div>
   `,
-  styles: [
-    `
-      .mcp-remove-dialog {
-        padding: 18px 20px 14px;
-        font-family: Inter, 'Helvetica Neue', sans-serif;
-        max-width: 420px;
-      }
-      h2 {
-        margin: 0 0 10px;
-        font-size: 16px;
-        font-weight: 700;
-      }
-      .mcp-remove-choices {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      .mcp-remove-note {
-        font-size: 12.5px;
-        opacity: 0.7;
-        margin: 8px 0 0;
-      }
-      .mcp-remove-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-top: 14px;
-      }
-    `,
-  ],
+  styleUrls: ['./df-mcp-dialog.scss'],
 })
 export class DfMcpRemoveDialogComponent {
   clear = false;

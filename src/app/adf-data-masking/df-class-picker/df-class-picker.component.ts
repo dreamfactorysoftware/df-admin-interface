@@ -14,9 +14,8 @@ import { classDef, classesByTier } from '../data-masking.catalog';
 import { Verdict } from '../data-masking.types';
 
 /**
- * df-class-picker: the class chip on a column row. Tier-tinted (restricted
- * adds a lock so meaning is not color-only), hollow while the column needs
- * review, neutral when not sensitive. Opens a menu grouped by tier with
+ * df-class-picker: the class on a column row, behind the mark of its tier.
+ * Hollow while the column needs review, plain text when not sensitive. Opens a menu grouped by tier with
  * "Not sensitive" last. Emits the picked class id, or null.
  */
 @Component({

@@ -507,6 +507,11 @@ export class DfSemanticEntryDialogComponent
     return !!this.tableInfo[table]?.fields.length;
   }
 
+  /** Its columns are on their way, so the control for them must not change. */
+  isReading(table: string): boolean {
+    return table in this.tableInfo && this.tableInfo[table] === undefined;
+  }
+
   typesOf(table: string): Record<string, string> {
     return this.tableInfo[table]?.types ?? NOTHING;
   }

@@ -2,6 +2,7 @@
 
 <ng-template #page>
   <div class="aa">
+    <p class="aa-about">{{ 'aauth.about' | transloco }}</p>
     <div class="aa-bar">
       <!-- Until the overview answers, a placeholder: never a guessed state. -->
       <span
@@ -13,7 +14,6 @@
       <ng-container *ngIf="store.overview as o">
         <mat-slide-toggle
           color="primary"
-          class="aa-enabled"
           [checked]="o.enabled"
           [disabled]="(!o.issuerOk && !o.enabled) || store.enabledSaving"
           (change)="store.setEnabled($event.checked)"
@@ -28,27 +28,28 @@
           <a
             *ngIf="o.enabled && o.urls?.resourceMetadata as meta"
             mat-icon-button
-            class="aa-meta"
             [href]="meta"
             target="_blank"
             rel="noopener"
             [attr.aria-label]="'aauth.metadata' | transloco"
             [matTooltip]="'aauth.metadata' | transloco"
             data-testid="aa-metadata">
-            <mat-icon>open_in_new</mat-icon>
+            <mat-icon svgIcon="open_in_new"></mat-icon>
           </a>
         </div>
+
+        <p
+          class="aa-issuer-error"
+          *ngIf="!o.issuerOk"
+          role="alert"
+          data-testid="aa-issuer-error">
+          <span class="port" data-st="open" aria-hidden="true"
+            ><i class="lk"></i><i class="ac"></i
+          ></span>
+          {{ 'aauth.issuerMissing' | transloco }}
+        </p>
       </ng-container>
     </div>
-
-    <p
-      class="aa-issuer-error"
-      *ngIf="store.overview && !store.overview.issuerOk"
-      role="alert"
-      data-testid="aa-issuer-error">
-      <mat-icon aria-hidden="true">error_outline</mat-icon>
-      {{ 'aauth.issuerMissing' | transloco }}
-    </p>
 
     <!-- Phones: the six tabs become one select, so none hides off-screen. -->
     <mat-form-field
@@ -87,7 +88,7 @@
         [attr.data-testid]="'aa-tab-' + t">
         {{ 'aauth.tabs.' + t | transloco }}
         <span
-          class="aa-tab-count df-numeric"
+          class="aa-tab-count"
           *ngIf="count(t) !== null"
           [attr.data-testid]="'aa-count-' + t"
           >{{ count(t) }}</span
@@ -103,7 +104,6 @@
       <ng-template #body>
         <df-empty-state
           *ngIf="store.loadFailed; else tabBody"
-          icon="cloud_off"
           [title]="'aauth.empty.loadFailed' | transloco"
           [description]="store.loadError ?? undefined"
           [actionLabel]="'aauth.retry' | transloco"

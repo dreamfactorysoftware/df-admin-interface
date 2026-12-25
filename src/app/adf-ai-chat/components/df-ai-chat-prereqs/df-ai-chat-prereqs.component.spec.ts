@@ -4,6 +4,7 @@ import {
   HttpTestingController,
 } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { DfAiChatPrereqsComponent } from './df-ai-chat-prereqs.component';
 
@@ -11,6 +12,7 @@ describe('DfAiChatPrereqsComponent', () => {
   let fixture: ComponentFixture<DfAiChatPrereqsComponent>;
   let component: DfAiChatPrereqsComponent;
   let http: HttpTestingController;
+  const open = jest.fn();
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -19,7 +21,10 @@ describe('DfAiChatPrereqsComponent', () => {
         HttpClientTestingModule,
         NoopAnimationsModule,
       ],
-      providers: [provideRouter([])],
+      providers: [
+        provideRouter([]),
+        { provide: MatDialog, useValue: { open } },
+      ],
     });
     fixture = TestBed.createComponent(DfAiChatPrereqsComponent);
     component = fixture.componentInstance;
@@ -92,9 +97,10 @@ describe('DfAiChatPrereqsComponent', () => {
       resource: [{ id: 12, name: 'reader' }],
       meta: { count: 1500 },
     });
-    expect(component.connectionItems).toEqual([{ id: 3, label: 'Claude' }]);
+    expect(component.connectionItems).toEqual([
+      { id: 3, label: 'Claude', code: 'anthropic' },
+    ]);
     expect(component.roleItems).toEqual([{ id: 12, label: 'reader' }]);
-    expect(component.rolesTotal).toBe(1500);
     expect(component.rolesTruncated).toBe(true);
   });
 
@@ -116,5 +122,27 @@ describe('DfAiChatPrereqsComponent', () => {
     component.selectedRoleId = 12;
     expect(component.selectedConnectionId).toBe(5);
     expect(component.selectedRoleId).toBe(12);
+  });
+
+  it('shows the reach of a role without leaving the form', () => {
+    flushBoth([], [{ id: 12, name: 'reader' }]);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.picker__link').click();
+    expect(open.mock.calls[0][1]?.data).toEqual({
+      roleId: 12,
+      roleName: 'reader',
+    });
+  });
+
+  it('lists what was created in the other tab', () => {
+    flushBoth();
+    window.dispatchEvent(new Event('focus'));
+    http.expectNone('/api/v2/system/role');
+    component.leftToCreate = true;
+    window.dispatchEvent(new Event('focus'));
+    http
+      .match(r => r.url.startsWith('/api/v2/system/'))
+      .forEach(r => r.flush({ resource: [{ id: 9, name: 'new' }] }));
+    expect(component.roles.length).toBe(1);
   });
 });

@@ -23,16 +23,16 @@
         aria-hidden="false"
         data-testid="semantic-ai"
         [attr.aria-label]="'semanticCatalog.page.aiDraft' | transloco"
-        >auto_awesome</mat-icon
-      >
+        [matTooltip]="'semanticCatalog.page.aiDraft' | transloco"
+        svgIcon="auto_awesome"></mat-icon>
       <mat-icon
         *ngIf="view.warning"
         class="entry__warning"
         aria-hidden="false"
         data-testid="semantic-warning"
         [attr.aria-label]="'semanticCatalog.page.warning' | transloco"
-        >warning_amber</mat-icon
-      >
+        [matTooltip]="'semanticCatalog.page.warning' | transloco"
+        svgIcon="warning_amber"></mat-icon>
     </div>
     <p class="entry__says" *ngIf="view.says">{{ view.says }}</p>
     <p class="entry__says" *ngIf="view.description">
@@ -95,7 +95,7 @@
       [matTooltip]="
         'semanticCatalog.actions.moreFor' | transloco: { name: view.title }
       ">
-      <mat-icon>more_vert</mat-icon>
+      <mat-icon svgIcon="more_vert"></mat-icon>
     </button>
   </div>
 </div>

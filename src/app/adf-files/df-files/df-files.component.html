@@ -1,26 +1,20 @@
 <df-files-table>
-  <ng-container topActions>
+  <ng-container topActions *ngIf="!isLogs">
     <button
-      class="save-btn"
-      mat-mini-fab
+      mat-flat-button
       color="primary"
-      [attr.aria-label]="'files.createFolder' | transloco"
-      (click)="createFolder()">
-      <fa-icon [icon]="faFolderPlus" size="xl"></fa-icon>
-    </button>
-    <button
-      class="save-btn"
-      mat-mini-fab
-      color="primary"
-      [attr.aria-label]="'importList' | transloco"
+      type="button"
       (click)="fileInput.click()">
-      <fa-icon [icon]="faUpload" size="xl"></fa-icon>
+      {{ 'files.upload' | transloco }}
+    </button>
+    <button mat-stroked-button type="button" (click)="createFolder()">
+      {{ 'files.createFolder' | transloco }}
     </button>
     <input
       type="file"
       #fileInput
       multiple
-      (change)="uploadFile($event)"
-      style="display: none" />
+      hidden
+      (change)="uploadFile($event)" />
   </ng-container>
 </df-files-table>

@@ -272,6 +272,11 @@ export class McpEditorStore {
    * catalog is the fixed System API tool list (disabled by bare name);
    * effectiveTools() only knows the data-plane catalog.
    */
+  /** Until the services are read, the count is a guess: show none. */
+  get countKnown(): boolean {
+    return this.isSystemMcp || this.backendLoaded;
+  }
+
   totalTools(): number {
     const m = this.memoFor();
     return (m.totalTools ??= this.isSystemMcp

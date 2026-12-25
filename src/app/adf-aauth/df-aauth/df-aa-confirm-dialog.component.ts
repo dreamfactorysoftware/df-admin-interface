@@ -27,9 +27,9 @@ export interface AaConfirmData {
       </button>
       <button
         mat-flat-button
+        color="warn"
         type="button"
         cdkFocusInitial
-        class="confirm"
         [mat-dialog-close]="true"
         data-testid="aa-confirm-ok">
         {{ data.confirm }}
@@ -42,15 +42,7 @@ export interface AaConfirmData {
       @include df-dialog-surface;
 
       [mat-dialog-content] {
-        color: var(--df-text-2);
-        font-size: var(--df-font-size-sm);
         max-width: 420px;
-      }
-
-      .confirm {
-        --mdc-filled-button-container-color: var(--df-danger-soft);
-        --mdc-filled-button-label-text-color: var(--df-danger);
-        border: 1px solid var(--df-danger-border);
       }
     `,
   ],

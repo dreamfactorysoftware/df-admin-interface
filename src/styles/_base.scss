@@ -1,0 +1,275 @@
+html,
+body {
+  height: 100%;
+  width: 100%;
+}
+/* 1rem = 10px across the component stylesheets */
+html {
+  font-size: 62.5%;
+}
+body {
+  margin: 0;
+  font-family: var(--df-font);
+  font-size: var(--df-font-size-sm);
+  line-height: var(--df-lh-base);
+  background-color: var(--df-bg);
+  color: var(--df-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--df-font);
+  font-weight: 400;
+  color: var(--df-text);
+  text-wrap: balance;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: var(--df-tracking-tight);
+}
+strong,
+b,
+th {
+  font-weight: var(--df-font-weight-medium);
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--df-font-mono);
+  font-size: 0.93em;
+}
+code {
+  font-variant-ligatures: none;
+}
+
+/* Links are ink with a hairline underline. Colour is reserved for states. */
+a {
+  color: inherit;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+::selection {
+  background: var(--df-text);
+  color: var(--df-bg);
+}
+
+/* One focus ring, keyboard only. */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible,
+[role='button']:focus-visible,
+.mat-mdc-button-base:focus-visible,
+.mat-mdc-list-item:focus-visible,
+.mat-mdc-row.clickable:focus-visible {
+  outline: 2px solid var(--df-text);
+  outline-offset: 2px;
+}
+.mat-mdc-row.clickable:focus-visible {
+  outline-offset: -2px;
+}
+/* The border of the form field shows it. */
+.mat-mdc-form-field .mat-mdc-select:focus-visible {
+  outline: none;
+}
+/* Titles take the focus only so that they are read out. */
+h1[tabindex]:focus-visible,
+h2[tabindex]:focus-visible {
+  outline: none;
+}
+
+/* Busy: keeps the focus, unlike a disabled button. */
+.mat-mdc-button-base[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cdk-visually-hidden {
+  letter-spacing: normal;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--df-led-off) transparent;
+}
+
+/* ---- utilities ---- */
+.df-numeric {
+  font-variant-numeric: tabular-nums;
+}
+.df-mono {
+  font-family: var(--df-font-mono);
+  font-size: 0.93em;
+}
+.df-eyebrow {
+  font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-2xs);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: var(--df-tracking-eyebrow);
+  color: var(--df-text-2);
+}
+.spacer {
+  flex: 1 1 auto;
+}
+mat-form-field {
+  width: 100%;
+}
+/* The browser draws this cross in its own blue. */
+[type='search']::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+/* ---- port LED ----
+   The state light used across the app: a two-lamp network port.
+   ok = done or live, warn = works with a warning, open = to do, bad = failed,
+   idle = not applicable yet.
+   Always paired with text or an accessible name. */
+.port {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  background: var(--df-led-housing);
+  border-radius: 1px;
+  vertical-align: middle;
+}
+.port i {
+  display: block;
+  width: 6px;
+  height: 4px;
+  background: var(--df-led-off);
+  transition: background-color 0.08s linear;
+}
+.port[data-st='ok'] .lk {
+  background: var(--df-led-on);
+}
+.port[data-st='warn'] .lk {
+  background: var(--df-led-busy);
+}
+.port[data-st='open'] .lk,
+.port[data-st='bad'] .lk {
+  background: var(--df-led-open);
+}
+
+/* ---- shared page classes ---- */
+.action-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 16px;
+}
+.no-data-row td {
+  text-align: center;
+  padding: 32px;
+  color: var(--df-text-2);
+}
+.user-management-card {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+
+  mat-form-field,
+  button {
+    width: 100%;
+  }
+  .action-links {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
+/* legacy button classes: colour comes from the Material variant */
+.save-btn {
+  --mdc-filled-button-container-color: var(--df-accent);
+  --mdc-filled-button-label-text-color: var(--df-accent-contrast);
+}
+.popup-backdrop {
+  background: rgba(20, 20, 20, 0.45);
+}
+
+/* ---- layout vocabulary for pages ---- */
+/* A group of related content on a page. */
+.df-section {
+  margin-top: 40px;
+
+  > h2 {
+    margin: 0 0 16px;
+    font-size: var(--df-font-size-xl);
+    line-height: 1.2;
+  }
+}
+/* One readable column of fields. */
+.df-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 720px;
+}
+/* A field keeps its height when the one beside it has a hint or an error. */
+.df-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
+  gap: 20px 16px;
+}
+/* Save and cancel, always in reach on long forms. Primary first. */
+.df-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 32px;
+  padding: 16px 0;
+  border-top: 1px solid var(--df-border);
+  background: var(--df-bg);
+
+  /* A failed save is explained next to the button that was pressed. */
+  > df-alert {
+    flex: 1 0 100%;
+  }
+}
+/* A hairline list: rows in one surface, not a card per item. */
+.df-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-surface);
+
+  > * + * {
+    border-top: 1px solid var(--df-border-2);
+  }
+}
+/* A black code panel, the same in every theme. */
+.df-code {
+  margin: 0;
+  padding: 16px 20px;
+  overflow: auto;
+  border-radius: var(--df-radius);
+  background: var(--df-code-bg);
+  color: var(--df-code-text);
+  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
+}

@@ -117,7 +117,6 @@ describe('ComplianceStore', () => {
         'soc2',
         'iso27001',
       ]);
-      expect(store.groups[0].icon).toBe('health_and_safety');
     });
 
     it('marks a failed list so the page can offer retry', () => {
@@ -431,7 +430,7 @@ describe('ComplianceStore', () => {
           }),
         })
       );
-      expect(appError.message).toBe('errors.http4xx');
+      expect(appError.message).toBe('errors.notFound');
       expect(parseTextError(appError)).toEqual(
         expect.objectContaining({ status: 404, message: 'Baseline not found' })
       );

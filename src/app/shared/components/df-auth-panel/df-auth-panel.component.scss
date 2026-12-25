@@ -1,0 +1,89 @@
+:host {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 32px 40px;
+  background: #141414;
+  overflow: hidden;
+}
+df-logo {
+  height: 24px;
+  color: #fff;
+}
+.rack {
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 460px);
+  border: 1px solid #34342f;
+  border-radius: 4px;
+}
+.unit {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 14px;
+  padding: 16px 20px;
+
+  & + .unit {
+    border-top: 1px solid #34342f;
+  }
+}
+.jack {
+  display: grid;
+  gap: 5px;
+
+  svg {
+    width: 100%;
+    fill: #0c0c0b;
+    stroke: #4a4a45;
+  }
+  b {
+    display: flex;
+    justify-content: space-between;
+  }
+  i {
+    width: 8px;
+    height: 4px;
+    background: #34342f;
+  }
+}
+.live .lk {
+  animation: link 1ms linear var(--at) forwards;
+}
+.live .ac {
+  animation: activity var(--rate) steps(1) calc(var(--at) + 400ms) 3 forwards;
+}
+@keyframes link {
+  to {
+    background: #17b35c;
+  }
+}
+@keyframes activity {
+  0%,
+  22%,
+  61% {
+    background: #e0b12a;
+  }
+  9%,
+  38%,
+  74% {
+    background: #34342f;
+  }
+  100% {
+    background: #e0b12a;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live .lk,
+  .live .ac {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+    animation-iteration-count: 1;
+  }
+}
+@media (max-width: 959px) {
+  :host {
+    padding: 20px 24px;
+  }
+  .rack {
+    display: none;
+  }
+}

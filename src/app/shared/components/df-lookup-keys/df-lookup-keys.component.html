@@ -1,85 +1,83 @@
-<div class="lookup-keys-accordion">
-  <mat-accordion *ngIf="showAccordion; else lookupKeys">
-    <mat-expansion-panel>
-      <mat-expansion-panel-header>
-        <mat-panel-title> {{ 'lookupKeys.label' | transloco }}</mat-panel-title>
-        <mat-panel-description>{{
-          'lookupKeys.desc' | transloco
-        }}</mat-panel-description>
-      </mat-expansion-panel-header>
-      <ng-container [ngTemplateOutlet]="lookupKeys"></ng-container>
-    </mat-expansion-panel>
-  </mat-accordion>
+<df-disclosure
+  *ngIf="showAccordion; else list"
+  [title]="'lookupKeys.label' | transloco"
+  [summary]="
+    lookupKeys.length
+      ? ('lookupKeys.count' | transloco: { count: lookupKeys.length })
+      : ('none' | transloco)
+  "
+  [(open)]="open">
+  <p class="about">{{ 'lookupKeys.desc' | transloco }}</p>
+  <ng-container [ngTemplateOutlet]="list"></ng-container>
+</df-disclosure>
 
-  <ng-template #lookupKeys>
-    <ng-container [formGroup]="rootForm">
-      <ng-container formArrayName="lookupKeys">
-        <mat-table [dataSource]="dataSource">
-          <ng-container matColumnDef="name">
-            <mat-header-cell *matHeaderCellDef>
-              {{ 'name' | transloco }}
-            </mat-header-cell>
-            <mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>{{ 'name' | transloco }}</mat-label>
-                <input matInput formControlName="name" />
-              </mat-form-field>
-            </mat-cell>
-          </ng-container>
-
-          <ng-container matColumnDef="value">
-            <mat-header-cell *matHeaderCellDef>
-              {{ 'value' | transloco }}
-            </mat-header-cell>
-            <mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>{{ 'value' | transloco }}</mat-label>
-                <input matInput formControlName="value" />
-              </mat-form-field>
-            </mat-cell>
-          </ng-container>
-
-          <ng-container matColumnDef="private">
-            <mat-header-cell *matHeaderCellDef>
-              {{ 'private' | transloco }}
-            </mat-header-cell>
-            <mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
-              <mat-slide-toggle
-                color="primary"
-                formControlName="private"
-                [attr.aria-label]="'name' | transloco"></mat-slide-toggle>
-            </mat-cell>
-          </ng-container>
-          <ng-container matColumnDef="actions" stickyEnd>
-            <mat-header-cell *matHeaderCellDef>
-              <button
-                mat-mini-fab
-                class="save-btn"
-                [attr.aria-label]="'newEntry' | transloco"
-                type="button"
-                (click)="add()">
-                <fa-icon [icon]="faPlus" size="xl"></fa-icon>
-              </button>
-            </mat-header-cell>
-            <mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
-              <button
-                class="remove-btn"
-                mat-icon-button
-                (click)="remove(i)"
-                type="button">
-                <fa-icon [icon]="faTrashCan" size="xs"></fa-icon>
-              </button>
-            </mat-cell>
-          </ng-container>
-          <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
-          <mat-row *matRowDef="let row; columns: displayedColumns"></mat-row>
-          <tr class="mat-row no-data-row" *matNoDataRow>
-            <td class="mat-cell" colspan="4">
-              {{ 'lookupKeys.noKeys' | transloco }}
-            </td>
-          </tr>
-        </mat-table>
-      </ng-container>
-    </ng-container>
+<ng-template #list>
+  <table class="rows" *ngIf="lookupKeys.length; else empty">
+    <thead>
+      <tr>
+        <th>{{ 'name' | transloco }}</th>
+        <th>{{ 'value' | transloco }}</th>
+        <th class="fit">{{ 'private' | transloco }}</th>
+        <th class="fit"></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr
+        *ngFor="
+          let key of lookupKeys.controls;
+          let i = index;
+          trackBy: trackByControl
+        "
+        [formGroup]="$any(key)">
+        <td>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              formControlName="name"
+              [placeholder]="'name' | transloco"
+              [attr.aria-label]="'name' | transloco" />
+            <mat-error>{{ nameError(key) | transloco }}</mat-error>
+          </mat-form-field>
+        </td>
+        <td>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              formControlName="value"
+              [placeholder]="'value' | transloco"
+              [attr.aria-label]="'value' | transloco" />
+          </mat-form-field>
+        </td>
+        <td class="fit toggle">
+          <mat-slide-toggle
+            color="primary"
+            formControlName="private"
+            [aria-label]="'private' | transloco">
+            <span class="toggle__label">{{ 'private' | transloco }}</span>
+          </mat-slide-toggle>
+        </td>
+        <td class="fit">
+          <button
+            class="remove-btn"
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'lookupKeys.remove' | transloco: { row: i + 1 }"
+            (click)="remove(i)">
+            <mat-icon svgIcon="close"></mat-icon>
+          </button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <ng-template #empty>
+    <p class="none">{{ 'lookupKeys.noKeys' | transloco }}</p>
   </ng-template>
-</div>
+  <button
+    mat-stroked-button
+    class="add"
+    type="button"
+    data-testid="lookup-key-add"
+    (click)="add()">
+    {{ 'lookupKeys.add' | transloco }}
+  </button>
+</ng-template>

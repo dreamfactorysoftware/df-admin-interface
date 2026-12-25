@@ -63,11 +63,6 @@ export class DfApiDocsTableComponent extends DfManageTableComponent<ApiDocsRowDa
       cell: (row: ApiDocsRowData) => row.description,
     },
     {
-      columnDef: 'group',
-      header: 'apiDocs.table.header.group',
-      cell: (row: ApiDocsRowData) => row.group,
-    },
-    {
       columnDef: 'type',
       header: 'apiDocs.table.header.type',
       cell: (row: ApiDocsRowData) => row.type,
@@ -82,11 +77,7 @@ export class DfApiDocsTableComponent extends DfManageTableComponent<ApiDocsRowDa
     additional: null,
   };
 
-  override viewRow(row: ApiDocsRowData): void {
-    this.router.navigate([row.name], {
-      relativeTo: this._activatedRoute,
-    });
-  }
+  protected override rowLink = (row: ApiDocsRowData) => [row.name];
 
   override mapDataToTable(data: Service[]): ApiDocsRowData[] {
     const filteredData = data
@@ -111,12 +102,12 @@ export class DfApiDocsTableComponent extends DfManageTableComponent<ApiDocsRowDa
   override refreshTable(
     limit?: number,
     offset?: number,
-    filter?: string
+    filter = this.searchFilter()
   ): void {
     this.fetchTable(this.servicesService, {
       limit,
       offset,
-      filter: `(type not like "%swagger%")${filter ? ` and ${filter}` : ''}`,
+      filter: `(type not like "%swagger%")${filter ? ` and (${filter})` : ''}`,
     });
   }
 

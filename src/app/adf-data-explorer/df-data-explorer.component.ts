@@ -1,33 +1,38 @@
 import {
-  Component,
-  OnInit,
-  OnDestroy,
   AfterViewInit,
+  Component,
   ElementRef,
-  HostBinding,
   NgZone,
+  OnDestroy,
+  OnInit,
 } from '@angular/core';
-import { NgIf, AsyncPipe } from '@angular/common';
-import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatToolbarModule } from '@angular/material/toolbar';
+import { NgFor, NgIf } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoModule } from '@ngneat/transloco';
-import { ActivatedRoute } from '@angular/router';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
+import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
+import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
+import { ROUTES } from 'src/app/shared/types/routes';
+import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import {
   DataExplorerService,
   DatabaseService,
   TableInfo,
 } from './services/data-explorer.service';
-import { DfDbSelectorComponent } from './df-db-selector.component';
-import { DfSchemaTreeComponent } from './df-schema-tree.component';
 import { DfDataGridComponent } from './df-data-grid.component';
-import { DfThemeService } from '../shared/services/df-theme.service';
-import { normalizeError } from 'src/app/shared/utilities/app-error';
 
+/** The database this browser opened last. */
+const LAST_KEY = 'df-data-explorer-service';
+
+/**
+ * Databases, then their tables, then rows. The URL holds the place
+ * (`?service=&table=&filter=`), so a reload, a shared link and the browser's
+ * back button all work.
+ */
 @Component({
   selector: 'df-data-explorer',
   templateUrl: './df-data-explorer.component.html',
@@ -35,64 +40,97 @@ import { normalizeError } from 'src/app/shared/utilities/app-error';
   standalone: true,
   imports: [
     NgIf,
-    AsyncPipe,
-    MatSidenavModule,
-    MatToolbarModule,
+    NgFor,
+    MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     TranslocoModule,
-    FontAwesomeModule,
-    DfDbSelectorComponent,
-    DfSchemaTreeComponent,
+    DfEmptyStateComponent,
+    DfErrorDetailComponent,
+    DfSkeletonComponent,
     DfDataGridComponent,
   ],
 })
 export class DfDataExplorerComponent
   implements OnInit, OnDestroy, AfterViewInit
 {
-  @HostBinding('style.height.px') hostHeight: number | null = null;
-  databases: DatabaseService[] = [];
-  tables: TableInfo[] = [];
-  selectedDb: DatabaseService | null = null;
-  selectedTable: TableInfo | null = null;
-  pendingFilter: string | undefined;
+  /** null until read. */
+  databases: DatabaseService[] | null = null;
+  tables: TableInfo[] | null = null;
+  service = '';
+  /** The label of the open database, or its name until that is known. */
+  serviceLabel = '';
+  table = '';
+  filter: string | undefined;
 
-  loadingDbs = false;
-  loadingSchema = false;
-  errorDbs: string | null = null;
-  errorSchema: string | null = null;
+  loading = false;
+  error: AppError | null = null;
+  query = '';
+  shownDatabases: DatabaseService[] = [];
+  shownTables: TableInfo[] = [];
 
-  isDarkMode$ = this.themeService.darkMode$;
+  /** Opened without a place in the URL: go on to the first table. */
+  opening = false;
 
+  private request?: Subscription;
   private destroy$ = new Subject<void>();
-
   private resizeObserver: ResizeObserver | null = null;
-  private resizeListener = () => this.calculateHeight();
+  private fitHeight = () => {
+    const el = this.elementRef.nativeElement;
+    const room = window.innerHeight - el.getBoundingClientRect().top - 24;
+    el.style.height = `${Math.max(420, Math.floor(room))}px`;
+  };
 
   constructor(
     private dataExplorerService: DataExplorerService,
-    private themeService: DfThemeService,
-    private elementRef: ElementRef,
+    private elementRef: ElementRef<HTMLElement>,
     private ngZone: NgZone,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
-    this.loadDatabases();
+    this.opening = !this.route.snapshot.queryParamMap.get('service');
+    if (!this.opening) {
+      // Names the open database, and has the list ready for the way back.
+      this.dataExplorerService
+        .getDatabaseServices()
+        .pipe(takeUntil(this.destroy$))
+        .subscribe({
+          next: databases => this.setDatabases(databases),
+          error: () => undefined,
+        });
+    }
+    this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe(q => {
+      const service = q.get('service') ?? '';
+      const changed = service !== this.service;
+      this.service = service;
+      this.table = q.get('table') ?? '';
+      this.filter = q.get('filter') ?? undefined;
+      this.nameService();
+      if (changed) {
+        this.tables = null;
+        this.query = '';
+      }
+      if (service ? !this.tables : !this.databases) {
+        this.load();
+      } else if (changed) {
+        this.request?.unsubscribe();
+        this.loading = false;
+        this.error = null;
+        this.search('');
+      }
+    });
   }
 
   ngAfterViewInit(): void {
-    // Measure actual available height from element position in viewport
-    this.calculateHeight();
-    window.addEventListener('resize', this.resizeListener);
-
-    // Watch for parent layout changes (e.g. sidebar collapse)
+    // The rows scroll inside the grid, so the explorer takes the height that
+    // is left in the window.
     this.ngZone.runOutsideAngular(() => {
-      this.resizeObserver = new ResizeObserver(() => {
-        this.ngZone.run(() => this.calculateHeight());
-      });
+      this.fitHeight();
+      window.addEventListener('resize', this.fitHeight);
       const parent = this.elementRef.nativeElement.parentElement;
       if (parent) {
+        this.resizeObserver = new ResizeObserver(this.fitHeight);
         this.resizeObserver.observe(parent);
       }
     });
@@ -101,93 +139,100 @@ export class DfDataExplorerComponent
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
-    window.removeEventListener('resize', this.resizeListener);
+    this.request?.unsubscribe();
+    window.removeEventListener('resize', this.fitHeight);
     this.resizeObserver?.disconnect();
   }
 
-  private calculateHeight(): void {
-    const el = this.elementRef.nativeElement as HTMLElement;
-    const rect = el.getBoundingClientRect();
-    // Available height = viewport bottom - element top - small margin for safety
-    this.hostHeight = Math.floor(window.innerHeight - rect.top);
+  /** The databases, or the tables of the open one. */
+  load(): void {
+    this.request?.unsubscribe();
+    this.loading = true;
+    this.error = null;
+    const failed = (err: unknown) => {
+      this.error = normalizeError(err);
+      this.loading = false;
+      this.opening = false;
+    };
+    this.request = this.service
+      ? this.dataExplorerService.getSchema(this.service).subscribe({
+          next: tables => {
+            this.tables = tables;
+            this.loading = false;
+            this.search(this.query);
+            localStorage.setItem(LAST_KEY, this.service);
+            if (this.opening) {
+              this.opening = false;
+              if (tables.length) this.go(this.service, tables[0].name);
+            }
+          },
+          error: failed,
+        })
+      : this.dataExplorerService.getDatabaseServices().subscribe({
+          next: databases => {
+            this.setDatabases(databases);
+            const last = localStorage.getItem(LAST_KEY);
+            const first = databases.find(d => d.name === last) ?? databases[0];
+            if (this.opening && first) {
+              // Still loading: its tables come next.
+              this.go(first.name);
+            } else {
+              this.opening = false;
+              this.loading = false;
+            }
+          },
+          error: failed,
+        });
   }
 
-  loadDatabases(): void {
-    this.loadingDbs = true;
-    this.errorDbs = null;
-    this.dataExplorerService
-      .getDatabaseServices()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: dbs => {
-          this.databases = dbs;
-          this.loadingDbs = false;
-          // ?service=<name> opens straight on that database: the post-create
-          // handoff from the API wizard lands here with the new API selected.
-          const requested = this.route.snapshot.queryParamMap.get('service');
-          const match = requested
-            ? dbs.find(db => db.name === requested)
-            : undefined;
-          if (match) {
-            this.onDatabaseSelected(match);
-          }
-        },
-        error: err => {
-          this.errorDbs = normalizeError(err).message;
-          this.loadingDbs = false;
-        },
-      });
+  search(query: string): void {
+    this.query = query;
+    const q = query.trim().toLowerCase();
+    const has = (...values: (string | undefined)[]) =>
+      !q || values.some(v => (v ?? '').toLowerCase().includes(q));
+    this.shownTables = (this.tables ?? []).filter(t => has(t.name, t.label));
+    this.shownDatabases = (this.databases ?? []).filter(db =>
+      has(db.name, db.label, db.typeLabel, db.type)
+    );
   }
 
-  onDatabaseSelected(db: DatabaseService): void {
-    this.selectedDb = db;
-    this.selectedTable = null;
-    this.tables = [];
-    this.loadSchema(db.name);
+  open(service?: string, table?: string, filter?: string): void {
+    this.opening = false;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { service, table, filter },
+    });
   }
 
-  loadSchema(serviceName: string): void {
-    this.loadingSchema = true;
-    this.errorSchema = null;
-    this.dataExplorerService
-      .getSchema(serviceName)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: tables => {
-          this.tables = tables;
-          this.loadingSchema = false;
-        },
-        error: err => {
-          this.errorSchema = normalizeError(err).message;
-          this.loadingSchema = false;
-        },
-      });
+  /** Steps the page takes by itself leave no entry in the history. */
+  private go(service: string, table?: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { service, table },
+      replaceUrl: true,
+    });
   }
 
-  onTableSelected(table: TableInfo): void {
-    this.pendingFilter = undefined;
-    this.selectedTable = table;
+  private setDatabases(databases: DatabaseService[]): void {
+    this.databases = databases;
+    this.nameService();
+    this.search(this.query);
   }
 
-  onTableNavigated(event: { tableName: string; filter?: string }): void {
-    // Find the table in the current schema list
-    const table = this.tables.find(t => t.name === event.tableName);
-    if (table) {
-      this.pendingFilter = event.filter;
-      // If navigating to the same table, briefly null to force ngOnChanges
-      if (this.selectedTable?.name === table.name) {
-        this.selectedTable = null;
-        setTimeout(() => (this.selectedTable = table));
-      } else {
-        this.selectedTable = table;
-      }
-    }
+  private nameService(): void {
+    this.serviceLabel =
+      this.databases?.find(d => d.name === this.service)?.label || this.service;
   }
 
-  onBackToDatabases(): void {
-    this.selectedDb = null;
-    this.selectedTable = null;
-    this.pendingFilter = undefined;
-    this.tables = [];
+  createDatabase(): void {
+    void this.router.navigate([
+      '/',
+      ROUTES.API_CONNECTIONS,
+      ROUTES.API_TYPES,
+      ROUTES.DATABASE,
+      ROUTES.CREATE,
+    ]);
   }
+
+  trackByName = (_index: number, item: { name: string }): string => item.name;
 }

@@ -1,37 +1,19 @@
 import {
   Component,
   EventEmitter,
-  Inject,
   Input,
   OnInit,
   Output,
+  inject,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { MatDialogModule, MatDialog } from '@angular/material/dialog';
+import { NgIf } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faFile,
-  faFolderOpen,
-  faCheck,
-  faUpload,
-  faExternalLinkAlt,
-} from '@fortawesome/free-solid-svg-icons';
-import { DfFileSelectorDialogComponent } from './df-file-selector-dialog.component';
 import { FileApiService } from '../../services/df-file-api.service';
-import { BASE_SERVICE_TOKEN, URL_TOKEN } from '../../constants/tokens';
-import { DfBaseCrudService } from '../../services/df-base-crud.service';
-import { GenericListResponse } from '../../types/generic-http';
-import { MatIconModule } from '@angular/material/icon';
-import { Router } from '@angular/router';
-import { ROUTES } from '../../types/routes';
+import { DfFieldInfoComponent } from '../df-field-info/df-field-info.component';
+import { DfFileSelectorDialogComponent } from './df-file-selector-dialog.component';
 
 export interface FileApiInfo {
   id: number;
@@ -41,149 +23,114 @@ export interface FileApiInfo {
 }
 
 export interface SelectedFile {
-  path: string; // Full absolute path for the Snowflake config (includes storage root)
-  relativePath?: string; // The relative path within the file service
-  fileName: string; // Just the filename
-  name?: string; // Alias for fileName for template compatibility
-  serviceId: number; // The ID of the file service
-  serviceName: string; // The name of the file service
+  /** Absolute path on the server, as the service config stores it. */
+  path: string;
+  /** Path within the file service. */
+  relativePath?: string;
+  fileName: string;
+  name?: string;
+  serviceId: number;
+  serviceName: string;
 }
 
+/** A form field whose value is a file on the server, e.g. a private key. */
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-file-selector',
-  templateUrl: './df-file-selector.component.html',
-  styleUrls: ['./df-file-selector.component.scss'],
   standalone: true,
   imports: [
-    CommonModule,
-    MatDialogModule,
+    NgIf,
     MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    FormsModule,
-    ReactiveFormsModule,
+    MatDialogModule,
     TranslocoPipe,
-    MatTooltipModule,
-    FontAwesomeModule,
-    MatIconModule,
+    DfFieldInfoComponent,
   ],
-  providers: [
-    // Provide the URL_TOKEN for the DfBaseCrudService
-    { provide: URL_TOKEN, useValue: 'api/v2/system/service' },
-    // Provide the DfBaseCrudService
-    DfBaseCrudService,
+  template: `
+    <span class="label">{{ label }}</span>
+    <code *ngIf="selectedFile as file; else none">{{ file.path }}</code>
+    <ng-template #none>
+      <span class="none">{{ 'noFileSelected' | transloco }}</span>
+    </ng-template>
+    <button mat-stroked-button type="button" (click)="openFileSelector()">
+      {{ 'fileSelector.choose' | transloco }}
+    </button>
+    <button
+      *ngIf="selectedFile"
+      mat-button
+      type="button"
+      (click)="clearSelection()">
+      {{ 'fileSelector.clear' | transloco }}
+    </button>
+    <df-field-info
+      *ngIf="plainDescription"
+      [label]="label"
+      [text]="plainDescription"></df-field-info>
+  `,
+  styles: [
+    `
+      :host {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .label {
+        margin-right: 8px;
+      }
+      .none,
+      code {
+        flex: 1 1 200px;
+        min-width: 0;
+        color: var(--df-text-2);
+        overflow-wrap: anywhere;
+      }
+    `,
   ],
 })
 export class DfFileSelectorComponent implements OnInit {
-  @Input() label: string = 'Private Key File';
-  @Input() description: string = '';
+  @Input() label = 'Private Key File';
+  /** The schema's text; may hold markup, which a tooltip cannot show. */
+  @Input() set description(html: string) {
+    this.plainDescription =
+      new DOMParser().parseFromString(html ?? '', 'text/html').body
+        .textContent ?? '';
+  }
   @Input() allowedExtensions: string[] = ['.pem', '.p8', '.key'];
-  @Input() initialValue: string = '';
+  @Input() initialValue = '';
   @Output() fileSelected = new EventEmitter<SelectedFile | undefined>();
 
-  faFile = faFile;
-  faFolderOpen = faFolderOpen;
-  faCheck = faCheck;
-  faUpload = faUpload;
-  faExternalLinkAlt = faExternalLinkAlt;
+  private dialog = inject(MatDialog);
+  private files = inject(FileApiService);
 
-  selectedFile: SelectedFile | undefined = undefined;
+  plainDescription = '';
+  selectedFile?: SelectedFile;
   fileApis: FileApiInfo[] = [];
-  isLoading = false;
-
-  constructor(
-    private dialog: MatDialog,
-    private fileApiService: FileApiService,
-    private crudService: DfBaseCrudService,
-    private router: Router
-  ) {}
 
   ngOnInit(): void {
-    this.loadFileApis();
-
-    // If initialValue is set, try to parse it
-    if (this.initialValue) {
-      this.parseInitialValue();
-    }
-
-    // Create a fallback service entry immediately, in case the API call takes too long
-    // or fails completely
-    this.ensureFallbackService();
-  }
-
-  // Navigate to the Files management section
-  goToFilesManager(): void {
-    this.router.navigate([ROUTES.ADMIN_SETTINGS, ROUTES.FILES]);
-  }
-
-  // Ensure there's always at least one file service available
-  private ensureFallbackService(): void {
-    if (this.fileApis.length === 0) {
-      console.log('Creating fallback file service entry');
-      this.fileApis = [
-        {
-          id: 1,
-          name: 'files',
-          label: 'Local Files',
-          type: 'local_file',
-        },
-      ];
-    }
-  }
-
-  loadFileApis(): void {
-    this.isLoading = true;
-
-    // Ensure fallback is in place immediately
-    this.ensureFallbackService();
-
-    // Use the FileApiService to get the list of file services
-    this.fileApiService
+    this.setPath(this.initialValue);
+    this.files
       .getFileServices()
       .pipe(untilDestroyed(this))
-      .subscribe({
-        next: (response: { resource: FileApiInfo[] }) => {
-          if (response && response.resource && response.resource.length > 0) {
-            this.fileApis = response.resource;
-          } else {
-            // If we get an empty or invalid response, ensure fallback
-            this.ensureFallbackService();
-          }
-          this.isLoading = false;
-        },
-        error: (error: any) => {
-          console.error('Error loading file APIs:', error);
-
-          // Ensure fallback on error
-          this.ensureFallbackService();
-          this.isLoading = false;
-        },
-      });
+      .subscribe(({ resource }) => (this.fileApis = resource));
   }
 
   openFileSelector(): void {
-    // Ensure fallback before opening dialog
-    this.ensureFallbackService();
-
-    console.log('Opening file selector dialog with selectorOnly = false');
-
-    const dialogRef = this.dialog.open(DfFileSelectorDialogComponent, {
-      width: '800px',
-      data: {
-        fileApis: this.fileApis,
-        allowedExtensions: this.allowedExtensions,
-        selectorOnly: false, // Allow folder creation and file upload
-      },
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.selectedFile = result;
-        this.fileSelected.emit(this.selectedFile);
-      }
-    });
+    this.dialog
+      .open(DfFileSelectorDialogComponent, {
+        width: '640px',
+        maxWidth: '92vw',
+        data: {
+          fileApis: this.fileApis,
+          allowedExtensions: this.allowedExtensions,
+        },
+      })
+      .afterClosed()
+      .subscribe((file?: SelectedFile) => {
+        if (file) {
+          this.selectedFile = file;
+          this.fileSelected.emit(file);
+        }
+      });
   }
 
   clearSelection(): void {
@@ -191,40 +138,16 @@ export class DfFileSelectorComponent implements OnInit {
     this.fileSelected.emit(undefined);
   }
 
-  // Update the parseInitialValue method to accept an optional path parameter
-  private parseInitialValue(providedPath?: string): void {
-    // Attempt to parse the initial value if it's provided
-    try {
-      const pathToUse = providedPath || this.initialValue;
-
-      if (pathToUse) {
-        console.log('Parsing path value:', pathToUse);
-
-        // Extract the filename from the path
-        const parts = pathToUse.split('/');
-        const fileName = parts[parts.length - 1];
-
-        // We don't have full information but we can set what we know
-        this.selectedFile = {
-          path: pathToUse,
-          fileName: fileName,
-          name: fileName, // Add name property for template compatibility
-          serviceId: 0, // Unknown
-          serviceName: 'Unknown',
-        };
-
-        console.log('Generated selected file:', this.selectedFile);
-      }
-    } catch (e) {
-      console.error('Failed to parse path value:', e);
-    }
-  }
-
-  // Add this method to set the path externally if needed
+  /** Shows a saved path; its file service is not known. */
   setPath(path: string): void {
-    if (path) {
-      console.log('Setting path manually:', path);
-      this.parseInitialValue(path);
-    }
+    if (!path) return;
+    const fileName = path.split('/').pop() ?? path;
+    this.selectedFile = {
+      path,
+      fileName,
+      name: fileName,
+      serviceId: 0,
+      serviceName: 'Unknown',
+    };
   }
 }

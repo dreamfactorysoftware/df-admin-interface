@@ -4,7 +4,7 @@ import { catchError, map, Observable, of, shareReplay, startWith } from 'rxjs';
 import { BASE_URL } from 'src/app/shared/constants/urls';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import { toastOff } from 'src/app/shared/utilities/http-contexts';
-import { healthCheckEndpointsInfo } from 'src/app/adf-api-docs/constants/health-check-endpoints';
+import { healthCheckEndpoints } from 'src/app/adf-api-docs/constants/health-check-endpoints';
 
 /** `unsupported` is an honest "not checked", never folded into a pass. */
 export type ProbeState = 'checking' | 'ok' | 'failed' | 'unsupported';
@@ -22,7 +22,7 @@ export interface ProbeResult {
  * ServiceHealthChecker runs on static::created and persists nothing - so
  * credentials that rot later are invisible until a request fails. This makes
  * that request: the same endpoint the API Docs page checks (/_schema for a
- * database, / for file storage, from healthCheckEndpointsInfo), keyed by the
+ * database, / for file storage, from healthCheckEndpoints), keyed by the
  * route's service group.
  *
  * Results are cached per service name for the life of the app so paging back
@@ -38,7 +38,7 @@ export class DfServiceProbeService {
   /** The probe endpoint for a route group, or undefined when the type has no
    * defined way to be checked (scripting, remote, auth, most utilities). */
   endpointFor(group?: string | null): string | undefined {
-    return group ? healthCheckEndpointsInfo[group]?.[0]?.endpoint : undefined;
+    return group ? healthCheckEndpoints[group] : undefined;
   }
 
   /**

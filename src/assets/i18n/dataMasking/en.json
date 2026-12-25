@@ -28,8 +28,10 @@
     }
   },
   "counts": {
-    "masked": "masked",
-    "review": "to review"
+    "review": "{{count}} to review",
+    "on": "{{count}} masked",
+    "preview": "{{count}} would be masked",
+    "off": "{{count}} not masked"
   },
   "tabs": {
     "columns": "Columns",
@@ -71,7 +73,7 @@
     "scanShort": "Scan",
     "scanService": "Scan {{name}}",
     "uncovered": "Not covered",
-    "uncoveredTip": "Data Masking can't mask this database. AI tools can't read it while masking is on.",
+    "uncoveredTip": "Data masking can't mask this database. AI tools can't read it while masking is on.",
     "scanFailed": "Couldn't read this database",
     "failed": "Couldn't scan",
     "retryService": "Retry {{name}}",
@@ -95,7 +97,7 @@
     "noScan": "No scan yet",
     "scanAction": "Scan databases",
     "noDatabases": "No SQL databases yet",
-    "addDatabase": "Add a database",
+    "addDatabase": "Create database API",
     "reviewed": "All reviewed",
     "search": "No columns match \"{{q}}\"",
     "loadFailed": "Couldn't load data masking",
@@ -106,7 +108,8 @@
       "review": "All reviewed"
     },
     "sliceFailed": "Couldn't load this tab",
-    "noTables": "No tables to scan"
+    "noTables": "No tables to scan",
+    "noAccess": "You do not have access to data masking"
   },
   "firstRun": {
     "baselines": "Start from a baseline"
@@ -153,7 +156,7 @@
   },
   "detection": {
     "title": "Custom rules",
-    "addRule": "Add rule",
+    "addRule": "Create rule",
     "match": "Match",
     "matchName": "Column name",
     "matchValue": "Column values",
@@ -208,7 +211,9 @@
     "deleteTitle": "Delete rule?",
     "deleteKept": "{{columns}} it masked stay masked.",
     "deleteConfirm": "Delete rule",
-    "deleteUnmask": "Delete and unmask {{count}}"
+    "deleteUnmask": "Delete and unmask {{count}}",
+    "missingTerm": "Enter what to match",
+    "missingClass": "Choose a class to mask as"
   },
   "activity": {
     "filter": "Filter activity",
@@ -235,8 +240,8 @@
     "access": "Access updated",
     "accessStale": "Access settings changed elsewhere. Showing the latest.",
     "mask": "Mask updated",
-    "ruleAdded": "Rule added and applied.",
-    "ruleAddedScanning": "Rule added. Scanning to apply it.",
+    "ruleAdded": "Rule created and applied",
+    "ruleAddedScanning": "Rule created. Scanning to apply it.",
     "ruleDeleted": "Rule deleted",
     "scanDone": "Scan finished",
     "scanDonePreview": "Scan finished. Preview is on.",

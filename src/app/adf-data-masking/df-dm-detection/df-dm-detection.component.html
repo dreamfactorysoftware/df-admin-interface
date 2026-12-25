@@ -1,6 +1,5 @@
 <df-empty-state
   *ngIf="store.failed.has('rules') && !store.rules; else loadingOrBody"
-  icon="cloud_off"
   [title]="'dataMasking.empty.sliceFailed' | transloco"
   [actionLabel]="'dataMasking.retry' | transloco"
   (action)="store.loadRules()"></df-empty-state>
@@ -21,7 +20,7 @@
         type="button"
         (click)="addRule()"
         data-testid="dm-add-rule">
-        <mat-icon>add</mat-icon>
+        <mat-icon svgIcon="add"></mat-icon>
         {{ 'dataMasking.detection.addRule' | transloco }}
       </button>
     </header>
@@ -37,7 +36,7 @@
         <span role="columnheader" class="num">{{
           'dataMasking.detection.matches' | transloco
         }}</span>
-        <span role="columnheader"></span>
+        <span role="columnheader" aria-hidden="true"></span>
       </div>
       <div
         class="row"
@@ -59,7 +58,7 @@
           >
         </span>
         <span role="cell" class="cls" [ngClass]="'dm-tier-' + tierOf(r.class)">
-          <span class="dot" aria-hidden="true"></span>
+          <span class="dm-mark" aria-hidden="true"></span>
           {{ 'dataMasking.classes.' + r.class | transloco }}
         </span>
         <span role="cell" class="num">
@@ -91,16 +90,14 @@
             [matTooltip]="'dataMasking.detection.delete' | transloco"
             (click)="deleteRule(r)"
             data-testid="dm-rule-delete">
-            <mat-icon>delete_outline</mat-icon>
+            <mat-icon svgIcon="delete_outline"></mat-icon>
           </button>
         </span>
       </div>
     </div>
 
     <ng-template #noRules>
-      <df-empty-state
-        icon="rule"
-        [title]="'dataMasking.detection.empty' | transloco"></df-empty-state>
+      <p class="none">{{ 'dataMasking.detection.empty' | transloco }}</p>
     </ng-template>
 
     <section class="builtin" *ngIf="store.builtin as b">
@@ -110,7 +107,7 @@
         [attr.aria-expanded]="builtInOpen"
         (click)="builtInOpen = !builtInOpen"
         data-testid="dm-builtin">
-        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        <mat-icon aria-hidden="true" svgIcon="chevron_right"></mat-icon>
         {{ 'dataMasking.detection.builtIn' | transloco }}
         <span class="ruleset">{{ b.ruleset }} {{ b.version }}</span>
       </button>
@@ -120,7 +117,7 @@
           *ngFor="let g of groups"
           [ngClass]="'dm-tier-' + g.tier">
           <h3 class="bi-head">
-            <span class="dot" aria-hidden="true"></span>
+            <span class="dm-mark" aria-hidden="true"></span>
             {{ 'dataMasking.tiers.' + g.tier | transloco }}
           </h3>
           <div class="bi-row" *ngFor="let c of g.classes">
@@ -135,7 +132,7 @@
                 class="bi-none"
                 *ngIf="!detectorsFor(c.id).length"
                 aria-hidden="true"
-                >—</span
+                >–</span
               >
             </span>
           </div>

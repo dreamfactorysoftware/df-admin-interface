@@ -1,20 +1,15 @@
 import {
+  ChangeDetectorRef,
   Component,
+  EventEmitter,
   Inject,
   Input,
   OnChanges,
+  Output,
   SimpleChanges,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faCheck,
-  faXmark,
-  faChevronDown,
-  faChevronRight,
-} from '@fortawesome/free-solid-svg-icons';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { NgFor, NgIf } from '@angular/common';
+import { TranslocoPipe, provideTranslocoScope } from '@ngneat/transloco';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import {
@@ -24,6 +19,7 @@ import {
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { Service } from 'src/app/shared/types/service';
+import { DfDisclosureComponent } from '../df-disclosure/df-disclosure.component';
 
 interface RoleScopeAccessRow {
   id: number;
@@ -39,18 +35,20 @@ interface RoleScopeAccessRow {
 interface RoleScopeRoleResponse {
   id: number;
   name: string;
-  description?: string;
   isActive: boolean;
   roleServiceAccessByRoleId: RoleScopeAccessRow[];
 }
 
+interface ScopeRule {
+  component: string;
+  verbs: string[];
+  requesters: string[];
+  filters: number;
+}
+
 interface ScopeServiceEntry {
   service: Service;
-  rules: Array<{
-    component: string;
-    verbs: string[];
-    requesters: string[];
-  }>;
+  rules: ScopeRule[];
 }
 
 const VERB_LABELS: Array<{ mask: number; label: string }> = [
@@ -63,7 +61,7 @@ const VERB_LABELS: Array<{ mask: number; label: string }> = [
 
 const REQUESTER_LABELS: Array<{ mask: number; label: string }> = [
   { mask: 1, label: 'API' },
-  { mask: 2, label: 'SCRIPT' },
+  { mask: 2, label: 'Script' },
 ];
 
 @Component({
@@ -71,32 +69,25 @@ const REQUESTER_LABELS: Array<{ mask: number; label: string }> = [
   templateUrl: './df-role-scope.component.html',
   styleUrls: ['./df-role-scope.component.scss'],
   standalone: true,
-  imports: [
-    CommonModule,
-    TranslocoPipe,
-    FontAwesomeModule,
-    MatProgressSpinnerModule,
-  ],
+  imports: [NgFor, NgIf, TranslocoPipe, DfDisclosureComponent],
+  // Shown on pages that do not load the role texts themselves.
+  providers: [provideTranslocoScope('roles')],
 })
 export class DfRoleScopeComponent implements OnChanges {
   @Input() roleId?: number | null;
-  @Input() showDeniedServices = true;
   @Input() compact = false;
+  /** Off where the page title already names the role. */
+  @Input() heading = true;
+  @Output() roleLoaded = new EventEmitter<string>();
 
   loading = false;
   error: string | null = null;
   roleName = '';
-  roleDescription = '';
 
   allowedServices: ScopeServiceEntry[] = [];
   deniedServices: Service[] = [];
   expandedDenied = false;
   hasWildcardGrant = false;
-
-  faCheck = faCheck;
-  faXmark = faXmark;
-  faChevronDown = faChevronDown;
-  faChevronRight = faChevronRight;
 
   get hasRoleId(): boolean {
     return this.roleId !== null && this.roleId !== undefined;
@@ -104,7 +95,8 @@ export class DfRoleScopeComponent implements OnChanges {
 
   constructor(
     @Inject(ROLE_SERVICE_TOKEN) private roleService: DfBaseCrudService,
-    @Inject(SERVICES_SERVICE_TOKEN) private servicesService: DfBaseCrudService
+    @Inject(SERVICES_SERVICE_TOKEN) private servicesService: DfBaseCrudService,
+    private changeDetector: ChangeDetectorRef
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -130,7 +122,6 @@ export class DfRoleScopeComponent implements OnChanges {
     this.allowedServices = [];
     this.deniedServices = [];
     this.roleName = '';
-    this.roleDescription = '';
 
     const id = this.roleId;
     if (id === null || id === undefined) {
@@ -153,6 +144,8 @@ export class DfRoleScopeComponent implements OnChanges {
         .pipe(catchError(() => of(null))),
     }).subscribe(({ role, services }) => {
       this.loading = false;
+      // The dialog around this view is OnPush.
+      this.changeDetector.markForCheck();
 
       if (!role) {
         this.error = 'Unable to load role.';
@@ -164,7 +157,7 @@ export class DfRoleScopeComponent implements OnChanges {
       }
 
       this.roleName = role.name;
-      this.roleDescription = role.description ?? '';
+      this.roleLoaded.emit(role.name);
 
       this.buildScope(role, services.resource ?? []);
     });
@@ -178,18 +171,10 @@ export class DfRoleScopeComponent implements OnChanges {
     // service_id = 0 in DF is the "all services" wildcard — one access row
     // grants the listed verbs/components against every service in the catalog.
     // Pull those out first; they fan out across the whole denied list.
-    const wildcardRules: Array<{
-      component: string;
-      verbs: string[];
-      requesters: string[];
-    }> = [];
+    const wildcardRules: ScopeRule[] = [];
     for (const row of accessRows) {
       if (row.serviceId === 0 || row.serviceId == null) {
-        wildcardRules.push({
-          component: row.component || '*',
-          verbs: this.decodeMask(row.verbMask, VERB_LABELS),
-          requesters: this.decodeMask(row.requestorMask, REQUESTER_LABELS),
-        });
+        wildcardRules.push(this.rule(row));
       }
     }
 
@@ -219,11 +204,7 @@ export class DfRoleScopeComponent implements OnChanges {
         entry = { service: svc, rules: [] };
         grouped.set(row.serviceId, entry);
       }
-      entry.rules.push({
-        component: row.component || '*',
-        verbs: this.decodeMask(row.verbMask, VERB_LABELS),
-        requesters: this.decodeMask(row.requestorMask, REQUESTER_LABELS),
-      });
+      entry.rules.push(this.rule(row));
     }
 
     this.allowedServices = Array.from(grouped.values()).sort((a, b) =>
@@ -231,14 +212,21 @@ export class DfRoleScopeComponent implements OnChanges {
     );
     this.hasWildcardGrant = wildcardRules.length > 0;
 
-    if (this.showDeniedServices) {
-      // With a wildcard grant, nothing is denied.
-      this.deniedServices = wildcardRules.length
-        ? []
-        : services
-            .filter(s => !grouped.has(s.id))
-            .sort((a, b) => a.name.localeCompare(b.name));
-    }
+    // With a wildcard grant, nothing is denied.
+    this.deniedServices = wildcardRules.length
+      ? []
+      : services
+          .filter(s => !grouped.has(s.id))
+          .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private rule(row: RoleScopeAccessRow): ScopeRule {
+    return {
+      component: row.component ?? '',
+      verbs: this.decodeMask(row.verbMask, VERB_LABELS),
+      requesters: this.decodeMask(row.requestorMask, REQUESTER_LABELS),
+      filters: row.filters?.length ?? 0,
+    };
   }
 
   private decodeMask(

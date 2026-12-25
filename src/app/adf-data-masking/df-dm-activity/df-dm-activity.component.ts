@@ -1,7 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { NgClass, NgFor, NgIf, formatDate } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
@@ -28,17 +27,6 @@ const KINDS: Record<ActivityFilter, ActivityKind[] | null> = {
   preview: ['preview'],
 };
 
-const ICONS: Record<ActivityKind, string> = {
-  mode: 'toggle_on',
-  decision: 'how_to_reg',
-  access: 'key',
-  scan: 'radar',
-  blocked: 'block',
-  rule: 'rule',
-  baseline: 'verified_user',
-  preview: 'visibility',
-};
-
 interface DayGroup {
   day: string;
   events: ActivityEvent[];
@@ -53,7 +41,6 @@ interface DayGroup {
     NgFor,
     NgClass,
     MatButtonModule,
-    MatIconModule,
     MatTooltipModule,
     TranslocoPipe,
     DfEmptyStateComponent,
@@ -119,16 +106,12 @@ export class DfDmActivityComponent implements OnInit {
     return out;
   }
 
-  icon(e: ActivityEvent): string {
-    return ICONS[e.kind] ?? 'history';
-  }
-
   ago(e: ActivityEvent): string {
     return relTime(e.at);
   }
 
   exact(e: ActivityEvent): string {
-    return new Date(e.at).toLocaleString('en');
+    return formatDate(e.at, 'MMM d, y, HH:mm:ss', 'en');
   }
 
   private dayLabel(iso: string): string {

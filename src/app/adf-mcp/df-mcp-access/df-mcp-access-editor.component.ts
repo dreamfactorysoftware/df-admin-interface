@@ -1,5 +1,5 @@
 /**
- * Access editor dialog, opened from the Tools rail's Access section: creates
+ * Access editor dialog, opened from the Tools tab: creates
  * a role, adds an existing one, or edits a role's reach across the exposed
  * services. One segmented control per backend (No access by default), rows
  * grouped by type with "Read on all", a filter above six backends, optional
@@ -11,6 +11,7 @@ import { CommonModule } from '@angular/common';
 import { Component, Inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
@@ -20,7 +21,6 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
@@ -78,7 +78,7 @@ export const ROLE_ROUTE = '/api-connections/role-based-access';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatTooltipModule,
+    MatButtonToggleModule,
     RouterLink,
   ],
   templateUrl: './df-mcp-access-editor.component.html',
@@ -131,16 +131,9 @@ export class DfMcpAccessEditorComponent {
   }
 
   get title(): string {
-    if (this.mode === 'create') return `Create a role for ${this.serviceLabel}`;
+    if (this.mode === 'create') return `New role for ${this.serviceLabel}`;
     if (this.mode === 'add') return `Add a role to ${this.serviceLabel}`;
     return `Edit access to ${this.serviceLabel}`;
-  }
-
-  get hint(): string {
-    if (this.mode === 'edit') {
-      return 'Per exposed service. No access removes the role’s row for that service.';
-    }
-    return 'The role is granted this MCP server. Pick what else it may reach — No access is the default.';
   }
 
   private ids(): number[] {
@@ -207,7 +200,7 @@ export class DfMcpAccessEditorComponent {
   }> {
     return [
       { kind: 'db', label: 'Databases', rows: this.rowsOf('db') },
-      { kind: 'file', label: 'File stores', rows: this.rowsOf('file') },
+      { kind: 'file', label: 'File storage', rows: this.rowsOf('file') },
     ];
   }
 

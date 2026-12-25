@@ -2,47 +2,24 @@
   "save": "Save",
   "close": "Close",
   "create": "Create",
-  "upload": "Upload",
   "delete": "Delete",
-  "edit": "Edit",
-  "saveAndClear": "Save & Clear Cache",
-  "saveAndContinue": "Save & Continue",
-  "select": "Select",
-  "submit": "Submit",
-  "browse": "Browse",
-  "launch": "Launch",
-  "launchApp": "Launch {{appName}}",
+  "saveAndClear": "Save and clear cache",
   "cancel": "Cancel",
-  "basic": "Basic",
-  "selectAnOption": "Select an option",
   "name": "Name",
   "value": "Value",
   "private": "Private",
-  "inviteSent": "An email invite has been sent.",
-  "eventModification": "Allow Event modification",
-  "update": "Update",
+  "inviteSent": "Invite sent",
+  "eventModification": "May change the request or response",
   "confirmed": "Confirmed",
-  "sendInvite": "Send Invite",
+  "sendInvite": "Send invite",
   "pending": "Pending",
-  "id": "ID",
   "email": "Email",
-  "phone": "Phone",
-  "displayName": "Display Name",
-  "firstName": "First Name",
-  "lastName": "Last Name",
+  "firstName": "First name",
+  "lastName": "Last name",
   "active": "Active",
   "registration": "Registration",
-  "filter": "Filter",
-  "resetRowCounter": "Reset counter for row {{id}}",
-  "editRow": "Edit row {{id}}",
   "deleteRow": "Delete row {{id}}",
-  "selectRow": "Select row {{id}}",
-  "selectAll": "Select All",
-  "deselectRow": "Deselect row {{id}}",
-  "deselectAll": "Deselect all",
   "sortCleared": "Sorting cleared",
-  "sortedAsc": "Sorted ascending",
-  "sortedDesc": "Sorted descending",
   "search": "Search",
   "selectSearch": {
     "all": "All",
@@ -53,7 +30,7 @@
     "procedure": "Procedure"
   },
   "commandPalette": {
-    "placeholder": "Search or jump to anything",
+    "placeholder": "Search pages, APIs and actions",
     "noResults": "Nothing matches that.",
     "groups": {
       "actions": "Actions",
@@ -65,41 +42,40 @@
       "recent": "Recent",
       "suggested": "Likely next"
     },
-    "foot": {
-      "navigate": "Navigate",
-      "select": "Open"
+    "commands": {
+      "cleanReload": "Reload with a clean cache",
+      "viewLogs": "View logs"
+    },
+    "keywords": {
+      "cleanReload": "refresh clear cache reset stale old version update hard",
+      "theme": "theme appearance mode colour color night day bright",
+      "presentation": "conceal hide show secrets screen share demo",
+      "profile": "account password email me settings",
+      "logout": "sign out log out exit leave session"
     }
   },
-  "newEntry": "Create a new entry",
-  "clearLimitCounter": "Clear limit counter",
-  "clearLimitCounters": "Clear limit counters",
-  "exportList": "Export list",
-  "importList": "Import list",
+  "exportList": "Export",
+  "importList": "Import",
   "description": "Description",
   "sortDescription": "Sort by {{header}}",
-  "selectPage": "Select Page",
+  "selectPage": "Select page",
   "role": "Role",
   "admins.tabs.role-based-access": "Role",
   "admins.tabs.logs": "Logs",
-  "apiKey": "API Key",
+  "apiKey": "API key",
   "type": "Type",
   "rate": "Rate",
   "counter": "Counter",
-  "user": "User",
   "use": "Use",
   "function": "Function",
   "service": "Service",
   "time": "Time",
   "serviceId": "Service ID",
-  "serviceName": "Service Name",
-  "userEmail": "User Email",
+  "userEmail": "User email",
   "action": "Action",
   "request": "Request",
   "files": "Files",
   "logs": "Logs",
-  "data": "Data",
-  "packages": "Packages",
-  "launchpad": "LaunchPad",
   "goBack": "Go back",
   "liveTail": "Live",
   "verbs": {
@@ -110,31 +86,21 @@
     "delete": "DELETE (remove)"
   },
   "path": "Path",
-  "version": "Version",
   "yes": "Yes",
-  "no": "No",
   "confirm": "Confirm",
   "label": "Label",
-  "confirmDelete": "Are you sure you want to delete this?",
+  "confirmDelete": "Delete this?",
   "duplicate": "Duplicate",
-  "duplicateService": "Duplicate service {{name}}",
-  "duplicateRole": "Duplicate role {{name}}",
-  "duplicateApp": "Duplicate app {{name}}",
   "origins": "Origins",
   "headers": "Headers",
-  "exposedHeaders": "Exposed Headers",
-  "maxAge": "Max Age",
+  "exposedHeaders": "Exposed headers",
+  "maxAge": "Max age",
   "methods": "Methods",
-  "supportsCredentials": "Supports Credentials",
-  "enabled": "Enabled",
   "component": "Component",
-  "method": "Method",
   "frequency": "Frequency (defined in minutes)",
   "payload": "Payload (JSON)",
   "view": "View",
-  "viewRow": "View row {{id}}",
   "noEntries": "No entries.",
-  "noEntriesCreate": "No entries yet. Create one to get started.",
   "noFilterResults": "No results match your filter.",
   "clearFilter": "Clear filter",
   "retry": "Retry",
@@ -142,15 +108,14 @@
     "lastUsed": "Last used",
     "lastActive": "Last active",
     "never": "Never",
-    "unreferenced": "Unreferenced",
+    "unreferenced": "Not in use",
     "disabledButAttempted": "Inactive, but clients are still sending it",
     "filter": {
-      "label": "Not used in",
-      "any": "Any",
-      "days30": "30 days",
-      "days90": "90 days",
-      "days180": "180 days",
-      "never": "Never used"
+      "any": "Any time",
+      "days30": "Not in 30 days",
+      "days90": "Not in 90 days",
+      "days180": "Not in 180 days",
+      "never": "Never"
     },
     "tooltip": {
       "lastUsed": "Last used {{at}}",
@@ -164,7 +129,7 @@
       "staleNoWindow": "Stale: not used recently",
       "lastLogin": "Last login {{at}}",
       "requests30d": "Requests in the last 30 days: {{count}}",
-      "unreferenced": "No API key, user, or auth provider references this role"
+      "unreferenced": "No API key, user or sign-on provider uses this role"
     }
   },
   "skeleton": {
@@ -172,76 +137,116 @@
   },
   "emptyState": {
     "services": {
-      "message": "Services connect DreamFactory to a database, file store, or remote API so you can generate a secure REST API from it.",
-      "action": "Create a service"
+      "message": "Connect a database, file store or remote service and its REST API is ready to call.",
+      "action": "Create API",
+      "deleted": "API deleted"
     },
     "roles": {
-      "message": "Roles decide what an API key or user can reach, table by table and endpoint by endpoint.",
-      "action": "Create a role"
+      "message": "A role lists what a key or user may reach.",
+      "action": "Create role"
     },
     "apps": {
-      "message": "API keys let your apps and scripts call your generated APIs. Each key carries a role that sets what it can access.",
-      "action": "Create an API key"
+      "message": "Every app that calls an API needs its own key.",
+      "action": "Create key"
     },
     "admins": {
-      "message": "Admins configure this instance: services, roles, and system settings. Invite the people who help you run it.",
-      "action": "Invite an admin"
+      "message": "Admins run this instance.",
+      "action": "Create admin"
     },
     "users": {
-      "message": "Users are the app end-users who sign in to your APIs. Add them here or let them self-register.",
-      "action": "Create a user"
+      "message": "Users sign in to your apps.",
+      "action": "Create user"
     },
     "limits": {
-      "message": "Rate limits cap how often a user, role, or API key can call your endpoints, protecting your data sources from overload.",
-      "action": "Create a limit"
+      "message": "A rate limit caps how often an API can be called.",
+      "action": "Create rate limit"
     },
     "scheduler": {
-      "message": "Scheduled tasks call an API endpoint on an interval you set, for syncs, cleanups, and other recurring jobs.",
-      "action": "Create a scheduled task"
+      "message": "A task calls an endpoint on a schedule.",
+      "action": "Create task"
     },
     "eventScripts": {
-      "message": "Event scripts run your own logic before or after an API call, for validation, data transforms, and integrations.",
-      "action": "Create an event script"
+      "message": "A script runs before or after an API call.",
+      "action": "Create script"
     },
     "cors": {
-      "message": "CORS entries let browser apps on other domains call your APIs. Add an origin to allow it through.",
-      "action": "Add a CORS entry"
+      "message": "Browser apps on other domains need a CORS entry.",
+      "action": "Create CORS entry"
     },
     "emailTemplates": {
-      "message": "Email templates define the messages DreamFactory sends for invites, password resets, and your own workflows.",
-      "action": "Create an email template"
+      "message": "Templates are used for invites and password resets.",
+      "action": "Create email template"
+    },
+    "authentication": {
+      "message": "People sign in with a password until a provider is added.",
+      "action": "Create sign-on provider",
+      "deleted": "Sign-on provider deleted"
+    },
+    "aiConnections": {
+      "message": "Connect a model provider to use AI on your APIs.",
+      "action": "Create connection",
+      "deleted": "Connection deleted"
+    },
+    "aiChat": {
+      "message": "A chat service pairs a model with a role that decides what it can read.",
+      "action": "Create chat service",
+      "deleted": "Chat service deleted"
+    },
+    "serviceReports": {
+      "message": "No service has been created, edited or deleted yet."
+    },
+    "mcp": {
+      "message": "No MCP servers yet. An MCP server lets agents call your APIs.",
+      "action": "Create MCP server",
+      "deleted": "MCP server deleted"
+    },
+    "logs": {
+      "message": "No log services yet. A log service sends API events to Logstash.",
+      "action": "Create log service",
+      "deleted": "Log service deleted"
     }
   },
   "errors": {
-    "network": "Can't reach the server. Check your connection and try again.",
-    "http4xx": "The request could not be completed.",
-    "http5xx": "The server hit an error. Try again.",
-    "databaseConstraint": "That change conflicts with existing data.",
-    "unknown": "The request failed. Try again.",
+    "network": "Can't reach the server. Check your connection, then try again.",
+    "http4xx": "The server did not accept this request.",
+    "http5xx": "The server hit an error. Try again; if it stays, the log has the cause.",
+    "databaseConstraint": "The database refused this change.",
+    "unknown": "This did not work. Try again, or open Details.",
     "details": "Details",
     "copyForSupport": "Copy for support",
     "copied": "Copied",
     "timestamp": "Time",
     "status": "Status",
     "request": "Request",
-    "pageTitle": "This page could not be loaded",
-    "goHome": "Go home",
-    "tryAgain": "Try again"
+    "pageTitle": "This page did not load",
+    "goHome": "Go to home",
+    "tryAgain": "Try again",
+    "requestFailed": "Request failed",
+    "forbidden": "Your role does not allow this.",
+    "notFound": "This no longer exists, or the address is wrong.",
+    "tooLarge": "The file is larger than the server accepts.",
+    "tooMany": "Too many requests. Wait a moment, then try again.",
+    "unavailable": "The server is busy or restarting. Try again in a moment.",
+    "timeout": "The server took too long to answer. Try again.",
+    "dbPermission": "The database user is not allowed to do this.",
+    "dbCredentials": "The database refused the user name or password.",
+    "dbUnknown": "The server has no database with that name.",
+    "dbUnreachable": "Can't reach the database. Check host and port, and that it accepts connections from this server.",
+    "dbMissing": "The database has no such table or column.",
+    "dbReference": "Other records depend on this one, or it points to one that does not exist.",
+    "dbRequired": "A required value is missing.",
+    "dbDuplicate": "An entry with this value already exists.",
+    "dbTooLong": "A value is too long for its column.",
+    "databaseRead": "The server could not read its database. Try again; if it stays, the log has the cause.",
+    "noAccess": "You do not have access to this page"
   },
-  "open": "Open",
   "noFileSelected": "No file selected",
   "toggleNav": "Toggle navigation",
-  "desktopFile": "Upload File",
-  "githubFile": "Github Import",
+  "desktopFile": "Upload file",
+  "githubFile": "Import from GitHub",
   "schema": "Schema",
   "apiDocs": "API docs",
   "filterBuilder": {
-    "title": "Filter",
-    "mode": {
-      "visual": "Build",
-      "raw": "Raw",
-      "aria": "Filter input mode"
-    },
     "conj": {
       "and": "And",
       "or": "Or",
@@ -251,11 +256,8 @@
     "operator": "Operator",
     "value": "Value",
     "valueList": "Values (comma-separated)",
-    "rawLabel": "Filter string",
-    "rawPlaceholder": "(age > 21) and (status = 'active')",
     "addCondition": "Add condition",
     "removeRow": "Remove condition",
-    "clear": "Clear",
     "op": {
       "eq": "equals",
       "neq": "not equals",
@@ -273,8 +275,7 @@
       "isNotNull": "is not null"
     }
   },
-  "searchFeatures": "Search Features",
-  "scriptType": "Script Type",
+  "scriptType": "Language",
   "scriptTypes": {
     "javascript": "JavaScript",
     "php": "PHP",
@@ -282,151 +283,76 @@
     "python3": "Python3",
     "nodejs": "Node.js"
   },
-  "apiHealthBanner": {
-    "loading": "Checking API status...",
-    "healthy": "API status: Healthy",
-    "unhealthyBase": "API status: Unhealthy.",
-    "viewDetails": "View Details",
-    "hideDetails": "Hide Details",
-    "warningDefault": "Warning: This type of API currently does not support automatic health checks."
-  },
-  "apiBasicCurlCommands": {
-    "title": "Quickstart: Test Your API Connection:",
-    "quickStartDetails": "Start by testing your API with these sample curl commands. They return real data and confirm your connection is active.",
-    "copyTooltip": "Copy",
-    "nextStepFooter": {
-      "header": "Next Step:",
-      "body": "Scroll below to explore generated endpoints that allow you to read, write, and filter your data via REST"
-    }
-  },
   "sectionOverviews": {
-    "shared": {
-      "connectorsChecking": "Checking available connectors",
-      "connectorsOne": "1 connector type available",
-      "connectorsOther": "{{count}} connector types available",
-      "providersChecking": "Checking available providers",
-      "providersOne": "1 provider type available",
-      "providersOther": "{{count}} provider types available"
+    "oneApi": "1 API",
+    "apis": "{{n}} APIs",
+    "noApis": "None",
+    "byType": "By type",
+    "coverage": "{{done}} of {{of}} APIs",
+    "sso": {
+      "ok": "On",
+      "open": "Passwords only"
     },
-    "apiConnections": {
-      "eyebrow": "Build APIs",
-      "title": "Turn your data sources into secure REST APIs",
-      "description": "Generate a REST API from a database, file store, remote service, or script, then test it and lock it down before you hand it off. Everything you need to build and ship an API lives here.",
-      "actionGenerate": "Generate a REST API",
-      "actionDocs": "Open API Docs",
-      "groupBuild": "Build APIs",
-      "groupTest": "Test and extend",
-      "groupSecure": "Secure access",
-      "apiTypesTitle": "API Types",
-      "apiTypesText": "Generate a REST API from a database, file store, remote service, or script. DreamFactory builds and secures the endpoints for you.",
-      "apiTypesAction": "Browse API types",
-      "apiBuilderTitle": "API Builder",
-      "apiBuilderText": "Compose your existing services into one custom API with multiple endpoints and your own logic.",
-      "apiBuilderAction": "Open API Builder",
-      "apiDocsTitle": "API Docs",
-      "apiDocsText": "Read the generated OpenAPI reference and try live calls right in the browser.",
-      "apiDocsAction": "Open API Docs",
-      "dataExplorerTitle": "Data Explorer",
-      "dataExplorerText": "Browse records and confirm your filters, fields, and relationships return the data you expect.",
-      "dataExplorerAction": "Open Data Explorer",
-      "eventScriptsTitle": "Event Scripts",
-      "eventScriptsText": "Run your own logic before or after a request to validate input, reshape responses, or trigger side effects.",
-      "eventScriptsAction": "Manage event scripts",
-      "rolesTitle": "Role-Based Access",
-      "rolesText": "Control which services, tables, and endpoints each user, app, or agent is allowed to reach.",
-      "rolesAction": "Manage roles",
-      "keysTitle": "API Keys",
-      "keysText": "Issue an application key for each caller and bind it to the role it should run as.",
-      "keysAction": "Manage API keys",
-      "noteSecureTitle": "Lock it down before you share",
-      "noteSecureText": "A generated API stays open until a role and an API key say who can call it. Set both before you hand out the URL.",
-      "noteTestTitle": "Test before you hand off",
-      "noteTestText": "Confirm the shape and data of a new API in API Docs or Data Explorer before sharing any credentials.",
-      "noteConnectorsTitle": "Connectors vary by instance",
-      "noteConnectorsText": "The API types you can generate depend on the connectors installed in this DreamFactory build."
+    "aauth": {
+      "ok": "On",
+      "open": "Off"
     },
-    "apiTypes": {
-      "eyebrow": "Generate a REST API",
-      "title": "Pick the source you want to expose",
-      "description": "DreamFactory turns databases, file stores, remote services, scripts, and platform utilities into secured REST APIs. Choose the source type that matches the system you want to connect.",
-      "actionCreate": "Create a custom API",
-      "actionExplore": "Open Data Explorer",
-      "group": "Choose a source type",
-      "apiBuilderTitle": "API Builder",
-      "apiBuilderText": "Compose your existing services into one custom API with multiple endpoints and your own logic.",
-      "apiBuilderAction": "Open API Builder",
-      "databaseTitle": "Database APIs",
-      "databaseText": "Generate a REST API from a SQL or big-data database, complete with tables, views, stored procedures, filtering, and relationships.",
-      "databaseAction": "Connect a database",
-      "scriptingTitle": "Scripting APIs",
-      "scriptingText": "Expose custom server-side logic as an endpoint when a direct connector is not enough.",
-      "scriptingAction": "Create a scripted API",
-      "networkTitle": "Network APIs",
-      "networkText": "Wrap and govern a remote HTTP or SOAP service so it runs through DreamFactory security.",
-      "networkAction": "Connect a service",
-      "fileTitle": "File APIs",
-      "fileText": "Serve files and object storage over REST with the same permissions as the rest of your APIs.",
-      "fileAction": "Connect a file store",
-      "utilityTitle": "Utility APIs",
-      "utilityText": "Add platform services like email, cache, notifications, and logging to support your APIs.",
-      "utilityAction": "Add a utility",
-      "noteGatewayTitle": "One gateway for every source",
-      "noteGatewayText": "Each source type connects DreamFactory to a different class of system, but they all become REST APIs with the same shape.",
-      "noteGovernanceTitle": "Governance is shared",
-      "noteGovernanceText": "Roles, API keys, scripting, and docs all apply the same way once the source API exists.",
-      "noteInstalledTitle": "Installed connectors only",
-      "noteInstalledText": "Source types with no installed connector are marked unavailable in this instance."
+    "baseline": {
+      "ok": "Baseline adopted",
+      "open": "No baseline adopted"
     },
-    "security": {
-      "eyebrow": "Secure access",
-      "title": "Control who can call your APIs",
-      "description": "Decide how callers prove who they are and what each one is allowed to reach. Authentication, rate limits, roles, and application keys all live here.",
-      "actionRole": "Create a role",
-      "actionKey": "Create an API key",
-      "group": "Access controls",
-      "authTitle": "Authentication",
-      "authText": "Let users sign in through LDAP, SSO, OAuth, or another installed provider.",
-      "authAction": "Manage authentication",
-      "aauthTitle": "AAuth",
-      "aauthText": "Let AI agents call your APIs with signed requests, limited to the scopes a person approved.",
-      "aauthAction": "Manage AAuth",
-      "rateTitle": "Rate Limiting",
-      "rateText": "Cap how many calls a user, role, service, IP, or key can make so no single client can overwhelm your APIs.",
-      "rateAction": "Manage rate limits",
-      "maskingTitle": "Data Masking",
-      "maskingText": "Find sensitive columns and mask their values for apps, roles, and AI tools.",
-      "maskingAction": "Manage data masking",
-      "maskingNotScanned": "Not scanned",
-      "maskingScanning": "Scanning",
-      "maskingOff": "Off",
-      "maskingPreview": "Preview",
-      "maskingPreviewReview": "Preview · {{review}} to review",
-      "maskingOn": "On · {{masked}} masked",
-      "maskingOnReview": "On · {{masked}} masked · {{review}} to review",
-      "complianceTitle": "Compliance",
-      "complianceText": "Apply a baseline for HIPAA, PCI DSS, GDPR, SOC 2 and more, then track every check.",
-      "complianceAction": "Manage compliance",
-      "rolesTitle": "Role-Based Access",
-      "rolesText": "Define exactly which services, tables, and endpoints each caller can reach.",
-      "rolesAction": "Manage roles",
-      "keysTitle": "API Keys",
-      "keysText": "Review your application keys and the role each one grants to callers.",
-      "keysAction": "Manage API keys",
-      "notePrivilegeTitle": "Start with least privilege",
-      "notePrivilegeText": "Give a new role the narrowest access that works, then widen it only when an app or user actually needs more.",
-      "noteLimitsTitle": "Rate limits protect your services",
-      "noteLimitsText": "Limits keep a runaway or abusive client from overwhelming an expensive or sensitive API.",
-      "noteProvidersTitle": "Auth depends on installed providers",
-      "noteProvidersText": "The sign-in options you see reflect the authentication connectors installed in this instance."
+    "admin": {
+      "ok": "2 or more",
+      "open": "Only you"
+    },
+    "ai": {
+      "ok": "Connected",
+      "open": "None connected"
+    },
+    "catalog": {
+      "ok": "In use",
+      "open": "Empty"
+    },
+    "script": {
+      "ok": "In use",
+      "open": "None"
+    },
+    "task": {
+      "ok": "In use",
+      "open": "None"
+    },
+    "masking": {
+      "notScanned": "Not scanned",
+      "scanning": "Scanning",
+      "off": "Off",
+      "preview": "Preview",
+      "previewReview": "Preview · {{review}} to review",
+      "on": "On · {{masked}} masked",
+      "onReview": "On · {{masked}} masked · {{review}} to review"
+    },
+    "logLevel": "Log level {{level}}",
+    "none": "None",
+    "about": {
+      "apiDocs": "Endpoints and test calls",
+      "dataExplorer": "Rows of your databases",
+      "aiUsage": "Requests, tokens and cost",
+      "aiChat": "Ask a model about your data",
+      "schema": "Tables and fields of your databases",
+      "schemaContracts": "Locked table versions and drift",
+      "files": "Folders and files on the server",
+      "configPackage": "Services, roles and apps in one file",
+      "intercom": "Support chat",
+      "logs": "What the server writes",
+      "logstash": "Services that send API events",
+      "reporting": "Who changed which API",
+      "platformApis": "Built-in APIs of this instance"
+    },
+    "alert": {
+      "ok": "On",
+      "open": "No channel"
     }
   },
   "nav": {
-    "pillars": {
-      "build": "Build",
-      "secureManage": "Secure & Manage",
-      "aiGateway": "AI Gateway",
-      "system": "System"
-    },
     "alerts": {
       "nav": "Alerts",
       "header": "{{nav.alerts.nav}}"
@@ -436,7 +362,7 @@
       "header": "{{nav.agents.nav}}"
     },
     "api-builder": {
-      "nav": "API Builder",
+      "nav": "API builder",
       "header": "{{nav.api-builder.nav}}"
     },
     "error": {
@@ -449,118 +375,86 @@
     "ai": {
       "nav": "AI",
       "header": "{{nav.ai.nav}}",
-      "create": {
-        "nav": "Create AI Tool",
-        "header": "{{nav.ai.create.nav}}"
-      },
-      "edit": {
-        "nav": "{{edit}}",
-        "header": "{{nav.ai.edit.nav}}"
-      },
       "setup": {
-        "nav": "Setup",
-        "header": "AI Setup"
+        "nav": "AI",
+        "header": "{{nav.ai.nav}}"
       },
       "connections": {
         "nav": "Connections",
-        "header": "AI Connections",
+        "header": "{{nav.ai.connections.nav}}",
         "create": {
-          "nav": "Create",
-          "header": "New AI Connection"
-        },
-        "edit": {
-          "nav": "{{edit}}",
-          "header": "Edit AI Connection"
+          "nav": "Create connection",
+          "header": "{{nav.ai.connections.create.nav}}"
         }
       },
       "chat-services": {
-        "nav": "Chat Configuration",
-        "header": "AI Chat Services",
+        "nav": "Chat services",
+        "header": "{{nav.ai.chat-services.nav}}",
         "create": {
-          "nav": "Create",
-          "header": "New AI Chat Service"
-        },
-        "edit": {
-          "nav": "{{edit}}",
-          "header": "Edit AI Chat Service"
+          "nav": "Create chat service",
+          "header": "{{nav.ai.chat-services.create.nav}}"
         }
       },
       "chat": {
         "nav": "Conversations",
-        "header": "AI Chat"
+        "header": "{{nav.ai.chat.nav}}"
       },
       "usage": {
         "nav": "Usage",
-        "header": "AI Usage Analytics"
+        "header": "{{nav.ai.usage.nav}}"
       },
       "budgets": {
         "nav": "Budgets",
-        "header": "AI Budgets"
+        "header": "{{nav.ai.budgets.nav}}"
       },
       "semantic-catalog": {
-        "nav": "Semantic Catalog",
-        "header": "Semantic Catalog"
+        "nav": "Semantic catalog",
+        "header": "{{nav.ai.semantic-catalog.nav}}"
       },
       "mcp": {
-        "nav": "MCP",
-        "header": "MCP Servers",
+        "nav": "MCP servers",
+        "header": "{{nav.ai.mcp.nav}}",
         "create": {
-          "nav": "Create",
-          "header": "New MCP Server"
-        },
-        "edit": {
-          "nav": "{{edit}}",
-          "header": "Edit MCP Server"
+          "nav": "Create MCP server",
+          "header": "{{nav.ai.mcp.create.nav}}"
         }
       }
     },
     "api-connections": {
-      "nav": "API Generation & Connections",
+      "nav": "APIs",
       "header": "{{nav.api-connections.nav}}",
       "api-types": {
-        "nav": "API Types",
+        "nav": "All APIs",
         "header": "{{nav.api-connections.api-types.nav}}",
         "database": {
           "nav": "Database",
           "header": "{{nav.api-connections.api-types.database.nav}}",
           "create": {
-            "nav": "Create Database API",
+            "nav": "Create database API",
             "header": "{{nav.api-connections.api-types.database.create.nav}}"
-          },
-          "edit": {
-            "nav": "{{edit}}",
-            "header": "{{nav.api-connections.api-types.database.edit.nav}}"
           }
         },
         "scripting": {
           "nav": "Scripting",
           "header": "{{nav.api-connections.api-types.scripting.nav}}",
           "create": {
-            "nav": "Create Scripting API",
+            "nav": "Create scripting API",
             "header": "{{nav.api-connections.api-types.scripting.create.nav}}"
-          },
-          "edit": {
-            "nav": "{{edit}}",
-            "header": "{{nav.api-connections.api-types.scripting.edit.nav}}"
           }
         },
         "network": {
           "nav": "Network",
           "header": "{{nav.api-connections.api-types.network.nav}}",
           "create": {
-            "nav": "Create Network API",
+            "nav": "Create network API",
             "header": "{{nav.api-connections.api-types.network.create.nav}}"
-          },
-          "edit": {
-            "nav": "{{edit}}",
-            "header": "{{nav.api-connections.api-types.network.edit.nav}}"
           }
         },
         "file": {
           "nav": "File",
           "header": "{{nav.api-connections.api-types.file.nav}}",
           "create": {
-            "nav": "Create File API",
+            "nav": "Create file API",
             "header": "{{nav.api-connections.api-types.file.create.nav}}"
           }
         },
@@ -568,12 +462,12 @@
           "nav": "Utility",
           "header": "{{nav.api-connections.api-types.utility.nav}}",
           "create": {
-            "nav": "Create Utility API",
+            "nav": "Create utility API",
             "header": "{{nav.api-connections.api-types.utility.create.nav}}"
           }
         },
         "api-builder": {
-          "nav": "API Builder",
+          "nav": "API builder",
           "header": "{{nav.api-connections.api-types.api-builder.nav}}",
           "create": {
             "nav": "Create API",
@@ -582,41 +476,34 @@
         }
       },
       "role-based-access": {
-        "nav": "Role-Based Access",
+        "nav": "Roles",
         "header": "{{nav.api-connections.role-based-access.nav}}",
         "create": {
-          "nav": "Create a new role",
+          "nav": "Create role",
           "header": "{{nav.api-connections.role-based-access.create.nav}}"
         }
       },
       "api-keys": {
-        "nav": "API Keys",
+        "nav": "API keys",
         "header": "{{nav.api-connections.api-keys.nav}}",
         "create": {
-          "nav": "Create Application",
+          "nav": "Create key",
           "header": "{{nav.api-connections.api-keys.create.nav}}"
-        },
-        "edit": {
-          "header": "Edit Application"
-        },
-        "import": {
-          "nav": "Import Application",
-          "header": "{{nav.api-connections.api-keys.import.nav}}"
         }
       },
       "event-scripts": {
-        "nav": "Event Scripts",
+        "nav": "Event scripts",
         "header": "{{nav.api-connections.event-scripts.nav}}",
         "create": {
-          "header": "Create Event Script"
+          "header": "Create script"
         }
       },
       "api-docs": {
-        "nav": "API Docs",
+        "nav": "API docs",
         "header": "{{nav.api-connections.api-docs.nav}}"
       },
       "data-explorer": {
-        "nav": "Data Explorer",
+        "nav": "Data explorer",
         "header": "{{nav.api-connections.data-explorer.nav}}"
       }
     },
@@ -624,18 +511,15 @@
       "nav": "Security",
       "header": "{{nav.api-security.nav}}",
       "rate-limiting": {
-        "nav": "Rate Limiting",
+        "nav": "Rate limiting",
         "header": "{{nav.api-security.rate-limiting.nav}}",
         "create": {
-          "nav": "Create Limit",
+          "nav": "Create rate limit",
           "header": "{{nav.api-security.rate-limiting.create.nav}}"
-        },
-        "edit": {
-          "header": "Edit Limit"
         }
       },
       "data-masking": {
-        "nav": "Data Masking",
+        "nav": "Data masking",
         "header": "{{nav.api-security.data-masking.nav}}"
       },
       "compliance": {
@@ -643,23 +527,23 @@
         "header": "{{nav.api-security.compliance.nav}}"
       },
       "authentication": {
-        "nav": "Authentication",
+        "nav": "Single sign-on",
         "header": "{{nav.api-security.authentication.nav}}",
         "create": {
-          "nav": "Create Authentication API",
+          "nav": "Create sign-on provider",
           "header": "{{nav.api-security.authentication.create.nav}}"
         }
       },
       "aauth": {
-        "nav": "AAuth",
+        "nav": "Agent sign-in (AAuth)",
         "header": "{{nav.api-security.aauth.nav}}"
       },
       "role-based-access": {
-        "nav": "Role-Based Access",
+        "nav": "Roles",
         "header": "{{nav.api-security.role-based-access.nav}}"
       },
       "api-keys": {
-        "nav": "API Keys",
+        "nav": "API keys",
         "header": "{{nav.api-security.api-keys.nav}}"
       }
     },
@@ -668,23 +552,20 @@
       "header": "{{nav.system-settings.nav}}",
       "config": {
         "nav": "Config",
-        "header": "Config",
+        "header": "{{nav.system-settings.config.nav}}",
         "system-info": {
-          "nav": "System Info",
+          "nav": "System info",
           "header": "{{nav.system-settings.config.system-info.nav}}"
         },
         "server-settings": {
-          "nav": "Server Settings",
+          "nav": "Server settings",
           "header": "{{nav.system-settings.config.server-settings.nav}}"
         },
         "cors": {
-          "header": "Cors Configuration",
+          "header": "{{nav.system-settings.config.cors.nav}}",
           "nav": "CORS",
           "create": {
-            "header": "Create Cors Configuration"
-          },
-          "edit": {
-            "header": "Update Cors Configuration"
+            "header": "Create CORS entry"
           }
         },
         "cache": {
@@ -692,23 +573,19 @@
           "header": "{{nav.system-settings.config.cache.nav}}"
         },
         "config-package": {
-          "nav": "Config Import / Export",
+          "nav": "Config import / export",
           "header": "{{nav.system-settings.config.config-package.nav}}"
         },
         "email-templates": {
-          "nav": "Email Templates",
+          "nav": "Email templates",
           "header": "{{nav.system-settings.config.email-templates.nav}}",
           "create": {
-            "nav": "Create Email Template",
+            "nav": "Create email template",
             "header": "{{nav.system-settings.config.email-templates.create.nav}}"
-          },
-          "edit": {
-            "nav": "Edit Email Template",
-            "header": "{{nav.system-settings.config.email-templates.edit.nav}}"
           }
         },
         "global-lookup-keys": {
-          "nav": "Global Lookup Keys",
+          "nav": "Global lookup keys",
           "header": "{{nav.system-settings.config.global-lookup-keys.nav}}"
         },
         "intercom": {
@@ -720,17 +597,14 @@
         "nav": "Scheduler",
         "header": "{{nav.system-settings.scheduler.nav}}",
         "create": {
-          "header": "Create Scheduler"
-        },
-        "edit": {
-          "header": "Update Scheduler"
+          "header": "Create task"
         }
       },
       "logs": {
         "nav": "Logstash",
         "header": "{{nav.system-settings.logs.nav}}",
         "create": {
-          "header": "Create Log"
+          "header": "Create log service"
         }
       },
       "file-logs": {
@@ -742,26 +616,23 @@
         "header": "{{nav.system-settings.reporting.nav}}"
       },
       "df-platform-apis": {
-        "nav": "DreamFactory Platform APIs",
+        "nav": "Platform APIs",
         "header": "{{nav.system-settings.df-platform-apis.nav}}",
         "create": {
-          "nav": "Create Platform API",
+          "nav": "Create platform API",
           "header": "{{nav.system-settings.df-platform-apis.create.nav}}"
         }
       }
     },
     "admin-settings": {
-      "nav": "Admin Settings",
+      "nav": "Admin",
       "header": "{{nav.admin-settings.nav}}",
       "admins": {
         "nav": "Admins",
-        "header": "Manage Admins",
+        "header": "{{nav.admin-settings.admins.nav}}",
         "create": {
-          "nav": "Create a new admin",
+          "nav": "Create admin",
           "header": "{{nav.admin-settings.admins.create.nav}}"
-        },
-        "edit": {
-          "header": "{{edit}}"
         }
       },
       "schema": {
@@ -769,35 +640,32 @@
         "header": "{{nav.admin-settings.schema.nav}}",
         "name": {
           "create": {
-            "header": "Create a new table"
+            "header": "Create table"
           },
           "id": {
             "fields": {
               "create": {
-                "header": "Create a new field"
+                "header": "Create field"
               }
             },
             "relationships": {
               "create": {
-                "header": "Create a new relationship"
+                "header": "Create relationship"
               }
             }
           }
         }
       },
       "schema-contracts": {
-        "nav": "Schema Contracts",
+        "nav": "Schema contracts",
         "header": "{{nav.admin-settings.schema-contracts.nav}}"
       },
       "users": {
         "nav": "Users",
-        "header": "Manage Users",
+        "header": "{{nav.admin-settings.users.nav}}",
         "create": {
-          "nav": "Create a new user",
+          "nav": "Create user",
           "header": "{{nav.admin-settings.users.create.nav}}"
-        },
-        "edit": {
-          "header": "{{edit}}"
         }
       },
       "files": {
@@ -813,38 +681,42 @@
       "header": "Profile"
     },
     "logout": {
-      "header": "Logout"
+      "header": "Log out"
     },
-    "data": {
-      "nav": "{{data}}",
-      "header": "{{data}}"
-    },
-    "package-manager": {
-      "nav": "{{packages}}",
-      "header": "{{packages}}"
-    },
-    "launchpad": {
-      "nav": "{{launchpad}}",
-      "header": "{{launchpad}}"
+    "notFound": {
+      "header": "Page not found"
     }
   },
   "alerts": {
-    "duplicateEmail": "Email address already exists",
+    "duplicateEmail": "This email address is already in use.",
     "close": "Close alert"
   },
   "validation": {
-    "required": "This field is required",
+    "required": "Enter a value",
     "nameExists": "This name already exists",
-    "sameAsOriginal": "Name must be different from original"
+    "sameAsOriginal": "Name must be different from original",
+    "enter": "Enter the {{field}}",
+    "choose": "Choose the {{field}}",
+    "name": "Enter a name",
+    "path": "Enter a path",
+    "type": "Choose a type",
+    "service": "Choose a service",
+    "role": "Choose a role",
+    "user": "Choose a user",
+    "table": "Choose a table",
+    "field": "Choose a field",
+    "method": "Choose a method",
+    "component": "Choose a component",
+    "frequency": "Enter a frequency"
   },
   "services": {
     "alerts": {
-      "duplicateSuccess": "Service duplicated"
+      "duplicateSuccess": "Duplicated"
     },
     "duplicate": {
-      "title": "Duplicate Service",
+      "title": "Duplicate service",
       "message": "Enter a new name for the duplicated service",
-      "nameLabel": "Service Name"
+      "nameLabel": "Name"
     }
   },
   "roles": {
@@ -852,62 +724,73 @@
       "duplicateSuccess": "Role duplicated"
     },
     "duplicate": {
-      "title": "Duplicate Role",
+      "title": "Duplicate role",
       "message": "Enter a new name for the duplicated role",
-      "nameLabel": "Role Name"
-    }
+      "nameLabel": "Role name"
+    },
+    "suggestedName": "{{service}} read only"
   },
   "apps": {
     "alerts": {
-      "duplicateSuccess": "App duplicated"
+      "duplicateSuccess": "Key duplicated"
     },
     "duplicate": {
-      "title": "Duplicate App",
+      "title": "Duplicate key",
       "message": "Enter a new name for the duplicated app",
-      "nameLabel": "App Name"
+      "nameLabel": "Key name"
     }
   },
   "lookupKeys": {
-    "label": "Lookup Keys",
-    "desc": "Lookup keys for service configuration and credentials must be made private.",
+    "label": "Lookup keys",
+    "desc": "The server replaces {name} in a service configuration with the value. Private values are encrypted and cannot be read back.",
     "noKeys": "No lookup keys.",
-    "fullDesc": "The DreamFactory administrator can create any number of 'key, value' pairs attached to a role. The key values are automatically substituted on the server. For example, key names can be used in the username and password fields required to hook up a SQL or NoSQL database. They can also be used in Email Templates or as parameters for external REST services. Any Lookup Key can be marked as private, and in this case the key value is securely encrypted on the server and is no longer accessible through the platform interface. Lookup keys for service configuration and credentials must be made private.",
     "alerts": {
-      "createSuccess": "Lookup keys created.",
-      "updateSuccess": "Lookup keys updated.",
-      "deleteSuccess": "Lookup keys deleted."
-    }
+      "createSuccess": "Lookup keys saved",
+      "updateSuccess": "Lookup keys saved",
+      "deleteSuccess": "Lookup keys deleted"
+    },
+    "count": "{{count}} set",
+    "add": "Add key",
+    "remove": "Remove lookup key {{row}}",
+    "nameRequired": "Enter a name",
+    "noSpaces": "Names cannot contain spaces.",
+    "notUnique": "This name is used twice."
   },
   "licenseExpired": {
     "header": "Your DreamFactory subscription has expired.",
-    "subHeader": "Please contact sales@dreamfactory.com to renew your subscription."
+    "subHeader": "Contact sales@dreamfactory.com to renew it."
   },
   "appRoleMissing": {
     "header": "No role is assigned to you for the admin app ('admin'), and the app has no default role, so pages here cannot load data.",
     "subHeader": "An administrator can assign you a role for the 'admin' app under Users (your Roles list), or, if you sign in through a sign-in service, in that service's Role per App list."
   },
   "paywall": {
-    "header": "Access to this feature is available via our commercial product.",
-    "subheader": "Gain access to the features you want now.",
-    "hostedTrial": "What is in the commercial tool?",
-    "bookTime": "A comprehensive matrix of all the features in our commercial offering can be found <a href=\"https://dreamfactory.com\" target=\"_blank\">here</a> on our website.",
-    "learnMoreTitle": "Want to learn more?",
-    "gain": "Schedule time with our team to discuss enterprise features including restricted administrators, request limiting, API scheduling, and lifecycle reporting.",
-    "speakToHuman": "Free consultation with an engineer"
+    "header": "Included in the commercial license",
+    "booking": "Book a call with an engineer",
+    "features": {
+      "limits": "Cap how many requests a user, role or API may make.",
+      "scheduler": "Run API calls on a schedule.",
+      "reporting": "See who changed which service, and when.",
+      "compliance": "Check this instance against security baselines and export the result. Helps with audits.",
+      "aauth": "Let AI agents call your APIs with their own signed identity.",
+      "services": "Connect databases, files and other systems as REST APIs.",
+      "eventScripts": "Run your own code before or after an API call.",
+      "dataMasking": "Hide personal data in API responses.",
+      "serviceType": "{{name}} is not part of your current license."
+    }
   },
   "language": "Change language",
   "languages": {
     "en": "English"
   },
   "engagementBanner": {
-    "message": "Testing DreamFactory? Let's show you what's possible. Book your free walkthrough",
-    "ctaButton": "Schedule Now"
+    "message": "Testing DreamFactory?",
+    "ctaButton": "Book a free walkthrough"
   },
   "trial": {
     "banner": {
       "label": "Trial license",
       "remaining": "{{days}} {{daysUnit}}, {{hours}} {{hoursUnit}} remaining",
-      "needMoreTime": "Need more time? Contact sales@dreamfactory.com or book time at dreamfactory.com/demo.",
       "needMoreTimeShort": "Need more time?",
       "contactSales": "Contact sales",
       "bookDemo": "Book a demo"
@@ -919,8 +802,6 @@
       "hours": "hours"
     },
     "expired": {
-      "eyebrow": "Trial ended",
-      "eyebrowInvalid": "Trial token required",
       "header": "Thank you for testing DreamFactory.",
       "subHeader": "Your 30-day trial has ended. To continue using the platform, contact us at sales@dreamfactory.com or book a time at dreamfactory.com/demo.",
       "endedOn": "Your 30-day trial ended on {{date}}.",
@@ -929,7 +810,6 @@
       "trialId": "Trial ID {{id}}"
     },
     "revoked": {
-      "eyebrow": "Trial deactivated",
       "header": "This trial instance has been deactivated.",
       "subHeader": "This trial instance of DreamFactory has been deactivated. To continue using the platform, contact us at {{email}} or book a time at dreamfactory.com/demo.",
       "revokedOn": "Deactivated on {{date}}."
@@ -945,193 +825,98 @@
   },
   "tryIt": {
     "methodLabel": "HTTP method",
-    "pathPlaceholder": "/_table/{table}",
     "send": "Send",
-    "identityLabel": "Test as",
-    "identityHint": "Re-fires under the selected key's role. Fields that role cannot read are dimmed.",
-    "readOnly": "Read-only",
-    "sessionDefault": "Default",
-    "tabs": {
-      "params": "Params",
-      "headers": "Headers",
-      "body": "Body"
-    },
-    "key": "Key",
+    "identityLabel": "Key",
+    "readOnly": "read-only",
+    "key": "Parameter",
     "value": "Value",
-    "addParam": "Add param",
-    "addHeader": "Add header",
-    "removeRow": "Remove row",
-    "authNote": "The auth header is added from the selected identity. You do not need to set it here.",
-    "bodyPlaceholder": "{\n  \"resource\": []\n}",
+    "addParam": "Parameter",
+    "addHeader": "Header",
+    "removeRow": "Remove",
     "copy": "Copy",
     "copyResponse": "Copy response",
     "ms": "ms",
     "pretty": "Pretty",
     "raw": "Raw",
-    "deniedLabel": "Hidden from this identity",
-    "deniedTitle": "Denied",
-    "deniedBoundary": "The \"{{role}}\" role has no {{method}} grant on this resource. DreamFactory enforced the boundary, not the UI."
+    "deniedLabel": "Not returned to {{role}}:",
+    "deniedBoundary": "{{role}} may not {{method}} this resource.",
+    "path": "Path",
+    "noAccess": "no access to this API",
+    "missing": "Fill in {{fields}} first.",
+    "unreachable": "This instance did not answer. Check that it is running, then send again.",
+    "showMore": "Show {{count}} more",
+    "body": "Body",
+    "copied": "Copied",
+    "codeLanguage": "Code language",
+    "code": "Code for this call",
+    "response": "Response",
+    "responseView": "Response format",
+    "header": "header",
+    "headerName": "Header",
+    "required": "required",
+    "buildFilter": "Build a filter",
+    "editRole": "Edit role"
   },
   "artifactCard": {
-    "eyebrow": "Live API",
-    "title": "Your API is live",
-    "subtitle": "Real endpoint, real key. Copy a request and run it.",
     "baseUrlLabel": "Base URL",
     "authHeaderLabel": "Auth header",
     "keyLabel": "Key",
     "formatLabel": "Format",
-    "noKeyBadge": "No key yet",
-    "noKeyHint": "Create one to authenticate this request.",
-    "createKey": "Create a key",
+    "createKey": "Create key",
     "copy": "Copy",
     "copied": "Copied",
-    "runNote": "Reads the first rows from {{table}} and returns 200.",
-    "previewNote": "Reads the first rows from {{table}}. Add a working key to run it.",
-    "mcpNote": "Point any MCP client at this service. Its tables become scoped tools under the same key.",
     "tabs": {
       "curl": "curl",
       "javascript": "JavaScript",
       "python": "Python",
       "mcp": "MCP client"
-    }
+    },
+    "noKey": "No key yet",
+    "copyThing": "Copy: {{name}}",
+    "noTables": "This database has no tables yet"
   },
   "scopeMatrix": {
-    "ariaLabel": "Roles by HTTP verb access for this service",
+    "ariaLabel": "Roles that reach this service, by verb",
     "roleHeader": "Role",
-    "emptyTitle": "No roles yet",
-    "emptyHint": "Create a role to grant agents and keys scoped access to this service.",
     "state": {
       "full": "Full access",
-      "filtered": "Row or field filtered",
+      "filtered": "Some paths or rows",
       "none": "No access"
     },
-    "searchPlaceholder": "Search roles…",
+    "searchPlaceholder": "Search roles",
     "withAccess": "With access ({{count}})",
     "allRoles": "All roles ({{count}})",
     "shownOf": "{{shown}} of {{total}} roles shown",
     "showMore": "Show {{count}} more",
     "noMatch": "No roles match “{{query}}”.",
-    "noneReach": "No role can reach this service yet. Switch to all roles to see every role."
+    "noneReach": "No role can reach this service.",
+    "createRole": "Create role",
+    "partly": "Partly"
   },
   "scopeMap": {
-    "unresolvedTitle": "No identity selected",
-    "unresolvedHint": "Point this at a role, key, or agent to resolve what it can reach.",
-    "emptyTitle": "Reaches nothing",
-    "emptyHint": "This identity has no service grants. It cannot read or write any data yet.",
-    "allow": "Allow",
-    "deny": "Deny",
-    "inherited": "Inherited",
-    "explicit": "Explicit",
-    "filtered": "Filtered",
-    "filteredHint": "Narrowed to specific rows or a single table, not the whole service.",
-    "noVerbs": "No operations",
-    "grantCount": "{{count}} grant(s)"
+    "unresolvedTitle": "No role selected.",
+    "emptyTitle": "This role reaches nothing yet.",
+    "noVerbs": "None",
+    "service": "Service",
+    "path": "Path",
+    "verbs": "Verbs",
+    "root": "Service root only"
   },
   "aiAllowedRoles": {
     "title": "Allowed roles",
-    "count": "{{selected}} selected · {{available}} available",
-    "createRole": "Create new role",
-    "hint": "Pick the DreamFactory roles that may use this AI connection. Each role's data scope determines what the AI can read while operating under that role. At least one role is required before chat sessions can run.",
-    "noneWarning": "No roles selected. Chat sessions will refuse to start until at least one role is allowed.",
+    "count": "{{selected}} of {{available}}",
+    "createRole": "Create role",
+    "noneWarning": "None picked: chats cannot start.",
     "loading": "Loading roles…",
-    "empty": "No DreamFactory roles exist yet. Create one and come back.",
+    "empty": "No roles yet.",
     "reachTitle": "What these roles can reach",
-    "reachHint": "Agents and keys under this connection inherit exactly this access. Anything not listed here is out of reach.",
-    "reachRole": "Operating as {{role}}"
-  },
-  "onboardingChecklist": {
-    "eyebrow": "Get started",
-    "title": "Set up your first API",
-    "subtitle": "Five steps from a datasource to an AI-ready endpoint.",
-    "done": "Done",
-    "allDoneTitle": "You're set up",
-    "allDoneSubtitle": "Every step is done. This checklist stays out of your way now.",
-    "steps": {
-      "connectDatasource": {
-        "title": "Connect a datasource",
-        "description": "Point DreamFactory at a database or file to generate its API.",
-        "cta": "Connect a datasource"
-      },
-      "generateApi": {
-        "title": "Generate an API",
-        "description": "DreamFactory builds a full REST API from your datasource schema.",
-        "cta": "View your API"
-      },
-      "createApiKey": {
-        "title": "Create an API key",
-        "description": "Issue a key so callers can authenticate against your API.",
-        "cta": "Create an API key"
-      },
-      "firstCall": {
-        "title": "Make your first call",
-        "description": "Run a request from the docs and get a live 200 back.",
-        "cta": "Make your first call"
-      },
-      "scopeRole": {
-        "title": "Scope a role for AI access",
-        "description": "Define what an AI agent can read and write through your API.",
-        "cta": "Scope a role"
-      }
-    }
-  },
-  "homeCockpit": {
-    "title": "DreamFactory",
-    "description": "See who can reach your data, through what path, at what cost.",
-    "provisionSample": "Provision sample database",
-    "provisionSampleSuccess": "Sample database created. Its API is live.",
-    "error": {
-      "title": "Home could not load",
-      "description": "The service data did not come back. Retry to load your APIs.",
-      "retry": "Retry"
-    },
-    "tiles": {
-      "totalApis": "Total APIs",
-      "scopedAccess": "Scoped access",
-      "scopedAccessTip": "Of the APIs a role can reach, the share limited to specific tables or read-only access. Higher is tighter.",
-      "deprecated": "Deprecated",
-      "requestsToday": "Requests",
-      "spendToday": "Spend"
-    },
-    "ranges": {
-      "24h": "Last 24 hours",
-      "7d": "Last 7 days",
-      "30d": "Last 30 days",
-      "all": "All time"
-    },
-    "exposure": {
-      "label": "{{count}} services allow broad read and write access",
-      "cta": "Review access"
-    },
-    "actions": {
-      "generateApi": {
-        "title": "Generate an API from your database",
-        "desc": "Connect a database and get a secured REST API in minutes."
-      },
-      "createRole": {
-        "title": "Create a role",
-        "desc": "Scope what a key can reach, table by table."
-      },
-      "createKey": {
-        "title": "Create an API key",
-        "desc": "Issue a key bound to a role and start making calls."
-      },
-      "connectMcp": {
-        "title": "Connect an MCP server",
-        "desc": "Expose your data to agents over the Model Context Protocol."
-      },
-      "apiDocs": {
-        "title": "Open API docs",
-        "desc": "Browse and try every endpoint live in the console."
-      }
-    }
+    "failed": "Roles could not be loaded."
   },
   "aiBudgets": {
-    "title": "AI Budgets",
-    "hint": "Spend limits for AI requests. Periods follow calendar boundaries in the server time zone. A hard stop refuses the next request after spend reaches the cap, so the request that crosses the cap still completes.",
     "manage": "Manage budgets",
     "viewUsage": "View usage",
     "refresh": "Refresh",
-    "new": "New budget",
+    "new": "Create budget",
     "retry": "Try again",
     "empty": "No budgets yet. Create one to set a spend limit.",
     "loggingOff": "AI usage logging is off on this server. Spend is not recorded, so budgets will not block requests or send alerts.",
@@ -1155,7 +940,7 @@
     },
     "scope": {
       "global": "All AI spend",
-      "service": "AI Connection",
+      "service": "AI connection",
       "role": "Role",
       "user": "User",
       "app": "App"
@@ -1172,7 +957,7 @@
       "hourly": "Hourly"
     },
     "form": {
-      "newTitle": "New budget",
+      "newTitle": "Create budget",
       "editTitle": "Edit budget",
       "label": "Label",
       "appliesTo": "Applies to",
@@ -1183,24 +968,24 @@
       "scopeSelected": "Selected: {{name}}",
       "scopeNone": "Pick one from the list.",
       "scopeEmpty": "Nothing to pick from yet.",
-      "webhookUrl": "Alert webhook URL (optional)",
+      "webhookUrl": "Alert webhook URL, optional",
       "webhookHint": "Receives a POST at 50, 80 and 100 percent.",
-      "webhookAuth": "Webhook Authorization header (optional)",
+      "webhookAuth": "Webhook Authorization header, optional",
       "webhookAuthStored": "Stored. Leave blank to keep it. Changing the webhook URL removes it.",
       "webhookAuthClear": "Remove the stored header",
       "webhooksOff": "Alert webhooks are turned off on this server, so this budget cannot send alerts.",
       "hardStop": "Hard stop",
-      "hardStopWarning": "Requests will be refused with HTTP 429 once spend reaches the cap, until the period resets.",
+      "hardStopWarning": "Requests will be refused with HTTP 429 once spend reaches the cap, until the period resets. The request that crosses the cap still completes.",
       "cancel": "Cancel",
       "save": "Save",
       "saving": "Saving"
     },
     "validation": {
-      "label": "Enter a label.",
-      "scope": "Pick what the budget applies to.",
-      "cap": "Enter a cap greater than 0.",
-      "capMax": "The cap cannot be more than 99,999,999.9999.",
-      "webhook": "The webhook URL must start with http:// or https://."
+      "label": "Enter a label",
+      "scope": "Choose what the budget applies to",
+      "cap": "Enter a cap greater than 0",
+      "capMax": "The cap cannot be more than 99,999,999.9999",
+      "webhook": "The webhook URL must start with http:// or https://"
     },
     "table": {
       "label": "Label",
@@ -1220,7 +1005,7 @@
       "delete": "Delete {{label}}"
     },
     "delete": {
-      "title": "Delete this budget?",
+      "title": "Delete {{name}}?",
       "message": "Its cap and alerts stop applying. Past usage is not changed."
     },
     "aliases": {
@@ -1228,7 +1013,7 @@
       "hint": "Names that clients send as \"model\" to the OpenAI-compatible endpoint.",
       "empty": "No aliases yet.",
       "name": "Name",
-      "connection": "AI Connection",
+      "connection": "AI connection",
       "connectionNoun": "AI connections",
       "connectionNone": "Pick one from the list.",
       "connectionSelected": "Selected: {{name}}",
@@ -1236,153 +1021,366 @@
       "model": "Model",
       "active": "Active",
       "activeFor": "Active: {{name}}",
-      "add": "Add alias",
+      "add": "Create alias",
       "adding": "Adding",
       "showMore": "Show {{count}} more"
     }
   },
   "agents": {
-    "subtitle": "AI agents with a scoped identity and short-lived keys. Watch what they call, at what cost, and what each can reach.",
-    "newAgent": "New agent",
     "refresh": "Refresh",
-    "live": "Live",
-    "liveTip": "Activity refreshes automatically",
-    "agentsTitle": "Agents",
-    "ownerTip": "Owner",
-    "lastActiveTip": "Last active",
-    "neverActive": "never active",
+    "neverActive": "Never",
+    "editAgent": "Edit agent",
+    "createAgent": "Create agent",
+    "saveAgent": "Save agent",
+    "edit": "Edit",
+    "delete": "Delete",
+    "retry": "Retry",
+    "created": "Agent created",
+    "saved": "Agent saved",
+    "deleted": "Agent deleted",
+    "keyCopied": "Key copied",
+    "copyKey": "Copy the key of {{name}}",
+    "toggle": "{{name}} can connect",
+    "actionsFor": "Actions for {{name}}",
+    "deleteMessage": "Its key stops working on the next request.",
     "kill": {
-      "title": "Deactivate this agent?",
-      "message": "Its key is rejected on the next request. You can reactivate the agent at any time."
+      "title": "Turn off {{name}}?",
+      "message": "Its key is rejected on the next request. You can turn it on again at any time.",
+      "confirm": "Turn off"
     },
-    "viewScope": "Show what this agent can reach",
-    "reach": "Resolved reach",
-    "reachHint": "The services and tables this agent's role grants.",
     "empty": {
       "title": "No agents yet",
-      "message": "Register an AI agent to give it a scoped identity and a short-lived key."
+      "message": "An agent gets a role and its own short-lived key."
     },
     "state": {
-      "active": "Active",
-      "expired": "Key expired",
-      "revoked": "Revoked"
+      "active": "Active · {{hours}} h",
+      "expired": "Expired",
+      "revoked": "Off"
     },
-    "log": {
-      "title": "Gateway request log",
-      "subtitle": "Highest-cost metered calls in this window. Select a row for the full record.",
-      "status": "Status",
-      "allStatuses": "All statuses",
-      "ok": "Completed",
-      "error": "Failed",
-      "completed": "OK",
-      "failed": "Error",
-      "scoped": "Scoped",
-      "unscoped": "Unscoped",
-      "range": "Window",
-      "range24h": "Last 24h",
-      "range7d": "Last 7 days",
-      "range30d": "Last 30 days",
-      "rangeAll": "All time",
-      "empty": {
-        "title": "No agent activity yet",
-        "message": "Calls appear here once an agent or key makes a gateway request."
-      },
-      "noMatch": {
-        "title": "No matching calls",
-        "message": "No calls match this status filter in the selected window."
-      }
+    "form": {
+      "name": "Name",
+      "nameHint": "Letters, numbers, - and _",
+      "nameRequired": "Enter a name",
+      "description": "Description",
+      "role": "Role",
+      "roleRequired": "Choose a role",
+      "owner": "Owner",
+      "ownerRequired": "Choose an owner",
+      "noUsers": "Every agent needs an owner, and there are no users yet.",
+      "createUser": "Create a user",
+      "keyHours": "Key lifetime (hours)",
+      "keyHoursRange": "Enter 1 to 24 hours",
+      "cancel": "Cancel"
     },
     "col": {
+      "agent": "Agent",
+      "role": "Role",
+      "owner": "Owner",
+      "key": "Key",
+      "lastActive": "Last active",
+      "requests": "Access requests",
+      "on": "On",
+      "actions": "Actions",
       "time": "Time",
-      "provider": "Provider",
       "model": "Model",
       "status": "Status",
-      "tokens": "Tokens in/out",
-      "cost": "Cost",
+      "tokens": "Tokens in / out",
       "latency": "Latency",
-      "scope": "Scope"
+      "cost": "Cost"
+    },
+    "log": {
+      "title": "Most expensive AI calls",
+      "status": "Status",
+      "allStatuses": "All",
+      "ok": "Completed",
+      "error": "Failed",
+      "noRole": "No role",
+      "range": "Period",
+      "ranges": {
+        "24h": "24 h",
+        "7d": "7 days",
+        "30d": "30 days",
+        "all": "All"
+      },
+      "loading": "Loading calls…",
+      "loadFailed": "The calls could not be loaded.",
+      "empty": "No AI calls in this period.",
+      "noMatch": "No calls with this status in this period."
     },
     "drawer": {
-      "title": "Call detail",
       "close": "Close",
-      "guardrails": "Guardrails",
-      "completed": "Completed",
-      "failed": "Failed",
-      "scopeEnforced": "Scope enforced",
-      "unscoped": "Unscoped",
-      "guardrailHint": "DreamFactory enforces the call outcome and the role scope the call ran under. Other checks are only shown when a real signal exists.",
-      "attribution": "Attribution",
       "service": "Service",
       "resource": "Resource",
       "provider": "Provider",
-      "role": "Role",
       "user": "User",
-      "app": "Key / app",
-      "when": "When",
-      "none": "None",
-      "metrics": "Metrics",
+      "app": "API key",
       "tokensIn": "Tokens in",
       "tokensOut": "Tokens out",
-      "cost": "Cost",
-      "latency": "Latency",
-      "body": "Prompt & response",
-      "bodyNote": "Prompt and response bodies are not retained by the gateway."
+      "bodyNote": "Prompts and responses are not kept here."
     },
     "pending": {
-      "title": "Pending access requests",
-      "empty": {
-        "title": "No pending requests",
-        "message": "When an agent asks for access it needs, the request lands here to approve or deny."
-      }
+      "title": "Access requests",
+      "asks": "{{agent}} asks for {{operations}} on {{services}}.",
+      "any": "any access",
+      "noService": "an unnamed service",
+      "approve": "Approve",
+      "deny": "Deny",
+      "approved": "Access approved",
+      "denied": "Access denied"
     },
-    "activity": {
-      "title": "Agent activity",
-      "alerts": "Recent agent alerts",
-      "emptyAlerts": {
-        "title": "No agent alerts yet",
-        "message": "Agent actions appear here once df-alerts is configured with a channel."
-      }
+    "alerts": {
+      "title": "Alerts",
+      "event": "Event",
+      "all": "All alerts"
     }
   },
   "pipelineStrip": {
     "view": "View",
-    "addPolicy": "Add policy",
-    "error": {
-      "title": "Pipeline unavailable",
-      "hint": "The request chain could not be derived. Reload to try again."
-    },
-    "status": {
-      "active": "Active",
-      "filtered": "Filtered",
-      "open": "Open",
-      "handler": "Generated"
-    },
     "nodes": {
       "key": {
-        "title": "API key",
-        "detail": "{{count}} keys can authenticate a request.",
-        "empty": "No key exists. Nothing can call this service yet."
+        "title": "Key",
+        "detail": "{{count}} active",
+        "empty": "No active key, so nothing can call this API"
       },
       "role": {
-        "title": "Role gate",
-        "detail": "{{count}} roles grant access to this service.",
-        "empty": "No role grants access. Requests are denied at the gate."
+        "title": "Role",
+        "detail": "{{count}} with access",
+        "empty": "No role grants access, so requests are denied"
       },
       "rate": {
         "title": "Rate limit",
-        "detail": "{{rate}} requests per {{period}}.",
-        "empty": "Unmetered. Requests are not capped."
+        "detail": "{{rate}} requests per {{period}}",
+        "empty": "Not limited"
       },
       "filter": {
-        "title": "Field filter",
-        "detail": "{{count}} grants narrow the rows or fields returned.",
-        "empty": "No field filters. Roles reach whole tables."
+        "title": "Narrowed",
+        "detail": "{{count}} with partial access",
+        "empty": "No role is narrowed to tables or rows"
       },
       "handler": {
-        "title": "Generated handler",
-        "detail": "{{type}} REST API, generated from the schema.",
-        "empty": "REST API, generated from the schema."
+        "title": "API",
+        "detail": "{{type}}"
       }
+    },
+    "add": "Add",
+    "error": "The request path could not be read.",
+    "unknown": "Could not be read"
+  },
+  "shell": {
+    "breadcrumb": "Breadcrumb",
+    "search": "Search",
+    "account": "Account",
+    "nav": "Main",
+    "loading": "Loading",
+    "locked": "Not in your license",
+    "skip": "Skip to content",
+    "panel": {
+      "app": "Care team app",
+      "appGets": "Everything",
+      "agent": "AI agent",
+      "agentGets": "Masked",
+      "stranger": "Unknown key",
+      "strangerGets": "Nothing"
     }
-  }
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Match system",
+    "phosphor": "Terminal"
+  },
+  "presentation": {
+    "toggle": "Hide keys on screen",
+    "on": "Keys hidden",
+    "turnOff": "Keys hidden. Show them again"
+  },
+  "inactive": "Inactive",
+  "script": "Script",
+  "openScript": "Open script",
+  "refreshSchema": "Refresh schema",
+  "setup": {
+    "meter": "{{done}} of {{total}} set up",
+    "openCount": "To do",
+    "allDone": "Everything is in place",
+    "later": "Later",
+    "notNeeded": "Not needed",
+    "needed": "Needed after all",
+    "hide": "Hide setup",
+    "show": "Show setup",
+    "copyForAgent": "Copy for agent",
+    "apis": "APIs",
+    "api": "API",
+    "platform": "Instance",
+    "createApi": "Create API",
+    "showOpen": "Only APIs with open ports ({{n}})",
+    "showAll": "All APIs",
+    "showRest": "Show all {{n}}",
+    "create": {
+      "database": "A database",
+      "network": "A remote service",
+      "file": "File storage",
+      "scripting": "A script"
+    },
+    "state": {
+      "ok": "In place",
+      "open": "To do",
+      "idle": "Nothing to do",
+      "wide": "A role can change everything",
+      "masked": "{{n}} columns masked",
+      "unmasked": "{{n}} sensitive columns not masked",
+      "maskedOne": "1 column masked",
+      "unmaskedOne": "1 sensitive column not masked"
+    },
+    "idle": {
+      "na": "Does not apply",
+      "needsRole": "Needs a role first",
+      "dismissed": "Marked not needed",
+      "unknown": "Unknown"
+    },
+    "name": {
+      "api": "First API",
+      "call": "First call",
+      "role": "Role",
+      "key": "Key",
+      "limit": "Rate limit",
+      "mask": "Masking",
+      "mcp": "MCP server",
+      "baseline": "Compliance baseline",
+      "sso": "Single sign-on",
+      "admin": "Second admin",
+      "ai": "AI model",
+      "catalog": "Semantic catalog",
+      "alert": "Alerts",
+      "script": "Event script",
+      "task": "Scheduled task",
+      "aauth": "Agent sign-in (AAuth)"
+    },
+    "headline": {
+      "api": "What should your first API serve?",
+      "call": "{{api}} has not been called yet",
+      "role": "No role can reach {{api}}",
+      "key": "No key can call {{api}}",
+      "limit": "{{api}} has no rate limit",
+      "mask": "{{n}} sensitive columns in {{api}} are not masked",
+      "maskUnscanned": "{{api}} has not been checked for sensitive data",
+      "mcp": "Agents cannot reach {{api}} yet",
+      "baseline": "No compliance baseline is adopted",
+      "sso": "Everyone signs in with a password",
+      "admin": "You are the only admin",
+      "ai": "No AI model is connected",
+      "catalog": "Agents have no descriptions of your data",
+      "alert": "Nobody is told when something changes",
+      "script": "No script runs on your API events",
+      "task": "Nothing runs on a schedule",
+      "aauth": "Agents cannot sign in as themselves",
+      "maskOne": "1 sensitive column in {{api}} is not masked"
+    },
+    "action": {
+      "api": "Create API",
+      "call": "Try a call",
+      "role": "Create role",
+      "key": "Create key",
+      "limit": "Create rate limit",
+      "mask": "Review columns",
+      "maskUnscanned": "Scan columns",
+      "mcp": "Create MCP server",
+      "baseline": "Choose baseline",
+      "sso": "Create sign-on provider",
+      "admin": "Create admin",
+      "ai": "Create connection",
+      "catalog": "Describe data",
+      "alert": "Set up alerts",
+      "script": "Create script",
+      "task": "Create task",
+      "aauth": "Set up",
+      "mcpAdd": "Add to MCP server"
+    },
+    "yourFirst": "Your first API",
+    "cell": "{{api}}, {{port}}: {{state}}",
+    "noAccess": "You do not have access to the setup overview."
+  },
+  "confirmDeleteItem": "Delete {{name}}?",
+  "fieldInfo": "About {{label}}",
+  "add": "Add",
+  "addTo": "Add to {{label}}",
+  "codeEditor": "Code editor",
+  "none": "None",
+  "passwordNotice": {
+    "title": "Choose a longer password",
+    "change": "Change password",
+    "later": "Remind me later"
+  },
+  "githubImport": {
+    "title": "Import from GitHub",
+    "url": "File URL",
+    "badUrl": "Enter the GitHub link of a js, py, php, txt, json or yaml file.",
+    "private": "This repository is private or does not exist. Sign in to read it.",
+    "username": "GitHub username",
+    "token": "Personal access token",
+    "failed": "GitHub did not return this file. Check the link and the token.",
+    "import": "Import"
+  },
+  "suggestedLimitName": "{{service}} limit",
+  "fileSelector": {
+    "choose": "Choose file",
+    "createFolder": "Create folder",
+    "folderName": "Folder name",
+    "loading": "Loading files…",
+    "empty": "This folder is empty.",
+    "types": "Allowed: {{types}}",
+    "wrongType": "Only {{types}} files can be used here.",
+    "clear": "Clear"
+  },
+  "configPackage": {
+    "export": "Export",
+    "exportDesc": "Services, roles and apps in one file. Database passwords are left out. Treat the file like a password.",
+    "download": "Download",
+    "content": "File content",
+    "reuse": "Use for import",
+    "import": "Import",
+    "importDesc": "Enter the database passwords after the import. New apps get new API keys.",
+    "chooseFile": "Choose file",
+    "pasted": "File content",
+    "overwrite": "Overwrite services, roles and apps that have the same name",
+    "nothing": "Choose a file or paste its content.",
+    "notJson": "This is not valid JSON.",
+    "services": "Services",
+    "roles": "Roles",
+    "apps": "Apps",
+    "created": "Created",
+    "updated": "Updated",
+    "skipped": "Skipped, already there",
+    "notImported": "Not imported"
+  },
+  "intercom": {
+    "show": "Show the Intercom chat",
+    "desc": "When off, nothing is loaded from Intercom.",
+    "saved": "Intercom saved"
+  },
+  "showPassword": "Show password",
+  "actionsFor": "Actions for {{name}}",
+  "failed": "Failed",
+  "schemaRefreshed": "Schema refreshed",
+  "deleteNote": {
+    "role": "Keys with this role lose access.",
+    "app": "Apps that use this key stop working.",
+    "service": "Calls to /api/v2/{{name}} stop working.",
+    "signOn": "Nobody can sign in with {{name}} any more.",
+    "table": "The table and its data are deleted from the database.",
+    "field": "The column and its data are deleted from the database.",
+    "folder": "Everything in the folder is deleted too.",
+    "mcp": "Agents connected to /mcp/{{name}} lose access."
+  },
+  "saved": "Saved",
+  "unsavedChanges": {
+    "title": "Leave without saving?",
+    "message": "Your changes will be lost.",
+    "leave": "Leave"
+  },
+  "session": {
+    "ended": "Your session ended",
+    "otherWay": "Log in another way"
+  },
+  "codeEditorLeave": "Press Esc, then Tab to leave the editor"
 }

@@ -1,40 +1,26 @@
 <div class="budgets" *transloco="let t; read: 'aiBudgets'">
-  <header class="budgets__header">
-    <div class="budgets__title">
-      <fa-icon class="budgets__title-icon" [icon]="faScaleBalanced"></fa-icon>
-      <h2>{{ t('title') }}</h2>
-      <fa-icon
-        *ngIf="view === 'ready'"
-        class="budgets__title-hint"
-        [icon]="faCircleInfo"
-        [matTooltip]="t('hint')"
-        matTooltipPosition="below"></fa-icon>
-    </div>
-
-    <div class="budgets__controls">
-      <a mat-stroked-button [routerLink]="usageLink">{{ t('viewUsage') }}</a>
-      <ng-container *ngIf="view === 'ready'">
-        <button
-          type="button"
-          mat-stroked-button
-          data-testid="budget-refresh"
-          [disabled]="loading"
-          (click)="refresh()">
-          <fa-icon [icon]="faArrowsRotate"></fa-icon>
-          <span>{{ t('refresh') }}</span>
-        </button>
-        <button
-          type="button"
-          mat-flat-button
-          color="primary"
-          data-testid="budget-new"
-          (click)="openCreate()">
-          <fa-icon [icon]="faPlus"></fa-icon>
-          <span>{{ t('new') }}</span>
-        </button>
-      </ng-container>
-    </div>
-  </header>
+  <div class="budgets__controls">
+    <button
+      *ngIf="view === 'ready' && !form"
+      type="button"
+      mat-flat-button
+      color="primary"
+      data-testid="budget-new"
+      (click)="openCreate()">
+      {{ t('new') }}
+    </button>
+    <a mat-stroked-button [routerLink]="usageLink">{{ t('viewUsage') }}</a>
+    <button
+      *ngIf="view === 'ready'"
+      type="button"
+      mat-icon-button
+      data-testid="budget-refresh"
+      [attr.aria-label]="t('refresh')"
+      [disabled]="loading"
+      (click)="refresh()">
+      <mat-icon svgIcon="refresh"></mat-icon>
+    </button>
+  </div>
 
   <div
     *ngIf="view === 'checking'"
@@ -48,7 +34,7 @@
     class="budgets__state"
     role="status"
     data-testid="budget-unsupported">
-    <h3>{{ t('unsupported.title') }}</h3>
+    <h2>{{ t('unsupported.title') }}</h2>
     <p>{{ t('unsupported.message') }}</p>
   </section>
 
@@ -57,12 +43,9 @@
     class="budgets__state"
     role="status"
     data-testid="budget-forbidden">
-    <h3>{{ t('forbidden.title') }}</h3>
+    <h2>{{ t('forbidden.title') }}</h2>
     <p>{{ t('forbidden.message') }}</p>
-    <p
-      *ngIf="forbiddenDetail"
-      class="budgets__muted"
-      data-testid="budget-forbidden-detail">
+    <p *ngIf="forbiddenDetail" data-testid="budget-forbidden-detail">
       {{ t('forbidden.detail', { message: forbiddenDetail }) }}
     </p>
   </section>
@@ -72,7 +55,7 @@
     class="budgets__state"
     role="alert"
     data-testid="budget-check-error">
-    <h3>{{ t('checkError.title') }}</h3>
+    <h2>{{ t('checkError.title') }}</h2>
     <p>{{ t('checkError.message') }}</p>
     <button
       type="button"
@@ -100,36 +83,101 @@
       {{ t('loggingOff') }}
     </p>
 
-    <mat-card *ngIf="form" class="budgets__form" data-testid="budget-form">
-      <mat-card-content>
-        <h3>{{ form.id ? t('form.editTitle') : t('form.newTitle') }}</h3>
-        <form class="budgets__fields" (ngSubmit)="save()">
-          <mat-form-field appearance="outline">
-            <mat-label>{{ t('form.label') }}</mat-label>
+    <section
+      *ngIf="form"
+      class="df-section budgets__form"
+      data-testid="budget-form">
+      <h2>{{ form.id ? t('form.editTitle') : t('form.newTitle') }}</h2>
+      <form class="df-form" #budgetForm="ngForm" (ngSubmit)="save()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ t('form.label') }}</mat-label>
+          <input
+            matInput
+            name="label"
+            maxlength="256"
+            required
+            pattern=".*\S.*"
+            data-testid="budget-label"
+            [(ngModel)]="form.label" />
+          <mat-error>{{ 'aiBudgets.validation.label' | transloco }}</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ t('form.appliesTo') }}</mat-label>
+          <mat-select
+            name="dimension_type"
+            data-testid="budget-scope-type"
+            [(ngModel)]="form.dimension_type"
+            (selectionChange)="onScopeTypeChange()">
+            <mat-option
+              *ngFor="let type of scopeTypes; trackBy: trackByValue"
+              [value]="type">
+              {{ t('scope.' + type) }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <div
+          *ngIf="form.dimension_type !== 'global'"
+          class="budgets__scope"
+          [class.ng-invalid]="form.dimension_id === null"
+          data-testid="budget-scope-record">
+          <p class="budgets__muted" data-testid="budget-scope-selected">
+            <ng-container *ngIf="form.dimension_id !== null; else noScope">
+              {{
+                t('form.scopeSelected', {
+                  name:
+                    scopeSelectedLabel ??
+                    t('deletedScope', { id: form.dimension_id }),
+                })
+              }}
+            </ng-container>
+            <ng-template #noScope>{{ t('form.scopeNone') }}</ng-template>
+          </p>
+          <df-picker-list
+            testId="budget-scope"
+            [items]="scopeItems"
+            [selected]="scopeSelected"
+            [loading]="scopeLoading"
+            [noun]="t('scopeNoun.' + form.dimension_type)"
+            [truncated]="scopeTruncated"
+            [remoteSearch]="searchScope"
+            (toggle)="pickScope($event)"></df-picker-list>
+          <mat-error
+            *ngIf="budgetForm.submitted && form.dimension_id === null"
+            role="alert"
+            >{{ 'aiBudgets.validation.scope' | transloco }}</mat-error
+          >
+          <p
+            *ngIf="!scopeLoading && !scopeItems.length"
+            class="budgets__muted"
+            data-testid="budget-scope-empty">
+            {{ t('form.scopeEmpty') }}
+          </p>
+        </div>
+
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ t('form.cap') }}</mat-label>
             <input
               matInput
-              name="label"
-              maxlength="256"
+              type="number"
+              name="budget_usd"
+              min="0.0001"
+              [max]="maxBudgetUsd"
+              step="0.01"
               required
-              data-testid="budget-label"
-              [(ngModel)]="form.label" />
+              data-testid="budget-cap"
+              #cap="ngModel"
+              [(ngModel)]="form.budget_usd" />
+            <mat-error>{{
+              (cap.hasError('max')
+                ? 'aiBudgets.validation.capMax'
+                : 'aiBudgets.validation.cap'
+              ) | transloco
+            }}</mat-error>
+            <mat-hint>{{ t('form.capHint') }}</mat-hint>
           </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>{{ t('form.appliesTo') }}</mat-label>
-            <mat-select
-              name="dimension_type"
-              data-testid="budget-scope-type"
-              [(ngModel)]="form.dimension_type"
-              (selectionChange)="onScopeTypeChange()">
-              <mat-option
-                *ngFor="let type of scopeTypes; trackBy: trackByValue"
-                [value]="type">
-                {{ t('scope.' + type) }}
-              </mat-option>
-            </mat-select>
-          </mat-form-field>
-
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ t('form.period') }}</mat-label>
             <mat-select
@@ -144,161 +192,97 @@
             </mat-select>
             <mat-hint>{{ t('form.periodHint') }}</mat-hint>
           </mat-form-field>
+        </div>
 
+        <ng-container *ngIf="alertWebhooksEnabled; else webhooksOff">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>{{ t('form.cap') }}</mat-label>
+            <mat-label>{{ t('form.webhookUrl') }}</mat-label>
             <input
               matInput
-              type="number"
-              name="budget_usd"
-              min="0.0001"
-              [max]="maxBudgetUsd"
-              step="0.01"
-              required
-              data-testid="budget-cap"
-              [(ngModel)]="form.budget_usd" />
-            <mat-hint>{{ t('form.capHint') }}</mat-hint>
+              type="url"
+              name="alert_webhook_url"
+              maxlength="1024"
+              placeholder="https://"
+              pattern="\s*[hH][tT][tT][pP][sS]?://\S+\s*"
+              data-testid="budget-webhook"
+              [(ngModel)]="form.alert_webhook_url" />
+            <mat-hint>{{ t('form.webhookHint') }}</mat-hint>
+            <mat-error>{{
+              'aiBudgets.validation.webhook' | transloco
+            }}</mat-error>
           </mat-form-field>
 
-          <div
-            *ngIf="form.dimension_type !== 'global'"
-            class="budgets__wide budgets__scope"
-            data-testid="budget-scope-record">
-            <div class="budgets__scope-head">
-              <span class="budgets__scope-label">
-                {{ t('scope.' + form.dimension_type) }}
-              </span>
-              <span
-                class="budgets__scope-selected"
-                data-testid="budget-scope-selected">
-                <ng-container *ngIf="form.dimension_id !== null; else noScope">
-                  {{
-                    t('form.scopeSelected', {
-                      name:
-                        scopeSelectedLabel ??
-                        t('deletedScope', { id: form.dimension_id }),
-                    })
-                  }}
-                </ng-container>
-                <ng-template #noScope>{{ t('form.scopeNone') }}</ng-template>
-              </span>
-            </div>
-            <df-picker-list
-              testId="budget-scope"
-              [items]="scopeItems"
-              [selected]="scopeSelected"
-              [loading]="scopeLoading"
-              [noun]="t('scopeNoun.' + form.dimension_type)"
-              [truncated]="scopeTruncated"
-              [remoteSearch]="searchScope"
-              (toggle)="pickScope($event)"></df-picker-list>
-            <p
-              *ngIf="!scopeLoading && !scopeItems.length"
-              class="budgets__muted"
-              data-testid="budget-scope-empty">
-              {{ t('form.scopeEmpty') }}
-            </p>
-          </div>
-
-          <ng-container *ngIf="alertWebhooksEnabled; else webhooksOff">
-            <mat-form-field
-              appearance="outline"
-              class="budgets__wide"
-              subscriptSizing="dynamic">
-              <mat-label>{{ t('form.webhookUrl') }}</mat-label>
-              <input
-                matInput
-                type="url"
-                name="alert_webhook_url"
-                maxlength="1024"
-                placeholder="https://"
-                data-testid="budget-webhook"
-                [(ngModel)]="form.alert_webhook_url" />
-              <mat-hint>{{ t('form.webhookHint') }}</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="budgets__wide">
-              <mat-label>{{ t('form.webhookAuth') }}</mat-label>
-              <input
-                matInput
-                type="password"
-                name="alert_webhook_auth_header"
-                autocomplete="new-password"
-                maxlength="4096"
-                [disabled]="form.clear_alert_webhook_auth"
-                [placeholder]="
-                  form.has_alert_webhook_auth ? t('form.webhookAuthStored') : ''
-                "
-                [(ngModel)]="form.alert_webhook_auth_header" />
-            </mat-form-field>
-
-            <mat-slide-toggle
-              *ngIf="form.has_alert_webhook_auth"
-              class="budgets__wide"
-              name="clear_alert_webhook_auth"
-              [(ngModel)]="form.clear_alert_webhook_auth">
-              {{ t('form.webhookAuthClear') }}
-            </mat-slide-toggle>
-          </ng-container>
-          <ng-template #webhooksOff>
-            <p
-              class="budgets__muted budgets__wide"
-              data-testid="budget-webhooks-off">
-              {{ t('form.webhooksOff') }}
-            </p>
-          </ng-template>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ t('form.webhookAuth') }}</mat-label>
+            <input
+              matInput
+              type="password"
+              name="alert_webhook_auth_header"
+              autocomplete="new-password"
+              maxlength="4096"
+              [disabled]="form.clear_alert_webhook_auth"
+              [placeholder]="
+                form.has_alert_webhook_auth ? t('form.webhookAuthStored') : ''
+              "
+              [(ngModel)]="form.alert_webhook_auth_header" />
+          </mat-form-field>
 
           <mat-slide-toggle
-            class="budgets__wide"
-            name="hard_stop"
-            data-testid="budget-hard-stop"
-            [(ngModel)]="form.hard_stop">
-            {{ t('form.hardStop') }}
+            *ngIf="form.has_alert_webhook_auth"
+            name="clear_alert_webhook_auth"
+            [(ngModel)]="form.clear_alert_webhook_auth">
+            {{ t('form.webhookAuthClear') }}
           </mat-slide-toggle>
-
-          <p
-            *ngIf="form.hard_stop"
-            class="budgets__warning budgets__wide"
-            role="alert"
-            data-testid="budget-hard-stop-warning">
-            {{ t('form.hardStopWarning') }}
+        </ng-container>
+        <ng-template #webhooksOff>
+          <p class="budgets__muted" data-testid="budget-webhooks-off">
+            {{ t('form.webhooksOff') }}
           </p>
+        </ng-template>
 
-          <p
-            *ngIf="formError"
-            class="budgets__error budgets__wide"
-            role="alert"
-            data-testid="budget-form-error">
-            {{ formError | transloco }}
-          </p>
+        <mat-slide-toggle
+          name="hard_stop"
+          data-testid="budget-hard-stop"
+          [(ngModel)]="form.hard_stop">
+          {{ t('form.hardStop') }}
+        </mat-slide-toggle>
 
-          <div class="budgets__form-actions budgets__wide">
-            <span
-              *ngIf="formProblem"
-              class="budgets__muted budgets__form-problem"
-              data-testid="budget-form-problem">
-              {{ formProblem | transloco }}
-            </span>
-            <button
-              type="button"
-              mat-stroked-button
-              data-testid="budget-cancel"
-              [disabled]="saving"
-              (click)="closeForm()">
-              {{ t('form.cancel') }}
-            </button>
-            <button
-              type="submit"
-              mat-flat-button
-              color="primary"
-              data-testid="budget-save"
-              [disabled]="!canSave">
-              {{ saving ? t('form.saving') : t('form.save') }}
-            </button>
-          </div>
-        </form>
-      </mat-card-content>
-    </mat-card>
+        <p
+          *ngIf="form.hard_stop"
+          class="budgets__warning"
+          role="alert"
+          data-testid="budget-hard-stop-warning">
+          {{ t('form.hardStopWarning') }}
+        </p>
+
+        <p
+          *ngIf="formError"
+          class="budgets__error"
+          role="alert"
+          data-testid="budget-form-error">
+          {{ formError | transloco }}
+        </p>
+
+        <div class="budgets__form-actions">
+          <button
+            type="submit"
+            mat-flat-button
+            color="primary"
+            data-testid="budget-save"
+            [attr.aria-disabled]="saving || null">
+            {{ saving ? t('form.saving') : t('form.save') }}
+          </button>
+          <button
+            type="button"
+            mat-button
+            data-testid="budget-cancel"
+            [disabled]="saving"
+            (click)="closeForm()">
+            {{ t('form.cancel') }}
+          </button>
+        </div>
+      </form>
+    </section>
 
     <div
       *ngIf="loading && !budgets.length"
@@ -309,15 +293,13 @@
 
     <p
       *ngIf="!loading && !budgets.length && !errorMessage"
-      class="budgets__empty"
       data-testid="budget-empty">
       {{ t('empty') }}
     </p>
 
     <ng-container *ngIf="budgets.length">
-      <div class="budgets__toolbar">
+      <div *ngIf="budgets.length > 10" class="budgets__toolbar">
         <input
-          *ngIf="budgets.length > 10"
           type="search"
           class="budgets__filter"
           autocomplete="off"
@@ -374,7 +356,9 @@
                 <span
                   *ngIf="b.blocking"
                   class="budgets__blocking"
-                  data-testid="budget-blocking"
+                  data-testid="budget-blocking">
+                  <span class="port" data-st="open" aria-hidden="true"
+                    ><i class="lk"></i><i class="ac"></i></span
                   >{{ t('table.blocking') }}</span
                 >
               </td>
@@ -393,16 +377,16 @@
                   [disabled]="isBusy(b)"
                   [attr.aria-label]="t('table.edit', { label: b.label })"
                   (click)="openEdit(b)">
-                  <fa-icon [icon]="faPenToSquare"></fa-icon>
+                  <mat-icon svgIcon="edit"></mat-icon>
                 </button>
                 <button
                   type="button"
                   mat-icon-button
                   data-testid="budget-delete"
-                  [disabled]="isBusy(b)"
+                  [attr.aria-disabled]="isBusy(b) || null"
                   [attr.aria-label]="t('table.delete', { label: b.label })"
                   (click)="confirmDelete(b)">
-                  <fa-icon [icon]="faTrash"></fa-icon>
+                  <mat-icon svgIcon="delete"></mat-icon>
                 </button>
               </td>
             </tr>

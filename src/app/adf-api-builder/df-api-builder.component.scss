@@ -1,0 +1,233 @@
+@use '../shared/components/df-try-it/native-field' as *;
+
+:host {
+  display: block;
+}
+
+.spacer {
+  flex: 1;
+}
+code {
+  font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-xs);
+}
+small,
+.note {
+  color: var(--df-text-2);
+}
+.note,
+.load-error p {
+  margin: 0;
+}
+.load-error {
+  display: grid;
+  justify-items: start;
+  gap: var(--df-space-3);
+}
+
+/* rows: one button that opens, one that deletes */
+.api-row,
+.endpoint-row {
+  display: flex;
+  align-items: center;
+  padding-right: var(--df-space-2);
+}
+.api-open,
+.endpoint-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--df-space-2) var(--df-space-4);
+  border: 0;
+  background: none;
+  color: var(--df-text);
+  font: inherit;
+  text-align: left;
+}
+a.api-open,
+button.endpoint-open {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--df-hover);
+  }
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+.api-actions {
+  display: flex;
+  gap: var(--df-space-2);
+}
+.api-open {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 110px 110px;
+  align-items: center;
+  gap: var(--df-space-4);
+}
+.api-count,
+.endpoint-label {
+  color: var(--df-text-2);
+}
+.endpoint-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-3);
+}
+.list-empty {
+  padding: var(--df-space-4);
+  color: var(--df-text-2);
+}
+.m-get {
+  color: var(--df-verb-get);
+}
+.m-post {
+  color: var(--df-verb-post);
+}
+.m-put {
+  color: var(--df-verb-put);
+}
+.m-patch {
+  color: var(--df-verb-patch);
+}
+.m-delete {
+  color: var(--df-verb-delete);
+}
+
+/* one API */
+.api-head,
+.section-head,
+.endpoint-actions,
+.recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-2) var(--df-space-3);
+}
+.api-head {
+  margin-top: var(--df-space-2);
+}
+.section-head {
+  margin-bottom: var(--df-space-4);
+}
+h2,
+h3 {
+  margin: 0;
+  font-size: var(--df-font-size-xl);
+  line-height: 1.2;
+}
+h3 {
+  font-size: var(--df-font-size-lg);
+}
+.api-form {
+  margin-top: var(--df-space-5);
+}
+
+/* one endpoint: the form, and what it returns */
+.endpoint-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: var(--df-space-6);
+  padding: var(--df-space-4);
+  border-top: 1px solid var(--df-border-2);
+}
+.endpoint-form {
+  display: grid;
+  gap: var(--df-space-6);
+  align-content: start;
+  min-width: 0;
+
+  section {
+    display: grid;
+    gap: var(--df-space-3);
+    min-width: 0;
+  }
+  .section-head {
+    margin: 0;
+  }
+}
+.field-list {
+  max-height: 380px;
+  overflow-y: auto;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+}
+.field-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 180px);
+  align-items: center;
+  gap: var(--df-space-3);
+  min-height: 40px;
+  padding-right: var(--df-space-2);
+
+  & + & {
+    border-top: 1px solid var(--df-border-2);
+  }
+  small {
+    margin-left: var(--df-space-2);
+    font-family: var(--df-font-mono);
+    font-size: var(--df-font-size-xs);
+  }
+}
+.field-search,
+.rename-input,
+.filter-row select,
+.filter-row input {
+  @include native-field(32px);
+  width: 100%;
+  font: inherit;
+}
+.field-search {
+  width: 160px;
+}
+.filter-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 40px;
+  align-items: center;
+  gap: var(--df-space-2);
+}
+.json {
+  display: grid;
+  gap: var(--df-space-4);
+
+  label {
+    display: grid;
+    gap: var(--df-space-2);
+  }
+  textarea {
+    border: 0;
+    resize: vertical;
+  }
+  summary {
+    cursor: pointer;
+  }
+}
+.json-error {
+  margin: 0;
+  color: var(--df-danger);
+}
+
+@media (max-width: 1100px) {
+  .endpoint-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .field-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: var(--df-space-2);
+  }
+  .api-open {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .filter-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+
+    input {
+      grid-column: 1 / 3;
+      grid-row: 2;
+    }
+  }
+}

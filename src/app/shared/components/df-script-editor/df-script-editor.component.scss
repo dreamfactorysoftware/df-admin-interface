@@ -1,70 +1,43 @@
-.actions {
-  display: flex;
-  gap: 16px;
-}
-.content {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  span {
-    font-size: 20px;
-  }
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
-.script-editor-snapshot-banner {
+.bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  margin: 4px 0 8px;
-  background: rgba(255, 193, 7, 0.08);
-  border: 1px solid rgba(255, 193, 7, 0.35);
-  border-radius: 4px;
-  font-size: 13px;
+  gap: 4px;
 
-  :host-context(.dark-theme) & {
-    background: rgba(255, 193, 7, 0.12);
-    border-color: rgba(255, 193, 7, 0.35);
+  h2 {
+    margin: 0 auto 0 0;
+    font-size: var(--df-font-size-xl);
   }
+}
 
-  .snapshot-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    color: #b58100;
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  color: var(--df-text-2);
+
+  [role='alert'] {
+    color: var(--df-danger);
   }
+}
 
-  .snapshot-message {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
+.df-form-row {
+  max-width: 720px;
+}
 
-  .snapshot-text {
-    font-size: 13px !important;
-    line-height: 1.4;
-  }
-
-  .snapshot-error {
-    font-size: 12px !important;
-    color: #c62828;
-    line-height: 1.3;
-  }
-
-  .snapshot-refresh-btn {
-    flex-shrink: 0;
-    min-height: 32px;
-    line-height: 32px;
-
-    mat-icon {
-      font-size: 16px;
-      width: 16px;
-      height: 16px;
-      margin-right: 4px;
-    }
-  }
+/* The editor's own layers stay below the page's save bar. */
+df-ace-editor {
+  isolation: isolate;
+}
+/* Its touch target is wider than the box. */
+mat-checkbox {
+  margin-left: -7px;
 }

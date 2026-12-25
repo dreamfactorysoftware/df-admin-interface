@@ -1,0 +1,294 @@
+/* Tokens over Swagger UI's own styles. `body` outranks its selectors. Never
+   give .swagger-ui an overflow or a height: the page scrolls, not the embed. */
+
+body .swagger-ui {
+  color: var(--df-text);
+  font-family: inherit;
+
+  /* The page title already names the API. */
+  .information-container {
+    display: none;
+  }
+  .wrapper {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* text */
+  h3,
+  h4,
+  h5,
+  p,
+  label,
+  table thead tr td,
+  .opblock .opblock-summary-path,
+  .opblock .opblock-summary-operation-id,
+  .opblock .opblock-section-header h4,
+  .opblock .opblock-section-header > label,
+  .parameter__name,
+  .response-col_status,
+  .responses-inner h4,
+  .responses-inner h5,
+  .model,
+  .model-title,
+  section.models h4,
+  section.models h5,
+  .prop-type {
+    color: var(--df-text);
+    font-family: inherit;
+    font-weight: 400;
+  }
+  table thead tr th,
+  .opblock .opblock-summary-description,
+  .opblock-description-wrapper p,
+  .renderedMarkdown p,
+  .markdown p,
+  .tab li,
+  .response-col_links,
+  .parameter__type,
+  .parameter__in,
+  .parameter__extension,
+  .prop-format,
+  .servers-title,
+  .scheme-container .schemes > label,
+  .response-undocumented {
+    color: var(--df-text-2);
+    font-family: inherit;
+    font-weight: 400;
+  }
+  .parameter__name,
+  .parameter__type,
+  .parameter__in,
+  .opblock .opblock-summary-path,
+  .opblock .opblock-summary-method,
+  .response-col_status,
+  .model,
+  .model-title {
+    font-family: var(--df-font-mono);
+    font-size: var(--df-font-size-xs);
+  }
+  .parameter__name.required::after,
+  .parameter__name.required span {
+    color: var(--df-danger);
+  }
+  svg {
+    fill: currentColor;
+  }
+
+  /* endpoints: rows on hairlines, the method in its colour */
+  .opblock-tag {
+    padding: var(--df-space-2) 0;
+    border-bottom: 1px solid var(--df-border);
+    color: var(--df-text);
+    font-family: inherit;
+    font-size: var(--df-font-size-xl);
+    font-weight: 400;
+
+    &:hover {
+      background: none;
+    }
+    small {
+      color: var(--df-text-2);
+      font-size: var(--df-font-size-sm);
+    }
+  }
+  .opblock.opblock {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--df-border);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+
+    .opblock-summary {
+      padding: 6px 0;
+      border: 0;
+
+      &:hover {
+        background: var(--df-hover);
+      }
+    }
+    .opblock-summary-method {
+      min-width: 72px;
+      padding: 0;
+      background: none;
+      font-weight: 400;
+      text-align: left;
+      text-shadow: none;
+    }
+    .opblock-section-header {
+      min-height: 40px;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .opblock-section-header h4,
+    .opblock-section-header > label {
+      font-size: var(--df-font-size-md);
+    }
+    .tab-header .tab-item.active h4 span::after {
+      height: 1px;
+      background: var(--df-text);
+    }
+    .view-line-link {
+      display: none;
+    }
+    .execute-wrapper {
+      padding: var(--df-space-3) 0;
+    }
+  }
+  @each $verb in get, post, put, patch, delete {
+    .opblock.opblock-#{$verb} .opblock-summary-method {
+      color: var(--df-verb-#{$verb});
+    }
+  }
+  .opblock-summary-control:focus {
+    outline: none;
+  }
+  .opblock-summary-control:focus-visible {
+    outline: 2px solid var(--df-accent);
+    outline-offset: -2px;
+  }
+  .table-container,
+  .opblock-description-wrapper,
+  .responses-inner {
+    padding: var(--df-space-3) 0;
+  }
+
+  table thead tr th,
+  table thead tr td {
+    padding: var(--df-space-3) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+
+  .parameters-col_name {
+    padding-right: var(--df-space-5);
+  }
+
+  /* fields */
+  input,
+  select,
+  textarea {
+    border: 1px solid var(--df-border-strong);
+    border-radius: var(--df-radius-sm);
+    background: var(--df-field);
+    box-shadow: none;
+    color: var(--df-text);
+    font-weight: 400;
+
+    &[disabled] {
+      background: var(--df-surface-2);
+      color: var(--df-text-2);
+    }
+  }
+  /* Swagger draws a black arrow that disappears on dark surfaces. */
+  select {
+    appearance: auto;
+  }
+
+  /* buttons */
+  .btn.btn {
+    border: 1px solid var(--df-text);
+    border-radius: var(--df-radius-sm);
+    background: none;
+    box-shadow: none;
+    color: var(--df-text);
+    font: 400 var(--df-font-size-xs) var(--df-font-mono);
+    text-transform: uppercase;
+
+    &:hover {
+      background: var(--df-hover);
+      box-shadow: none;
+    }
+    &.execute {
+      background: var(--df-accent);
+      border-color: var(--df-accent);
+      color: var(--df-accent-contrast);
+    }
+    &.cancel {
+      border-color: var(--df-danger);
+      color: var(--df-danger);
+    }
+  }
+  .btn.authorize {
+    display: inline-flex;
+    align-items: center;
+
+    span {
+      padding: 0 var(--df-space-2) 0 0;
+    }
+    svg {
+      fill: currentColor;
+    }
+  }
+
+  /* code is black in every theme */
+  pre,
+  pre.microlight,
+  .highlight-code > .microlight,
+  textarea.curl {
+    background: var(--df-code-bg) !important;
+    border-radius: var(--df-radius-sm);
+    color: var(--df-code-text);
+    font-family: var(--df-font-mono);
+    font-weight: 400;
+    /* wide payloads scroll inside their own block, never the page */
+    overflow-x: auto;
+  }
+  pre code,
+  pre span {
+    background: none !important;
+    font-weight: 400 !important;
+  }
+  .copy-to-clipboard,
+  .download-contents {
+    border-radius: var(--df-radius-sm);
+    background-color: var(--df-text-2);
+  }
+  .markdown code,
+  .renderedMarkdown code {
+    border-radius: var(--df-radius-sm);
+    background: var(--df-surface-2);
+    color: var(--df-text);
+    font-weight: 400;
+  }
+
+  .scheme-container {
+    margin: 0 0 var(--df-space-5);
+    padding: var(--df-space-3) 0;
+    background: none;
+    box-shadow: none;
+  }
+  section.models {
+    margin: var(--df-space-5) 0 0;
+    border: 0;
+
+    &.is-open h4 {
+      border-bottom: 1px solid var(--df-border);
+    }
+    .model-container,
+    .model-box {
+      border-radius: 0;
+      background: none;
+    }
+  }
+
+  .dialog-ux .modal-ux {
+    border: 1px solid var(--df-border-strong);
+    border-radius: var(--df-radius);
+    background: var(--df-surface);
+    box-shadow: none;
+  }
+  .dialog-ux .modal-ux-header {
+    border-bottom: 1px solid var(--df-border);
+  }
+  .errors-wrapper {
+    border: 1px solid var(--df-danger);
+    border-radius: var(--df-radius-sm);
+    background: none;
+  }
+  .loading-container .loading::before {
+    border-color: var(--df-border);
+    border-top-color: var(--df-text);
+  }
+}

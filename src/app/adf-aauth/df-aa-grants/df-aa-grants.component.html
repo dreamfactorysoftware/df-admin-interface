@@ -1,6 +1,5 @@
 <df-empty-state
   *ngIf="store.failed.has('grants') && !store.grants; else loadingOrBody"
-  icon="cloud_off"
   [title]="'aauth.empty.sliceFailed' | transloco"
   [actionLabel]="'aauth.retry' | transloco"
   (action)="store.loadGrants()"></df-empty-state>
@@ -14,9 +13,8 @@
 <ng-template #body>
   <df-empty-state
     *ngIf="!store.grants?.length; else table"
-    icon="handshake"
     [title]="'aauth.grants.empty' | transloco"
-    [actionLabel]="'aauth.tabs.try' | transloco"
+    [actionLabel]="store.canTry ? ('aauth.tabs.try' | transloco) : undefined"
     (action)="openTab('try')"
     data-testid="aa-grants-empty"></df-empty-state>
 </ng-template>
@@ -40,11 +38,10 @@
         person(g)
       }}</span>
       <span role="cell" class="cell who" [title]="g.agentSub">
+        <span class="who-name">{{ agent(g) }}</span>
         <df-aa-agent-mark
           [agentId]="g.agentSub"
-          [name]="g.agentName"
           [issuer]="issuer"></df-aa-agent-mark>
-        <span class="who-name">{{ agent(g) }}</span>
       </span>
       <span role="cell" class="cell nowrap resource" [title]="g.resource">{{
         g.resourceName || hostOf(g.resource)
@@ -59,7 +56,6 @@
       </span>
       <span role="cell" class="end act">
         <button
-          mat-stroked-button
           type="button"
           class="revoke"
           [attr.aria-label]="

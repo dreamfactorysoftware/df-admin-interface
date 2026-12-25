@@ -5,15 +5,20 @@
 
 .mono {
   font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-xs);
+}
+
+.step {
+  border-bottom: 1px solid var(--df-border-2);
 }
 
 // The row: number, kind, request line, status, chevron. 40px tall so the
 // diagram strip beside it can put its arrow on the row's centre line.
 .summary {
   align-items: center;
-  background: var(--df-surface);
-  border: 1px solid var(--df-border-2);
-  border-radius: var(--df-radius);
+  background: none;
+  border: 0;
+  border-radius: var(--df-radius-sm);
   box-sizing: border-box;
   color: var(--df-text);
   cursor: pointer;
@@ -21,8 +26,7 @@
   font: inherit;
   gap: var(--df-space-3);
   min-height: 40px;
-  padding: var(--df-space-1) var(--df-space-2) var(--df-space-1)
-    var(--df-space-3);
+  padding: 0 var(--df-space-2);
   text-align: left;
   width: 100%;
 
@@ -30,47 +34,27 @@
     background: var(--df-hover);
   }
 
-  &:focus-visible {
-    box-shadow: var(--df-focus-ring);
-    outline: none;
-  }
-
   &:disabled {
     cursor: default;
   }
 }
 
-.step.open .summary {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
 .num {
-  color: var(--df-text-faint);
-  flex-shrink: 0;
+  color: var(--df-text-2);
+  flex: none;
+  font-family: var(--df-font-mono);
   font-size: var(--df-font-size-xs);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--df-font-weight-heading);
   min-width: 14px;
   text-align: right;
 }
 
 .kind {
-  color: var(--df-text-muted);
-  flex-shrink: 0;
-  font-size: var(--df-font-size-xs);
-  font-weight: var(--df-font-weight-medium);
-  min-width: 92px;
-}
-
-// The Playground agent's tile: DreamFactory's gear.
-.mark {
-  margin-right: calc(var(--df-space-1) * -1);
+  flex: none;
+  min-width: 104px;
 }
 
 .line {
   flex: 1;
-  font-size: var(--df-font-size-xs);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -78,13 +62,14 @@
 }
 
 .status {
-  flex-shrink: 0;
+  flex: none;
 }
 
 .chev {
-  color: var(--df-text-muted);
-  flex-shrink: 0;
-  transition: transform var(--df-duration-fast) var(--df-ease-standard);
+  flex: none;
+  height: 16px;
+  transition: transform var(--df-duration-standard) var(--df-ease-standard);
+  width: 16px;
 }
 
 .step.open .chev {
@@ -92,91 +77,64 @@
 }
 
 .detail {
-  background: var(--df-surface);
-  border: 1px solid var(--df-border-2);
-  border-bottom-left-radius: var(--df-radius);
-  border-bottom-right-radius: var(--df-radius);
-  border-top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--df-space-4);
-  padding: var(--df-space-4);
+  display: grid;
+  gap: var(--df-space-5);
+  padding: var(--df-space-3) var(--df-space-2) var(--df-space-5);
 }
 
-h4 {
-  align-items: center;
-  color: var(--df-text-2);
-  display: flex;
+h3 {
   font-size: var(--df-font-size-sm);
-  font-weight: var(--df-font-weight-heading);
-  gap: var(--df-space-2);
-  margin: 0 0 var(--df-space-1);
+  letter-spacing: normal;
+  margin: 0;
 }
 
 .exchange {
   display: grid;
-  gap: var(--df-space-4);
+  gap: var(--df-space-5);
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+
+  &:empty {
+    display: none;
+  }
 }
 
 .side {
-  display: flex;
-  flex-direction: column;
+  align-content: start;
+  display: grid;
   gap: var(--df-space-2);
   min-width: 0;
 }
 
 .reqline {
-  font-size: var(--df-font-size-xs);
   margin: 0;
   word-break: break-all;
-
-  .method {
-    color: var(--aa-accent-ink, var(--df-accent-strong));
-    font-weight: var(--df-font-weight-heading);
-  }
 }
 
-// Headers: a two-column mono table; protocol headers carry the accent.
 .headers {
-  border: 1px solid var(--df-border-2);
-  border-radius: var(--df-radius-sm);
+  border-top: 1px solid var(--df-border);
+  font-family: var(--df-font-mono);
   font-size: var(--df-font-size-xs);
-  overflow: hidden;
 }
 
 .h {
+  border-bottom: 1px solid var(--df-border-2);
   display: grid;
-  font-family: var(--df-font-mono);
   gap: var(--df-space-3);
   grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
-  padding: 5px var(--df-space-2);
-
-  &.proto {
-    background: var(--df-accent-soft);
-
-    .hn {
-      color: var(--aa-accent-ink, var(--df-accent-strong));
-      font-weight: var(--df-font-weight-heading);
-    }
-  }
+  padding: 5px 0;
 }
 
-.h + .h,
-.h-token + .h {
-  border-top: 1px solid var(--df-border-2);
-}
-
+// The protocol's own headers in ink, the rest quieter.
 .hn {
   color: var(--df-text-2);
   overflow-wrap: anywhere;
+
+  .proto > & {
+    color: var(--df-text);
+  }
 }
 
 .hv {
-  color: var(--df-text);
-  display: flex;
-  flex-direction: column;
-  gap: var(--df-space-1);
   min-width: 0;
 }
 
@@ -195,118 +153,75 @@ h4 {
 }
 
 .hv-tools {
-  align-items: center;
   display: flex;
-  gap: var(--df-space-1);
+  gap: var(--df-space-4);
 }
 
 .jwt,
 .more {
   align-items: center;
-  background: transparent;
-  border: 1px solid var(--df-border);
-  border-radius: 4px;
-  color: var(--df-text-2);
+  background: none;
+  border: 0;
+  border-radius: var(--df-radius-sm);
+  color: var(--df-text);
   cursor: pointer;
   display: inline-flex;
   font: inherit;
-  height: 22px;
-  justify-content: center;
+  gap: var(--df-space-1);
+  min-height: 24px;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-underline-offset: 3px;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
 
   mat-icon {
-    font-size: 14px;
     height: 14px;
     width: 14px;
   }
 
-  &:hover {
-    background: var(--df-hover);
-    color: var(--df-text);
+  &.on mat-icon {
+    transform: rotate(180deg);
   }
 
-  &:focus-visible {
-    box-shadow: var(--df-focus-ring);
-    outline: none;
+  @media (pointer: coarse), (max-width: 599px) {
+    min-height: 44px;
   }
-}
-
-.jwt {
-  gap: var(--df-space-1);
-  padding: 0 var(--df-space-2) 0 6px;
-
-  span {
-    font-size: 11px;
-  }
-
-  &.on {
-    background: var(--df-surface);
-    border-color: var(--df-accent);
-    color: var(--aa-accent-ink, var(--df-accent-strong));
-  }
-}
-
-.more {
-  padding: 0;
-  width: 24px;
 }
 
 // A JWT from a header, decoded under its row across both columns.
 .h-token {
-  background: var(--df-surface);
-  border-top: 1px solid var(--df-border-2);
-  padding: var(--df-space-2);
+  border-bottom: 1px solid var(--df-border-2);
+  font-family: var(--df-font);
+  padding: var(--df-space-3) 0;
 }
 
 .nobody {
-  color: var(--df-text-muted);
-  font-size: var(--df-font-size-xs);
+  color: var(--df-text-2);
   margin: 0;
 }
 
-.tokens {
-  display: flex;
-  flex-direction: column;
-  gap: var(--df-space-3);
-
-  h4 {
-    margin-bottom: 0;
-  }
-}
-
+.tokens,
 .token {
-  border: 1px solid var(--df-border-2);
-  border-radius: var(--df-radius-sm);
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--df-space-3);
-  padding: var(--df-space-3);
 }
 
 .token-head {
-  align-items: center;
+  align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-1) var(--df-space-2);
+  gap: 0 var(--df-space-4);
+}
 
-  mat-icon {
-    color: var(--df-accent);
-    font-size: 18px;
-    height: 18px;
-    width: 18px;
-  }
-
-  .typ {
-    color: var(--df-text);
-    white-space: nowrap;
-    font-size: var(--df-font-size-sm);
-    font-weight: var(--df-font-weight-heading);
-  }
-
-  .exp {
-    color: var(--df-text-muted);
-    font-size: var(--df-font-size-xs);
-    margin-left: auto;
-  }
+.exp,
+.part-label,
+.raw summary {
+  color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
 }
 
 .token-parts {
@@ -320,40 +235,20 @@ h4 {
 }
 
 // Inside a half-width header table the parts stack.
-.token.stack {
-  border: 0;
-  padding: 0;
-
-  .token-parts {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.token.stack .token-parts {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .part {
-  display: flex;
-  flex-direction: column;
+  align-content: start;
+  display: grid;
   gap: 4px;
   min-width: 0;
 }
 
-.part-label {
-  color: var(--df-text-muted);
-  font-size: var(--df-font-size-xs);
-  font-weight: var(--df-font-weight-medium);
-}
-
 .raw summary {
-  color: var(--df-text-2);
   cursor: pointer;
-  font-size: var(--df-font-size-xs);
-  font-weight: var(--df-font-weight-medium);
   width: max-content;
-
-  &:focus-visible {
-    border-radius: 4px;
-    box-shadow: var(--df-focus-ring);
-    outline: none;
-  }
 }
 
 .raw-body {
@@ -369,8 +264,6 @@ h4 {
 
   code {
     flex: 1;
-    font-size: var(--df-font-size-xs);
-    line-height: 1.5;
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -382,16 +275,11 @@ h4 {
   .summary {
     flex-wrap: wrap;
     gap: 2px var(--df-space-2);
-    padding-bottom: 6px;
-    padding-top: 6px;
+    padding: 9px 0;
   }
 
   .kind {
     min-width: 0;
-  }
-
-  .mark {
-    margin-right: 0;
   }
 
   .status,
@@ -411,7 +299,7 @@ h4 {
   }
 
   .detail {
-    padding: var(--df-space-3);
+    padding: var(--df-space-2) 0 var(--df-space-4);
   }
 
   .exchange {
@@ -419,7 +307,7 @@ h4 {
   }
 
   .h {
-    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

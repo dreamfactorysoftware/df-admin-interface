@@ -1,0 +1,122 @@
+<div class="scroll">
+  <table data-testid="patch-panel">
+    <thead>
+      <tr>
+        <th scope="col">{{ 'setup.api' | transloco }}</th>
+        <th
+          scope="col"
+          class="cell"
+          *ngFor="let column of columns(); trackBy: trackColumn">
+          <a [routerLink]="nav[column.port]">
+            {{ text.name(column.port) }}
+            <mat-icon
+              *ngIf="column.locked"
+              svgIcon="lock"
+              role="img"
+              [attr.aria-label]="'shell.locked' | transloco"></mat-icon>
+          </a>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngIf="!visible().length && !openOnly()" class="ghost">
+        <th scope="row">{{ 'setup.yourFirst' | transloco }}</th>
+        <td class="cell" *ngFor="let column of columns(); trackBy: trackColumn">
+          <span class="hit"><df-port state="idle"></df-port></span>
+        </td>
+      </tr>
+      <tr *ngFor="let row of visible(); trackBy: trackRow">
+        <th scope="row">
+          <a [routerLink]="row.link">{{ row.label }}</a>
+          <span>{{ row.typeLabel }}</span>
+        </th>
+        <td class="cell" *ngFor="let column of columns(); trackBy: trackColumn">
+          <span class="label" aria-hidden="true">{{
+            text.name(column.port)
+          }}</span>
+          <ng-container *ngIf="row.ports[column.port] as cell">
+            <a
+              *ngIf="cell.state === 'ok'"
+              class="hit"
+              [routerLink]="cell.link.path"
+              [queryParams]="cell.link.query"
+              [attr.aria-label]="text.cell(row, column.port)"
+              [title]="text.cell(row, column.port)"
+              [attr.data-testid]="'port-' + column.port + '-' + row.name"
+              data-state="ok">
+              <df-port state="ok" [warn]="cell.warn"></df-port>
+            </a>
+            <button
+              *ngIf="cell.state === 'open' || cell.idle === 'dismissed'"
+              type="button"
+              class="hit"
+              [matMenuTriggerFor]="menu"
+              [attr.aria-label]="text.cell(row, column.port)"
+              [title]="text.cell(row, column.port)"
+              [attr.data-testid]="'port-' + column.port + '-' + row.name"
+              [attr.data-state]="cell.state">
+              <df-port [state]="cell.state"></df-port>
+            </button>
+            <mat-menu #menu="matMenu">
+              <a
+                mat-menu-item
+                [routerLink]="cell.link.path"
+                [queryParams]="cell.link.query">
+                {{
+                  text.action({
+                    id: column.port,
+                    count: cell.count,
+                    link: cell.link,
+                  })
+                }}
+              </a>
+              <button
+                mat-menu-item
+                (click)="dismiss(row, column.port, !cell.idle)">
+                {{
+                  (cell.idle ? 'setup.needed' : 'setup.notNeeded') | transloco
+                }}
+              </button>
+            </mat-menu>
+            <span
+              *ngIf="cell.state === 'idle' && cell.idle !== 'dismissed'"
+              class="hit"
+              role="img"
+              [attr.aria-label]="text.cell(row, column.port)"
+              [title]="text.cell(row, column.port)"
+              [attr.data-testid]="'port-' + column.port + '-' + row.name"
+              data-state="idle">
+              <df-port state="idle"></df-port>
+            </span>
+          </ng-container>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<footer *ngIf="visible().length || openOnly()">
+  <a
+    mat-stroked-button
+    routerLink="/api-connections/api-types/database/create"
+    data-testid="panel-create"
+    >{{ 'setup.createApi' | transloco }}</a
+  >
+  <button
+    mat-button
+    type="button"
+    *ngIf="openRows().length && openRows().length < setup.state()!.rows.length"
+    [attr.aria-pressed]="openOnly()"
+    (click)="openOnly.set(!openOnly())">
+    {{
+      (openOnly() ? 'setup.showAll' : 'setup.showOpen')
+        | transloco: { n: openRows().length }
+    }}
+  </button>
+  <button
+    mat-button
+    type="button"
+    *ngIf="matching().length > visible().length"
+    (click)="showAll.set(true)">
+    {{ 'setup.showRest' | transloco: { n: matching().length } }}
+  </button>
+</footer>

@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import {
+  AbstractControl,
   FormArray,
   FormBuilder,
   FormControl,
@@ -9,7 +10,10 @@ import {
 import { AlertType } from '../df-alert/df-alert.component';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { ActivatedRoute } from '@angular/router';
-import { DfBreakpointService } from 'src/app/shared/services/df-breakpoint.service';
+import {
+  applyServerErrorsToForm,
+  normalizeError,
+} from '../../utilities/app-error';
 import { matchValidator } from '../../validators/match.validator';
 import { MatCheckboxChange } from '@angular/material/checkbox';
 import { UserProfileType } from '../../types/user';
@@ -18,11 +22,10 @@ import { uniqueNameValidator } from '../../validators/unique-name.validator';
 import { noWhitespaceValidator } from '../../validators/no-whitespace.validator';
 import { AppType } from 'src/app/shared/types/apps';
 import { RoleType } from '../../types/role';
-import { faEnvelope } from '@fortawesome/free-solid-svg-icons';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { DfPaywallService } from '../../services/df-paywall.service';
 import { of, switchMap } from 'rxjs';
-import { DfThemeService } from '../../services/df-theme.service';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 
 @UntilDestroy({ checkProperties: true })
@@ -30,19 +33,22 @@ import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
   selector: 'df-user-details',
   template: '',
 })
-export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
+export abstract class DfUserDetailsBaseComponent<T>
+  implements OnInit, HasUnsavedChanges
+{
   abstract userType: UserProfileType;
   userForm: FormGroup;
   currentProfile: T;
   loginAttribute = 'email';
-  faEnvelope = faEnvelope;
   type = 'create';
-  isSmallScreen = this.breakpointService.isSmallScreen;
   alertMsg = '';
   showAlert = false;
   alertType: AlertType = 'error';
   apps: Array<AppType>;
   roles: Array<RoleType>;
+  /** The areas a restricted admin may open; shown when some are off. */
+  areasOpen = false;
+  private savedLookupKeyIds: number[] = [];
 
   accessByTabs = [
     { control: 'apps' },
@@ -62,7 +68,6 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
     private fb: FormBuilder,
     public activatedRoute: ActivatedRoute,
     private systemConfigDataService: DfSystemConfigDataService,
-    private breakpointService: DfBreakpointService,
     private paywallService: DfPaywallService
   ) {
     this.userForm = this.fb.group({
@@ -80,9 +85,7 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
       appRoles: this.fb.array([]),
     });
   }
-  themeService = inject(DfThemeService);
   snackbarService = inject(DfSnackbarService);
-  isDarkMode = this.themeService.darkMode$;
 
   get cancelRoute() {
     let route = `/${ROUTES.ADMIN_SETTINGS}/`;
@@ -93,6 +96,10 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
       route += ROUTES.USERS;
     }
     return route;
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.userForm.dirty;
   }
 
   abstract sendInvite(): void;
@@ -158,6 +165,7 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
                 control.patchValue({ checked: true });
               }
             });
+            this.areasOpen = !this.allTabsSelected;
           }
         }
         if (this.userType === 'users') {
@@ -179,6 +187,9 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
           }
         }
         if (data.lookupByUserId.length > 0) {
+          this.savedLookupKeyIds = data.lookupByUserId.map(
+            (item: any) => item.id
+          );
           data.lookupByUserId.forEach((item: any) => {
             (this.userForm.controls['lookupKeys'] as FormArray).push(
               new FormGroup({
@@ -231,6 +242,11 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
       'confirmPassword',
       new FormControl('', [Validators.required, matchValidator('password')])
     );
+    this.userForm
+      .get('password')
+      ?.valueChanges.subscribe(() =>
+        this.userForm.get('confirmPassword')?.updateValueAndValidity()
+      );
   }
 
   removePasswordControls() {
@@ -244,6 +260,7 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
 
   selectAllTabs(event: MatCheckboxChange) {
     this.changeAllTabs(event.checked);
+    this.tabs.markAsDirty();
   }
 
   changeAllTabs(checked: boolean) {
@@ -254,6 +271,23 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
 
   get allTabsSelected() {
     return this.tabs.controls.every(control => control.value.checked);
+  }
+
+  get selectedTabCount() {
+    return this.tabs.controls.filter(control => control.value.checked).length;
+  }
+
+  trackByControl = (_: number, control: AbstractControl) => control;
+
+  /** A saved key is only deleted when it is sent without its user. */
+  get lookupKeys() {
+    const keys: any[] = this.userForm.getRawValue().lookupKeys;
+    return [
+      ...keys,
+      ...this.savedLookupKeyIds
+        .filter(id => !keys.some(key => key.id === id))
+        .map(id => ({ id, userId: null })),
+    ];
   }
 
   buildTabs() {
@@ -271,5 +305,28 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
     this.alertType = type;
     this.alertMsg = msg;
     this.showAlert = true;
+  }
+
+  /** At the field where one can be named, next to the save button otherwise. */
+  protected showServerErrors(err: unknown) {
+    const e = normalizeError(err);
+    const fields = e.fields.map(field => ({
+      ...field,
+      message: field.message.replace(/^Invalid data supplied\.\s*/, ''),
+    }));
+    const rest = applyServerErrorsToForm(
+      this.userForm.get('profileDetailsGroup') as FormGroup,
+      { ...e, fields }
+    );
+    const unmatched = applyServerErrorsToForm(this.userForm, {
+      ...e,
+      fields: fields.filter(field => rest.includes(field.message)),
+    });
+    if (unmatched.length || !fields.length) {
+      this.triggerAlert(
+        'error',
+        unmatched.length ? unmatched.join('\n') : e.message
+      );
+    }
   }
 }

@@ -1,47 +1,52 @@
 {
-  "subheading": "Displays current system information.",
   "instance": {
     "instance": "Instance",
-    "licenseLevel": "License Level",
+    "licenseLevel": "License level",
     "licenseLevelTrial": "Trial — all features",
-    "licenseKey": "License Key",
-    "subscriptionStatus": "Subscription Status",
-    "subscriptionExpirationDate": "Subscription Expiration Date",
-    "systemDatabase": "System Database",
-    "installPath": "Install Path",
-    "logPath": "Log Path",
-    "logMode": "Log Mode",
-    "logLevel": "Log Level",
+    "licenseKey": "License key",
+    "subscriptionStatus": "Subscription",
+    "subscriptionExpirationDate": "Subscription ends",
+    "systemDatabase": "System database",
+    "installPath": "Install path",
+    "logPath": "Log path",
+    "logMode": "Log mode",
+    "logLevel": "Log level",
     "logLevelChange": "Change",
-    "cacheDriver": "Cache Driver",
+    "cacheDriver": "Cache driver",
     "demo": "Demo",
     "instanceId": "Instance ID",
-    "installType": "Install Type",
-    "trialStatus": "Trial Status",
+    "installType": "Install type",
+    "trialStatus": "Trial status",
     "trialStatusValue": {
       "active": "Active",
       "expired": "Expired",
       "invalid": "Invalid token",
-      "missing": "No trial token"
+      "missing": "No trial token",
+      "revoked": "Revoked"
     },
-    "trialStarted": "Trial Started",
-    "trialExpires": "Trial Expires",
-    "trialDaysRemaining": "Trial Days Remaining",
-    "trialId": "Trial ID"
+    "trialStarted": "Trial started",
+    "trialExpires": "Trial ends",
+    "trialDaysRemaining": "Trial days left",
+    "trialId": "Trial ID",
+    "version": "Version"
   },
-  "packages": "Installed Packages",
+  "packages": "Packages",
   "server": {
     "heading": "Server",
-    "os": "Operating System",
+    "os": "Operating system",
     "release": "Release",
     "host": "Host",
     "machine": "Machine",
-    "serverApi": "Server API"
+    "serverApi": "PHP server API",
+    "build": "Build",
+    "phpVersion": "PHP version"
   },
   "client": {
-    "heading": "Client",
-    "userAgent": "User Agent",
-    "ipAddress": "IP Address",
+    "heading": "This browser",
+    "userAgent": "User agent",
+    "ipAddress": "IP address",
     "Locale": "Locale"
-  }
+  },
+  "copyAll": "Copy all",
+  "copied": "Copied"
 }

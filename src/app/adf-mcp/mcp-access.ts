@@ -357,18 +357,6 @@ export function serverGrantRows(
   );
 }
 
-/** Config flag reader: the service blob arrives snake- or camelCased. */
-export function cfgFlag(
-  rest: Record<string, any>,
-  snake: string,
-  camel: string,
-  fallback: boolean
-): boolean {
-  const v = rest[snake] ?? rest[camel];
-  if (v === undefined || v === null) return fallback;
-  return v === true || v === 1 || v === '1' || v === 'true';
-}
-
 export function roleNameFrom(serverLabel: string): string {
   const base = serverLabel
     .toLowerCase()

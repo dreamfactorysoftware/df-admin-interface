@@ -1,8 +1,10 @@
+import { signal } from '@angular/core';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { RouterTestingModule } from '@angular/router/testing';
 import {
   TRANSLOCO_LOADER,
   Translation,
@@ -28,6 +30,7 @@ import {
 } from 'src/app/shared/services/df-scope.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
+import { DfSetupService } from 'src/app/shared/setup/df-setup.service';
 import { ServiceType } from 'src/app/shared/types/service';
 import { mapSnakeToCamel } from 'src/app/shared/utilities/case';
 import { DfServiceDetailsComponent } from './df-service-details.component';
@@ -147,7 +150,7 @@ const MATRIX: ScopeMatrix = {
 };
 
 const RAW_KEY = 'services.access.summary';
-const TRANSLATED = '2 of 3 roles can reach this service';
+const TRANSLATED = '2 of 3 roles';
 
 /**
  * Serves the root language at once and holds the lazily loaded "services"
@@ -170,13 +173,6 @@ class DelayedScopeLoader implements TranslocoLoader {
 describe('DfServiceDetailsComponent Access summary', () => {
   let fixture: ComponentFixture<DfServiceDetailsComponent>;
   let loader: DelayedScopeLoader;
-  let log: jest.SpyInstance;
-
-  beforeAll(() => {
-    // The form logs on every render.
-    log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-  });
-  afterAll(() => log.mockRestore());
 
   beforeEach(async () => {
     loader = new DelayedScopeLoader();
@@ -188,6 +184,7 @@ describe('DfServiceDetailsComponent Access summary', () => {
         HttpClientTestingModule,
         NoopAnimationsModule,
         MatSnackBarModule,
+        RouterTestingModule,
         TranslocoTestingModule.forRoot({
           langs: { en: rootEn },
           translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
@@ -195,6 +192,10 @@ describe('DfServiceDetailsComponent Access summary', () => {
         }),
       ],
       providers: [
+        {
+          provide: DfSetupService,
+          useValue: { state: signal(null), hidden: signal(false) },
+        },
         { provide: TRANSLOCO_LOADER, useValue: loader },
         // What the api-types routes provide.
         provideTranslocoScope('services'),
@@ -211,13 +212,6 @@ describe('DfServiceDetailsComponent Access summary', () => {
               serviceTypes: [MYSQL_TYPE],
               data: SERVICE,
             }),
-          },
-        },
-        {
-          provide: Router,
-          useValue: {
-            url: '/api-connections/api-types/database/10',
-            navigate: jest.fn(),
           },
         },
         // Role graph already cached: the matrix arrives synchronously.
@@ -237,7 +231,7 @@ describe('DfServiceDetailsComponent Access summary', () => {
         },
         {
           provide: DfAnalyticsService,
-          useValue: { getDashboardStats: () => of({ services: { total: 3 } }) },
+          useValue: { clearCache: jest.fn() },
         },
         {
           provide: DfSnackbarService,
@@ -251,7 +245,10 @@ describe('DfServiceDetailsComponent Access summary', () => {
           provide: DfServiceHealthService,
           useValue: { getContext: () => NEVER },
         },
-        { provide: DfServiceProbeService, useValue: { probe: () => NEVER } },
+        {
+          provide: DfServiceProbeService,
+          useValue: { probe: () => NEVER, refresh: jest.fn() },
+        },
         {
           provide: DfArtifactResolverService,
           useValue: {

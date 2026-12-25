@@ -89,7 +89,7 @@ async function expectEntryPointsHidden(page: Page, probes: () => number) {
   await expect(page.getByTestId('nav-ai-budgets')).toHaveCount(0);
 
   await page.goto(`${APP}/ai/usage`);
-  await expect(page.locator('.usage__title h2')).toBeVisible({
+  await expect(page.locator('.usage__controls')).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByTestId('manage-budgets')).toHaveCount(0);
@@ -102,9 +102,7 @@ async function expectEntryPointsHidden(page: Page, probes: () => number) {
   });
   await page.goto(`${APP}/ai`);
   await expect(
-    page
-      .getByRole('heading', { name: 'Bring AI to your DreamFactory data' })
-      .first()
+    page.locator('a.section-card[aria-label="Connections"]')
   ).toBeVisible({ timeout: 30_000 });
   // Give the page time to send whatever it is going to send.
   await page.waitForTimeout(1500);

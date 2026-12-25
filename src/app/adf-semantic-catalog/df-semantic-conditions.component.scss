@@ -32,6 +32,8 @@
 
 .cond__remove {
   grid-column: 4;
+  // Centred on the line of the fields.
+  margin-top: 3px;
 }
 
 .cond__ask {
@@ -43,7 +45,7 @@
 
   mat-checkbox {
     // The box lines up with the fields above it.
-    margin-left: -8px;
+    margin-left: -7px;
   }
 }
 
@@ -78,8 +80,6 @@
   grid-column: 1;
   align-items: center;
   min-height: var(--df-field-height);
-  color: var(--df-text);
-  font-size: var(--df-font-size-sm);
 
   > span {
     padding-left: var(--df-space-4);
@@ -116,7 +116,6 @@
   > .conds__code {
     flex: 0 1 12rem;
     overflow-wrap: anywhere;
-    font-size: var(--df-font-size-sm);
   }
 }
 
@@ -125,7 +124,7 @@
 }
 
 .conds__meaning {
-  color: var(--df-text-muted);
+  color: var(--df-text-2);
   overflow-wrap: anywhere;
 }
 
@@ -135,21 +134,14 @@
   align-items: center;
   min-height: var(--df-field-height);
   // The button text starts where the fields do.
-  margin-left: -8px;
-}
-
-.conds__add.mat-mdc-button {
-  --mdc-text-button-label-text-color: var(--df-accent-strong);
-}
-
-.conds__mode.mat-mdc-button {
-  --mdc-text-button-label-text-color: var(--df-text-2);
+  margin-left: -10px;
 }
 
 @media (max-width: 640px) {
   .cond,
   .conds--joined .cond {
     grid-template-columns: minmax(0, 1fr) 4.4rem;
+    row-gap: var(--df-space-3);
 
     &:first-child .cond__ask,
     .cond__join,
@@ -176,9 +168,5 @@
 
   .cond__join {
     max-width: 9rem;
-  }
-
-  .conds__actions button {
-    min-height: 44px;
   }
 }

@@ -117,11 +117,7 @@ describe('DfComplianceComponent', () => {
     const heads = Array.from(el().querySelectorAll('.rail-vertical')).map(h =>
       h.textContent?.replace(/\s+/g, ' ').trim()
     );
-    expect(heads).toEqual([
-      'health_and_safety Healthcare',
-      'credit_card Payments',
-      'verified_user General',
-    ]);
+    expect(heads).toEqual(['Healthcare', 'Payments', 'General']);
     const pci = q('cp-rail-pci_dss')!;
     expect(pci.querySelector('.rail-score')?.textContent).toBe('7/12');
     expect(pci.querySelector('.rail-tracking')).toBeTruthy();

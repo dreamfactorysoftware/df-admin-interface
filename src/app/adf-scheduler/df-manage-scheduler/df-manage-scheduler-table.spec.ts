@@ -138,7 +138,7 @@ describe('DfManageSchedulerTableComponent "Last run" column', () => {
       'Service',
       'Component',
       'Method',
-      'Frequency',
+      'Every',
       'Log',
       '',
     ]);

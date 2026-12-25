@@ -1,35 +1,30 @@
-<h1 mat-dialog-title>{{ data.title | transloco }}</h1>
-<div mat-dialog-content>
-  <p>{{ data.message | transloco }}</p>
-  <mat-form-field appearance="outline" class="full-width">
-    <mat-label>{{ data.label | transloco }}</mat-label>
-    <input
-      matInput
-      [formControl]="nameControl"
-      [placeholder]="data.originalName"
-      cdkFocusInitial />
-    <mat-error *ngIf="nameControl.hasError('required')">
-      {{ 'validation.required' | transloco }}
-    </mat-error>
-    <mat-error *ngIf="nameControl.hasError('nameExists')">
-      {{ 'validation.nameExists' | transloco }}
-    </mat-error>
-    <mat-error *ngIf="nameControl.hasError('sameName')">
-      {{ 'validation.sameAsOriginal' | transloco }}
-    </mat-error>
-  </mat-form-field>
-</div>
-<div mat-dialog-actions>
-  <button mat-flat-button class="cancel-btn" (click)="onCancel()" type="button">
-    {{ 'cancel' | transloco }}
-  </button>
-  <button
-    mat-flat-button
-    (click)="onDuplicate()"
-    [disabled]="!nameControl.valid"
-    class="save-btn"
-    type="button"
-    color="primary">
-    {{ 'duplicate' | transloco }}
-  </button>
-</div>
+<h2 mat-dialog-title>{{ data.title | transloco }}</h2>
+<form (ngSubmit)="onDuplicate()">
+  <mat-dialog-content>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ data.label | transloco }}</mat-label>
+      <input
+        matInput
+        [formControl]="nameControl"
+        autocomplete="off"
+        cdkFocusInitial />
+      <mat-error *ngIf="nameControl.hasError('required')">
+        {{ 'validation.required' | transloco }}
+      </mat-error>
+      <mat-error *ngIf="nameControl.hasError('nameExists')">
+        {{ 'validation.nameExists' | transloco }}
+      </mat-error>
+      <mat-error *ngIf="nameControl.hasError('sameName')">
+        {{ 'validation.sameAsOriginal' | transloco }}
+      </mat-error>
+    </mat-form-field>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button (click)="onCancel()" type="button">
+      {{ 'cancel' | transloco }}
+    </button>
+    <button mat-flat-button class="save-btn" type="submit" color="primary">
+      {{ 'duplicate' | transloco }}
+    </button>
+  </mat-dialog-actions>
+</form>

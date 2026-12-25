@@ -4,8 +4,10 @@ import {
   applyServerErrorsToForm,
   emptyListWithError,
   formatForSupport,
+  headlineOf,
   isAppError,
   normalizeError,
+  rawErrorBody,
 } from './app-error';
 
 function httpError(
@@ -26,8 +28,11 @@ describe('normalizeError', () => {
     expect(normalizeError(new TypeError('bad read'))).toMatchObject({
       kind: 'client',
       status: 0,
-      message: 'bad read',
+      message: 'errors.unknown',
     });
+    expect(normalizeError(new Error('No file chosen')).message).toBe(
+      'No file chosen'
+    );
     expect(normalizeError('plain failure').message).toBe('plain failure');
     expect(normalizeError(undefined).message).toBe('errors.unknown');
   });
@@ -109,6 +114,35 @@ describe('normalizeError', () => {
       'Required field email can not be empty.',
       'Name must be unique.',
     ]);
+    expect(e.message).toBe('Required field email can not be empty.');
+    // The first reason leads; "not all records" says nothing.
+    expect(e.message).toBe('Required field email can not be empty.');
+  });
+
+  it('keeps the batch message when no record gives a reason', () => {
+    const message = 'Batch Error: Not all requested records could be created.';
+    const e = normalizeError(httpError(400, { error: { message } }));
+    expect(e.message).toBe(message);
+  });
+
+  it('says in words that a system page is not allowed; Details has the rest', () => {
+    const message =
+      "Access Forbidden. GET access to component 'service_type' of service 'system' is not allowed by this user&#039;s role.";
+    const e = normalizeError(httpError(403, { error: { message } }));
+    expect(e).toMatchObject({ kind: 'forbidden', message: 'errors.forbidden' });
+    expect(rawErrorBody(e)).toContain('service_type');
+    const data = message.replace("'system'", "'claims'");
+    expect(
+      normalizeError(httpError(403, { error: { message: data } })).message
+    ).toContain("of service 'claims'");
+  });
+
+  it('leads with a general sentence for a fault of the server', () => {
+    const e = normalizeError(httpError(500, { error: { message: 'boom' } }));
+    expect(headlineOf(e)).toBe('errors.http5xx');
+    expect(
+      headlineOf({ ...e, kind: 'network', message: 'errors.network' })
+    ).toBe('errors.network');
   });
 
   it('survives context: null (DF 500s)', () => {
@@ -122,7 +156,7 @@ describe('normalizeError', () => {
 
   it('never displays string/HTML bodies as the headline', () => {
     const e = normalizeError(httpError(502, '<html>502 Bad Gateway</html>'));
-    expect(e.message).toBe('errors.http5xx');
+    expect(e.message).toBe('errors.unavailable');
     expect(e.raw).toContain('502');
   });
 
@@ -137,8 +171,37 @@ describe('normalizeError', () => {
   });
 
   it('falls back by status class on empty bodies', () => {
-    expect(normalizeError(httpError(403, null)).message).toBe('errors.http4xx');
+    expect(normalizeError(httpError(403, null)).message).toBe(
+      'errors.forbidden'
+    );
     expect(normalizeError(httpError(403, null)).kind).toBe('forbidden');
+    expect(normalizeError(httpError(418, null)).message).toBe('errors.http4xx');
+    expect(normalizeError(httpError(500, null)).message).toBe('errors.http5xx');
+  });
+
+  it.each([
+    ['SQLSTATE[HY000] [2002] Connection refused', 'dbUnreachable'],
+    [
+      'SQLSTATE[08006] [7] could not translate host name "db" to address',
+      'dbUnreachable',
+    ],
+    [
+      "SQLSTATE[HY000] [1045] Access denied for user 'a'@'b' (using password: YES)",
+      'dbCredentials',
+    ],
+    [
+      'SQLSTATE[08006] [7] FATAL: password authentication failed for user "a"',
+      'dbCredentials',
+    ],
+    ["SQLSTATE[HY000] [1049] Unknown database 'x'", 'dbUnknown'],
+    ["SQLSTATE[42S02]: Base table 'x' doesn't exist", 'dbMissing'],
+    ['SQLSTATE[23503]: Foreign key violation', 'dbReference'],
+    ["SQLSTATE[23000]: 1062 Duplicate entry 'x' for key 'name'", 'dbDuplicate'],
+    ['Access Forbidden.', 'forbidden'],
+    ['Record not found in table x', null],
+  ])('says what "%s" means', (message, key) => {
+    const e = normalizeError(httpError(500, { error: { code: 500, message } }));
+    expect(e.message).toBe(key ? `errors.${key}` : message);
   });
 
   it('treats a blacklisted-session 403 as auth, other 403s as forbidden', () => {
@@ -257,11 +320,36 @@ describe('applyServerErrorsToForm', () => {
   });
 });
 
+describe('escaped server messages', () => {
+  it('are shown as plain text, decoded once', () => {
+    const error = normalizeError(
+      httpError(404, {
+        error: { message: 'Table &quot;a&amp;lt;b&quot; does not exist' },
+      })
+    );
+    expect(error.message).toBe('Table "a&lt;b" does not exist');
+  });
+});
+
 describe('emptyListWithError', () => {
   it('produces the resolver fallback shape', () => {
     const out = emptyListWithError(httpError(500, null));
     expect(out.resource).toEqual([]);
     expect(out.meta.count).toBe(0);
     expect(isAppError(out.__error)).toBe(true);
+  });
+});
+
+describe('database errors on a read', () => {
+  const failed = (method: string, message: string) =>
+    normalizeError(httpError(500, { error: { message } }), { method }).message;
+
+  it('do not speak of a change', () => {
+    const text = 'SQLSTATE[HY000]: General error: 1030';
+    expect(failed('GET', text)).toBe('errors.databaseRead');
+    expect(failed('PUT', text)).toBe('errors.databaseConstraint');
+    expect(failed('GET', 'SQLSTATE[HY000] [2002] Connection refused')).toBe(
+      'errors.dbUnreachable'
+    );
   });
 });

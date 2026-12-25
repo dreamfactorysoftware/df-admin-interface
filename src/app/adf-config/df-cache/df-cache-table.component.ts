@@ -1,5 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, ElementRef, Inject, ViewChild } from '@angular/core';
+import { Component, Inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   DfManageTableComponent,
@@ -8,17 +8,11 @@ import {
 import { CacheRow, CacheType } from '../../shared/types/df-cache';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { CACHE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import {
-  MAT_DIALOG_DATA,
-  MatDialog,
-  MatDialogModule,
-} from '@angular/material/dialog';
-import { faRefresh } from '@fortawesome/free-solid-svg-icons';
+import { TranslocoService } from '@ngneat/transloco';
+import { MatDialog } from '@angular/material/dialog';
+import { faRefresh } from 'src/app/shared/icons';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { Actions } from 'src/app/shared/types/table';
-import { MatButtonModule } from '@angular/material/button';
-import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
 
 @Component({
   selector: 'df-cache-table',
@@ -51,7 +45,7 @@ export class DfCacheTableComponent extends DfManageTableComponent<CacheRow> {
   override columns = [
     {
       columnDef: 'label',
-      header: 'cache.perServiceCaches',
+      header: 'service',
       cell: (row: CacheRow) => row.label,
     },
     {
@@ -66,10 +60,6 @@ export class DfCacheTableComponent extends DfManageTableComponent<CacheRow> {
         label: 'cache.clear',
         icon: faRefresh,
         function: (row: CacheRow) => this.clearCache(row),
-        ariaLabel: {
-          key: 'cache.flushService',
-          param: 'label',
-        },
       },
     ],
   };
@@ -84,60 +74,14 @@ export class DfCacheTableComponent extends DfManageTableComponent<CacheRow> {
   }
 
   clearCache = (row: CacheRow) => {
-    this.openDialog(row);
-    // this.cacheService
-    //   .delete(row.name, { snackbarSuccess: 'cache.serviceCacheFlushed' })
-    //   .subscribe({
-    //     next: () => console.log('Cache flushed'),
-    //     error: (err: any) => console.error('Error flushing cache', err),
-    //   });
+    this.cacheService
+      .delete(row.name, { snackbarSuccess: 'cache.serviceCacheFlushed' })
+      .subscribe();
   };
-
-  openDialog(row: CacheRow) {
-    const dialogRef = this.dialog.open(DfCacheModal, {
-      data: { row },
-    });
-    dialogRef.afterClosed().subscribe();
-  }
 
   filterQuery = getFilterQuery();
 
   refreshTable(): void {
     this.fetchTable(this.cacheService, { fields: '*' });
-  }
-}
-
-@Component({
-  selector: 'df-cache-modal',
-  templateUrl: 'df-cache-modal.html',
-  styleUrls: ['./df-cache.component.scss'],
-  standalone: true,
-  imports: [
-    MatDialogModule,
-    MatButtonModule,
-    DfPaywallComponent,
-    TranslocoPipe,
-  ],
-})
-// eslint-disable-next-line @angular-eslint/component-class-suffix
-export class DfCacheModal {
-  @ViewChild('calendlyWidget') calendlyWidget: ElementRef;
-  row: CacheRow;
-  cacheService: DfBaseCrudService;
-  constructor(
-    @Inject(MAT_DIALOG_DATA) public data: any,
-    @Inject(CACHE_SERVICE_TOKEN)
-    cacheService: DfBaseCrudService
-  ) {
-    this.row = data.row;
-    this.cacheService = cacheService;
-  }
-
-  clearCache() {
-    this.cacheService
-      .delete(this.row.name, { snackbarSuccess: 'cache.serviceCacheFlushed' })
-      .subscribe({
-        error: (err: any) => console.error('Error flushing cache', err),
-      });
   }
 }

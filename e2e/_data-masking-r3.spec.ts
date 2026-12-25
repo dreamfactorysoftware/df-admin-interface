@@ -140,7 +140,7 @@ test('palette: pii, pci, phi and mask open with Data Masking', async ({
     await page.waitForTimeout(300);
     const first = page.locator('.palette-option').first();
     await expect(first.locator('.palette-option__label')).toHaveText(
-      'Data Masking'
+      'Data masking'
     );
     await expect(first).toHaveClass(/active/);
     found[q] = await page
@@ -287,15 +287,12 @@ test('a 403 on any write: the server says why, the screen stays as it was', asyn
 
   // Add a rule: the dialog stays open, nothing in place, the toast says why.
   await open(page, 'detection');
-  await page.getByRole('button', { name: 'Add rule' }).click();
+  await page.getByRole('button', { name: 'Create rule' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByTestId('dm-rule-terms').fill('emp_ssn');
   await dialog.getByTestId('dm-rule-class').click();
   await page.getByRole('option', { name: 'National ID' }).click();
-  await dialog
-    .getByRole('button', { name: /save|add/i })
-    .last()
-    .click();
+  await dialog.getByTestId('dm-rule-save').click();
   await expect(toast).toContainText(message);
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toContainText(message);
@@ -355,7 +352,7 @@ test('GOLD without the package: the standard paywall, like every commercial feat
   // The Security overview card reads like the other paywalled cards: no
   // status line.
   await page.goto(`${BASE}/api-security`);
-  const card = page.locator('a.section-card[aria-label="Data Masking"]');
+  const card = page.locator('a.section-card[aria-label="Data masking"]');
   await expect(card).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(800);
   await expect(card.locator('.section-card__meta')).toHaveCount(0);

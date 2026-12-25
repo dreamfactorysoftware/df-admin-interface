@@ -89,9 +89,20 @@ export class DfUserDataService {
     return of([]);
   }
 
+  /** The last person of this tab, also after they logged out. */
+  lastUserId?: number;
+
+  /** Between "Log out" and the server's answer. */
+  signingOut = false;
+
   clearToken() {
-    document.cookie = `${this.TOKEN_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/`;
+    this.dropToken();
     this.isLoggedIn = false;
+  }
+
+  /** The token is of no use any more, but the person and the page stay. */
+  dropToken() {
+    document.cookie = `${this.TOKEN_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/`;
   }
 
   get userData(): UserSession | null {
@@ -102,6 +113,7 @@ export class DfUserDataService {
     this.userDataSubject.next(userData);
     if (userData) {
       this.token = userData.sessionToken;
+      this.lastUserId = userData.id;
       this.isLoggedIn = true;
     }
   }

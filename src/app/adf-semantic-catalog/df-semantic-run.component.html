@@ -35,6 +35,7 @@
       <span class="run__unit" *ngIf="single.unit">{{ single.unit }}</span>
     </span>
     <button
+      mat-stroked-button
       type="button"
       class="run__go"
       data-testid="semantic-run"
@@ -53,10 +54,14 @@
       "
       [matTooltipDisabled]="!view()?.single"
       (click)="press()">
-      <mat-icon class="run__icon" aria-hidden="true">play_arrow</mat-icon>
-      <ng-container *ngIf="!view()?.single">{{
+      <mat-icon
+        *ngIf="view()?.single; else word"
+        class="run__icon"
+        aria-hidden="true"
+        svgIcon="refresh"></mat-icon>
+      <ng-template #word>{{
         'semanticCatalog.actions.run' | transloco
-      }}</ng-container>
+      }}</ng-template>
       <mat-progress-bar
         *ngIf="running()"
         class="run__progress"
@@ -76,9 +81,10 @@
       "
       [attr.aria-label]="'semanticCatalog.run.request' | transloco"
       (click)="copy(v)">
-      <mat-icon class="run__icon" aria-hidden="true">{{
-        copied() ? 'check' : 'content_copy'
-      }}</mat-icon>
+      <mat-icon
+        class="run__icon"
+        aria-hidden="true"
+        [svgIcon]="copied() ? 'check' : 'content_copy'"></mat-icon>
     </button>
   </span>
 </div>

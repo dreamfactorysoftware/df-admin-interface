@@ -11,12 +11,6 @@
     <span class="kind" data-testid="aa-step-kind">{{
       'aauth.try.kind.' + step.kind | transloco
     }}</span>
-    <!-- Try it always runs as DreamFactory's own Playground agent. -->
-    <df-aa-agent-mark
-      *ngIf="step.kind === 'agent_token'"
-      class="mark"
-      size="sm"
-      [self]="true"></df-aa-agent-mark>
     <span class="line mono">{{ line }}</span>
     <df-badge
       *ngIf="status"
@@ -24,9 +18,11 @@
       [variant]="variant"
       [label]="'' + status"
       data-testid="aa-step-status"></df-badge>
-    <mat-icon class="chev" *ngIf="hasDetail" aria-hidden="true"
-      >expand_more</mat-icon
-    >
+    <mat-icon
+      class="chev"
+      *ngIf="hasDetail"
+      aria-hidden="true"
+      svgIcon="expand_more"></mat-icon>
   </button>
 
   <div
@@ -35,10 +31,8 @@
     data-testid="aa-step-detail">
     <div class="exchange">
       <section class="side" *ngIf="step.request as rq">
-        <h4>{{ 'aauth.try.request' | transloco }}</h4>
-        <p class="reqline mono">
-          <span class="method">{{ rq.method }}</span> {{ rq.url }}
-        </p>
+        <h3>{{ 'aauth.try.request' | transloco }}</h3>
+        <p class="reqline mono">{{ rq.method }} {{ rq.url }}</p>
         <ng-container
           *ngTemplateOutlet="
             headerTable;
@@ -51,10 +45,7 @@
       </section>
 
       <section class="side" *ngIf="step.response as rs">
-        <h4>
-          {{ 'aauth.try.response' | transloco }}
-          <df-badge [variant]="variant" [label]="'' + rs.status"></df-badge>
-        </h4>
+        <h3>{{ 'aauth.try.response' | transloco }}</h3>
         <ng-container
           *ngTemplateOutlet="
             headerTable;
@@ -74,7 +65,7 @@
     </div>
 
     <section class="tokens" *ngIf="tokens.length">
-      <h4>{{ 'aauth.try.tokens' | transloco }}</h4>
+      <h3>{{ 'aauth.try.tokens' | transloco }}</h3>
       <ng-container *ngFor="let t of tokens; trackBy: trackToken">
         <ng-container
           *ngTemplateOutlet="
@@ -108,31 +99,22 @@
               [attr.aria-expanded]="isOpen(side + i + 't')"
               (click)="toggle(side + i + 't')"
               data-testid="aa-header-jwt">
-              <mat-icon aria-hidden="true">token</mat-icon>
-              <span class="mono">{{ t.typ || 'JWT' }}</span>
+              {{ t.typ || 'JWT' }}
+              <mat-icon aria-hidden="true" svgIcon="expand_more"></mat-icon>
             </button>
             <button
               *ngIf="h.long"
               type="button"
               class="more"
               [attr.aria-expanded]="isOpen(side + i + 'v')"
-              [attr.aria-label]="
-                (isOpen(side + i + 'v')
-                  ? 'aauth.try.showLess'
-                  : 'aauth.try.showAll'
-                ) | transloco
-              "
-              [matTooltip]="
-                (isOpen(side + i + 'v')
-                  ? 'aauth.try.showLess'
-                  : 'aauth.try.showAll'
-                ) | transloco
-              "
               (click)="toggle(side + i + 'v')"
               data-testid="aa-header-more">
-              <mat-icon aria-hidden="true">{{
-                isOpen(side + i + 'v') ? 'unfold_less' : 'unfold_more'
-              }}</mat-icon>
+              {{
+                (isOpen(side + i + 'v')
+                  ? 'aauth.try.showLess'
+                  : 'aauth.try.showAll'
+                ) | transloco
+              }}
             </button>
           </span>
         </span>
@@ -158,8 +140,7 @@
 <ng-template #tokenView let-t let-stack="stack">
   <article class="token" [class.stack]="stack" data-testid="aa-token">
     <header class="token-head">
-      <mat-icon aria-hidden="true">token</mat-icon>
-      <span class="typ mono">{{ t.typ || 'JWT' }}</span>
+      <span class="mono">{{ t.typ || 'JWT' }}</span>
       <span class="exp" *ngIf="expiry(t) as e">{{
         e.key | transloco: { when: e.when }
       }}</span>

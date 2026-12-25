@@ -3,23 +3,18 @@ import { HttpClient } from '@angular/common/http';
 import {
   Component,
   EventEmitter,
+  HostListener,
   Input,
   OnInit,
   Output,
   inject,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faCheck,
-  faCircleExclamation,
-  faPlus,
-  faRobot,
-  faShieldHalved,
-} from '@fortawesome/free-solid-svg-icons';
+import { MatDialog } from '@angular/material/dialog';
+import { RouterLink } from '@angular/router';
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
+import { DfServiceRoleScopeDialogComponent } from 'src/app/adf-services/df-service-details/df-service-role-scope-dialog.component';
 import { BASE_URL } from 'src/app/shared/constants/urls';
 import {
   DfPickerListComponent,
@@ -43,278 +38,122 @@ const toRoleItem = (r: RoleRow): PickerItem => ({ id: r.id, label: r.name });
 @Component({
   selector: 'df-ai-chat-prereqs',
   standalone: true,
-  imports: [
-    CommonModule,
-    RouterLink,
-    MatButtonModule,
-    FontAwesomeModule,
-    DfPickerListComponent,
-  ],
+  imports: [CommonModule, RouterLink, MatButtonModule, DfPickerListComponent],
   template: `
-    <div class="prereqs">
-      <header class="prereqs__header">
-        <h4>AI Chat setup</h4>
-        <p>
-          An AI Chat service ties an AI Connection (the LLM) to a DreamFactory
-          Role (the data scope). Pick one of each below; your selection writes
-          straight into the form.
-        </p>
-      </header>
-
-      <section
-        class="prereqs__section"
-        [class.prereqs__section--missing]="
-          !loading && connections.length === 0
+    <section
+      [class.ng-invalid]="
+        connectionMissing && !selectedConnectionId && !connections.length
+      ">
+      <div class="ai-head">
+        <h2>Model connection</h2>
+        <a
+          target="_blank"
+          [routerLink]="['/ai/connections/create']"
+          (click)="leftToCreate = true"
+          >Create connection</a
+        >
+      </div>
+      <p class="ai-note" *ngIf="loading">Loading connections…</p>
+      <p class="ai-note bad" *ngIf="failed">
+        Connections or roles could not be loaded. Reload the page.
+      </p>
+      <p
+        class="ai-note warn"
+        *ngIf="!loading && !failed && !connections.length">
+        None yet. The chat needs one to run.
+      </p>
+      <df-picker-list
+        *ngIf="connections.length"
+        [class.ng-invalid]="connectionMissing && !selectedConnectionId"
+        noun="connections"
+        testId="prereqs-connections"
+        [single]="true"
+        [items]="connectionItems"
+        [selected]="selectedConnectionId ? [selectedConnectionId] : []"
+        (toggle)="selectConnection.emit(asNumber($event))"></df-picker-list>
+      <p
+        class="ai-note bad"
+        role="alert"
+        data-testid="prereqs-connection-missing"
+        *ngIf="
+          connectionMissing && connections.length && !selectedConnectionId
         ">
-        <div class="prereqs__row">
-          <fa-icon
-            [icon]="connections.length ? faCheck : faCircleExclamation"
-            class="prereqs__icon"
-            [class.prereqs__icon--ok]="connections.length"
-            [class.prereqs__icon--miss]="!connections.length"></fa-icon>
-          <fa-icon [icon]="faRobot" class="prereqs__kind-icon"></fa-icon>
-          <span class="prereqs__title">AI Connection</span>
-          <span class="prereqs__count">
-            <ng-container *ngIf="loading">loading…</ng-container>
-            <ng-container *ngIf="!loading">
-              {{ connections.length }} available
-            </ng-container>
-          </span>
-          <a
-            mat-stroked-button
-            [routerLink]="['/ai/connections/create']"
-            class="prereqs__action">
-            <fa-icon [icon]="faPlus"></fa-icon>
-            <span>{{
-              connections.length ? 'Add another' : 'Create one now'
-            }}</span>
-          </a>
-        </div>
+        Choose a connection
+      </p>
+    </section>
 
-        <p
-          *ngIf="connections.length && selectedConnectionId == null"
-          class="prereqs__pick-hint">
-          Click one to use it for this chat service:
-        </p>
-        <df-picker-list
-          *ngIf="connections.length"
-          class="prereqs__picker"
-          noun="connections"
-          testId="prereqs-connections"
-          [items]="connectionItems"
-          [selected]="
-            selectedConnectionId == null ? [] : [selectedConnectionId]
-          "
-          (toggle)="selectConnection.emit(asNumber($event))"></df-picker-list>
-
-        <p *ngIf="!loading && connections.length === 0" class="prereqs__hint">
-          No AI Connections yet. The chat service can't run without one. Use the
-          button above to create one, then come back.
-        </p>
-      </section>
-
-      <section
-        class="prereqs__section"
-        [class.prereqs__section--missing]="!loading && roles.length === 0">
-        <div class="prereqs__row">
-          <fa-icon
-            [icon]="roles.length ? faCheck : faCircleExclamation"
-            class="prereqs__icon"
-            [class.prereqs__icon--ok]="roles.length"
-            [class.prereqs__icon--miss]="!roles.length"></fa-icon>
-          <fa-icon [icon]="faShieldHalved" class="prereqs__kind-icon"></fa-icon>
-          <span class="prereqs__title">AI Role</span>
-          <span class="prereqs__count">
-            <ng-container *ngIf="loading">loading…</ng-container>
-            <ng-container *ngIf="!loading">
-              {{ rolesTotal ?? roles.length }} available
-            </ng-container>
-          </span>
-          <a
-            mat-stroked-button
-            [routerLink]="['/api-connections/role-based-access/create']"
-            class="prereqs__action">
-            <fa-icon [icon]="faPlus"></fa-icon>
-            <span>{{ roles.length ? 'Add another' : 'Create one now' }}</span>
-          </a>
-        </div>
-
-        <p
-          *ngIf="roles.length && selectedRoleId == null"
-          class="prereqs__pick-hint">
-          Click one to scope the AI's data access:
-        </p>
-        <df-picker-list
-          *ngIf="roles.length"
-          class="prereqs__picker"
-          noun="roles"
-          testId="prereqs-roles"
-          [items]="roleItems"
-          [selected]="selectedRoleId == null ? [] : [selectedRoleId]"
-          [truncated]="rolesTruncated"
-          [remoteSearch]="searchRoles"
-          [itemLink]="roleScopeLink"
-          itemLinkLabel="what can this role see?"
-          (toggle)="selectRole.emit(asNumber($event))"></df-picker-list>
-
-        <p *ngIf="!loading && roles.length === 0" class="prereqs__hint">
-          No Roles configured. The AI operates under a Role that limits what
-          data it can access. Create a restricted role and come back.
-        </p>
-      </section>
-    </div>
+    <section>
+      <div class="ai-head">
+        <h2>Fallback role</h2>
+        <button
+          *ngIf="selectedRoleId"
+          mat-button
+          type="button"
+          (click)="selectRole.emit(null)">
+          Clear
+        </button>
+        <a
+          target="_blank"
+          [routerLink]="['/api-connections/role-based-access/create']"
+          (click)="leftToCreate = true"
+          >Create role</a
+        >
+      </div>
+      <p class="ai-note">
+        Only for calls without a user role. Everyone else chats with their own
+        role.
+      </p>
+      <df-picker-list
+        *ngIf="roles.length"
+        noun="roles"
+        testId="prereqs-roles"
+        [single]="true"
+        [items]="roleItems"
+        [selected]="selectedRoleId ? [selectedRoleId] : []"
+        [truncated]="rolesTruncated"
+        [remoteSearch]="searchRoles"
+        itemAction="Reach"
+        (itemActionClick)="showReach($event)"
+        (toggle)="selectRole.emit(asNumber($event))"></df-picker-list>
+    </section>
   `,
   styles: [
     `
-      /* Colors come from the global --df-* theme tokens (src/styles.scss).
-         The section wash is deliberately subtler than --df-surface-2, so it
-         keeps its own values, keyed off the body theme class. */
-      :host {
-        --prereqs-surface: rgba(0, 0, 0, 0.03);
-      }
-      :host-context(.dark-theme) {
-        --prereqs-surface: rgba(255, 255, 255, 0.02);
-      }
+      @use '../../../shared/components/df-ai-section';
 
-      .prereqs {
-        border: 1px solid rgba(96, 165, 250, 0.3);
-        background: rgba(96, 165, 250, 0.05);
-        border-radius: 8px;
-        padding: 1.5rem 1.75rem;
-        margin: 1rem 0;
-        display: flex;
-        flex-direction: column;
-        gap: 1.25rem;
-        font-size: 16px;
-
-        &__header {
-          h4 {
-            margin: 0 0 0.4rem;
-            font-size: 19px;
-            font-weight: 600;
-          }
-          p {
-            margin: 0;
-            color: var(--df-text-2);
-            font-size: 15px;
-            line-height: 1.55;
-          }
-        }
-
-        &__section {
-          padding: 1rem 1.25rem;
-          border-radius: 6px;
-          background: var(--prereqs-surface);
-
-          &--missing {
-            background: rgba(220, 53, 69, 0.06);
-            border: 1px solid rgba(220, 53, 69, 0.25);
-          }
-        }
-
-        &__row {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-          flex-wrap: wrap;
-        }
-
-        &__icon {
-          font-size: 19px;
-
-          &--ok {
-            color: #4ade80;
-          }
-          &--miss {
-            color: #ff6b6b;
-          }
-        }
-
-        &__kind-icon {
-          color: var(--df-text-muted);
-          font-size: 17px;
-        }
-
-        &__title {
-          font-weight: 600;
-          font-size: 18px;
-        }
-
-        &__count {
-          font-size: 14px;
-          color: var(--df-text-2);
-        }
-
-        &__action {
-          margin-left: auto;
-          display: inline-flex !important;
-          align-items: center;
-          gap: 0.4rem;
-          font-size: 0.8125rem !important;
-          padding: 0 0.75rem !important;
-          min-height: 32px !important;
-        }
-
-        &__picker {
-          display: block;
-          margin-top: 0.625rem;
-        }
-
-        &__pick-hint {
-          margin: 0.625rem 0 0;
-          font-size: 14px;
-          color: var(--df-text-2);
-          font-style: italic;
-        }
-
-        &__hint {
-          margin: 0.5rem 0 0;
-          font-size: 13px;
-          color: var(--df-text-2);
-          line-height: 1.5;
-
-          code {
-            font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-            font-size: 12px;
-            padding: 0.1rem 0.375rem;
-            border-radius: 3px;
-            background: var(--df-surface-2);
-          }
-
-          strong {
-            color: var(--df-text);
-          }
-        }
+      section + section {
+        margin-top: 40px;
       }
     `,
   ],
 })
 export class DfAiChatPrereqsComponent implements OnInit {
   private http = inject(HttpClient);
+  private dialog = inject(MatDialog);
 
   @Input() selectedConnectionId: number | null = null;
   @Input() selectedRoleId: number | null = null;
+  /** The form was submitted without a connection. */
+  @Input() connectionMissing = false;
 
   @Output() selectConnection = new EventEmitter<number>();
-  @Output() selectRole = new EventEmitter<number>();
+  @Output() selectRole = new EventEmitter<number | null>();
 
   loading = true;
+  failed = false;
   connections: AiConnectionRow[] = [];
   roles: RoleRow[] = [];
   connectionItems: PickerItem[] = [];
   roleItems: PickerItem[] = [];
-  /** meta.count of the role load; null until known. */
-  rolesTotal: number | null = null;
   /** True when the server capped the role load; the picker then searches server-side. */
   rolesTruncated = false;
 
-  faCheck = faCheck;
-  faCircleExclamation = faCircleExclamation;
-  faPlus = faPlus;
-  faRobot = faRobot;
-  faShieldHalved = faShieldHalved;
-
   ngOnInit(): void {
+    this.load();
+  }
+
+  private load(): void {
+    this.failed = false;
     forkJoin({
       conn: this.http
         .get<{ resource: AiConnectionRow[] }>(`${BASE_URL}/system/service`, {
@@ -324,7 +163,12 @@ export class DfAiChatPrereqsComponent implements OnInit {
             sort: 'name',
           },
         })
-        .pipe(catchError(() => of({ resource: [] }))),
+        .pipe(
+          catchError(() => {
+            this.failed = true;
+            return of({ resource: [] });
+          })
+        ),
       roles: this.http
         .get<{ resource: RoleRow[]; meta?: { count?: number } }>(
           `${BASE_URL}/system/role`,
@@ -333,12 +177,13 @@ export class DfAiChatPrereqsComponent implements OnInit {
           }
         )
         .pipe(
-          catchError(() =>
-            of({
+          catchError(() => {
+            this.failed = true;
+            return of({
               resource: [] as RoleRow[],
               meta: undefined as { count?: number } | undefined,
-            })
-          )
+            });
+          })
         ),
     }).subscribe(({ conn, roles }) => {
       this.connections = conn.resource ?? [];
@@ -346,10 +191,10 @@ export class DfAiChatPrereqsComponent implements OnInit {
       this.connectionItems = this.connections.map(c => ({
         id: c.id,
         label: c.label || c.name,
+        code: c.label && c.label !== c.name ? c.name : undefined,
       }));
       this.roleItems = this.roles.map(toRoleItem);
       const total = roles.meta?.count ?? this.roles.length;
-      this.rolesTotal = total;
       this.rolesTruncated = total > this.roles.length;
       this.loading = false;
     });
@@ -368,17 +213,26 @@ export class DfAiChatPrereqsComponent implements OnInit {
       })
       .pipe(map(res => (res.resource ?? []).map(toRoleItem)));
 
-  roleScopeLink = (item: PickerItem): unknown[] => [
-    '/api-connections/role-based-access',
-    item.id,
-    'scope',
-  ];
+  /** In a dialog: the form around this list is not saved yet. */
+  showReach(role: PickerItem): void {
+    this.dialog.open(DfServiceRoleScopeDialogComponent, {
+      width: '720px',
+      maxWidth: '92vw',
+      autoFocus: false,
+      data: { roleId: role.id, roleName: role.label },
+    });
+  }
+
+  /** What was created in the other tab is in the list on return. */
+  leftToCreate = false;
+  @HostListener('window:focus')
+  onReturn(): void {
+    if (!this.leftToCreate) return;
+    this.leftToCreate = false;
+    this.load();
+  }
 
   asNumber(id: PickerId): number {
     return Number(id);
-  }
-
-  trackById(_: number, row: { id: number }): number {
-    return row.id;
   }
 }

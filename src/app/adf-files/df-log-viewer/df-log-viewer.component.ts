@@ -1,8 +1,6 @@
-import { NgIf } from '@angular/common';
 import { Component, Inject, OnInit, ViewChild } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { EMPTY, catchError, filter, switchMap, timer } from 'rxjs';
@@ -17,31 +15,19 @@ const POLL_MS = 5000;
 @Component({
   selector: 'df-log-viewer',
   templateUrl: './df-log-viewer.component.html',
-  // Departure chrome only (tokens, hairline frame, corner scale);
-  // the live-tail behavior below is untouched.
   styles: [
     `
-      .log-toolbar {
+      .toolbar {
+        display: flex;
         align-items: center;
-        padding: 0 0 12px;
-      }
-
-      .log-editor {
-        display: block;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius-sm);
-        overflow: hidden;
+        justify-content: flex-end;
+        gap: 16px;
+        padding-bottom: 12px;
       }
     `,
   ],
   standalone: true,
-  imports: [
-    DfAceEditorComponent,
-    NgIf,
-    MatButtonModule,
-    MatSlideToggleModule,
-    TranslocoPipe,
-  ],
+  imports: [DfAceEditorComponent, MatSlideToggleModule, TranslocoPipe],
 })
 export class DfLogViewerComponent implements OnInit {
   content: string;
@@ -50,7 +36,6 @@ export class DfLogViewerComponent implements OnInit {
   @ViewChild(DfAceEditorComponent) editor: DfAceEditorComponent;
 
   constructor(
-    private router: Router,
     private activatedRoute: ActivatedRoute,
     @Inject(BASE_SERVICE_TOKEN) private crudService: DfBaseCrudService
   ) {
@@ -59,7 +44,7 @@ export class DfLogViewerComponent implements OnInit {
 
   ngOnInit(): void {
     // tail -f: poll while live, follow the bottom on new content.
-    // ponytail: whole-file refetch every poll; switch to a ranged/tail API if
+    // Whole-file refetch every poll; switch to a ranged/tail API if
     // log sizes ever make this heavy.
     timer(POLL_MS, POLL_MS)
       .pipe(
@@ -101,9 +86,5 @@ export class DfLogViewerComponent implements OnInit {
         // A transient poll failure keeps the last content; next tick retries.
         catchError(() => EMPTY)
       );
-  }
-
-  goBack() {
-    this.router.navigate(['../../'], { relativeTo: this.activatedRoute });
   }
 }

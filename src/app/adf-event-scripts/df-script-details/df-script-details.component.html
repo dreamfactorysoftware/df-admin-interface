@@ -1,96 +1,83 @@
-<form [formGroup]="scriptForm" class="details-section" (ngSubmit)="submit()">
-  <ng-container *ngIf="type !== 'edit'; else editing">
-    <mat-form-field
-      appearance="outline"
-      class="full-width"
-      subscriptSizing="dynamic">
-      <mat-label>{{ 'service' | transloco }}</mat-label>
-      <mat-select
-        [(value)]="selectedServiceItem"
-        (selectionChange)="selectedServiceItemEvent()">
-        <df-select-search #serviceSearch></df-select-search>
-        <mat-option
-          *ngFor="
-            let service of storeServiceArray | dfSearch: serviceSearch.query;
-            trackBy: trackByValue
-          "
-          [value]="service">
-          {{ service }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
-    <mat-form-field
-      appearance="outline"
-      class="half-width"
-      subscriptSizing="dynamic">
-      <mat-label>{{ 'scripts.scriptType' | transloco }}</mat-label>
-      <mat-select
-        [(value)]="selectedEventItem"
-        (selectionChange)="selectedEventItemEvent()">
-        <df-select-search #eventSearch></df-select-search>
-        <mat-option
-          *ngFor="
-            let item of ungroupedEventItems | dfSearch: eventSearch.query;
-            trackBy: trackByValue
-          "
-          [value]="item">
-          {{ item }}
-        </mat-option>
-      </mat-select>
-      <!-- <input matInput formControlName="name" [matAutocomplete]="autoGroup" /> -->
-      <!-- <mat-autocomplete #autoGroup="matAutocomplete">
-      <mat-optgroup
-        *ngFor="let group of ungroupedEventItems"
-        [label]="group.name">
-        <mat-option *ngFor="let event of group.endpoints" [value]="event">
-          {{ event }}
-        </mat-option>
-      </mat-optgroup>
-    </mat-autocomplete> -->
-    </mat-form-field>
-    <mat-form-field
-      appearance="outline"
-      class="half-width"
-      subscriptSizing="dynamic">
-      <mat-label>{{ 'scripts.scriptMethod' | transloco }}</mat-label>
-      <mat-select
-        [(value)]="selectedRouteItem"
-        (selectionChange)="selectedRoute()">
-        <df-select-search #routeSearch></df-select-search>
-        <mat-option
-          *ngFor="
-            let item of ungroupedRouteOptions | dfSearch: routeSearch.query;
-            trackBy: trackByValue
-          "
-          [value]="item">
-          {{ item }}
-        </mat-option>
-      </mat-select>
-      <!-- <mat-label>{{ 'scripts.scriptName' | transloco }}</mat-label>
-    <input matInput formControlName="name" [matAutocomplete]="autoGroup" />
-    <mat-autocomplete #autoGroup="matAutocomplete">
-      <mat-option
-        *ngFor="let event of ungroupedRouteOptions"
-        [value]="event"
-        [(value)]="selectedRouteItem">
-        {{ event }}
-      </mat-option>
-    </mat-autocomplete> -->
-    </mat-form-field>
-    <ng-container *ngIf="tableOptions">
+<form [formGroup]="scriptForm" (ngSubmit)="submit()">
+  <div class="df-form">
+    <!-- Which call runs the script. -->
+    <ng-container *ngIf="type !== 'edit'">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'service' | transloco }}</mat-label>
+        <mat-select
+          [(ngModel)]="selectedServiceItem"
+          [ngModelOptions]="{ standalone: true }"
+          required
+          (selectionChange)="selectedServiceItemEvent()">
+          <df-select-search #serviceSearch></df-select-search>
+          <mat-option
+            *ngFor="
+              let service of storeServiceArray | dfSearch: serviceSearch.query;
+              trackBy: trackByValue
+            "
+            [value]="service">
+            {{ service }}
+          </mat-option>
+        </mat-select>
+        <mat-error>{{ 'validation.service' | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'scripts.scriptType' | transloco }}</mat-label>
+        <mat-select
+          [(ngModel)]="selectedEventItem"
+          [ngModelOptions]="{ standalone: true }"
+          required
+          [disabled]="!ungroupedEventItems.length"
+          (selectionChange)="selectedEventItemEvent()">
+          <df-select-search #eventSearch></df-select-search>
+          <mat-option
+            *ngFor="
+              let item of ungroupedEventItems | dfSearch: eventSearch.query;
+              trackBy: trackByValue
+            "
+            [value]="item">
+            {{ item }}
+          </mat-option>
+        </mat-select>
+        <mat-hint *ngIf="loadingEvents || noEvents">{{
+          (loadingEvents ? 'scripts.loadingEvents' : 'scripts.noEvents')
+            | transloco
+        }}</mat-hint>
+        <mat-error>{{ 'scripts.missing.endpoint' | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'scripts.scriptMethod' | transloco }}</mat-label>
+        <mat-select
+          [(ngModel)]="selectedRouteItem"
+          [ngModelOptions]="{ standalone: true }"
+          required
+          [disabled]="!selectedEventItem"
+          (selectionChange)="selectedRoute()">
+          <df-select-search #routeSearch></df-select-search>
+          <mat-option
+            *ngFor="
+              let item of ungroupedRouteOptions | dfSearch: routeSearch.query;
+              trackBy: trackByValue
+            "
+            [value]="item">
+            {{ callName(item) }}
+          </mat-option>
+        </mat-select>
+        <mat-error>{{ 'scripts.missing.call' | transloco }}</mat-error>
+      </mat-form-field>
       <mat-form-field
+        *ngIf="tableOptions"
         appearance="outline"
-        class="full-width"
         subscriptSizing="dynamic">
         <mat-label>{{
-          tableProcedureFlag === 'procedure'
-            ? 'Procedure Name'
-            : tableProcedureFlag === 'function'
-              ? 'Function Name'
-              : 'Table Name'
+          'scripts.name.' + tableProcedureFlag | transloco
         }}</mat-label>
-        <mat-select [(value)]="selectTable" (selectionChange)="selectedTable()">
+        <mat-select
+          [(value)]="selectTable"
+          [placeholder]="'scripts.name.all' | transloco"
+          (selectionChange)="selectedRoute()">
           <df-select-search #tableSearch></df-select-search>
+          <mat-option value="">{{ 'scripts.name.all' | transloco }}</mat-option>
           <mat-option
             *ngFor="
               let item of tableOptions | dfSearch: tableSearch.query;
@@ -113,109 +100,100 @@
               !tableOptions.includes(tableSearch.query.trim())
             "
             [value]="tableSearch.query.trim()">
-            Use "{{ tableSearch.query.trim() }}"
+            {{
+              'scripts.name.use' | transloco: { name: tableSearch.query.trim() }
+            }}
           </mat-option>
           <mat-option
             *ngIf="!tableOptions.length && !tableSearch.query.trim()"
             disabled>
-            No {{ tableProcedureFlag }}s found. Type a name to use one.
+            {{ 'scripts.name.none' | transloco }}
           </mat-option>
         </mat-select>
       </mat-form-field>
     </ng-container>
-    <ng-container *ngIf="this.completeScriptName">
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>{{ 'scripts.scriptName' | transloco }}</mat-label>
-        <input matInput [value]="this.completeScriptName" />
-      </mat-form-field>
-    </ng-container>
-  </ng-container>
-  <ng-template #editing>
-    <mat-form-field appearance="outline" class="full-width">
-      <mat-label>{{ 'scripts.tableName' | transloco }}</mat-label>
-      <input matInput disabled [value]="this.completeScriptName" />
+    <code
+      *ngIf="completeScriptName !== selectedRouteItem"
+      data-testid="script-name"
+      >{{ completeScriptName }}</code
+    >
+
+    <!-- Engines turned off with DF_SCRIPTING_DISABLE: the select offers only
+         available ones; a script of a turned-off engine keeps its type. -->
+    <df-alert
+      *ngIf="!saveRefused && (scriptingOff || engineOff)"
+      alertType="warning"
+      data-testid="script-engine-off"
+      [showAlert]="true"
+      [dismissible]="false">
+      {{
+        scriptingOff
+          ? ('scripts.engineOff.all' | transloco)
+          : ('scripts.engineOff.one'
+            | transloco: { engine: engineLabel(scriptForm.getRawValue().type) })
+      }}
+    </df-alert>
+    <df-alert
+      *ngIf="saveRefused"
+      alertType="error"
+      data-testid="script-save-refused"
+      [showAlert]="true"
+      (alertClosed)="saveRefused = null">
+      {{
+        saveRefused?.engine
+          ? ('scripts.engineOff.refused'
+            | transloco: { engine: engineLabel(saveRefused?.engine) })
+          : ('scripts.engineOff.refusedAll' | transloco)
+      }}
+    </df-alert>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'scriptType' | transloco }}</mat-label>
+      <mat-select formControlName="type">
+        <mat-option
+          *ngFor="let type of types"
+          [value]="type.value"
+          [disabled]="type.unavailable">
+          {{ type.label }}
+          <ng-container *ngIf="type.unavailable">
+            ({{ 'scripts.engineOff.option' | transloco }})
+          </ng-container>
+        </mat-option>
+      </mat-select>
     </mat-form-field>
-  </ng-template>
-  <!-- Engines turned off with DF_SCRIPTING_DISABLE: the select offers only
-       available ones; a script of a turned-off engine keeps its type. -->
-  <df-alert
-    class="full-width"
-    alertType="warning"
-    data-testid="script-engine-off"
-    [showAlert]="!saveRefused && (scriptingOff || engineOff)"
-    [dismissible]="false">
-    {{
-      scriptingOff
-        ? ('scripts.engineOff.all' | transloco)
-        : ('scripts.engineOff.one'
-          | transloco: { engine: engineLabel(scriptForm.getRawValue().type) })
-    }}
-  </df-alert>
-  <df-alert
-    class="full-width"
-    alertType="error"
-    data-testid="script-save-refused"
-    [showAlert]="!!saveRefused"
-    (alertClosed)="saveRefused = null">
-    {{
-      saveRefused?.engine
-        ? ('scripts.engineOff.refused'
-          | transloco: { engine: engineLabel(saveRefused?.engine) })
-        : ('scripts.engineOff.refusedAll' | transloco)
-    }}
-  </df-alert>
-  <mat-form-field
-    appearance="outline"
-    class="full-width"
-    subscriptSizing="dynamic">
-    <mat-label>{{ 'scriptType' | transloco }}</mat-label>
-    <mat-select formControlName="type">
-      <mat-option
-        *ngFor="let type of types"
-        [value]="type.value"
-        [disabled]="type.unavailable">
-        {{ type.label }}
-        <ng-container *ngIf="type.unavailable">
-          ({{ 'scripts.engineOff.option' | transloco }})
-        </ng-container>
-      </mat-option>
-    </mat-select>
-  </mat-form-field>
-  <mat-slide-toggle formControlName="isActive" class="dynamic-width">{{
-    'active' | transloco
-  }}</mat-slide-toggle>
-  <mat-slide-toggle
-    formControlName="allowEventModification"
-    class="dynamic-width"
-    >{{ 'eventModification' | transloco }}</mat-slide-toggle
-  >
-  <df-link-service
-    [cache]="
-      completeScriptName || selectedRouteItem || scriptForm.getRawValue().name
-    "
-    [cacheScope]="'event'"
-    [storageServiceId]="selectedServiceItem"
-    [storagePath]="getControl('storagePath')"
-    [content]="getControl('content')"
-    [storageServiceIdControl]="getControl('storageServiceId')"
-    [scmRepositoryControl]="getControl('scmRepository')"
-    [scmReferenceControl]="getControl('scmReference')"></df-link-service>
+    <mat-slide-toggle color="primary" formControlName="isActive">{{
+      'active' | transloco
+    }}</mat-slide-toggle>
+    <mat-slide-toggle
+      color="primary"
+      formControlName="allowEventModification"
+      >{{ 'eventModification' | transloco }}</mat-slide-toggle
+    >
+  </div>
+
   <df-script-editor
-    class="full-width"
-    [cache]="scriptForm.getRawValue().name"
+    class="df-section"
+    [cache]="completeScriptName"
     [type]="getControl('type')"
     [storageServiceId]="getControl('storageServiceId')"
     [storagePath]="getControl('storagePath')"
     [content]="getControl('content')"
     [scmRepository]="getControl('scmRepository')"
-    [scmReference]="getControl('scmReference')"
-    [hideScmActions]="true"></df-script-editor>
-  <div class="full-width action-bar">
-    <button class="cancel-btn" mat-flat-button type="button" (click)="goBack()">
-      {{ 'cancel' | transloco }}
+    [scmReference]="getControl('scmReference')"></df-script-editor>
+
+  <div class="df-actions">
+    <button
+      mat-flat-button
+      color="primary"
+      type="submit"
+      data-testid="script-save"
+      [attr.aria-disabled]="saving || null">
+      {{
+        (type === 'edit' ? 'save' : 'emptyState.eventScripts.action')
+          | transloco
+      }}
     </button>
-    <button class="save-btn" mat-flat-button color="primary">
-      {{ 'save' | transloco }}
+    <button mat-button type="button" (click)="goBack()">
+      {{ 'cancel' | transloco }}
     </button>
   </div>
 </form>

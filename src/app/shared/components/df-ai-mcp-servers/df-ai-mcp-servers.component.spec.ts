@@ -52,8 +52,8 @@ describe('DfAiMcpServersComponent', () => {
 
   // Regression: the link went to /api-connections/api-types/database, the
   // database service list, which cannot create an MCP service.
-  it('links "Create MCP service" to the MCP create page', () => {
-    expect(createLink().textContent).toContain('Create MCP service');
+  it('links "Create MCP server" to the MCP create page', () => {
+    expect(createLink().textContent).toContain('Create MCP server');
     expect(createLink().getAttribute('href')).toBe('/ai/mcp/create');
   });
 

@@ -1,115 +1,105 @@
-<div class="df-role-scope" [class.compact]="compact">
-  <div *ngIf="loading" class="df-role-scope__loading">
-    <mat-spinner diameter="24"></mat-spinner>
-    <span>{{ 'roles.roleScope.loading' | transloco }}</span>
-  </div>
+<div class="scope" [class.compact]="compact">
+  <p *ngIf="loading" class="note" role="status">
+    {{ 'roles.roleScope.loading' | transloco }}
+  </p>
 
-  <div *ngIf="error" class="df-role-scope__error">
+  <div *ngIf="error" class="error" role="alert">
     <p>{{ error }}</p>
     <ng-content select="[df-role-scope-error-action]"></ng-content>
   </div>
 
   <ng-container *ngIf="!loading && !error && hasRoleId">
-    <header class="df-role-scope__header">
-      <h3>
-        {{ 'roles.roleScope.heading' | transloco: { name: roleName } }}
-      </h3>
-      <p *ngIf="roleDescription" class="df-role-scope__description">
-        {{ roleDescription }}
-      </p>
-    </header>
+    <h3 *ngIf="heading">
+      {{ 'roles.roleScope.heading' | transloco: { name: roleName } }}
+    </h3>
 
-    <div *ngIf="hasWildcardGrant" class="df-role-scope__wildcard">
-      <fa-icon [icon]="faCheck" class="df-role-scope__icon--allow"></fa-icon>
-      <span>
-        <strong>Full access.</strong> This role grants <code>*</code> across
-        every service. The AI operating under this role can read any data
-        DreamFactory exposes.
-      </span>
-    </div>
+    <p *ngIf="hasWildcardGrant">
+      {{ 'roles.roleScope.wildcard' | transloco }}
+    </p>
 
-    <section class="df-role-scope__allowed">
-      <h4 class="df-role-scope__section-title">
-        {{ 'roles.roleScope.allowedHeading' | transloco }}
-      </h4>
-
-      <div *ngIf="allowedServices.length === 0" class="df-role-scope__empty">
-        {{ 'roles.roleScope.noAccess' | transloco }}
+    <p *ngIf="!allowedServices.length; else allowed" class="none">
+      {{ 'roles.roleScope.noAccess' | transloco }}
+    </p>
+    <ng-template #allowed>
+      <div class="wide">
+        <table class="rows">
+          <thead>
+            <tr>
+              <th>
+                {{ 'roles.accessOverview.tableHeadings.service' | transloco }}
+              </th>
+              <th>
+                {{ 'roles.accessOverview.tableHeadings.component' | transloco }}
+              </th>
+              <th>
+                {{ 'roles.accessOverview.tableHeadings.access' | transloco }}
+              </th>
+              <th>
+                {{ 'roles.accessOverview.tableHeadings.requester' | transloco }}
+              </th>
+              <th>
+                {{
+                  'roles.accessOverview.tableHeadings.advancedFilters'
+                    | transloco
+                }}
+              </th>
+            </tr>
+          </thead>
+          <tbody
+            *ngFor="let entry of allowedServices; trackBy: trackByServiceId">
+            <tr *ngFor="let rule of entry.rules; let first = first">
+              <th
+                *ngIf="first"
+                scope="rowgroup"
+                [attr.rowspan]="entry.rules.length">
+                {{ entry.service.name }}
+              </th>
+              <td>
+                <code *ngIf="rule.component; else root">{{
+                  rule.component
+                }}</code>
+                <ng-template #root>{{
+                  'roles.accessOverview.rootPath' | transloco
+                }}</ng-template>
+              </td>
+              <td>
+                <code *ngIf="rule.verbs.length; else noVerbs">{{
+                  rule.verbs.join(' ')
+                }}</code>
+                <ng-template #noVerbs>{{
+                  'roles.roleScope.noVerbs' | transloco
+                }}</ng-template>
+              </td>
+              <td>{{ rule.requesters.join(', ') }}</td>
+              <td>
+                {{
+                  rule.filters
+                    ? ('roles.accessOverview.filterCount'
+                      | transloco: { count: rule.filters })
+                    : ('roles.accessOverview.filter' | transloco)
+                }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
+    </ng-template>
 
-      <ul class="df-role-scope__service-list">
-        <li
-          *ngFor="let entry of allowedServices; trackBy: trackByServiceId"
-          class="df-role-scope__service df-role-scope__service--allowed">
-          <div class="df-role-scope__service-header">
-            <fa-icon
-              [icon]="faCheck"
-              class="df-role-scope__icon df-role-scope__icon--allow"></fa-icon>
-            <span class="df-role-scope__service-name">{{
-              entry.service.name
-            }}</span>
-            <span class="df-role-scope__service-type">{{
-              entry.service.type
-            }}</span>
-          </div>
-          <ul class="df-role-scope__rule-list">
-            <li *ngFor="let rule of entry.rules" class="df-role-scope__rule">
-              <code class="df-role-scope__component">{{ rule.component }}</code>
-              <span class="df-role-scope__verbs">
-                <span
-                  *ngFor="let v of rule.verbs"
-                  class="df-role-scope__verb-chip"
-                  >{{ v }}</span
-                >
-                <span
-                  *ngIf="rule.verbs.length === 0"
-                  class="df-role-scope__verb-empty"
-                  >{{ 'roles.roleScope.noVerbs' | transloco }}</span
-                >
-              </span>
-              <span
-                *ngIf="rule.requesters.length > 0"
-                class="df-role-scope__requesters">
-                ({{ rule.requesters.join(', ') }})
-              </span>
-            </li>
-          </ul>
+    <df-disclosure
+      *ngIf="deniedServices.length"
+      class="denied"
+      [title]="'roles.roleScope.deniedHeading' | transloco"
+      [summary]="
+        'roles.roleScope.deniedCount'
+          | transloco: { count: deniedServices.length }
+      "
+      [open]="expandedDenied"
+      (openChange)="toggleDenied()">
+      <ul class="names">
+        <li *ngFor="let svc of deniedServices; trackBy: trackByDeniedId">
+          {{ svc.name }}
         </li>
       </ul>
-    </section>
-
-    <section
-      *ngIf="showDeniedServices && deniedServices.length > 0"
-      class="df-role-scope__denied">
-      <button
-        type="button"
-        class="df-role-scope__denied-toggle"
-        (click)="toggleDenied()">
-        <fa-icon
-          [icon]="expandedDenied ? faChevronDown : faChevronRight"></fa-icon>
-        <span>{{
-          'roles.roleScope.deniedHeading'
-            | transloco: { count: deniedServices.length }
-        }}</span>
-      </button>
-      <ul *ngIf="expandedDenied" class="df-role-scope__service-list">
-        <li
-          *ngFor="let svc of deniedServices; trackBy: trackByDeniedId"
-          class="df-role-scope__service df-role-scope__service--denied">
-          <fa-icon
-            [icon]="faXmark"
-            class="df-role-scope__icon df-role-scope__icon--deny"></fa-icon>
-          <span class="df-role-scope__service-name">{{ svc.name }}</span>
-          <span class="df-role-scope__service-type">{{ svc.type }}</span>
-          <span class="df-role-scope__deny-label">{{
-            'roles.roleScope.noAccessLabel' | transloco
-          }}</span>
-        </li>
-      </ul>
-    </section>
-
-    <footer class="df-role-scope__footer">
-      {{ 'roles.roleScope.footer' | transloco }}
-    </footer>
+    </df-disclosure>
   </ng-container>
 </div>

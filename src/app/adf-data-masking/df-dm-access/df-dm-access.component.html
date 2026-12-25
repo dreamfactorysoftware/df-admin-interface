@@ -1,6 +1,5 @@
 <df-empty-state
   *ngIf="store.failed.has('access') && !access; else loadingOrBody"
-  icon="cloud_off"
   [title]="'dataMasking.empty.sliceFailed' | transloco"
   [actionLabel]="'dataMasking.retry' | transloco"
   (action)="store.loadAccess()"
@@ -13,22 +12,19 @@
 </ng-template>
 
 <ng-template #body>
-  <section class="card" *ngIf="access as a" data-testid="dm-access">
-    <h2 class="card-title">{{ 'dataMasking.access.title' | transloco }}</h2>
+  <section class="access" *ngIf="access as a" data-testid="dm-access">
+    <h2 class="title">{{ 'dataMasking.access.title' | transloco }}</h2>
 
     <p class="lock" *ngIf="!canGrant" data-testid="dm-access-lock">
-      <mat-icon aria-hidden="true">lock</mat-icon>
+      <mat-icon aria-hidden="true" svgIcon="lock"></mat-icon>
       {{ 'dataMasking.access.locked' | transloco }}
     </p>
 
     <!-- Admins -->
     <div class="principal">
-      <div class="who">
-        <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
-        <span id="dm-who-admins">{{
-          'dataMasking.access.admins' | transloco
-        }}</span>
-      </div>
+      <h3 class="who" id="dm-who-admins">
+        {{ 'dataMasking.access.admins' | transloco }}
+      </h3>
       <div class="how">
         <mat-button-toggle-group
           #adminGroup="matButtonToggleGroup"
@@ -84,9 +80,8 @@
                     [attr.aria-label]="
                       'dataMasking.access.exceeds' | transloco: { name: b }
                     "
-                    >warning_amber</mat-icon
-                  ></mat-select-trigger
-                >
+                    svgIcon="warning_amber"></mat-icon
+                ></mat-select-trigger>
                 <mat-option
                   *ngFor="let d of durations"
                   class="duration-option"
@@ -114,10 +109,9 @@
 
     <!-- AI and MCP sessions -->
     <div class="principal">
-      <div class="who">
-        <mat-icon aria-hidden="true">smart_toy</mat-icon>
-        <span id="dm-who-ai">{{ 'dataMasking.access.ai' | transloco }}</span>
-      </div>
+      <h3 class="who" id="dm-who-ai">
+        {{ 'dataMasking.access.ai' | transloco }}
+      </h3>
       <div class="how">
         <mat-button-toggle-group
           #aiGroup="matButtonToggleGroup"
@@ -140,10 +134,7 @@
 
     <!-- Roles -->
     <div class="principal">
-      <div class="who">
-        <mat-icon aria-hidden="true">badge</mat-icon>
-        <span>{{ 'dataMasking.access.roles' | transloco }}</span>
-      </div>
+      <h3 class="who">{{ 'dataMasking.access.roles' | transloco }}</h3>
       <div class="how">
         <ul class="roles" *ngIf="a.roles.length; else noRoles">
           <li *ngFor="let r of a.roles; trackBy: trackRole" class="role">

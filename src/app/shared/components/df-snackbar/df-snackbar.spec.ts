@@ -13,13 +13,6 @@ import {
   MatSnackBarRef,
   MAT_SNACK_BAR_DATA,
 } from '@angular/material/snack-bar';
-import {
-  faCheckCircle,
-  faExclamationCircle,
-  faInfoCircle,
-  faXmark,
-  faXmarkCircle,
-} from '@fortawesome/free-solid-svg-icons';
 
 describe('DfSnackbarComponent', () => {
   let component: DfSnackbarComponent;
@@ -89,16 +82,14 @@ describe('DfSnackbarComponent', () => {
     expect(component.alertType).toEqual(mockSnackBarData.alertType);
   });
 
-  it('should set the correct icon based on alertType', () => {
-    expect(component.icon).toEqual(faInfoCircle);
+  it('sets the state light from alertType', () => {
+    expect(component.light).toEqual('idle');
     component.alertType = 'error';
-    expect(component.icon).toEqual(faXmarkCircle);
+    expect(component.light).toEqual('open');
     component.alertType = 'warning';
-    expect(component.icon).toEqual(faExclamationCircle);
-    component.alertType = 'info';
-    expect(component.icon).toEqual(faInfoCircle);
+    expect(component.light).toEqual('warn');
     component.alertType = 'success';
-    expect(component.icon).toEqual(faCheckCircle);
+    expect(component.light).toEqual('ok');
   });
 
   it('should call dismissWithAction onAction', () => {

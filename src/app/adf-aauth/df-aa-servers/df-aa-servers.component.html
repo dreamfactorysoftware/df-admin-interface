@@ -1,6 +1,7 @@
-<form class="toolbar add" (ngSubmit)="add()" data-testid="aa-server-add-form">
-  <label class="field issuer-field">
+<form class="toolbar" (ngSubmit)="add()" data-testid="aa-server-add-form">
+  <label class="field issuer-field" [class.is-invalid]="refused">
     <input
+      #issuerInput
       name="issuer"
       type="url"
       inputmode="url"
@@ -8,7 +9,10 @@
       spellcheck="false"
       placeholder="https://"
       [(ngModel)]="issuer"
-      [disabled]="store.addingServer"
+      [readonly]="store.addingServer"
+      (ngModelChange)="refused = false"
+      [attr.aria-invalid]="refused || null"
+      aria-describedby="aa-server-issuer-error"
       [attr.aria-label]="'aauth.servers.issuerInput' | transloco"
       data-testid="aa-server-issuer" />
   </label>
@@ -16,16 +20,22 @@
     mat-flat-button
     color="primary"
     type="submit"
-    [disabled]="!canAdd || store.addingServer"
+    [attr.aria-disabled]="store.addingServer || null"
     data-testid="aa-server-add">
-    <mat-icon>add</mat-icon>
     {{ 'aauth.servers.add' | transloco }}
   </button>
 </form>
+<p
+  *ngIf="refused"
+  id="aa-server-issuer-error"
+  class="bad"
+  role="alert"
+  data-testid="aa-server-issuer-error">
+  {{ 'aauth.servers.badIssuer' | transloco }}
+</p>
 
 <df-empty-state
   *ngIf="store.failed.has('servers') && !store.servers; else loadingOrBody"
-  icon="cloud_off"
   [title]="'aauth.empty.sliceFailed' | transloco"
   [actionLabel]="'aauth.retry' | transloco"
   (action)="store.loadServers()"></df-empty-state>
@@ -39,7 +49,6 @@
 <ng-template #body>
   <df-empty-state
     *ngIf="!rows.length; else table"
-    icon="verified_user"
     [title]="'aauth.servers.empty' | transloco"
     data-testid="aa-servers-empty"></df-empty-state>
 </ng-template>
@@ -62,12 +71,9 @@
       *ngFor="let s of rows; trackBy: trackServer"
       [class.local]="s.isLocal"
       [attr.data-testid]="'aa-server-' + s.id">
-      <span role="cell" class="cell who name" [title]="displayName(s)">
-        <df-aa-agent-mark
-          [self]="s.isLocal"
-          [name]="displayName(s)"></df-aa-agent-mark>
-        <span class="who-name">{{ displayName(s) }}</span>
-      </span>
+      <span role="cell" class="cell name" [title]="displayName(s)">{{
+        displayName(s)
+      }}</span>
       <span role="cell" class="cell mono issuer" [title]="s.issuer">{{
         s.issuer
       }}</span>
@@ -97,10 +103,10 @@
             </span>
           </mat-select-trigger>
           <mat-option [value]="ALL" data-testid="aa-server-all-scopes">
-            <span class="opt">{{ 'aauth.servers.allScopes' | transloco }}</span>
+            {{ 'aauth.servers.allScopes' | transloco }}
           </mat-option>
           <mat-option *ngFor="let x of options(s)" [value]="x">
-            <span class="opt mono">{{ x }}</span>
+            <code>{{ x }}</code>
           </mat-option>
           <mat-option *ngIf="!options(s).length" disabled>{{
             'aauth.servers.noScopes' | transloco
@@ -128,7 +134,7 @@
           "
           [matTooltip]="'aauth.servers.remove' | transloco"
           data-testid="aa-server-remove">
-          <mat-icon>delete_outline</mat-icon>
+          <mat-icon svgIcon="delete_outline"></mat-icon>
         </button>
       </span>
     </div>

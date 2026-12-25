@@ -1,118 +1,112 @@
-<div>
-  <mat-form-field
-    subscriptSizing="dynamic"
-    appearance="outline"
-    *ngIf="
-      [
-        'integer',
-        'password',
-        'string',
-        'string',
-        'picklist',
-        'multi_picklist',
-        'text',
-      ].includes(schema.type)
-    ">
-    <mat-label *ngIf="showLabel">{{ schema.label }}</mat-label>
-    <input
-      *ngIf="['integer', 'string', 'password', 'text'].includes(schema.type)"
-      matInput
-      [formControl]="control"
-      [type]="
-        schema.type === 'integer'
-          ? 'number'
-          : schema.type === 'password' || isMaskedSecret
-            ? 'password'
-            : 'text'
-      "
-      [attr.autocomplete]="
-        schema.type === 'password' ? 'current-password' : 'off'
-      "
-      [attr.aria-label]="schema.label" />
-    <button
-      *ngIf="showSecretEye"
-      matSuffix
-      mat-icon-button
-      type="button"
-      data-testid="config-secret-eye"
-      [attr.aria-label]="secretRevealed ? 'Hide value' : 'Reveal value'"
-      [attr.aria-pressed]="secretRevealed"
-      [title]="secretRevealed ? 'Hide value' : 'Reveal value'"
-      (click)="toggleSecretReveal($event)">
-      <fa-icon [icon]="secretRevealed ? faEyeSlash : faEye"></fa-icon>
-    </button>
-    <mat-select
-      *ngIf="['picklist', 'multi_picklist'].includes(schema.type)"
-      [multiple]="schema.type === 'multi_picklist'"
-      [formControl]="control">
-      <mat-option
-        *ngFor="let option of schema.values; trackBy: trackByOptionName"
-        [value]="option.name">
-        {{ option.label }}
-      </mat-option>
-    </mat-select>
-    <fa-icon
-      *ngIf="schema.description"
-      class="tool-tip-trigger"
-      matSuffix
-      [icon]="faCircleInfo"
-      [matTooltip]="schema.description" />
-  </mat-form-field>
+<mat-form-field
+  *ngIf="isInput || isSelect"
+  subscriptSizing="dynamic"
+  appearance="outline">
+  <mat-label *ngIf="showLabel">{{ schema.label }}</mat-label>
+  <input
+    *ngIf="isInput"
+    matInput
+    [formControl]="control"
+    [type]="inputType"
+    [attr.autocomplete]="
+      schema.type === 'password' ? 'current-password' : 'off'
+    "
+    [attr.aria-label]="schema.label"
+    (blur)="onTouched()" />
+  <mat-select
+    *ngIf="isSelect"
+    [multiple]="schema.type === 'multi_picklist'"
+    [formControl]="control"
+    [attr.aria-label]="schema.label"
+    (closed)="onTouched()">
+    <mat-option
+      *ngFor="let option of schema.values; trackBy: trackByOptionName"
+      [value]="option.name">
+      {{ option.label }}
+    </mat-option>
+  </mat-select>
+  <button
+    *ngIf="showSecretEye || typedPassword"
+    matSuffix
+    mat-icon-button
+    type="button"
+    data-testid="config-secret-eye"
+    [attr.aria-label]="
+      schema.type === 'password' ? ('showPassword' | transloco) : 'Show value'
+    "
+    [attr.aria-pressed]="secretRevealed"
+    (click)="toggleSecretReveal($event)">
+    <mat-icon
+      [svgIcon]="secretRevealed ? 'visibility_off' : 'visibility'"></mat-icon>
+  </button>
+  <df-field-info
+    *ngIf="schema.description"
+    matSuffix
+    [label]="schema.label"
+    [text]="schema.description"></df-field-info>
+  <mat-hint *ngIf="hint">{{ hint }}</mat-hint>
+  <mat-error *ngIf="control.hasError('required')">{{
+    (isSelect ? 'validation.choose' : 'validation.enter')
+      | transloco: { field: fieldName }
+  }}</mat-error>
+</mat-form-field>
 
-  <!-- Use new file selector for file_certificate_api type -->
-  <ng-container *ngIf="schema.type === 'file_certificate_api'">
-    <df-file-selector
-      #fileSelector
-      [label]="schema.label"
-      [description]="schema.description || ''"
-      [allowedExtensions]="['.p8', '.pem', '.key']"
-      [initialValue]="control.value"
-      (fileSelected)="onFileSelected($event)">
-    </df-file-selector>
-  </ng-container>
+<df-file-selector
+  *ngIf="schema.type === 'file_certificate_api'"
+  #fileSelector
+  [label]="schema.label"
+  [description]="schema.description || ''"
+  [allowedExtensions]="certificateExtensions"
+  [initialValue]="control.value"
+  (fileSelected)="onFileSelected($event)">
+</df-file-selector>
 
-  <!-- Standard file upload for file_certificate type -->
-  <ng-container *ngIf="schema.type === 'file_certificate'"
-    ><input
-      type="file"
-      #fileInput
-      (change)="handleFileInput($event)"
-      style="display: none" />
-    <button
-      mat-flat-button
-      color="primary"
-      (click)="fileInput.click()"
-      [matTooltip]="schema.description ?? ''">
-      {{ schema.label }}
-    </button>
-    {{ control.value ? control.value.name : ('noFileSelected' | transloco) }}
-  </ng-container>
+<div class="row" *ngIf="schema.type === 'file_certificate'">
+  <input type="file" #fileInput (change)="handleFileInput($event)" hidden />
+  <button mat-stroked-button type="button" (click)="fileInput.click()">
+    {{ schema.label }}
+  </button>
+  <span class="file">{{
+    control.value ? control.value.name : ('noFileSelected' | transloco)
+  }}</span>
+  <df-field-info
+    *ngIf="schema.description"
+    [label]="schema.label"
+    [text]="schema.description"></df-field-info>
+</div>
+
+<div class="row" *ngIf="schema.type === 'boolean'">
   <mat-slide-toggle
-    *ngIf="schema.type === 'boolean'"
     [formControl]="control"
     color="primary"
-    [matTooltip]="schema.description ?? ''"
     [attr.aria-label]="schema.label"
-    ><ng-container *ngIf="showLabel"
-      ><span>{{ schema.label }}</span></ng-container
-    ></mat-slide-toggle
+    ><ng-container *ngIf="showLabel">{{
+      schema.label
+    }}</ng-container></mat-slide-toggle
   >
-  <mat-form-field
-    *ngIf="schema.type === 'event_picklist'"
-    subscriptSizing="dynamic">
-    <mat-label *ngIf="showLabel">{{ schema.label }}</mat-label>
-    <input
-      type="text"
-      matInput
-      [formControl]="control"
-      [matAutocomplete]="auto"
-      [attr.aria-label]="schema.label" />
-    <mat-autocomplete #auto="matAutocomplete">
-      <mat-option
-        *ngFor="let option of filteredEventList | async; trackBy: trackByValue"
-        [value]="option">
-        {{ option }}
-      </mat-option>
-    </mat-autocomplete>
-  </mat-form-field>
+  <df-field-info
+    *ngIf="schema.description"
+    [label]="schema.label"
+    [text]="schema.description"></df-field-info>
 </div>
+
+<mat-form-field
+  *ngIf="schema.type === 'event_picklist'"
+  subscriptSizing="dynamic"
+  appearance="outline">
+  <mat-label *ngIf="showLabel">{{ schema.label }}</mat-label>
+  <input
+    type="text"
+    matInput
+    [formControl]="control"
+    [matAutocomplete]="auto"
+    [attr.aria-label]="schema.label"
+    (blur)="onTouched()" />
+  <mat-autocomplete #auto="matAutocomplete">
+    <mat-option
+      *ngFor="let option of filteredEventList | async; trackBy: trackByValue"
+      [value]="option">
+      {{ option }}
+    </mat-option>
+  </mat-autocomplete>
+</mat-form-field>

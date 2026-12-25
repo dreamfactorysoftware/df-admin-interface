@@ -1,10 +1,9 @@
 {
   "alerts": {
-    "new": "For new Users you can send an email invite so they can set their own password, or set a password for them now.",
     "createdSuccess": "User created",
-    "updateSuccess": "User updated",
+    "updateSuccess": "User saved",
     "deleteSuccess": "User deleted",
-    "importSuccess": "User imported",
-    "exportSuccess": "User exported"
-  }
+    "importSuccess": "Users imported"
+  },
+  "create": "Create user"
 }

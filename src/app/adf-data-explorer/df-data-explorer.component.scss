@@ -1,92 +1,99 @@
-// ============================================================
-// Data explorer shell, departure treatment. Tokens only: light,
-// dark, and phosphor all repaint via --df-* (src/styles.scss).
-// ============================================================
+@use '../adf-data-masking/dm-controls' as *;
+@include dm-field('explorer-search');
 
+/* The height is set from the room left in the window; rows scroll inside. */
 :host {
   display: block;
-  overflow: hidden;
-  // height is set dynamically via HostBinding based on actual viewport position
 }
 
-.data-explorer-container {
+.explorer {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: var(--df-space-6);
   height: 100%;
+}
+
+.explorer-nav {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  gap: var(--df-space-2);
+  min-height: 0;
 }
-
-// Use explicit height: 100% chain instead of flex, so mat-sidenav-container
-// propagates its height properly to children using height: 100%
-.explorer-sidenav-container {
-  height: 100% !important;
-  min-height: 0 !important;
-  max-height: 100% !important;
-  overflow: hidden !important;
+.explorer-back {
+  align-self: flex-start;
+  margin-left: -12px;
 }
-
-// Also target via ::ng-deep to override Angular Material's own host styles
-:host ::ng-deep mat-sidenav-container.explorer-sidenav-container {
-  height: 100% !important;
-  min-height: 0 !important;
-  max-height: 100% !important;
+.explorer-service {
+  margin: 0 0 var(--df-space-2);
+  font-size: var(--df-font-size-xl);
+  overflow-wrap: anywhere;
 }
-
-.explorer-sidenav {
-  width: 280px;
-  border-right: 1px solid var(--df-border);
-  background: var(--df-bg);
+.explorer-search {
+  flex-shrink: 0;
 }
-
-.sidenav-content {
-  height: 100%;
+.explorer-error p,
+.explorer-choose,
+.explorer-list p {
+  margin: 0;
+  padding: var(--df-space-2) 0;
+  color: var(--df-text-2);
+}
+.explorer-list {
+  min-height: 0;
   overflow-y: auto;
 }
 
-.explorer-content {
-  background: var(--df-surface);
-}
-
-// Force the explorer's own mat-sidenav-content to a bounded height and make
-// it the positioned parent. Scoped to :host on purpose: Angular 16 keeps a
-// component's <style> in the document for the rest of the session once the
-// component has rendered, and an unscoped ::ng-deep here used to match the
-// app shell's mat-sidenav-content too, leaving every page visited after the
-// Data Explorer with overflow: hidden and no scrollbar until a reload.
-:host ::ng-deep .explorer-sidenav-container > .mat-drawer-content {
-  height: 100% !important;
-  overflow: hidden !important;
-  position: relative !important;
-}
-
-.empty-state {
+.db-item,
+.table-item {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: var(--df-text-muted);
-  text-align: center;
-  padding: 24px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--df-space-3);
+  width: 100%;
+  min-height: 34px;
+  padding: 7px var(--df-space-2);
+  border: 0;
+  border-radius: var(--df-radius-sm);
+  background: none;
+  color: var(--df-text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 
-  .empty-icon {
-    font-size: 64px;
-    width: 64px;
-    height: 64px;
-    color: var(--df-text-faint);
-    margin-bottom: 16px;
+  &:hover {
+    background: var(--df-hover);
   }
-
-  h2 {
-    margin: 0 0 8px 0;
-    font-size: 1.8rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--df-text);
+  &[aria-current] {
+    background: var(--df-shell-active-bg);
   }
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+.db-type {
+  color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
+  white-space: nowrap;
+}
 
-  p {
-    margin: 0;
-    font-size: 1.4rem;
+.explorer-content {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* One step at a time where both columns do not fit. */
+@media (max-width: 900px) {
+  .explorer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explorer:not(.explorer--table) .explorer-content,
+  .explorer--table .explorer-nav {
+    display: none;
+  }
+  .db-item,
+  .table-item {
+    min-height: 44px;
+    align-items: center;
   }
 }

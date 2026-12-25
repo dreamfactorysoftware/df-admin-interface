@@ -3,17 +3,11 @@ import { HttpClient } from '@angular/common/http';
 import { Component, Input, OnInit, inject } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faPlus,
-  faShieldHalved,
-  faTriangleExclamation,
-} from '@fortawesome/free-solid-svg-icons';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Observable } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { BASE_URL } from 'src/app/shared/constants/urls';
+import { DfDisclosureComponent } from '../df-disclosure/df-disclosure.component';
 import { DfScopeMapComponent } from '../df-scope-map/df-scope-map.component';
 import {
   DfPickerListComponent,
@@ -39,46 +33,36 @@ const toItem = (r: RoleRow): PickerItem => ({
   imports: [
     CommonModule,
     RouterLink,
-    MatButtonModule,
-    FontAwesomeModule,
     TranslocoModule,
-    DfScopeMapComponent,
+    DfDisclosureComponent,
     DfPickerListComponent,
+    DfScopeMapComponent,
   ],
   template: `
-    <div class="allowed-roles" *transloco="let t; read: 'aiAllowedRoles'">
-      <div class="allowed-roles__header">
-        <fa-icon [icon]="faShieldHalved" class="allowed-roles__icon"></fa-icon>
-        <span class="allowed-roles__title">{{ t('title') }}</span>
-        <span class="allowed-roles__count">
-          {{
-            t('count', {
-              selected: selected.length,
-              available: total ?? roles.length,
-            })
-          }}
-        </span>
-        <a
-          mat-stroked-button
-          [routerLink]="['/api-connections/role-based-access/create']"
-          class="allowed-roles__action">
-          <fa-icon [icon]="faPlus"></fa-icon>
-          <span>{{ t('createRole') }}</span>
-        </a>
+    <ng-container *transloco="let t; read: 'aiAllowedRoles'">
+      <div class="ai-head">
+        <h2>{{ t('title') }}</h2>
+        <span *ngIf="!loading && roles.length">{{
+          t('count', {
+            selected: selected.length,
+            available: total ?? roles.length,
+          })
+        }}</span>
+        <a [routerLink]="['/api-connections/role-based-access/create']">{{
+          t('createRole')
+        }}</a>
       </div>
 
-      <p class="allowed-roles__hint">{{ t('hint') }}</p>
-
-      <div
-        *ngIf="selected.length === 0 && !loading"
-        class="allowed-roles__warn">
-        <fa-icon [icon]="faTriangleExclamation"></fa-icon>
-        <span>{{ t('noneWarning') }}</span>
-      </div>
-
-      <div *ngIf="loading" class="allowed-roles__loading">
-        {{ t('loading') }}
-      </div>
+      <p class="ai-note" *ngIf="loading">{{ t('loading') }}</p>
+      <p class="ai-note bad" *ngIf="failed">{{ t('failed') }}</p>
+      <p class="ai-note" *ngIf="!loading && !failed && !roles.length">
+        {{ t('empty') }}
+      </p>
+      <p
+        class="ai-note warn"
+        *ngIf="!loading && roles.length > 0 && !selected.length">
+        {{ t('noneWarning') }}
+      </p>
 
       <df-picker-list
         *ngIf="!loading && roles.length > 0"
@@ -90,155 +74,28 @@ const toItem = (r: RoleRow): PickerItem => ({
         [remoteSearch]="searchRoles"
         (toggle)="toggle($event)"></df-picker-list>
 
-      <p *ngIf="!loading && roles.length === 0" class="allowed-roles__empty">
-        {{ t('empty') }}
-      </p>
-
-      <section
-        *ngIf="!loading && selectedRoles.length > 0"
-        class="allowed-roles__reach">
-        <div class="allowed-roles__reach-head">
-          <fa-icon [icon]="faShieldHalved"></fa-icon>
-          <span>{{ t('reachTitle') }}</span>
-        </div>
-        <p class="allowed-roles__hint">{{ t('reachHint') }}</p>
-        <div
-          *ngFor="let r of selectedRoles; trackBy: trackById"
-          class="allowed-roles__reach-role">
-          <div class="allowed-roles__reach-role-name">
-            {{ t('reachRole', { role: r.name }) }}
-          </div>
+      <!-- Rendered on demand: every role's reach is a request of its own. -->
+      <df-disclosure
+        *ngIf="!loading && selected.length > 0"
+        [title]="t('reachTitle')">
+        <section *ngFor="let r of selectedRoles; trackBy: trackById">
+          <h3>{{ r.name }}</h3>
           <df-scope-map [roleId]="r.id"></df-scope-map>
-        </div>
-      </section>
-    </div>
+        </section>
+      </df-disclosure>
+    </ng-container>
   `,
   styles: [
     `
-      /* Departure treatment: token-only chrome (light/dark/phosphor come
-         free); selection chips ride the shared accent + corner scale so
-         all the df-ai-* pickers read as one product. Warning amber is
-         aliased locally per theme (no global --df-warning in light/dark);
-         phosphor's token wins by construction. */
-      .allowed-roles {
-        --roles-warning: #9a5b00;
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        padding: 1.5rem 1.75rem;
-        margin: 1rem 0;
-        background: var(--df-surface-2);
-        border: 1px solid var(--df-border-2);
-        border-radius: var(--df-radius);
-        font-size: 1.4rem;
-        color: var(--df-text);
+      @use '../df-ai-section';
 
-        &__header {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-          flex-wrap: wrap;
-        }
-
-        &__icon {
-          color: var(--df-accent);
-          font-size: 1.8rem;
-        }
-
-        &__title {
-          font-weight: 600;
-          font-size: 1.5rem;
-          letter-spacing: -0.01em;
-        }
-
-        &__count {
-          font-size: 1.3rem;
-          color: var(--df-text-muted);
-        }
-
-        &__action {
-          margin-left: auto;
-          display: inline-flex !important;
-          align-items: center;
-          gap: 0.4rem;
-          font-size: 1.3rem !important;
-          padding: 0 0.875rem !important;
-          min-height: 38px !important;
-        }
-
-        &__hint {
-          margin: 0;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-          line-height: 1.55;
-        }
-
-        &__warn {
-          display: flex;
-          align-items: flex-start;
-          gap: 0.625rem;
-          padding: 0.875rem 1.125rem;
-          background: color-mix(
-            in srgb,
-            var(--df-warning, var(--roles-warning)) 10%,
-            transparent
-          );
-          border: 1px solid
-            color-mix(
-              in srgb,
-              var(--df-warning, var(--roles-warning)) 40%,
-              transparent
-            );
-          border-radius: var(--df-radius-sm);
-          color: var(--df-warning, var(--roles-warning));
-          font-size: 1.3rem;
-        }
-
-        &__loading,
-        &__empty {
-          color: var(--df-text-muted);
-          font-style: italic;
-          font-size: 1.3rem;
-        }
-
-        &__reach {
-          display: flex;
-          flex-direction: column;
-          gap: 1rem;
-          margin-top: 0.5rem;
-          padding-top: 1.25rem;
-          border-top: 1px solid var(--df-border-2);
-        }
-
-        &__reach-head {
-          display: flex;
-          align-items: center;
-          gap: 0.625rem;
-          font-weight: 600;
-          font-size: 1.4rem;
-          letter-spacing: -0.01em;
-
-          fa-icon {
-            color: var(--df-accent);
-            font-size: 1.6rem;
-          }
-        }
-
-        &__reach-role {
-          display: flex;
-          flex-direction: column;
-          gap: 0.625rem;
-        }
-
-        &__reach-role-name {
-          font-weight: 600;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-        }
+      df-disclosure {
+        display: block;
+        margin-top: 16px;
       }
-
-      :host-context(.dark-theme) .allowed-roles {
-        --roles-warning: #ffb74d;
+      h3 {
+        margin: 16px 0 8px;
+        font-size: var(--df-font-size-sm);
       }
     `,
   ],
@@ -250,6 +107,7 @@ export class DfAiAllowedRolesComponent implements OnInit {
   private http = inject(HttpClient);
 
   loading = true;
+  failed = false;
   roles: RoleRow[] = [];
   items: PickerItem[] = [];
   /** meta.count from the load; null until known. */
@@ -258,10 +116,6 @@ export class DfAiAllowedRolesComponent implements OnInit {
   truncated = false;
   /** Roles found through server-side search, so a picked one can still be shown. */
   private found = new Map<number, RoleRow>();
-
-  faShieldHalved = faShieldHalved;
-  faPlus = faPlus;
-  faTriangleExclamation = faTriangleExclamation;
 
   ngOnInit(): void {
     this.http
@@ -285,6 +139,7 @@ export class DfAiAllowedRolesComponent implements OnInit {
           this.loading = false;
         },
         error: () => {
+          this.failed = true;
           this.loading = false;
         },
       });
@@ -313,10 +168,6 @@ export class DfAiAllowedRolesComponent implements OnInit {
     return this.parse(raw);
   }
 
-  isSelected(id: number): boolean {
-    return this.selected.includes(id);
-  }
-
   /** The role records currently attached to this AI connection, in list order.
    *  Each renders an inline df-scope-map so the resolved reach is visible in
    *  place instead of behind a link. */
@@ -336,6 +187,7 @@ export class DfAiAllowedRolesComponent implements OnInit {
       ? cur.filter(x => x !== roleId)
       : [...cur, roleId];
     this.form.get('config.allowedRoles')?.setValue(next);
+    this.form.markAsDirty();
   }
 
   /** Backend stores allowed_roles as JSON. Form may already have it parsed

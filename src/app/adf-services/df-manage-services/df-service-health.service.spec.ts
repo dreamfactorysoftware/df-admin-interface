@@ -16,7 +16,7 @@ describe('DfServiceHealthService', () => {
         hasGlobalGrant: false,
       });
 
-      expect(health.level).toBe('danger');
+      expect(health.level).toBe('warning');
       expect(health.rules.map(r => r.id)).toEqual(['noAccess']);
       expect(health.rules[0].fix).toBeDefined();
     });
@@ -84,7 +84,7 @@ describe('DfServiceHealthService', () => {
 
       const health = service.withProbe(ungranted, false);
 
-      expect(health.level).toBe('danger');
+      expect(health.level).toBe('warning');
       expect(health.rules.map(r => r.id)).toEqual(['noAccess']);
     });
   });

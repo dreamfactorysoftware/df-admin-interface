@@ -37,7 +37,6 @@ export class DfManageCorsTableComponent extends DfManageTableComponent<CorsConfi
     private corsService: DfBaseCrudService
   ) {
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
-
     this.allowFilter = false;
   }
 
@@ -73,14 +72,17 @@ export class DfManageCorsTableComponent extends DfManageTableComponent<CorsConfi
 
   override deleteRow(row: CorsConfigData): void {
     this.corsService
-      .delete(row.id, { fields: '*' })
+      .delete(row.id, {
+        fields: '*',
+        snackbarSuccess: 'cors.alerts.deleteSuccess',
+      })
       .subscribe(() => this.refreshTable());
   }
 
   override refreshTable(
     limit?: number | undefined,
     offset?: number | undefined,
-    filter?: string | undefined
+    filter = this.searchFilter()
   ): void {
     this.fetchTable(this.corsService, { limit, offset, filter });
   }

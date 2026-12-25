@@ -8,6 +8,9 @@ import { of } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
+// The real constant translates at import.
+jest.mock('src/app/shared/constants/scripts', () => ({ SCRIPT_TYPES: [] }));
+
 describe('DfManageScriptsTableComponent', () => {
   let component: DfManageScriptsTableComponent;
   let fixture: ComponentFixture<DfManageScriptsTableComponent>;

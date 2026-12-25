@@ -274,5 +274,8 @@ describe('DfUserDetailsBaseComponent', () => {
 
     const lookupKeysControl = component.userForm.get('lookupKeys') as FormArray;
     expect(lookupKeysControl.length).toBe(1);
+
+    lookupKeysControl.removeAt(0);
+    expect(component.lookupKeys).toEqual([{ id: 6, userId: null }]);
   });
 });

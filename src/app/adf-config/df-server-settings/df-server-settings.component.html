@@ -1,33 +1,63 @@
-<div class="server-settings-container">
-  <div
-    *ngIf="unavailable"
-    class="unavailable"
-    role="status"
-    data-testid="server-settings-unavailable">
-    <strong>{{ 'serverSettings.unavailableTitle' | transloco }}</strong>
-    <p>{{ 'serverSettings.unavailable' | transloco }}</p>
-    <a [routerLink]="systemInfoLink">{{
-      'serverSettings.viewSystemInfo' | transloco
-    }}</a>
-  </div>
+<df-empty-state
+  *ngIf="unavailable"
+  data-testid="server-settings-unavailable"
+  [title]="'serverSettings.unavailableTitle' | transloco"
+  [description]="'serverSettings.unavailable' | transloco"></df-empty-state>
 
-  <p *ngIf="!unavailable">{{ 'serverSettings.description' | transloco }}</p>
-  <p *ngIf="!unavailable" class="hint">
-    {{ 'serverSettings.hint' | transloco }}
-  </p>
-
-  <p
+<ng-container *ngIf="!unavailable">
+  <p class="about">{{ 'serverSettings.description' | transloco }}</p>
+  <df-alert
     *ngIf="error"
-    class="error"
-    role="alert"
-    data-testid="server-settings-error">
-    {{ error | transloco }}
+    [showAlert]="true"
+    alertType="error"
+    data-testid="server-settings-error"
+    (alertClosed)="error = null"
+    >{{ error | transloco }}</df-alert
+  >
+  <p *ngIf="!loading && !rows.length && !error">
+    {{ 'serverSettings.empty' | transloco }}
   </p>
-  <p
-    *ngIf="saved"
-    class="saved"
-    role="status"
-    data-testid="server-settings-saved">
+  <div
+    *ngFor="let row of rows; trackBy: trackByName"
+    class="setting"
+    [attr.data-testid]="'server-setting-' + row.setting.name">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ row.setting.label }}</mat-label>
+      <mat-select
+        #select
+        [(ngModel)]="row.draft"
+        data-testid="server-setting-select">
+        <mat-option *ngFor="let v of row.setting.allowedValues" [value]="v">{{
+          v
+        }}</mat-option>
+      </mat-select>
+      <mat-hint data-testid="server-setting-source">{{
+        (row.setting.source === 'override'
+          ? 'serverSettings.sourceOverride'
+          : 'serverSettings.sourceEnv'
+        ) | transloco: { value: row.setting.envValue }
+      }}</mat-hint>
+    </mat-form-field>
+    <button
+      mat-flat-button
+      class="save-btn"
+      color="primary"
+      type="button"
+      [disabled]="row.draft === row.setting.value"
+      (click)="save(row, select)"
+      data-testid="server-setting-save">
+      {{ 'save' | transloco }}
+    </button>
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="!canReset(row)"
+      (click)="reset(row, select)"
+      data-testid="server-setting-reset">
+      {{ 'serverSettings.reset' | transloco }}
+    </button>
+  </div>
+  <p *ngIf="saved" role="status" data-testid="server-settings-saved">
     {{ 'serverSettings.saved' | transloco }}
     <span *ngIf="stale" class="stale" data-testid="server-settings-stale">{{
       'serverSettings.savedStale' | transloco
@@ -36,60 +66,4 @@
       'serverSettings.viewSystemInfo' | transloco
     }}</a>
   </p>
-
-  <p *ngIf="loading">{{ 'serverSettings.loading' | transloco }}</p>
-  <p *ngIf="!loading && !rows.length && !error && !unavailable">
-    {{ 'serverSettings.empty' | transloco }}
-  </p>
-
-  <div class="settings-list">
-    <div
-      *ngFor="let row of rows"
-      class="setting-row"
-      [attr.data-testid]="'server-setting-' + row.setting.name">
-      <div class="setting-head">
-        <strong>{{ row.setting.label }}</strong>
-        <span
-          class="badge"
-          [class.override]="row.setting.source === 'override'"
-          data-testid="server-setting-source">
-          {{
-            (row.setting.source === 'override'
-              ? 'serverSettings.sourceOverride'
-              : 'serverSettings.sourceEnv'
-            ) | transloco
-          }}
-        </span>
-      </div>
-      <div class="setting-body">
-        <mat-select
-          [(ngModel)]="row.draft"
-          [attr.aria-label]="row.setting.label"
-          data-testid="server-setting-select">
-          <mat-option *ngFor="let v of row.setting.allowedValues" [value]="v">{{
-            v
-          }}</mat-option>
-        </mat-select>
-        <button
-          mat-flat-button
-          class="save-btn"
-          color="primary"
-          [disabled]="row.draft === row.setting.value"
-          (click)="save(row)"
-          data-testid="server-setting-save">
-          {{ 'serverSettings.save' | transloco }}
-        </button>
-        <button
-          mat-stroked-button
-          [disabled]="!canReset(row)"
-          (click)="reset(row)"
-          data-testid="server-setting-reset">
-          {{ 'serverSettings.reset' | transloco }}
-        </button>
-      </div>
-      <small>{{
-        'serverSettings.envValue' | transloco: { value: row.setting.envValue }
-      }}</small>
-    </div>
-  </div>
-</div>
+</ng-container>

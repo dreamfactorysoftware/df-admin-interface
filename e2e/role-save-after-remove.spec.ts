@@ -99,10 +99,7 @@ test('Roles: save after adding then removing an access row', async ({
     const { pageErrors, writes } = await openRole(page, role.id);
     const rows = page.locator(ROW);
 
-    await page
-      .getByRole('button', { name: /new entry/i })
-      .first()
-      .click();
+    await page.getByTestId('role-access-add').click();
     await expect(rows).toHaveCount(3);
     await trash(page).click();
     await expect(rows).toHaveCount(2);

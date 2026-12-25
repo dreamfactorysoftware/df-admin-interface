@@ -42,11 +42,9 @@ export interface DmConfirmData {
       </button>
       <button
         mat-flat-button
-        color="primary"
+        [color]="data.danger ? 'warn' : 'primary'"
         type="button"
         cdkFocusInitial
-        class="confirm"
-        [class.danger]="data.danger"
         [mat-dialog-close]="true"
         data-testid="dm-confirm-ok">
         {{ data.confirm }}
@@ -59,17 +57,9 @@ export interface DmConfirmData {
       @include df-dialog-surface;
 
       [mat-dialog-content] {
-        color: var(--df-text-2);
-        font-size: var(--df-font-size-sm);
         max-width: 420px;
         // One sentence per line (what is deleted, then what stays).
         white-space: pre-line;
-      }
-
-      .confirm.danger {
-        --mdc-filled-button-container-color: var(--df-danger-soft);
-        --mdc-filled-button-label-text-color: var(--df-danger);
-        border: 1px solid var(--df-danger-border);
       }
     `,
   ],

@@ -1,65 +1,56 @@
-import { CommonModule } from '@angular/common';
+import { NgIf } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { DfRoleScopeComponent } from 'src/app/shared/components/df-role-scope/df-role-scope.component';
+import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 
+/** Read-only view of everything one role can reach. */
 @Component({
   selector: 'df-role-scope-page',
   standalone: true,
   imports: [
-    CommonModule,
+    NgIf,
     RouterLink,
     MatButtonModule,
     TranslocoPipe,
-    FontAwesomeModule,
     DfRoleScopeComponent,
   ],
   template: `
-    <div class="df-role-scope-page">
-      <a class="df-role-scope-page__back" mat-button [routerLink]="['..']">
-        <fa-icon [icon]="faArrowLeft"></fa-icon>
-        <span>{{ 'roles.roleScope.back' | transloco }}</span>
+    <a class="edit" mat-stroked-button [routerLink]="['..']">{{
+      'roles.roleScope.back' | transloco
+    }}</a>
+    <df-role-scope
+      *ngIf="roleId !== null"
+      [roleId]="roleId"
+      [heading]="false"
+      (roleLoaded)="setTitle($event)">
+      <a
+        df-role-scope-error-action
+        mat-stroked-button
+        [routerLink]="['..', '..']">
+        {{ 'roles.roleScope.errorRecovery' | transloco }}
       </a>
-      <df-role-scope *ngIf="roleId !== null" [roleId]="roleId">
-        <a
-          df-role-scope-error-action
-          mat-stroked-button
-          [routerLink]="['..', '..']">
-          {{ 'roles.roleScope.errorRecovery' | transloco }}
-        </a>
-      </df-role-scope>
-    </div>
+    </df-role-scope>
   `,
   styles: [
     `
-      .df-role-scope-page {
-        display: flex;
-        flex-direction: column;
-        gap: 1.25rem;
-        padding: 1.5rem 2rem 3rem;
-        max-width: 1200px;
-        margin: 0 auto;
-        width: 100%;
-      }
-
-      .df-role-scope-page__back {
-        align-self: flex-start;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
+      .edit {
+        margin-bottom: 24px;
       }
     `,
   ],
 })
 export class DfRoleScopePageComponent implements OnInit {
   roleId: number | null = null;
-  faArrowLeft = faArrowLeft;
 
-  constructor(private route: ActivatedRoute) {}
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private snackbarService: DfSnackbarService,
+    private transloco: TranslocoService
+  ) {}
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(params => {
@@ -67,5 +58,14 @@ export class DfRoleScopePageComponent implements OnInit {
       const parsed = raw ? Number(raw) : NaN;
       this.roleId = Number.isFinite(parsed) ? parsed : null;
     });
+  }
+
+  /** The route ends in "scope", which names nothing. */
+  setTitle(name: string): void {
+    this.snackbarService.setPageLabel(
+      this.router.url,
+      this.transloco.translate('roles.roleScope.heading', { name }),
+      name
+    );
   }
 }

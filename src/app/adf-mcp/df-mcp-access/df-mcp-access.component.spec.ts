@@ -172,6 +172,11 @@ describe('DfMcpAccessComponent', () => {
     ]);
   });
 
+  it('tells the editor when writes are off for the server', () => {
+    expect(render(makeStore()).allowWrites).toBe(true);
+    expect(render(makeStore({ allow_writes: false })).allowWrites).toBe(false);
+  });
+
   it('only offers exposed services that carry an id to the editor', () => {
     const store = makeStore();
     store.backendServices = [
@@ -255,7 +260,7 @@ describe('DfMcpAccessEditorComponent', () => {
     expect(cmp.levels[50]).toBe('none');
     fixture.detectChanges();
     const rw = fixture.nativeElement.querySelector(
-      '[data-backend="crm"] [data-level="rw"]'
+      '[data-backend="crm"] [data-level="rw"] button'
     ) as HTMLButtonElement;
     expect(rw.disabled).toBe(true);
   });

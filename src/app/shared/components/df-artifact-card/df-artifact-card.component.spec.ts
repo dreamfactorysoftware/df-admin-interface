@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTransloco, TranslocoService } from '@ngneat/transloco';
-import { TranslocoHttpLoader } from '../../../transloco-loader';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { TranslocoHttpLoader } from 'src/transloco-loader';
+import {
+  HttpClientTestingModule,
+  HttpTestingController,
+} from '@angular/common/http/testing';
 import { DfArtifactCardComponent } from './df-artifact-card.component';
 import { API_KEY_HEADER } from 'src/app/shared/constants/http-headers';
 
@@ -108,5 +111,19 @@ describe('DfArtifactCardComponent', () => {
     component.onCopy('curl', component.curlSnippet);
     expect(spy).toHaveBeenCalledWith('curl');
     expect(component.copiedBlock).toBe('curl');
+  });
+
+  it('says that the database is empty, next to the key', () => {
+    component.noTables = true;
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({ artifactCard: {} }));
+    fixture.detectChanges();
+    const card: HTMLElement = fixture.nativeElement;
+    expect(
+      card.querySelector('[data-testid="artifact-no-tables"]')
+    ).toBeTruthy();
+    expect(card.querySelector('df-secret')).toBeTruthy();
   });
 });

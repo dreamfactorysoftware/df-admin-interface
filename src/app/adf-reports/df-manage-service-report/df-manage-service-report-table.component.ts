@@ -6,6 +6,7 @@ import {
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Router, ActivatedRoute } from '@angular/router';
 import { REPORT_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
+import { formatDate } from 'src/app/shared/pipes/df-date.pipe';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { ServiceReportData } from 'src/app/shared/types/reports';
 import { TranslocoService } from '@ngneat/transloco';
@@ -13,6 +14,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { Actions } from 'src/app/shared/types/table';
+import { NEWEST_FIRST } from '../resolvers/service-report.resolver';
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-manage-service-report-table',
@@ -26,6 +29,7 @@ import { Actions } from 'src/app/shared/types/table';
 })
 export class DfManageServiceReportTableComponent extends DfManageTableComponent<ServiceReportData> {
   override allowCreate = false;
+  override emptyStateMessage = 'emptyState.serviceReports.message';
   constructor(
     @Inject(REPORT_SERVICE_TOKEN)
     private service: DfBaseCrudService,
@@ -38,21 +42,19 @@ export class DfManageServiceReportTableComponent extends DfManageTableComponent<
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
   }
 
+  protected override compactColumns = ['serviceName', 'action'];
+
+  // The table sorts by the row field that a columnDef names.
   columns = [
     {
-      columnDef: 'time',
-      cell: (row: ServiceReportData) => row.lastModifiedDate,
+      columnDef: 'lastModifiedDate',
+      cell: (row: ServiceReportData) => formatDate(row.lastModifiedDate),
       header: 'time',
-    },
-    {
-      columnDef: 'serviceId',
-      cell: (row: ServiceReportData) => row.serviceId,
-      header: 'serviceId',
     },
     {
       columnDef: 'serviceName',
       cell: (row: ServiceReportData) => row.serviceName,
-      header: 'serviceName',
+      header: 'service',
     },
     {
       columnDef: 'userEmail',
@@ -65,7 +67,7 @@ export class DfManageServiceReportTableComponent extends DfManageTableComponent<
       header: 'action',
     },
     {
-      columnDef: 'request',
+      columnDef: 'requestVerb',
       cell: (row: ServiceReportData) => row.requestVerb,
       header: 'request',
     },
@@ -80,8 +82,17 @@ export class DfManageServiceReportTableComponent extends DfManageTableComponent<
     return data;
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
-    this.fetchTable(this.service, { limit, offset, filter });
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
+    this.fetchTable(this.service, {
+      limit,
+      offset,
+      filter,
+      sort: NEWEST_FIRST,
+    });
   }
 
   filterQuery = getFilterQuery('serviceReports');

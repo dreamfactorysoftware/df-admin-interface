@@ -1,0 +1,32 @@
+:host {
+  display: block;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sample {
+  position: relative;
+  margin-top: 16px;
+
+  .df-code {
+    padding-right: 60px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  button {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    color: var(--df-code-text);
+  }
+}
+
+p {
+  margin: 12px 0 0;
+  color: var(--df-text-2);
+}

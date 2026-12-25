@@ -102,6 +102,7 @@ export function formatExactTime(date: Date, locale = 'en'): string {
     return date.toLocaleString(locale, {
       dateStyle: 'medium',
       timeStyle: 'medium',
+      hourCycle: 'h23',
     });
   } catch {
     return date.toISOString();

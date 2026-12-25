@@ -1,0 +1,66 @@
+/* Schema and record: a list of names with what belongs to each. */
+:host {
+  display: block;
+}
+
+.panel-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--df-bg);
+}
+h3 {
+  margin: 0;
+  font-size: var(--df-font-size-lg);
+}
+dl {
+  margin: 0 0 var(--df-space-5);
+}
+dt {
+  padding-top: var(--df-space-3);
+  border-top: 1px solid var(--df-border);
+  font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-xs);
+  overflow-wrap: anywhere;
+
+  small {
+    margin-left: var(--df-space-2);
+    color: var(--df-text-2);
+  }
+}
+dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-space-1) var(--df-space-3);
+  min-height: var(--df-space-3);
+  margin: 0;
+  padding: var(--df-space-1) 0 var(--df-space-3);
+  color: var(--df-text-2);
+}
+.panel-value {
+  color: var(--df-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+
+  pre {
+    width: 100%;
+    max-height: 320px;
+  }
+}
+.is-null {
+  color: var(--df-text-2);
+  font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-xs);
+}
+.panel-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--df-text);
+  font: 400 var(--df-font-size-xs) / 20px var(--df-font-mono);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

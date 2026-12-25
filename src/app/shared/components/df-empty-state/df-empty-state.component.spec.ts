@@ -14,7 +14,6 @@ describe('DfEmptyStateComponent', () => {
 
     fixture = TestBed.createComponent(DfEmptyStateComponent);
     component = fixture.componentInstance;
-    component.icon = 'inbox';
     component.title = 'No services yet';
     component.description = 'Connect a datasource to generate its API.';
     component.actionLabel = 'Connect a datasource';

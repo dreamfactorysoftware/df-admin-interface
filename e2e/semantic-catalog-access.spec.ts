@@ -45,9 +45,9 @@ async function openService(page: Page, request: APIRequestContext) {
   await page.goto(`${BASE}/api-connections/api-types/database/${svc.id}`, {
     waitUntil: 'domcontentloaded',
   });
-  // The Schema button sits beside the link to the catalog.
+  // The Schema link sits beside the link to the catalog.
   await expect(
-    page.locator('mat-sidenav-content button', { hasText: /^\s*Schema\s*$/ })
+    page.locator('mat-sidenav-content a', { hasText: /^\s*Schema\s*$/ })
   ).toBeVisible({ timeout: 20_000 });
 }
 

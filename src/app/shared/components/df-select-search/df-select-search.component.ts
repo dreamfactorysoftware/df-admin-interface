@@ -115,28 +115,32 @@ export class DfSearchPipe implements PipeTransform {
         position: sticky;
         top: -8px;
         z-index: 1;
-        margin-top: -8px;
-        padding: 8px 12px;
         display: flex;
         gap: 8px;
-        background: var(--mat-select-panel-background-color, inherit);
-        border-bottom: 1px solid rgba(127, 127, 127, 0.25);
+        margin-top: -8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--df-border-2);
+        background: var(--df-field);
       }
       input,
       select {
-        font: inherit;
+        height: var(--df-control-height);
+        padding: 0 8px;
+        box-sizing: border-box;
+        border: 1px solid var(--df-border-strong);
+        border-radius: var(--df-radius-sm);
+        background: var(--df-field);
         color: inherit;
-        background: transparent;
-        border: 1px solid rgba(127, 127, 127, 0.4);
-        border-radius: 4px;
-        padding: 6px 8px;
+        font: inherit;
       }
       input {
         flex: 1;
         min-width: 0;
       }
-      select option {
-        color: initial;
+      input:focus {
+        border-color: var(--df-text);
+        outline: 1px solid var(--df-text);
+        outline-offset: -2px;
       }
     `,
   ],
@@ -211,7 +215,8 @@ export class DfSelectSearchComponent implements OnInit {
   }
 
   // Wait for the filtered options to render, then highlight the first real
-  // match (not a pinned wildcard) so typing + Enter picks what was searched.
+  // match (not a pinned wildcard) so typing + Enter picks what was searched,
+  // and picks nothing when nothing matches.
   private activateFirst(): void {
     setTimeout(() => {
       const q = this.query.trim().toLowerCase();
@@ -219,7 +224,7 @@ export class DfSelectSearchComponent implements OnInit {
       const match = options.findIndex(
         o => !!q && o.viewValue.toLowerCase().includes(q)
       );
-      this.select._keyManager?.setActiveItem(Math.max(match, 0));
+      this.select._keyManager?.setActiveItem(q ? match : 0);
     });
   }
 }

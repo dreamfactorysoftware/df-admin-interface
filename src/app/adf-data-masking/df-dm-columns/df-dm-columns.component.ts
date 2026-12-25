@@ -10,7 +10,7 @@ import {
   ViewChildren,
   inject,
 } from '@angular/core';
-import { NgClass, NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
+import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -59,6 +59,17 @@ interface QuietRow {
   status: 'none' | 'empty';
 }
 
+/** The database a link asked for, while it has no table to open. */
+interface Place {
+  service: string;
+  label: string;
+  /** Why there is nothing to show: the server's reason, or a text key. */
+  text?: string;
+  key?: string;
+  /** Text key of the scan that would fill it, when one can. */
+  action?: string;
+}
+
 const FILTERS: ColumnFilter[] = ['review', 'masked', 'clear', 'all'];
 /** Rows drawn at once; the rest follow in chunks so a wide table opens fast. */
 export const FIRST_ROWS = 60;
@@ -84,7 +95,6 @@ export function passesFilter(c: MaskedColumn, f: ColumnFilter): boolean {
   imports: [
     NgIf,
     NgFor,
-    NgClass,
     NgTemplateOutlet,
     FormsModule,
     MatButtonModule,
@@ -105,7 +115,6 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
   readonly store = inject(DataMaskingStore);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
-  readonly allFilters = FILTERS;
   /** First run: one shortcut per framework into its Compliance baseline. */
   readonly baselines = BASELINES;
 
@@ -120,6 +129,9 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
   rail: RailGroup[] = [];
   /** Scanned databases with nothing to list under the current filter. */
   quiet: QuietRow[] = [];
+  /** A linked database, kept until one of its tables can open. */
+  private wanted: string | null = null;
+  place: Place | null = null;
   /** Column ids shown for the selected table; a decision never removes one. */
   private visible: string[] = [];
   rows: MaskedColumn[] = [];
@@ -133,8 +145,6 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
   /** Index of the first quiet context row, or -1. */
   firstContext = -1;
   expanded = new Set<string>();
-  /** Rows that just changed state, for the settle animation. */
-  settled = new Set<string>();
   /** The grid row that holds the grid's one tab stop. */
   activeRow = 0;
   /** The rail row that holds the rail's one tab stop. */
@@ -191,6 +201,7 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
       this.shown,
       this.activeRow,
       this.search,
+      this.place,
     ];
     if (now.some((v, i) => v !== this.seen[i])) {
       this.seen = now;
@@ -227,17 +238,63 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
   reset(): void {
     const requested = this.store.filter;
     this.store.filter = null;
+    // The first scan resets the view too: the linked database stays wanted.
+    this.wanted =
+      this.store.focusService ??
+      (requested || this.store.idFilter ? null : this.wanted);
+    this.store.focusService = null;
     if (this.store.idFilter) {
       this.filter = 'all';
     } else if (requested) {
       this.filter = requested;
     } else {
-      this.filter = this.store.counts.review > 0 ? 'review' : 'masked';
+      this.filter =
+        this.openingFilter(this.wanted) ??
+        (this.store.counts.review > 0 ? 'review' : 'masked');
     }
     this.buildRail();
   }
 
+  /** The first filter that lists something of a database, or null. */
+  private openingFilter(service: string | null): ColumnFilter | null {
+    const tables =
+      this.store.services.find(s => s.service === service)?.tables ?? [];
+    if (!tables.length) return null;
+    if (tables.some(t => t.columns.review > 0)) return 'review';
+    return tables.some(t => t.columns.masked > 0) ? 'masked' : 'all';
+  }
+
+  /** Open the linked database: its first table, or why it has none yet. */
+  private openWanted(): void {
+    const had = this.place;
+    this.place = this.wanted ? this.placeOf(this.wanted) : null;
+    if (this.place || !this.wanted) return;
+    // Its scan just finished: the filter chosen before knew nothing of it.
+    if (had) this.filter = this.openingFilter(this.wanted) ?? this.filter;
+  }
+
+  private placeOf(service: string): Place | null {
+    const s = this.store.services.find(x => x.service === service);
+    if (s) {
+      if (s.tables.length) return null;
+      const at = { service, label: s.label };
+      const failed = this.store.scanErrorOf(s);
+      if (failed) return { ...at, text: failed, action: 'retry' };
+      if (s.scannedAt) return { ...at, key: 'columns.noTables' };
+      return this.store.scanUnknown
+        ? { ...at, key: 'columns.scanUnknown' }
+        : {
+            ...at,
+            key: 'columns.notScanned',
+            action: 'columns.scanShort',
+          };
+    }
+    const u = this.store.uncovered.find(x => x.service === service);
+    return u ? { service, label: u.label, key: 'columns.uncoveredTip' } : null;
+  }
+
   setFilter(f: ColumnFilter): void {
+    this.leavePlace();
     this.filter = f;
     this.buildRail();
   }
@@ -249,6 +306,7 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
   }
 
   onSearch(): void {
+    this.leavePlace();
     this.cancel(this.searchTimer);
     this.buildRail();
   }
@@ -263,7 +321,13 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
     this.buildRail();
   }
 
+  private leavePlace(): void {
+    this.wanted = null;
+    this.place = null;
+  }
+
   select(key: string): void {
+    this.leavePlace();
     const same = key === this.selected;
     this.selected = key;
     this.railFocus = key;
@@ -295,6 +359,7 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
   }
 
   private buildRail(): void {
+    this.openWanted();
     const q = this.q;
     const groups: RailGroup[] = [];
     for (const s of this.store.services) {
@@ -312,12 +377,19 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
     this.quiet = this.quietRows();
     const keys = this.railKeys;
     const before = this.selected;
-    if (!this.selected || !keys.includes(this.selected)) {
+    if (this.place) {
+      this.selected = null;
+    } else if (this.wanted) {
+      const group = groups.find(g => g.service === this.wanted);
+      this.selected = group?.rows[0].key ?? keys[0] ?? null;
+      this.wanted = null;
+      this.expanded.clear();
+    } else if (!this.selected || !keys.includes(this.selected)) {
       this.selected = keys[0] ?? null;
       this.expanded.clear();
     }
     if (!this.railFocus || !keys.includes(this.railFocus)) {
-      this.railFocus = this.selected;
+      this.railFocus = this.selected ?? keys[0] ?? null;
     }
     this.snapshotRows(this.selected !== before);
   }
@@ -537,11 +609,6 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
     return this.selected?.split('\u0000')[1] ?? '';
   }
 
-  get selectedService(): string {
-    const svc = this.selected?.split('\u0000')[0];
-    return this.store.services.find(s => s.service === svc)?.label ?? '';
-  }
-
   /** Chips: To review only while there is something to review (or it is open). */
   get filters(): ColumnFilter[] {
     return FILTERS.filter(
@@ -604,8 +671,6 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
       row.focus();
     }
     this.store.decide(c, cls);
-    this.settled.add(c.id);
-    this.later(() => this.settled.delete(c.id), 900);
   }
 
   /**
@@ -710,5 +775,4 @@ export class DfDmColumnsComponent implements OnInit, DoCheck, OnDestroy {
   trackService = (_: number, s: { service: string }) => s.service;
   trackBaseline = (_: number, b: BaselineDef) => b.id;
   trackRow = (_: number, c: MaskedColumn) => c.id;
-  keyOf = (service: string, table: string) => tableKey(service, table);
 }

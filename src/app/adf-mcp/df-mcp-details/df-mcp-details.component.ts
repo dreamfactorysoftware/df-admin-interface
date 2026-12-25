@@ -1,14 +1,12 @@
 /**
- * Shell for the redesigned MCP service page: persistent endpoint header,
- * Connect / Tools / Settings tabs, dirty bar with the tool-count delta, and
- * the save pipeline (auto cache flush, stay-in-place, delta snackbar,
- * reconnect banner arming). Tabs receive the McpEditorStore and mutate it.
+ * Shell for the MCP service page: state line, Connect / Tools / Settings
+ * tabs, save bar with the tool-count delta, and the save pipeline (cache
+ * flush, stay in place, reconnect banner). Tabs receive the McpEditorStore and mutate it.
  */
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatTabsModule } from '@angular/material/tabs';
 import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -23,10 +21,8 @@ import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service'
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import {
-  HealthLevel,
   appUrlOrigin,
   healthLevel,
-  healthMessage,
   serializeMcpConfig,
   toBackendServices,
 } from '../mcp-effective';
@@ -48,7 +44,6 @@ export type McpTab = 'connect' | 'tools' | 'settings';
     CommonModule,
     MatButtonModule,
     MatIconModule,
-    MatTooltipModule,
     MatTabsModule,
     DfAlertComponent,
     DfMcpConnectComponent,
@@ -72,7 +67,8 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     private serviceTypeService: DfBaseCrudService,
     @Inject(CACHE_SERVICE_TOKEN) private cacheService: DfBaseCrudService,
     private snackbarService: DfSnackbarService,
-    private mcpApi: McpServerApiService
+    private mcpApi: McpServerApiService,
+    private location: Location
   ) {}
 
   ngOnInit(): void {
@@ -193,7 +189,6 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     return `${origin}/mcp/${this.store.service.name}`;
   }
 
-  /** APP_URL differs from the address this page is open at. */
   /** The APP_URL check when it is not ok, with the two addresses it compared. */
   get appUrlIssue(): { appUrl: string; seen: string } | null {
     const c = this.store.health?.checks?.find(
@@ -220,33 +215,14 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     };
   }
 
-  get healthLevel(): HealthLevel | null {
-    return this.store.health ? healthLevel(this.store.health) : null;
-  }
-
-  get healthText(): string {
+  /** Only what the alerts below the header do not already say. */
+  get healthNote(): string {
     const h = this.store.health;
-    if (!h) return '';
-    const msg = healthMessage(h);
-    if (msg) return msg;
-    return this.healthLevel === 'ok'
-      ? 'MCP health: all checks pass'
-      : 'MCP health: check failed';
-  }
-
-  get healthChip(): string {
-    const level = this.healthLevel;
-    if (level === 'ok') return '● Healthy';
-    const bad = this.store.health?.checks?.find(
-      c => (c.status || '').toLowerCase() !== 'ok'
-    );
-    const what =
-      bad?.id === 'app_url'
-        ? 'APP_URL mismatch'
-        : level === 'warn'
-          ? 'Health warning'
-          : 'Health error';
-    return `⚠ ${what}`;
+    if (!h) return this.store.healthChecked ? 'Health unavailable' : '';
+    if (healthLevel(h) === 'ok' || this.appUrlIssue || this.otherHealthIssue) {
+      return '';
+    }
+    return 'MCP health check failed';
   }
 
   copyUrl(): void {
@@ -255,16 +231,21 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     this.snackbarService.openSnackBar('Endpoint URL copied.', 'success');
   }
 
+  /** The tab goes into the address so a reload or a shared link opens it again.
+   *  Location, not the router: the resolver and the page title stay as they are. */
   setTab(tab: McpTab): void {
     this.tab = tab;
+    const [path, query] = this.location.path().split('?');
+    const params = new URLSearchParams(query);
+    params.set('tab', tab);
+    this.location.replaceState(path, params.toString());
   }
 
-  /** Dirty-navigation check, reached via the route shim + mcpDirtyGuard. */
-  canDeactivate(): boolean {
-    if (!this.store?.service || !this.store.dirty()) return true;
-    return window.confirm(
-      'You have unsaved changes. Leave this page and discard them?'
-    );
+  private deleted = false;
+
+  /** Reached through the route shim. */
+  hasUnsavedChanges(): boolean {
+    return !this.deleted && !!this.store?.service && this.store.dirty();
   }
 
   /* ------------------------------- save ------------------------------- */
@@ -307,7 +288,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
         const now = s.totalTools();
         if (now === 0) {
           this.snackbarService.openSnackBar(
-            'Saved — this server serves no tools. Agents can connect but can call nothing.',
+            'Saved. This server serves no tools: agents can connect but call nothing.',
             'warning'
           );
         } else if (now !== wasTools) {
@@ -347,6 +328,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     if (typed !== s.service.name) return;
     this.servicesService.delete(s.service.id).subscribe({
       next: () => {
+        this.deleted = true;
         this.snackbarService.openSnackBar('Server deleted.', 'success');
         this.router.navigate(['../'], { relativeTo: this.activatedRoute });
       },

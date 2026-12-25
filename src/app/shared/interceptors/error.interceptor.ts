@@ -6,21 +6,19 @@ import {
   HttpRequest,
   HttpResponse,
 } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { Injector, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, from, mergeMap, tap, throwError } from 'rxjs';
 import { DfUserDataService } from '../services/df-user-data.service';
 import { DfSnackbarService } from '../services/df-snackbar.service';
 import { DfTrialService } from '../services/df-trial.service';
 import { isDeadSessionMessage, normalizeError } from '../utilities/app-error';
-import {
-  ERROR_HANDLING,
-  SESSION_RETRY,
-  SUCCESS_TOAST,
-} from '../utilities/http-contexts';
+import { ERROR_HANDLING, SUCCESS_TOAST } from '../utilities/http-contexts';
 import { SESSION_TOKEN_HEADER } from '../constants/http-headers';
 import { trialLockFromError } from '../utilities/trial';
 import { ROUTES } from '../types/routes';
+import { URLS } from '../constants/urls';
+import { DfSessionService } from '../services/df-session.service';
 
 /**
  * Default-on error surfacing, severity-routed:
@@ -29,12 +27,15 @@ import { ROUTES } from '../types/routes';
  *   navigate to trial-expired. Checked FIRST and even for 'silent' requests:
  *   it is never an auth failure (no token clear, no login redirect loop) and
  *   no toast - the full-screen page is the message.
+ * - ended session while a page is open -> DfSessionService asks for the
+ *   password over the page and the request is repeated once. Also for 'silent'
+ *   requests, except for a bare 401, which can come from the API behind it.
  * - dead session (401/403 saying the token was blacklisted, terminated or
- *   expired) on a request that carried a session token -> clear the token,
- *   send the user to login, and retry the request once without the token.
- *   Runs before the 'silent' opt-out: the bootstrap GET /system/environment
- *   is silent, and a dead token left in the cookie otherwise fails every page
- *   load, so the login page never renders.
+ *   expired) before a page is open -> clear the token, send the user to login,
+ *   and retry the request once without the token. Runs before the 'silent'
+ *   opt-out: the bootstrap GET /system/environment is silent, and a dead token
+ *   left in the cookie otherwise fails every page load, so the login page
+ *   never renders.
  * - 401 -> clear token, redirect to login with returnUrl (never when already
  *   on auth/*, so background polls can't yank the login page around).
  * - validation (422 / 400-with-fields) -> rethrow only; forms consume via
@@ -54,6 +55,7 @@ export const errorInterceptor: HttpInterceptorFn = (
   const userDataService = inject(DfUserDataService);
   const snackbarService = inject(DfSnackbarService);
   const trialService = inject(DfTrialService);
+  const injector = inject(Injector);
 
   const toLogin = () => {
     const returnUrl = router.url;
@@ -63,9 +65,12 @@ export const errorInterceptor: HttpInterceptorFn = (
   };
   const onAuthPage = () => router.url.startsWith(`/${ROUTES.AUTH}`);
 
-  // send() is re-entered for the dead-session retry, so the retried request
-  // gets the same success/error handling without calling inject() again.
-  const send = (r: HttpRequest<unknown>): Observable<HttpEvent<unknown>> => {
+  // send() is re-entered for the one retry after an ended session, so the
+  // retried request gets the same handling without calling inject() again.
+  const send = (
+    r: HttpRequest<unknown>,
+    retried = false
+  ): Observable<HttpEvent<unknown>> => {
     const successToast = r.context.get(SUCCESS_TOAST);
     const handling = r.context.get(ERROR_HANDLING);
     const inScope = r.url.startsWith('/api') || r.url.startsWith('/_internal');
@@ -98,11 +103,41 @@ export const errorInterceptor: HttpInterceptorFn = (
           }
           return throwError(() => rethrown);
         }
+        const token = r.headers.get(SESSION_TOKEN_HEADER);
+        const isLogin = SESSION_URLS.includes(r.url);
+        const pageOpen =
+          !!userDataService.userData && injector.get(DfSessionService).active;
+        const ended = token ? isDeadSession(error) : isRefusal(error);
         if (
-          r.headers.has(SESSION_TOKEN_HEADER) &&
-          !r.context.get(SESSION_RETRY) &&
-          isDeadSession(error)
+          pageOpen &&
+          !retried &&
+          !isLogin &&
+          (ended || (handling !== 'silent' && isStatus(error, 401)))
         ) {
+          return injector
+            .get(DfSessionService)
+            .renew(token, ended)
+            .pipe(
+              mergeMap(renewed =>
+                renewed
+                  ? send(
+                      r.clone({
+                        headers: r.headers.set(SESSION_TOKEN_HEADER, renewed),
+                      }),
+                      true
+                    )
+                  : throwError(() =>
+                      handling === 'silent'
+                        ? error
+                        : normalizeError(error, {
+                            url: r.url,
+                            method: r.method,
+                          })
+                    )
+              )
+            );
+        }
+        if (!pageOpen && token && !retried && isDeadSession(error)) {
           userDataService.clearToken();
           if (!onAuthPage()) {
             void toLogin();
@@ -110,10 +145,8 @@ export const errorInterceptor: HttpInterceptorFn = (
           // Public endpoints succeed without the token; protected ones come
           // back as a plain 401 and take the auth branch below.
           return send(
-            r.clone({
-              headers: r.headers.delete(SESSION_TOKEN_HEADER),
-              context: r.context.set(SESSION_RETRY, true),
-            })
+            r.clone({ headers: r.headers.delete(SESSION_TOKEN_HEADER) }),
+            true
           );
         }
         if (handling === 'silent') {
@@ -125,8 +158,8 @@ export const errorInterceptor: HttpInterceptorFn = (
           url: r.url,
           method: r.method,
         });
-        if (appError.kind === 'auth') {
-          if (!onAuthPage()) {
+        if (appError.kind === 'auth' && !(pageOpen && !isLogin)) {
+          if (!onAuthPage() && !pageOpen) {
             userDataService.clearToken();
             return from(toLogin()).pipe(
               mergeMap(() => throwError(() => appError))
@@ -145,12 +178,20 @@ export const errorInterceptor: HttpInterceptorFn = (
   return send(req);
 };
 
+/** Logging in and out answers for itself. */
+const SESSION_URLS: string[] = [URLS.USER_SESSION, URLS.ADMIN_SESSION];
+
+function isStatus(error: unknown, ...statuses: number[]): boolean {
+  return error instanceof HttpErrorResponse && statuses.includes(error.status);
+}
+
+/** How the server turns down a request that names no session. */
+function isRefusal(error: unknown): boolean {
+  return isStatus(error, 400, 401, 403);
+}
+
 function isDeadSession(error: unknown): boolean {
-  if (
-    !(error instanceof HttpErrorResponse) ||
-    (error.status !== 401 && error.status !== 403)
-  ) {
-    return false;
-  }
-  return isDeadSessionMessage(normalizeError(error).message);
+  return (
+    isRefusal(error) && isDeadSessionMessage(normalizeError(error).message)
+  );
 }

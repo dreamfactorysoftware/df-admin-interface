@@ -69,9 +69,7 @@ export const mockTableData: LimitTableRowData[] = [
     limitType: 'instance.user',
     limitRate: '22 / minute',
     limitCounter: '0 / 22',
-    user: 'Test User',
-    service: '-',
-    role: '-',
+    target: 'Test User',
     active: false,
   },
   {
@@ -80,9 +78,7 @@ export const mockTableData: LimitTableRowData[] = [
     limitType: 'instance',
     limitRate: '10000000 / day',
     limitCounter: '0 / 10000000',
-    user: '-',
-    service: '-',
-    role: '-',
+    target: 'DELETE',
     active: false,
   },
 ];

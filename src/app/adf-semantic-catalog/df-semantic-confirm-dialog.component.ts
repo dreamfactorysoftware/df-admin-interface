@@ -31,9 +31,8 @@ export interface SemanticConfirmData {
     }}</mat-dialog-content>
     <mat-dialog-actions align="end">
       <button
-        mat-flat-button
+        mat-button
         type="button"
-        class="cancel-btn"
         [mat-dialog-close]="false"
         data-testid="semantic-confirm-cancel">
         {{ data.cancel || ('semanticCatalog.actions.cancel' | transloco) }}
@@ -41,7 +40,7 @@ export interface SemanticConfirmData {
       <button
         mat-flat-button
         type="button"
-        [class]="data.danger ? 'confirm--danger' : 'save-btn'"
+        [color]="data.danger ? 'warn' : 'primary'"
         [mat-dialog-close]="true"
         data-testid="semantic-confirm">
         {{ data.confirm }}

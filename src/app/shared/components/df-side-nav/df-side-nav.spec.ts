@@ -121,7 +121,91 @@ describe('DfSideNavComponent', () => {
       data['data'] = { name: 'claims_db' };
       TestBed.inject(DfSnackbarService).setPageLabel(url, 'Claims');
       expect(last()).toEqual(['claims_db', 'Claims']);
+      expect(document.title).toBe('Claims | DreamFactory');
     });
+  });
+
+  describe('breadcrumb of a page below a record', () => {
+    const url = '/api-connections/role-based-access/1/scope';
+
+    it('shows the name the page publishes, not the id', () => {
+      const router = TestBed.inject(Router);
+      jest.spyOn(router, 'url', 'get').mockReturnValue(url);
+      Object.defineProperty(router, 'routerState', {
+        value: { snapshot: { root: { params: { id: '1' }, data: {} } } },
+      });
+      component.isLoggedIn$ = of(true);
+      const parent = () => {
+        fixture.detectChanges();
+        const link = fixture.nativeElement.querySelector(
+          '.breadcrumb-link.parent'
+        );
+        return [link.textContent.trim(), link.getAttribute('href')];
+      };
+      const href = '/api-connections/role-based-access/1';
+      expect(parent()).toEqual(['1', href]);
+      TestBed.inject(DfSnackbarService).setPageLabel(url, 'Reach', 'Analyst');
+      expect(parent()).toEqual(['Analyst', href]);
+    });
+  });
+
+  it('brings the entry of the current page into view', async () => {
+    component.isLoggedIn$ = of(true);
+    const router = TestBed.inject(Router);
+    jest.spyOn(router, 'url', 'get').mockReturnValue('/ai/connections');
+    fixture.detectChanges();
+    const entry: HTMLElement = fixture.nativeElement.querySelector(
+      '[data-testid=nav-ai-connections]'
+    );
+    const box = entry.closest('.mat-drawer-inner-container') as HTMLElement;
+    const at = (el: HTMLElement, top: number, bottom: number) =>
+      jest
+        .spyOn(el, 'getBoundingClientRect')
+        .mockReturnValue({ top, bottom } as DOMRect);
+    const show = async () => {
+      component.showCurrent();
+      await new Promise(resolve => setTimeout(resolve));
+      return box.scrollTop;
+    };
+    // Opening the menu shows the entry too; let that pass first.
+    await show();
+    at(box, 0, 600);
+    at(entry, 640, 670);
+    expect(await show()).toBe(70);
+    at(entry, 100, 130);
+    expect(await show()).toBe(70);
+    at(entry, -20, 10);
+    expect(await show()).toBe(50);
+  });
+
+  it('opens the section that lists the page, not the one in its address', () => {
+    component.nav = [
+      {
+        path: '/admin-settings',
+        route: ROUTES.ADMIN_SETTINGS,
+        subRoutes: [{ path: '/admin-settings/users', route: ROUTES.USERS }],
+      },
+      {
+        path: '/system-settings',
+        route: ROUTES.SYSTEM_SETTINGS,
+        subRoutes: [
+          {
+            path: '/system-settings/file-logs',
+            linkPath: '/admin-settings/logs',
+            route: ROUTES.FILE_LOGS,
+          },
+        ],
+      },
+    ];
+    const at = (url: string) => {
+      jest.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(url);
+      component['findActiveSection']();
+      return component.activeSection;
+    };
+    expect(at('/admin-settings/logs')).toBe('/system-settings');
+    expect(at('/admin-settings/users/3')).toBe('/admin-settings');
+    expect(at('/admin-settings')).toBe('/admin-settings');
+    expect(at('/profile')).toBeUndefined();
   });
 
   describe('missing admin app role notice', () => {

@@ -1,0 +1,244 @@
+<ng-container *ngIf="apiId">
+  <section class="df-section">
+    <h2>Sources</h2>
+    <ul class="df-list" *ngIf="workspace.length">
+      <li *ngFor="let link of workspace; trackBy: trackById">
+        <span>{{ serviceLabel(link.serviceId) }}</span>
+        <small>{{ serviceType(link.serviceId) }}</small>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Remove ' + serviceLabel(link.serviceId)"
+          (click)="removeService(link)">
+          <mat-icon svgIcon="close"></mat-icon>
+        </button>
+      </li>
+    </ul>
+    <p *ngIf="!workspace.length">Every source is allowed until you add one.</p>
+    <div class="add">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Source</mat-label>
+        <mat-select #source [(ngModel)]="serviceToAdd">
+          <mat-option
+            *ngFor="let s of addableServices; trackBy: trackById"
+            [value]="s.id">
+            {{ s.label || s.name }}
+            <small>{{ s.typeLabel || s.type }}</small>
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="!serviceToAdd"
+        (click)="addService()">
+        Add source
+      </button>
+    </div>
+  </section>
+
+  <section class="df-section" *ngIf="workspace.length || relationships.length">
+    <div class="head">
+      <h2>Relationships</h2>
+      <button
+        mat-stroked-button
+        type="button"
+        [attr.aria-expanded]="relationshipEditorOpen"
+        (click)="toggleRelationshipEditor()">
+        {{ relationshipEditorOpen ? 'Cancel' : 'Add relationship' }}
+      </button>
+    </div>
+
+    <ul class="df-list" *ngIf="relationships.length">
+      <li *ngFor="let r of relationships; trackBy: trackById">
+        <span>{{ r.alias || r.name }}</span>
+        <small>{{ relationshipSummary(r) }}</small>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Delete ' + (r.alias || r.name)"
+          (click)="removeRelationship(r)">
+          <mat-icon svgIcon="delete"></mat-icon>
+        </button>
+      </li>
+    </ul>
+
+    <form
+      class="editor"
+      *ngIf="relationshipEditorOpen"
+      (ngSubmit)="createRelationship()">
+      <h3>From</h3>
+      <div class="row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Source</mat-label>
+          <mat-select
+            name="service"
+            [(ngModel)]="rel.service"
+            (selectionChange)="sourceChanged('local')">
+            <mat-option
+              *ngFor="let s of workspaceServices; trackBy: trackById"
+              [value]="s.name">
+              {{ s.label || s.name }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Table</mat-label>
+          <mat-select
+            name="table"
+            [(ngModel)]="rel.table"
+            [disabled]="!rel.service"
+            (selectionChange)="tableChanged('local')">
+            <mat-option
+              *ngFor="let t of localTables; trackBy: trackByValue"
+              [value]="t">
+              {{ t }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Field</mat-label>
+          <mat-select
+            name="field"
+            [(ngModel)]="rel.field"
+            [disabled]="!rel.table">
+            <mat-option
+              *ngFor="let f of localFields; trackBy: trackByValue"
+              [value]="f">
+              {{ f }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <h3>To</h3>
+      <div class="row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Source</mat-label>
+          <mat-select
+            name="refService"
+            [(ngModel)]="rel.ref_service"
+            (selectionChange)="sourceChanged('ref')">
+            <mat-option
+              *ngFor="let s of workspaceServices; trackBy: trackById"
+              [value]="s.name">
+              {{ s.label || s.name }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Table</mat-label>
+          <mat-select
+            name="refTable"
+            [(ngModel)]="rel.ref_table"
+            [disabled]="!rel.ref_service"
+            (selectionChange)="tableChanged('ref')">
+            <mat-option
+              *ngFor="let t of refTables; trackBy: trackByValue"
+              [value]="t">
+              {{ t }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Field</mat-label>
+          <mat-select
+            name="refField"
+            [(ngModel)]="rel.ref_field"
+            [disabled]="!rel.ref_table">
+            <mat-option
+              *ngFor="let f of refFields; trackBy: trackByValue"
+              [value]="f">
+              {{ f }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Type</mat-label>
+          <mat-select name="type" [(ngModel)]="rel.type">
+            <mat-option value="belongs_to">Many to one</mat-option>
+            <mat-option value="has_one">One to one</mat-option>
+            <mat-option value="has_many">One to many</mat-option>
+            <mat-option value="many_many">Many to many</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Name in the response (optional)</mat-label>
+          <input matInput name="name" maxlength="100" [(ngModel)]="rel.name" />
+        </mat-form-field>
+      </div>
+
+      <ng-container *ngIf="rel.type === 'many_many'">
+        <h3>Junction table</h3>
+        <div class="row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Source</mat-label>
+            <mat-select
+              name="junctionService"
+              [(ngModel)]="rel.junction_service"
+              (selectionChange)="sourceChanged('junction')">
+              <mat-option
+                *ngFor="let s of workspaceServices; trackBy: trackById"
+                [value]="s.name">
+                {{ s.label || s.name }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Table</mat-label>
+            <mat-select
+              name="junctionTable"
+              [(ngModel)]="rel.junction_table"
+              [disabled]="!rel.junction_service"
+              (selectionChange)="tableChanged('junction')">
+              <mat-option
+                *ngFor="let t of junctionTables; trackBy: trackByValue"
+                [value]="t">
+                {{ t }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Field for From</mat-label>
+            <mat-select
+              name="junctionField"
+              [(ngModel)]="rel.junction_field"
+              [disabled]="!rel.junction_table">
+              <mat-option
+                *ngFor="let f of junctionFields; trackBy: trackByValue"
+                [value]="f">
+                {{ f }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Field for To</mat-label>
+            <mat-select
+              name="junctionRefField"
+              [(ngModel)]="rel.junction_ref_field"
+              [disabled]="!rel.junction_table">
+              <mat-option
+                *ngFor="let f of junctionFields; trackBy: trackByValue"
+                [value]="f">
+                {{ f }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </ng-container>
+
+      <div>
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          [disabled]="!relReady()">
+          Save relationship
+        </button>
+      </div>
+    </form>
+  </section>
+</ng-container>

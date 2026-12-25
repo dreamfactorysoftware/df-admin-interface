@@ -130,6 +130,29 @@ describe('DfSemanticEntryDialogComponent', () => {
     expect(close).toHaveBeenCalledWith(undefined);
   });
 
+  it('keeps one control for the columns while they are read', () => {
+    setup({ service: 'db', kind: 'query' });
+    const read = new Subject<SchemaTableInfo | null>();
+    api.table.mockReturnValue(read);
+    component.onTableChange('orders');
+    fixture.detectChanges();
+    const control = el('semantic-editor-fields');
+    expect(control?.tagName).toBe('MAT-SELECT');
+    fixture.detectChanges();
+    expect(component.isReading('orders')).toBe(true);
+    read.next(orders);
+    fixture.detectChanges();
+    expect(component.isReading('orders')).toBe(false);
+    expect(el('semantic-editor-fields')).toBe(control);
+  });
+
+  it('takes typed columns when they cannot be read', () => {
+    setup({ service: 'db', kind: 'query' }, null);
+    component.onTableChange('orders');
+    fixture.detectChanges();
+    expect(el('semantic-editor-fields')?.tagName).toBe('INPUT');
+  });
+
   describe('an approved one', () => {
     const buttons = () =>
       Array.from(
@@ -165,7 +188,7 @@ describe('DfSemanticEntryDialogComponent', () => {
   });
 
   describe('a note or a term without a table', () => {
-    const reach = 'Pick a table, or send to every role.';
+    const reach = 'Choose a table, or send to every role';
 
     it.each(['note', 'term'])('a %s: needs one, or every role', kind => {
       setup({ service: 'db', kind });
@@ -310,8 +333,8 @@ describe('DfSemanticEntryDialogComponent', () => {
     setup({ service: 'db', kind: 'metric' });
     component.save(false);
     expect(component.errors).toEqual({
-      name: 'Enter a name.',
-      table: 'Pick a table.',
+      name: 'Enter a name',
+      table: 'Choose a table',
     });
     expect(api.create).not.toHaveBeenCalled();
 
@@ -414,7 +437,7 @@ describe('DfSemanticEntryDialogComponent', () => {
       });
       component.mapValue = '';
       component.save(false);
-      expect(component.errors).toEqual({ mapValue: 'Enter the value.' });
+      expect(component.errors).toEqual({ mapValue: 'Enter the value' });
       expect(api.update).not.toHaveBeenCalled();
     });
   });
@@ -726,7 +749,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     component.setMapMode('value');
     component.mapValue = 'three';
     component.save(false);
-    expect(component.errors).toEqual({ mapValue: 'Enter a whole number.' });
+    expect(component.errors).toEqual({ mapValue: 'Enter a whole number' });
     component.onMapFieldChange('status');
     component.mapMode = 'value';
     component.mapValue = '007';
@@ -746,7 +769,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     expect(
       el('semantic-editor-meaning')?.closest('.mat-form-field-invalid')
         ?.textContent
-    ).toContain('Enter what it means.');
+    ).toContain('Enter what it means');
   });
 
   it('keeps the focus in the rows when one is added or removed', async () => {
@@ -793,7 +816,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     component.save(false);
     fixture.detectChanges();
     expect(api.create).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('Enter the value.');
+    expect(fixture.nativeElement.textContent).toContain('Enter the value');
   });
 
   it('works without a schema: every picker takes what is typed', () => {

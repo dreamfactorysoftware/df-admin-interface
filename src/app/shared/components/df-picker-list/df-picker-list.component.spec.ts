@@ -103,6 +103,44 @@ describe('DfPickerListComponent', () => {
     expect(labels()).toEqual(['dvdstore', 'northwind']);
   });
 
+  it('shows and searches the name behind the label', () => {
+    setItems([
+      { id: 'a', label: 'Claims', code: 'claims_db' },
+      { id: 'b', label: 'Files' },
+    ]);
+    expect(chips()[0].textContent).toContain('claims_db');
+    component.onQuery('_db');
+    fixture.detectChanges();
+    expect(chips().length).toBe(1);
+  });
+
+  it('is a radio group when only one may be picked', () => {
+    component.single = true;
+    setItems(items(3), [1]);
+    expect(
+      fixture.nativeElement.querySelector('[role="radiogroup"]')
+    ).not.toBeNull();
+    expect(
+      Array.from<Element>(chips()).map(chip => [
+        chip.getAttribute('role'),
+        chip.getAttribute('aria-checked'),
+      ])
+    ).toEqual([
+      ['radio', 'true'],
+      ['radio', 'false'],
+      ['radio', 'false'],
+    ]);
+  });
+
+  it('moves the choice with the arrow keys', () => {
+    component.single = true;
+    setItems(items(3), [1]);
+    const picked = jest.fn();
+    component.toggle.subscribe(picked);
+    chips()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(picked).toHaveBeenCalledWith(3);
+  });
+
   it('tells the user when nothing matches', () => {
     setItems(items(20));
     component.onQuery('zzz');
@@ -171,12 +209,15 @@ describe('DfPickerListComponent', () => {
     expect(remote).not.toHaveBeenCalled();
   }));
 
-  it('renders the optional per-item link', () => {
-    component.itemLink = it => ['/roles', it.id, 'scope'];
-    component.itemLinkLabel = 'what can this role see?';
+  it('offers a second button per item, named after both', () => {
+    const asked: unknown[] = [];
+    component.itemActionClick.subscribe(item => asked.push(item.id));
+    component.itemAction = 'Reach';
     setItems(items(3));
-    const links = fixture.nativeElement.querySelectorAll('.picker__link');
-    expect(links.length).toBe(3);
-    expect(links[0].getAttribute('href')).toBe('/roles/1/scope');
+    const buttons = fixture.nativeElement.querySelectorAll('.picker__link');
+    expect(buttons.length).toBe(3);
+    expect(buttons[0].getAttribute('aria-label')).toMatch(/^Reach: /);
+    buttons[0].click();
+    expect(asked).toEqual([1]);
   });
 });

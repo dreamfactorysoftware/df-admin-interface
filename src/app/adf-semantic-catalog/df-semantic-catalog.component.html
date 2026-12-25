@@ -16,21 +16,18 @@
   <df-empty-state
     *ngSwitchCase="'forbidden'"
     data-testid="semantic-forbidden"
-    icon="lock"
     [title]="'semanticCatalog.page.forbidden.title' | transloco">
   </df-empty-state>
 
   <df-empty-state
     *ngSwitchCase="'missing'"
     data-testid="semantic-missing"
-    icon="extension_off"
     [title]="'semanticCatalog.page.missing.title' | transloco">
   </df-empty-state>
 
   <df-empty-state
     *ngSwitchCase="'notFound'"
     data-testid="semantic-not-found"
-    icon="search_off"
     [title]="
       'semanticCatalog.page.notFound.title' | transloco: { service: service() }
     "
@@ -40,29 +37,25 @@
 
   <ng-container *ngSwitchCase="'ready'">
     <div class="bar" *ngIf="entries().length">
-      <mat-form-field
-        appearance="outline"
-        subscriptSizing="dynamic"
-        class="bar__search">
-        <mat-icon matPrefix>search</mat-icon>
-        <mat-label>{{ 'semanticCatalog.page.search' | transloco }}</mat-label>
+      <label class="bar__search">
+        <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
         <input
-          matInput
           type="search"
+          [attr.aria-label]="'semanticCatalog.page.search' | transloco"
+          [placeholder]="'semanticCatalog.page.search' | transloco"
           autocomplete="off"
           data-testid="semantic-search"
           [value]="query()"
           (input)="query.set($any($event.target).value)" />
-      </mat-form-field>
+      </label>
       <button
         mat-icon-button
         type="button"
-        class="bar__menu"
         data-testid="semantic-page-menu"
         [matMenuTriggerFor]="pageMenu"
         [attr.aria-label]="'semanticCatalog.actions.more' | transloco"
         [matTooltip]="'semanticCatalog.actions.more' | transloco">
-        <mat-icon>more_vert</mat-icon>
+        <mat-icon svgIcon="more_vert"></mat-icon>
       </button>
       <mat-menu #pageMenu="matMenu" xPosition="before">
         <button
@@ -194,10 +187,16 @@
       <section
         class="side side--agents"
         aria-labelledby="semantic-agents"
-        data-testid="semantic-agents"
-        [class.side--live]="sending() && approved().length">
+        data-testid="semantic-agents">
         <header class="side__head">
           <h2 id="semantic-agents" tabindex="-1">
+            <span
+              *ngIf="approved().length && sending() !== null"
+              class="port"
+              [attr.data-st]="sending() ? 'ok' : 'idle'"
+              aria-hidden="true"
+              ><i class="lk"></i><i class="ac"></i
+            ></span>
             {{ 'semanticCatalog.' + agentsTitle() | transloco }}
             <span class="count" *ngIf="approved().length">{{
               approved().length

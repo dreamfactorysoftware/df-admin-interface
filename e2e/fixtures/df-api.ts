@@ -114,6 +114,12 @@ export class DfApi {
     ).toBe(true);
   }
 
+  /** Delete one record by its API path. */
+  async deletePath(path: string): Promise<void> {
+    const resp = await this.ctx.delete(path, { headers: this.headers() });
+    expect(resp.ok(), `DELETE ${path} -> HTTP ${resp.status()}`).toBe(true);
+  }
+
   /** Snapshot a service record for later byte-equivalent restore. */
   async snapshotService(id: number): Promise<any> {
     return this.getService(id);
@@ -225,6 +231,47 @@ export class DfApi {
         headers: this.headers(),
       });
     }
+  }
+
+  /** Records of a system resource whose name starts with the prefix. */
+  async listByNamePrefix(resource: string, prefix: string): Promise<any[]> {
+    const resp = await this.ctx.get(`/api/v2/system/${resource}?limit=1000`, {
+      headers: this.headers(),
+    });
+    expect(resp.ok(), `GET ${resource} -> HTTP ${resp.status()}`).toBe(true);
+    const rows: any[] = (await resp.json())?.resource ?? [];
+    return rows.filter(r => String(r.name).startsWith(prefix));
+  }
+
+  /** The value of a system/custom record, or undefined without one. */
+  async getCustom(name: string): Promise<unknown> {
+    const rows = await this.listByNamePrefix('custom', name);
+    return rows.find(r => r.name === name)?.value;
+  }
+
+  /** Write a system/custom record; undefined removes it. */
+  async setCustom(name: string, value: unknown): Promise<void> {
+    const exists = (await this.getCustom(name)) !== undefined;
+    if (value === undefined) {
+      if (exists) await this.deletePath(`/api/v2/system/custom/${name}`);
+      return;
+    }
+    const resp = await this.ctx.fetch('/api/v2/system/custom', {
+      method: exists ? 'PUT' : 'POST',
+      headers: this.headers(),
+      data: { resource: [{ name, value }] },
+    });
+    expect(resp.ok(), `write custom/${name} -> HTTP ${resp.status()}`).toBe(
+      true
+    );
+  }
+
+  /** End someone's session on the server, the way a timeout does. */
+  async endSession(token: string): Promise<void> {
+    const resp = await this.ctx.delete('/api/v2/system/admin/session', {
+      headers: { 'X-DreamFactory-Session-Token': token },
+    });
+    expect(resp.ok(), `DELETE session -> HTTP ${resp.status()}`).toBe(true);
   }
 
   /** Delete every service whose name starts with the e2e prefix. */

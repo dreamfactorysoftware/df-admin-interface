@@ -13,7 +13,6 @@
   "scoreLabel": "{{pass}} of {{total}} checks pass",
   "checks": "Checks",
   "apply": "Apply",
-  "changesN": "{{count}} changes",
   "export": "Export",
   "exportJson": "JSON",
   "exportCsv": "CSV",
@@ -51,5 +50,7 @@
     "loadFailed": "Couldn't load compliance baselines",
     "detailFailed": "Couldn't load this baseline",
     "none": "No baselines"
-  }
+  },
+  "applyN": "Apply {{count}} changes",
+  "applyOne": "Apply 1 change"
 }

@@ -12,54 +12,78 @@ import {
   isDevMode,
 } from '@angular/core';
 import { ChunkErrorHandler } from './app/shared/services/chunk-error.handler';
-import { provideRouter, withHashLocation } from '@angular/router';
+import { Router, provideRouter, withHashLocation } from '@angular/router';
 import { sessionTokenInterceptor } from './app/shared/interceptors/session-token.interceptor';
 import { loadingInterceptor } from './app/shared/interceptors/loading.interceptor';
 import { caseInterceptor } from './app/shared/interceptors/case.interceptor';
-import { TranslocoHttpLoader } from './transloco-loader';
-import { provideTransloco } from '@ngneat/transloco';
+import { TranslocoBundleLoader } from './transloco-bundle-loader';
+import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { errorInterceptor } from './app/shared/interceptors/error.interceptor';
+import { MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { SUPPORTED_LANGUAGES } from './app/shared/constants/languages';
 import { detectUserLanguage } from './app/shared/utilities/language';
+import { DfIconRegistryService } from './app/shared/icons';
+import { setupInterceptor } from './app/shared/setup/setup.interceptor';
 import { DfTrialService } from './app/shared/services/df-trial.service';
 import { trialLockFromError } from './app/shared/utilities/trial';
-import { catchError, of, throwError } from 'rxjs';
+import { focusInvalidOnSubmit } from './app/shared/utilities/invalid-fields';
+import { focusTitleAfterNavigation } from './app/shared/utilities/focus-title';
+import { trackPageEntry } from './app/shared/guards/unsaved-changes.guard';
+import { toastOff } from './app/shared/utilities/http-contexts';
+import { waitForServer } from './app/shared/utilities/wait-for-server';
+import { catchError, of, retry, throwError } from 'rxjs';
 
 function initEnvironment(
   systemConfigService: DfSystemConfigDataService,
   trialService: DfTrialService
 ) {
   return () =>
-    systemConfigService.fetchEnvironmentData().pipe(
+    systemConfigService.fetchEnvironmentData(toastOff()).pipe(
+      // Without an answer there is no page yet: index.html says so, and this
+      // asks again until there is one. A locked trial is an answer.
+      retry({
+        delay: err =>
+          trialLockFromError(err) || trialService.isLocked
+            ? throwError(() => err)
+            : waitForServer(document),
+      }),
       catchError(err => {
         // A locked trial instance answers 402 TRIAL_EXPIRED / 403
         // TRIAL_TOKEN_INVALID here (design addendum 5). errorInterceptor has
         // already recorded the lock; resolve so the shell boots and shows the
-        // trial-expired page instead of a blank app. Every other failure keeps
-        // the historic behaviour (bootstrap rejects).
+        // trial-expired page instead of a blank app.
         const lock = trialLockFromError(err);
-        if (lock) {
-          trialService.markLocked(lock.reason, lock.context);
-          return of(null);
-        }
-        if (trialService.isLocked) {
-          return of(null);
-        }
-        return throwError(() => err);
+        if (lock) trialService.markLocked(lock.reason, lock.context);
+        return of(null);
       })
     );
+}
+
+/** The words of the shell, so no page starts with empty labels. */
+function initTexts(transloco: TranslocoService) {
+  return () =>
+    transloco.load(transloco.getActiveLang()).pipe(catchError(() => of(null)));
 }
 
 function initLicenseCheck(licenseInitializer: DfLicenseInitializerService) {
   return () => licenseInitializer.initializeLicenseCheck();
 }
 
+focusInvalidOnSubmit(document);
+
 bootstrapApplication(AppComponent, {
   providers: [
-    importProvidersFrom(BrowserModule, MatSnackBarModule),
+    importProvidersFrom(BrowserModule, MatDialogModule, MatSnackBarModule),
     // Self-heal stale lazy chunks after a rebuild/deploy (reload once).
     { provide: ErrorHandler, useClass: ChunkErrorHandler },
+    {
+      provide: APP_INITIALIZER,
+      // Constructing it registers the icons.
+      useFactory: (icons: DfIconRegistryService) => () => !!icons,
+      deps: [DfIconRegistryService],
+      multi: true,
+    },
     {
       provide: APP_INITIALIZER,
       useFactory: initEnvironment,
@@ -72,6 +96,12 @@ bootstrapApplication(AppComponent, {
       deps: [DfLicenseInitializerService],
       multi: true,
     },
+    {
+      provide: APP_INITIALIZER,
+      useFactory: initTexts,
+      deps: [TranslocoService],
+      multi: true,
+    },
     provideAnimations(),
     provideHttpClient(
       // errorInterceptor registered last: it sees errors first on unwind, so
@@ -81,6 +111,7 @@ bootstrapApplication(AppComponent, {
       withInterceptors([
         caseInterceptor,
         loadingInterceptor,
+        setupInterceptor,
         sessionTokenInterceptor,
         errorInterceptor,
       ])
@@ -93,7 +124,13 @@ bootstrapApplication(AppComponent, {
         reRenderOnLangChange: true,
         prodMode: !isDevMode(),
       },
-      loader: TranslocoHttpLoader,
+      loader: TranslocoBundleLoader,
     }),
   ],
-}).catch(err => console.error(err));
+})
+  .then(app => {
+    const router = app.injector.get(Router);
+    focusTitleAfterNavigation(router, document);
+    trackPageEntry(router);
+  })
+  .catch(err => console.error(err));

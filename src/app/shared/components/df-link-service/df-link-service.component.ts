@@ -1,31 +1,24 @@
 import {
   Component,
+  EventEmitter,
   Inject,
-  OnInit,
   Input,
-  SimpleChanges,
   OnChanges,
+  OnInit,
+  Output,
 } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
-import { MatTableModule } from '@angular/material/table';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatOptionModule } from '@angular/material/core';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatListModule } from '@angular/material/list';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
-import { AsyncPipe, CommonModule } from '@angular/common';
-import { UntilDestroy } from '@ngneat/until-destroy';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { NgFor, NgIf, SlicePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { DfBaseCrudService } from '../../services/df-base-crud.service';
+import { DfSnackbarService } from '../../services/df-snackbar.service';
 import { normalizeError } from '../../utilities/app-error';
 import { DfSystemService } from 'src/app/shared/services/df-system.service';
 import {
@@ -34,18 +27,9 @@ import {
   CACHE_SERVICE_TOKEN,
   ROLE_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
-import {
-  catchError,
-  EMPTY,
-  expand,
-  map,
-  of,
-  reduce,
-  switchMap,
-  throwError,
-} from 'rxjs';
+import { catchError, EMPTY, expand, map, of, reduce, switchMap } from 'rxjs';
 import { readAsText } from '../../utilities/file';
-import { Service, ServiceType } from '../../types/service';
+import { Service } from '../../types/service';
 
 interface RepoItem {
   name: string;
@@ -53,48 +37,48 @@ interface RepoItem {
   type: 'file' | 'dir' | string;
 }
 
-@UntilDestroy({ checkProperties: true })
+/** Pick a script file from a source control service, and keep it fresh. */
 @Component({
   selector: 'df-link-service',
   templateUrl: './df-link-service.component.html',
   styleUrls: ['./df-link-service.component.scss'],
   standalone: true,
   imports: [
+    NgFor,
+    NgIf,
+    SlicePipe,
     MatFormFieldModule,
     MatButtonModule,
-    MatTableModule,
     MatInputModule,
     MatSelectModule,
-    MatSlideToggleModule,
-    MatListModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     MatAutocompleteModule,
-    MatTooltipModule,
-    FontAwesomeModule,
-    MatExpansionModule,
     TranslocoPipe,
-    AsyncPipe,
-    MatOptionModule,
     ReactiveFormsModule,
-    CommonModule,
   ],
-  providers: [DfBaseCrudService],
 })
 export class DfLinkServiceComponent implements OnInit, OnChanges {
+  /** The source control services of this instance. */
+  @Input({ required: true }) services: Service[] = [];
+  /** Script or service whose cached copy "Clear cache" drops. */
   @Input() cache: string;
   @Input() cacheScope: 'event' | 'service' = 'event';
-  @Input({ required: true }) storageServiceId!: string;
 
   @Input({ required: true }) storagePath: FormControl;
   @Input({ required: true }) content: FormControl;
   @Input() storageServiceIdControl?: FormControl;
   @Input() scmRepositoryControl?: FormControl;
   @Input() scmReferenceControl?: FormControl;
-  roleForm: FormGroup;
+  /** The file's text is in the editor. */
+  @Output() loaded = new EventEmitter<void>();
+
+  readonly roleForm = new FormGroup({
+    serviceList: new FormControl(''),
+    repoInput: new FormControl(''),
+    branchInput: new FormControl('main'),
+    pathInput: new FormControl(''),
+  });
   apiKeyControl = new FormControl('');
-  storageServices: Array<Service> = [];
-  selectType = false;
 
   repositories: string[] = [];
   filteredRepositories: string[] = [];
@@ -115,80 +99,48 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
   generateKeyError: string | null = null;
 
   constructor(
-    private themeService: DfThemeService,
     private systemService: DfSystemService,
     @Inject(CACHE_SERVICE_TOKEN) private cacheService: DfBaseCrudService,
     @Inject(BASE_SERVICE_TOKEN) private baseService: DfBaseCrudService,
     @Inject(ROLE_SERVICE_TOKEN) private roleService: DfBaseCrudService,
-    @Inject(APP_SERVICE_TOKEN) private appService: DfBaseCrudService
-  ) {
-    this.roleForm = new FormGroup({
-      serviceList: new FormControl(''),
-      repoInput: new FormControl(''),
-      branchInput: new FormControl('main'),
-      pathInput: new FormControl(''),
-    });
-    this.baseService
-      .getAll<{
-        serviceTypes: Array<ServiceType>;
-        services: Array<Service>;
-      }>({
-        additionalParams: [
-          {
-            key: 'group',
-            value: 'source control,file',
-          },
-        ],
-      })
-      .subscribe(res => {
-        this.storageServices = res.services;
-        this.findServiceById();
-        this.prefillFromSavedConfig();
-      });
-  }
-  isDarkMode = this.themeService.darkMode$;
+    @Inject(APP_SERVICE_TOKEN) private appService: DfBaseCrudService,
+    private clipboard: Clipboard,
+    private snackbar: DfSnackbarService,
+    private transloco: TranslocoService
+  ) {}
+
   ngOnInit() {
-    this.roleForm.get('serviceList')?.valueChanges.subscribe(label => {
-      this.onServiceChange(label);
-    });
-    this.roleForm.get('repoInput')?.valueChanges.subscribe(value => {
+    const { serviceList, repoInput, branchInput } = this.roleForm.controls;
+    serviceList.valueChanges.subscribe(name =>
+      this.onServiceChange(name ?? '')
+    );
+    repoInput.valueChanges.subscribe(repo => {
+      const value = repo ?? '';
       this.updateRepoFilter(value);
       this.resetExplorer();
       if (this.repositories.includes(value)) {
         const defaultBranch = this.repoDefaultBranches.get(value);
         if (defaultBranch) {
-          const branchControl = this.roleForm.get('branchInput');
-          if (branchControl && branchControl.value !== defaultBranch) {
-            branchControl.setValue(defaultBranch, { emitEvent: false });
-          }
+          branchInput.setValue(defaultBranch, { emitEvent: false });
         }
         this.loadPath('');
       }
     });
-    this.roleForm.get('branchInput')?.valueChanges.subscribe(() => {
+    branchInput.valueChanges.subscribe(() => {
       this.resetExplorer();
-      if (this.roleForm.get('repoInput')?.value) this.loadPath('');
+      if (repoInput.value) this.loadPath('');
     });
   }
 
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['storageServiceId']) {
-      this.findServiceById();
-    }
-  }
-
-  findServiceById() {
-    const hasGithubService = this.storageServices.some(
-      service => service.type === 'github'
-    );
-    this.selectType = hasGithubService;
+  ngOnChanges(): void {
+    this.prefillFromSavedConfig();
   }
 
   private prefillFromSavedConfig() {
     if (this.selectedService) return;
     const savedId = this.storageServiceIdControl?.value;
     if (!savedId) return;
-    const service = this.storageServices.find(s => s.id === savedId);
+    const service = this.services.find(s => s.id === savedId);
     if (!service) return;
 
     this.selectedService = service;
@@ -199,7 +151,7 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
 
     this.roleForm.patchValue(
       {
-        serviceList: service.label,
+        serviceList: service.name,
         repoInput: savedRepo,
         branchInput: savedBranch,
         pathInput: savedPath,
@@ -225,9 +177,8 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
     return this.selectedService?.type === 'github';
   }
 
-  private onServiceChange(label: string) {
-    this.selectedService =
-      this.storageServices.find(s => s.label === label) ?? null;
+  private onServiceChange(name: string) {
+    this.selectedService = this.services.find(s => s.name === name) ?? null;
     this.resetExplorer();
     this.roleForm.patchValue(
       { repoInput: '', pathInput: '' },
@@ -310,7 +261,7 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
             }
           }
           this.repositories = names.sort((a, b) => a.localeCompare(b));
-          this.updateRepoFilter(this.roleForm.get('repoInput')?.value ?? '');
+          this.updateRepoFilter(this.roleForm.controls.repoInput.value ?? '');
           this.loadingRepos = false;
         },
         error: () => {
@@ -334,8 +285,8 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
 
   private loadPath(path: string, attemptedFallback = false) {
     if (!this.selectedService || !this.isGithubSelected) return;
-    const repo = this.roleForm.get('repoInput')?.value;
-    const branch = this.roleForm.get('branchInput')?.value || 'main';
+    const repo = this.roleForm.controls.repoInput.value;
+    const branch = this.roleForm.controls.branchInput.value || 'main';
     if (!repo) return;
     const serviceName = this.selectedService.name;
     this.loadingItems = true;
@@ -383,9 +334,9 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
             (branch === 'main' || branch === 'master')
           ) {
             const fallback = branch === 'main' ? 'master' : 'main';
-            this.roleForm
-              .get('branchInput')
-              ?.setValue(fallback, { emitEvent: false });
+            this.roleForm.controls.branchInput.setValue(fallback, {
+              emitEvent: false,
+            });
             this.loadPath(path, true);
             return;
           }
@@ -402,8 +353,8 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
     }
     this.roleForm.patchValue({ pathInput: item.path }, { emitEvent: false });
 
-    const repo = this.roleForm.get('repoInput')?.value ?? '';
-    const branch = this.roleForm.get('branchInput')?.value ?? '';
+    const repo = this.roleForm.controls.repoInput.value ?? '';
+    const branch = this.roleForm.controls.branchInput.value ?? '';
 
     // Set storageServiceId BEFORE storagePath; df-script-editor has a
     // valueChanges subscription on storageServiceId that resets storagePath.
@@ -421,6 +372,7 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
     }
     if (this.storagePath) {
       this.storagePath.setValue(item.path);
+      this.storagePath.markAsDirty();
     }
 
     this.onViewLatest();
@@ -456,29 +408,29 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
     return service.name;
   }
 
+  trackByValue(_index: number, value: string): string {
+    return value;
+  }
+
   onViewLatest() {
-    const formValues = this.roleForm.getRawValue();
-    const serviceName =
-      this.selectedService?.name ?? formValues.serviceList ?? '';
-    const repo = formValues.repoInput ?? '';
-    const branch = formValues.branchInput ?? 'main';
-    const path = formValues.pathInput ?? '';
+    const { repoInput, branchInput, pathInput } = this.roleForm.getRawValue();
+    const serviceName = this.selectedService?.name;
+    if (!serviceName || !repoInput || !pathInput) return;
 
-    if (!serviceName || !repo || !path) return;
-
-    const filePath = `${serviceName}/_repo/${repo}?branch=${branch}&content=1&path=${path}`;
-
-    if (filePath.endsWith('.json')) {
-      this.baseService
-        .downloadJson(filePath)
-        .subscribe(text => this.content.setValue(text));
-      return;
-    } else {
-      this.baseService
-        .downloadFile(filePath)
-        .pipe(switchMap(res => readAsText(res as Blob)))
-        .subscribe(text => this.content.setValue(text));
-    }
+    const query = `branch=${encodeURIComponent(
+      branchInput || 'main'
+    )}&content=1&path=${encodeURIComponent(pathInput)}`;
+    const filePath = `${serviceName}/_repo/${repoInput}?${query}`;
+    const text$ = filePath.endsWith('.json')
+      ? this.baseService.downloadJson(filePath)
+      : this.baseService
+          .downloadFile(filePath)
+          .pipe(switchMap(res => readAsText(res as Blob)));
+    text$.subscribe(text => {
+      this.content.setValue(text);
+      this.content.markAsDirty();
+      this.loaded.emit();
+    });
   }
 
   onDeleteCache() {
@@ -496,13 +448,13 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
     if (!this.cache) return false;
     if (this.storageServiceIdControl?.value) return true;
     const pathValue =
-      this.storagePath?.value || this.roleForm.get('pathInput')?.value;
+      this.storagePath?.value || this.roleForm.controls.pathInput.value;
     return !!pathValue;
   }
 
   get webhookUrl(): string {
     if (!this.cache) return '';
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = window.location.origin;
     const key = this.apiKeyControl.value || '<API_KEY>';
     const cachePath =
       this.cacheScope === 'event' ? `_event/${this.cache}` : this.cache;
@@ -512,20 +464,12 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
   }
 
   copyWebhookUrl(): void {
-    if (!this.webhookUrl) return;
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(this.webhookUrl).catch(() => {
-        /* ignore clipboard errors */
-      });
+    if (this.clipboard.copy(this.webhookUrl)) {
+      this.snackbar.openSnackBar(
+        this.transloco.translate('errors.copied'),
+        'success'
+      );
     }
-  }
-
-  get canGenerateKey(): boolean {
-    return !!this.cache && !this.generatingKey;
-  }
-
-  get hasGeneratedKey(): boolean {
-    return !!this.apiKeyControl.value;
   }
 
   private readonly sharedRoleName = 'dreamfactory_webhook_cache_role';
@@ -554,6 +498,7 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
       .subscribe({
         next: apiKey => {
           this.apiKeyControl.setValue(apiKey);
+          this.apiKeyControl.markAsDirty();
           this.generatingKey = false;
         },
         error: err => {

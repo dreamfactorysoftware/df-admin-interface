@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { AsyncPipe, DatePipe, NgIf } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Observable, combineLatest, map } from 'rxjs';
 import { DfTrialService } from '../../services/df-trial.service';
@@ -12,6 +13,8 @@ import {
 
 export interface TrialExpiredViewModel {
   reason: TrialLockReason;
+  titleKey: string;
+  leadKey: string;
   invalid: boolean;
   /** TRIAL_REVOKED: deactivated by DreamFactory (remote revocation). */
   revoked: boolean;
@@ -26,24 +29,25 @@ export interface TrialExpiredViewModel {
   portalUrl: string;
 }
 
+/** Texts per lock reason, under `trial.` */
+const COPY: Record<TrialLockReason, string> = {
+  TRIAL_EXPIRED: 'expired',
+  TRIAL_REVOKED: 'revoked',
+  TRIAL_TOKEN_INVALID: 'invalid',
+};
+
 /**
- * Full-screen lockout page for self-service Docker trials (route
- * `trial-expired`; TRIAL-DESIGN.md section 5, copy section 9). The shell
- * drops side-nav and toolbar while DfTrialService.expired$ is true, so this
- * owns the whole viewport. Offline-safe: tokens + transloco only, no Calendly,
- * no Material icons, no remote assets.
- *
- * Two variants keyed on the lock reason:
- * - TRIAL_EXPIRED (402):       thank-you + "ended on <date>" + both CTAs
- * - TRIAL_REVOKED (402):       deactivated copy (exact df-trial message) + "deactivated on <date>" + both CTAs
- * - TRIAL_TOKEN_INVALID (403): needs-a-valid-token copy + portal link + CTAs
+ * The page a self-service Docker trial shows once it is locked (route
+ * `trial-expired`). The shell drops sidebar and top bar while
+ * DfTrialService.expired$ is true. Works offline: no booking widget, no remote
+ * files.
  */
 @Component({
   selector: 'df-trial-expired',
   templateUrl: './df-trial-expired.component.html',
   styleUrls: ['./df-trial-expired.component.scss'],
   standalone: true,
-  imports: [NgIf, AsyncPipe, DatePipe, TranslocoModule],
+  imports: [NgIf, AsyncPipe, DatePipe, MatButtonModule, TranslocoModule],
 })
 export class DfTrialExpiredComponent {
   vm$: Observable<TrialExpiredViewModel> = combineLatest([
@@ -61,6 +65,8 @@ export class DfTrialExpiredComponent {
           : null;
       return {
         reason,
+        titleKey: `trial.${COPY[reason]}.header`,
+        leadKey: `trial.${COPY[reason]}.subHeader`,
         invalid: reason === 'TRIAL_TOKEN_INVALID',
         revoked: reason === 'TRIAL_REVOKED',
         revokedAt:

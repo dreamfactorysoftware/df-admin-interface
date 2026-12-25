@@ -231,7 +231,7 @@ async function login(p: Page, email: string, password: string) {
       r.url().includes('/api/v2/system/admin/session') &&
       r.request().method() === 'POST'
   );
-  await p.getByRole('button', { name: /^login$/i }).click();
+  await p.getByRole('button', { name: /^log in$/i }).click();
   expect((await res).ok()).toBe(true);
   await p.waitForURL(u => !u.toString().includes('/auth/login'), {
     timeout: 30_000,

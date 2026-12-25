@@ -11,8 +11,14 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { DfThemeService } from '../../services/df-theme.service';
-import { AsyncPipe } from '@angular/common';
+
+/** Messages of the fields, by control; `name` is shown as the display name. */
+const ERRORS: Record<string, string> = {
+  required: 'required',
+  email: 'invalid',
+  minlength: 'minLength',
+};
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-profile-details',
@@ -25,16 +31,11 @@ import { AsyncPipe } from '@angular/common';
     ReactiveFormsModule,
     TranslocoPipe,
     NgIf,
-    AsyncPipe,
   ],
 })
 export class DfProfileDetailsComponent implements OnInit {
   rootForm: FormGroup;
-  constructor(
-    private rootFormGroup: FormGroupDirective,
-    private themeService: DfThemeService
-  ) {}
-  isDarkMode = this.themeService.darkMode$;
+  constructor(private rootFormGroup: FormGroupDirective) {}
 
   ngOnInit() {
     this.rootForm = this.rootFormGroup.control;
@@ -49,5 +50,15 @@ export class DfProfileDetailsComponent implements OnInit {
 
   isRequired(control: string): boolean {
     return !!this.rootForm.get(control)?.hasValidator(Validators.required);
+  }
+
+  /** The message under a field; only read while the field is invalid. */
+  errorOf(name: string): string {
+    const errors = this.rootForm.get(['profileDetailsGroup', name])?.errors;
+    if (!errors) return '';
+    if (errors['server']) return errors['server'];
+    const key = Object.keys(ERRORS).find(error => errors[error]);
+    const field = name === 'name' ? 'displayName' : name;
+    return key ? `userManagement.controls.${field}.errors.${ERRORS[key]}` : '';
   }
 }

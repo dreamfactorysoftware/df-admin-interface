@@ -1,0 +1,460 @@
+<div
+  class="grid"
+  [class.grid--side]="showSchemaPanel || selectedRow"
+  *transloco="let t; scope: 'dataExplorer'">
+  <div class="grid-main">
+    <div class="grid-toolbar">
+      <button
+        mat-icon-button
+        type="button"
+        class="grid-back"
+        [attr.aria-label]="t('dataExplorer.tables')"
+        (click)="backClicked.emit()">
+        <mat-icon svgIcon="arrow_back"></mat-icon>
+      </button>
+      <h2 class="table-title">{{ tableName }}</h2>
+      <!-- Data Masking (df-masking): only when the response says so. -->
+      <a
+        *ngIf="maskingNotice?.masked"
+        class="masked-chip"
+        routerLink="/api-security/data-masking"
+        [queryParams]="{ tab: 'access' }"
+        data-testid="de-masked">
+        <mat-icon aria-hidden="true" svgIcon="visibility_off"></mat-icon>
+        {{ t('dataExplorer.masked') }}
+      </a>
+      <span class="grid-space"></span>
+      <button
+        *ngIf="activeFilterCount || navigationFilter"
+        mat-button
+        type="button"
+        (click)="clearAllFilters()">
+        {{ t('dataExplorer.clearFilters') }}
+      </button>
+      <label *ngIf="columns.length && !error" class="search-field">
+        <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
+        <input
+          class="search-input"
+          type="search"
+          autocomplete="off"
+          [placeholder]="t('dataExplorer.quickSearch')"
+          [attr.aria-label]="t('dataExplorer.quickSearch')"
+          [value]="quickSearchTerm"
+          (input)="onQuickSearch($event)"
+          (keydown.escape)="clearQuickSearch()" />
+      </label>
+      <button
+        *ngIf="columns.length && !error"
+        mat-icon-button
+        type="button"
+        [matMenuTriggerFor]="columnMenu"
+        [attr.aria-label]="t('dataExplorer.columns')"
+        [title]="t('dataExplorer.columns')">
+        <mat-icon svgIcon="view_column"></mat-icon>
+      </button>
+      <mat-menu #columnMenu="matMenu">
+        <div class="grid-menu">
+          <mat-checkbox
+            (click)="$event.stopPropagation()"
+            (keydown)="$event.stopPropagation()"
+            *ngFor="let col of allColumns; trackBy: trackByValue"
+            [checked]="!hiddenColumns.has(col)"
+            (change)="toggleColumn(col)">
+            {{ col }}
+          </mat-checkbox>
+        </div>
+      </mat-menu>
+      <button
+        mat-icon-button
+        type="button"
+        [class.active]="showSchemaPanel"
+        [attr.aria-pressed]="showSchemaPanel"
+        [attr.aria-label]="t('dataExplorer.schema')"
+        [title]="t('dataExplorer.schema')"
+        (click)="showSchemaPanel = !showSchemaPanel">
+        <mat-icon svgIcon="schema"></mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        [class.active]="showApiCall"
+        [attr.aria-pressed]="showApiCall"
+        [attr.aria-label]="t('dataExplorer.apiCall')"
+        [title]="t('dataExplorer.apiCall')"
+        (click)="showApiCall = !showApiCall">
+        <mat-icon svgIcon="code"></mat-icon>
+      </button>
+    </div>
+
+    <!-- The call behind the view: sorting, filters and paging change it. -->
+    <div class="api-call-bar" *ngIf="showApiCall">
+      <div class="api-call">
+        <code class="api-url" tabindex="0"
+          ><span>GET</span> {{ buildApiUrl() }}</code
+        >
+        <button
+          type="button"
+          class="api-copy"
+          [attr.aria-label]="t('dataExplorer.copyUrl')"
+          (click)="copyApiUrl()">
+          <mat-icon
+            [svgIcon]="copied === 'url' ? 'check' : 'content_copy'"></mat-icon>
+        </button>
+      </div>
+      <div class="api-key" *ngIf="!keysLoading">
+        <ng-container *ngIf="readKey as key; else noRole">
+          <label>
+            {{ t('dataExplorer.key') }}
+            <select
+              class="api-key-select"
+              [value]="keyOptionId(key)"
+              (change)="selectKey($event)">
+              <option
+                *ngFor="let k of tableKeys; trackBy: trackByKey"
+                [value]="keyOptionId(k)">
+                {{ k.appName || t('dataExplorer.noKey') }} ({{ k.roleName }})
+              </option>
+            </select>
+          </label>
+          <ng-container *ngIf="key.apiKey; else noKey">
+            <code class="api-key-value">{{
+              presentation.on ? maskSecret(key.apiKey) : key.apiKey
+            }}</code>
+            <button mat-button type="button" (click)="copyCurl()">
+              <mat-icon
+                [svgIcon]="
+                  copied === 'curl' ? 'check' : 'content_copy'
+                "></mat-icon>
+              {{ t('dataExplorer.copyCurl') }}
+            </button>
+          </ng-container>
+          <ng-template #noKey>
+            <button
+              mat-button
+              type="button"
+              [disabled]="keyBusy"
+              (click)="createKeyForRole()">
+              {{ t('dataExplorer.createKey') }}
+            </button>
+          </ng-template>
+          <a
+            mat-button
+            [routerLink]="['/api-connections/role-based-access', key.roleId]"
+            >{{ t('dataExplorer.editRole') }}</a
+          >
+        </ng-container>
+        <ng-template #noRole>
+          <span>{{ t('dataExplorer.noRole') }}</span>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="keyBusy"
+            (click)="createReadKey()">
+            {{ t('dataExplorer.createReadKey') }}
+          </button>
+        </ng-template>
+        <span class="grid-space"></span>
+        <button mat-button type="button" [matMenuTriggerFor]="optionMenu">
+          <mat-icon svgIcon="tune"></mat-icon>
+          {{ t('dataExplorer.parameters') }}
+        </button>
+        <mat-menu #optionMenu="matMenu">
+          <div class="grid-menu">
+            <mat-checkbox
+              (click)="$event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
+              [checked]="apiIncludeLimit"
+              (change)="apiIncludeLimit = !apiIncludeLimit"
+              >limit</mat-checkbox
+            >
+            <mat-checkbox
+              (click)="$event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
+              [checked]="apiIncludeOffset"
+              (change)="apiIncludeOffset = !apiIncludeOffset"
+              >offset</mat-checkbox
+            >
+            <mat-checkbox
+              (click)="$event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
+              [checked]="apiIncludeCount"
+              (change)="apiIncludeCount = !apiIncludeCount"
+              >include_count</mat-checkbox
+            >
+            <ng-container *ngIf="cachedSchema?.related?.length">
+              <span class="grid-menu__label">{{
+                t('dataExplorer.related')
+              }}</span>
+              <mat-checkbox
+                (click)="$event.stopPropagation()"
+                (keydown)="$event.stopPropagation()"
+                *ngFor="let rel of cachedSchema?.related; trackBy: trackByName"
+                [checked]="apiSelectedRelated[rel.name]"
+                (change)="toggleApiRelated(rel.name)"
+                >{{ rel.name }}</mat-checkbox
+              >
+            </ng-container>
+          </div>
+        </mat-menu>
+      </div>
+      <p class="api-key-error" role="alert" *ngIf="keyError">
+        {{ keyError | transloco }}
+      </p>
+    </div>
+
+    <p class="nav-filter-bar" *ngIf="navigationFilter">
+      {{ t('dataExplorer.filteredBy') }} <code>{{ navigationFilter }}</code>
+    </p>
+
+    <!-- Data Masking: filters on masked columns match no rows; sorts on them
+         are ignored. One line, only when the response says so. -->
+    <p
+      class="masking-note"
+      *ngIf="maskingNote && !error"
+      role="status"
+      data-testid="de-masking-dropped">
+      <span class="masking-note-text" [attr.title]="maskingNoteText(t)">{{
+        maskingNoteText(t)
+      }}</span>
+    </p>
+
+    <df-skeleton
+      *ngIf="initialLoading"
+      variant="table-row"
+      [count]="8"></df-skeleton>
+
+    <div class="grid-error" *ngIf="error as e" role="alert">
+      <h3>{{ t('dataExplorer.cannotRead', { table: tableName }) }}</h3>
+      <p>{{ e.message | transloco }}</p>
+      <div class="grid-error__actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          (click)="loadData()">
+          {{ t('dataExplorer.retry') }}
+        </button>
+      </div>
+      <df-error-detail [error]="e"></df-error-detail>
+    </div>
+
+    <p
+      class="grid-empty"
+      *ngIf="!initialLoading && !error && !allColumns.length">
+      {{ t('dataExplorer.noData') }}
+    </p>
+
+    <div
+      class="table-scroll"
+      *ngIf="!initialLoading && columns.length && (!error || activeFilterCount)"
+      [attr.aria-busy]="loading">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th
+              *ngFor="let col of columns; trackBy: trackByName"
+              class="header-cell"
+              [ngClass]="'mat-column-' + col.css"
+              scope="col"
+              [attr.aria-sort]="
+                sort?.column === col.name
+                  ? sort?.direction === 'asc'
+                    ? 'ascending'
+                    : 'descending'
+                  : null
+              "
+              [style.width.px]="columnWidths[col.name]">
+              <button
+                type="button"
+                class="header-sort"
+                (click)="toggleSort(col.name)">
+                <mat-icon
+                  *ngIf="col.primaryKey"
+                  [matTooltip]="t('dataExplorer.primaryKey')"
+                  svgIcon="vpn_key"></mat-icon>
+                <mat-icon
+                  *ngIf="col.masked"
+                  class="masked-col-icon"
+                  [matTooltip]="t('dataExplorer.masked')"
+                  data-testid="de-masked-col"
+                  svgIcon="visibility_off"></mat-icon>
+                <span class="header-name">{{ col.name }}</span>
+                <mat-icon
+                  *ngIf="sort?.column === col.name"
+                  [svgIcon]="
+                    sort?.direction === 'asc' ? 'expand_less' : 'expand_more'
+                  "></mat-icon>
+              </button>
+              <span
+                class="resize-handle"
+                (mousedown)="onResizeStart($event, col.name)"></span>
+            </th>
+          </tr>
+          <tr class="filter-row">
+            <th
+              *ngFor="let col of columns; trackBy: trackByName"
+              class="filter-cell"
+              [ngClass]="'mat-column-filter_' + col.css">
+              <div class="filter-group">
+                <select
+                  class="filter-op"
+                  [class.filter-op--words]="col.text"
+                  [attr.aria-label]="
+                    t('dataExplorer.condition', { column: col.name })
+                  "
+                  (change)="onFilterOpChange(col.name, $event)">
+                  <option
+                    *ngFor="let op of col.operators; trackBy: trackByOp"
+                    [value]="op.value"
+                    [selected]="op.value === columnFilters[col.name]?.op">
+                    {{
+                      op.label.length > 1
+                        ? t('dataExplorer.op.' + op.label)
+                        : op.label
+                    }}
+                  </option>
+                </select>
+                <input
+                  *ngIf="!isNullOp(columnFilters[col.name]?.op || '')"
+                  class="filter-input"
+                  autocomplete="off"
+                  [attr.aria-label]="
+                    t('dataExplorer.filterBy', { column: col.name })
+                  "
+                  [value]="columnFilters[col.name]?.value || ''"
+                  (input)="onFilterInput(col.name, $event)" />
+              </div>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let row of rows; trackBy: trackByRow"
+            class="clickable-row"
+            tabindex="0"
+            [class.selected-row]="row.data === selectedRow"
+            (click)="toggleRow(row.data)"
+            (keydown.enter)="toggleRow(row.data)"
+            (keydown.arrowdown)="focusRow($event, 'next')"
+            (keydown.arrowup)="focusRow($event, 'previous')">
+            <td
+              *ngFor="let col of columns; trackBy: trackByName"
+              class="data-cell">
+              <button
+                *ngIf="col.refTable && row.text[col.name] !== null; else plain"
+                type="button"
+                class="fk-link"
+                [title]="col.refTable"
+                (keydown.enter)="$event.stopPropagation()"
+                (click)="followKey($event, col.name, row.data[col.name])">
+                {{ row.text[col.name] }}
+              </button>
+              <ng-template #plain>
+                <ng-container
+                  *ngIf="row.text[col.name] !== null; else nullValue"
+                  >{{ row.text[col.name] }}</ng-container
+                >
+                <ng-template #nullValue
+                  ><span class="null-cell">NULL</span></ng-template
+                >
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="grid-empty" *ngIf="!rows.length && !loading && !error">
+        {{
+          quickSearchTerm || activeFilterCount || navigationFilter
+            ? t('dataExplorer.noRowsMatch')
+            : t('dataExplorer.noData')
+        }}
+      </p>
+    </div>
+
+    <div
+      class="grid-footer"
+      *ngIf="!initialLoading && !error && columns.length">
+      <span class="footer-info df-numeric">
+        {{ t('dataExplorer.recordCount', { count: totalRecords }) }}
+        <ng-container *ngIf="activeFilterCount || navigationFilter">{{
+          t('dataExplorer.filtered')
+        }}</ng-container>
+      </span>
+      <span class="footer-info" *ngIf="hiddenColumns.size">
+        {{ t('dataExplorer.hiddenColumns', { count: hiddenColumns.size }) }}
+      </span>
+      <span class="grid-space"></span>
+      <label class="page-size-label">
+        {{ t('dataExplorer.rowsPerPage') }}
+        <select
+          class="page-size-select"
+          [value]="pageSize"
+          (change)="onPageSizeChange($event)">
+          <option
+            *ngFor="let size of pageSizeOptions; trackBy: trackByValue"
+            [value]="size"
+            [selected]="size === pageSize">
+            {{ size }}
+          </option>
+        </select>
+      </label>
+      <span class="page-label df-numeric">
+        {{
+          t('dataExplorer.pageOf', { page: pageIndex + 1, pages: totalPages })
+        }}
+      </span>
+      <div class="page-nav">
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="t('dataExplorer.firstPage')"
+          [disabled]="pageIndex === 0"
+          (click)="goToPage(0)">
+          <mat-icon svgIcon="first_page"></mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="t('dataExplorer.previousPage')"
+          [disabled]="pageIndex === 0"
+          (click)="goToPage(pageIndex - 1)">
+          <mat-icon svgIcon="chevron_left"></mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="t('dataExplorer.nextPage')"
+          [disabled]="isLastPage"
+          (click)="goToPage(pageIndex + 1)">
+          <mat-icon svgIcon="chevron_right"></mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="t('dataExplorer.lastPage')"
+          [disabled]="isLastPage"
+          (click)="goToPage(totalPages - 1)">
+          <mat-icon svgIcon="last_page"></mat-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="grid-side" *ngIf="selectedRow || showSchemaPanel">
+    <df-row-detail
+      *ngIf="selectedRow; else schemaPanel"
+      [row]="selectedRow"
+      [schema]="cachedSchema"
+      (closeClicked)="selectedRow = null"
+      (navigateToTable)="tableNavigated.emit({ tableName: $event })">
+    </df-row-detail>
+    <ng-template #schemaPanel>
+      <df-schema-info
+        [schema]="cachedSchema"
+        [error]="schemaError"
+        (closeClicked)="showSchemaPanel = false"
+        (navigateToTable)="tableNavigated.emit({ tableName: $event })">
+      </df-schema-info>
+    </ng-template>
+  </aside>
+</div>

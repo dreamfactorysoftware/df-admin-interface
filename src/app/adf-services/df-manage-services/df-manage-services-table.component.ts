@@ -11,20 +11,42 @@ import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service'
 import {
   DfManageTableComponent,
   DfManageTableModules,
+  IN_PLACE,
 } from 'src/app/shared/components/df-manage-table/df-manage-table.component';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { Service, ServiceRow, ServiceType } from 'src/app/shared/types/service';
+import { Column } from 'src/app/shared/types/table';
+import { ROUTES } from 'src/app/shared/types/routes';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { DfDuplicateDialogComponent } from 'src/app/shared/components/df-duplicate-dialog/df-duplicate-dialog.component';
-import { faCopy } from '@fortawesome/free-solid-svg-icons';
-import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { faCopy } from 'src/app/shared/icons';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { PLATFORM_SERVICES_FILTER } from 'src/app/shared/constants/services';
 import {
   DfServiceHealthService,
   ServiceHealthContext,
 } from './df-service-health.service';
 import { DfServiceProbeService } from './df-service-probe.service';
+
+/** Texts of the lists that do not hold APIs, by their first group. */
+const SECTIONS: Record<string, string> = {
+  LDAP: 'authentication',
+  AI: 'aiConnections',
+  'AI Chat': 'aiChat',
+  MCP: 'mcp',
+};
+/** The API types, whose create button is named like the page it opens. */
+const API_TYPES: Record<string, ROUTES> = {
+  Database: ROUTES.DATABASE,
+  Script: ROUTES.SCRIPTING,
+  'Remote Service': ROUTES.NETWORK,
+  File: ROUTES.FILE,
+  Cache: ROUTES.UTILITY,
+};
+
+const SCRIPT_COLUMN: Column<ServiceRow> = { columnDef: 'scripting' };
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-manage-services-table',
@@ -44,7 +66,10 @@ export class DfManageServicesTableComponent
   override emptyStateActionLabel = 'emptyState.services.action';
   serviceTypes: Array<ServiceType> = [];
   system = false;
+  private section = 'services';
   private scopedByGroups = false;
+  private isSignOn = false;
+  private typeLabels = new Map<string, string>();
   constructor(
     router: Router,
     activatedRoute: ActivatedRoute,
@@ -98,6 +123,18 @@ export class DfManageServicesTableComponent
         this._activatedRoute.snapshot.parent?.data?.['system'] ||
         false;
       this.serviceTypes = data?.serviceTypes ?? [];
+      this.nameTypes(this.serviceTypes);
+      this.isSignOn = routeData['groups']?.[0] === 'LDAP';
+      // "Log" is one of several groups on the Utility page.
+      const group = routeData['groups']?.[0];
+      this.section =
+        routeData['groups']?.join() === 'Log'
+          ? 'logs'
+          : (SECTIONS[group] ?? 'services');
+      this.emptyStateMessage = `emptyState.${this.section}.message`;
+      this.emptyStateActionLabel = API_TYPES[group]
+        ? `nav.api-connections.api-types.${API_TYPES[group]}.create.nav`
+        : `emptyState.${this.section}.action`;
       this.serviceGroup =
         routeData['groups']?.[0] ??
         this._activatedRoute.snapshot.parent?.data?.['groups']?.[0] ??
@@ -106,6 +143,7 @@ export class DfManageServicesTableComponent
       if (!data?.resource) {
         this.loadTableData(routeData);
       }
+      this.loadEventScripts();
       if (this.system) {
         // Health does not apply to the DreamFactory Platform APIs: they are
         // reached with an admin session rather than a role grant (so the
@@ -128,10 +166,6 @@ export class DfManageServicesTableComponent
         const duplicateAction = {
           label: 'duplicate',
           function: (row: ServiceRow) => this.duplicateService(row),
-          ariaLabel: {
-            key: 'duplicateService',
-            param: 'name',
-          },
           icon: faCopy,
         };
 
@@ -157,47 +191,53 @@ export class DfManageServicesTableComponent
       [];
     this.scopedByGroups = groups.length > 0;
 
-    const serviceTypes$ = groups.length
-      ? forkJoin(
-          groups.map(group =>
-            this.serviceTypeService.getAll<GenericListResponse<ServiceType>>({
-              fields: 'name',
-              additionalParams: [{ key: 'group', value: group }],
-            })
-          )
-        ).pipe(map(groups => groups.map(group => group.resource).flat()))
-      : of([] as ServiceType[]);
+    // Without groups the types only give the labels.
+    const typesOf = (group?: string) =>
+      this.serviceTypeService
+        .getAll<GenericListResponse<ServiceType>>({
+          ...IN_PLACE,
+          fields: 'name,label',
+          additionalParams: group ? [{ key: 'group', value: group }] : [],
+        })
+        .pipe(map(types => types.resource));
 
-    serviceTypes$
-      .pipe(
-        switchMap(serviceTypes => {
-          this.serviceTypes = serviceTypes;
-          const filter =
-            serviceTypes.length > 0
-              ? `${
-                  this.system ? `${PLATFORM_SERVICES_FILTER} and ` : ''
-                }(type in ("${serviceTypes.map(src => src.name).join('","')}"))`
-              : this.scopedByGroups
-                ? '(id = -1)'
-                : this.system
-                  ? PLATFORM_SERVICES_FILTER
-                  : undefined;
-
-          return this.serviceService
-            .getAll<GenericListResponse<Service>>({
-              sort: 'name',
-              filter,
-            })
-            .pipe(map(services => ({ ...services, serviceTypes })));
+    this.read(() =>
+      (groups.length
+        ? forkJoin(groups.map(typesOf)).pipe(map(types => types.flat()))
+        : typesOf()
+      ).pipe(
+        switchMap(types => {
+          this.nameTypes(types);
+          this.serviceTypes = groups.length ? types : [];
+          return this.serviceService.getAll<GenericListResponse<Service>>({
+            ...IN_PLACE,
+            sort: 'name',
+            filter: this.withScope(),
+          });
         })
       )
-      .subscribe(data => {
-        this.dataSource.data = this.mapDataToTable(data.resource ?? []);
-        this.dataSource.paginator = this.paginator;
-        this.tableLength = data.meta?.count ?? this.dataSource.data.length;
-      });
+    );
   }
-  override columns = [
+
+  private nameTypes(types: ServiceType[]): void {
+    this.typeLabels = new Map(types.map(type => [type.name, type.label]));
+  }
+
+  /** Keeps a filter to the services this page is about. */
+  private withScope(filter?: string): string | undefined {
+    const scope = this.serviceTypes.length
+      ? `(type in ("${this.serviceTypes.map(type => type.name).join('","')}"))`
+      : this.scopedByGroups
+        ? '(id = -1)'
+        : '';
+    return (
+      [filter && `(${filter})`, this.system && PLATFORM_SERVICES_FILTER, scope]
+        .filter(Boolean)
+        .join(' and ') || undefined
+    );
+  }
+
+  override columns: Array<Column<ServiceRow>> = [
     {
       columnDef: 'active',
       cell: (row: ServiceRow) => row.active,
@@ -220,30 +260,32 @@ export class DfManageServicesTableComponent
     },
     {
       columnDef: 'type',
-      cell: (row: ServiceRow) => row.type,
+      cell: (row: ServiceRow) => this.typeLabels.get(row.type) ?? row.type,
       header: 'type',
     },
     {
       columnDef: 'health',
-      // Rendered by the shared table's dedicated 'health' branch (df-badge +
-      // "why" mat-menu); cell() is unused for this column.
       cell: (row: ServiceRow) => row.health?.level,
       header: 'services.health.header',
-    },
-    {
-      columnDef: 'scripting',
-      cell: (row: ServiceRow) => row.scripting,
-      header: 'Scripting',
     },
     {
       columnDef: 'actions',
     },
   ];
 
+  protected override compactColumns = ['health'];
+
+  protected override deleteNote = () =>
+    this.isSignOn
+      ? 'deleteNote.signOn'
+      : this.section === 'mcp'
+        ? 'deleteNote.mcp'
+        : 'deleteNote.service';
+
   private eventScripts: Service[] = [];
 
   override mapDataToTable(data: any[]): ServiceRow[] {
-    return data.map(service => {
+    const rows = data.map(service => {
       const row: ServiceRow = {
         id: service.id,
         name: service.name,
@@ -263,6 +305,8 @@ export class DfManageServicesTableComponent
       this.probeRow(row);
       return row;
     });
+    this.addScriptColumn(rows);
+    return rows;
   }
 
   /**
@@ -274,7 +318,8 @@ export class DfManageServicesTableComponent
    * DfServiceProbeService, so paging back and forth does not re-ask.
    */
   private probeRow(row: ServiceRow): void {
-    if (this.system) {
+    // One that is switched off cannot answer.
+    if (this.system || !row.active) {
       return;
     }
     this.probeService
@@ -298,16 +343,16 @@ export class DfManageServicesTableComponent
 
   private scriptingFor(serviceName: string): string {
     const match = this.eventScripts.find(script =>
-      script.name.includes(serviceName)
+      script.name.startsWith(`${serviceName}.`)
     );
-    return match ? match.name : 'not';
+    return match?.name ?? '';
   }
 
   filterQuery = getFilterQuery('services');
 
   override deleteRow(row: ServiceRow): void {
     this.serviceService
-      .delete(row.id, { snackbarSuccess: 'services.deleteSuccessMsg' })
+      .delete(row.id, { snackbarSuccess: `emptyState.${this.section}.deleted` })
       .subscribe(() => {
         this.refreshTable();
       });
@@ -316,32 +361,37 @@ export class DfManageServicesTableComponent
   refreshTable(
     limit?: number | undefined,
     offset?: number | undefined,
-    filter?: string | undefined,
+    filter = this.searchFilter(),
     refresh?: true
   ): void {
-    if (this.serviceTypes && this.serviceTypes.length !== 0) {
-      filter = `${
-        filter ? `(${filter}) and ` : ''
-      }(type in ("${this.serviceTypes.map(src => src.name).join('","')}"))`;
-    } else if (this.scopedByGroups) {
-      filter = `${filter ? `(${filter}) and ` : ''}(id = -1)`;
-    }
-
-    this.fetchTable(this.serviceService, { limit, offset, filter, refresh });
+    this.fetchTable(this.serviceService, {
+      limit,
+      offset,
+      filter: this.withScope(filter),
+      sort: 'name',
+      refresh,
+    });
     this.loadEventScripts();
   }
 
-  /**
-   * Scripting-column enrichment. Runs alongside the main fetch: whichever
-   * lands last wins (mapDataToTable reads the cache; this patches rows in
-   * place). Deliberate degradation: on failure the table still renders with
-   * scripting 'not'; the default-on interceptor surfaces the failure toast.
-   */
+  /** Only a list with a script in it has the script column. */
+  private addScriptColumn(rows: ServiceRow[]): void {
+    const actions = this.columns.length - 1;
+    if (
+      rows.some(row => row.scripting) &&
+      !this.columns.includes(SCRIPT_COLUMN)
+    ) {
+      this.columns = [
+        ...this.columns.slice(0, actions),
+        SCRIPT_COLUMN,
+        ...this.columns.slice(actions),
+      ];
+    }
+  }
+
+  /** Only the database list shows scripts. */
   private loadEventScripts(): void {
-    const isApiTypesOnly =
-      this.serviceTypes.length === 1 &&
-      this.serviceTypes[0].name === 'api_type';
-    if (isApiTypesOnly) {
+    if (this.serviceGroup !== 'Database') {
       return;
     }
     this.serviceService
@@ -352,72 +402,59 @@ export class DfManageServicesTableComponent
         this.dataSource.data.forEach(row => {
           row.scripting = this.scriptingFor(row.name);
         });
+        this.addScriptColumn(this.dataSource.data);
       });
   }
 
   duplicateService(row: ServiceRow): void {
     // First, get the full service details
-    this.serviceService
-      .get<Service>(row.id)
-      .pipe(
-        catchError(error => {
-          console.error('Failed to fetch service details:', error);
-          return throwError(() => error);
-        })
-      )
-      .subscribe(service => {
-        // Get all existing service names for validation
-        this.serviceService
-          .getAll<GenericListResponse<Service>>({ limit: 1000 })
-          .subscribe(allServices => {
-            const existingNames = allServices.resource.map(s => s.name);
+    this.serviceService.get<Service>(row.id).subscribe(service => {
+      // Get all existing service names for validation
+      this.serviceService
+        .getAll<GenericListResponse<Service>>({ limit: 1000 })
+        .subscribe(allServices => {
+          const existingNames = allServices.resource.map(s => s.name);
 
-            const dialogRef = this.dialog.open(DfDuplicateDialogComponent, {
-              width: '400px',
-              data: {
-                title: 'services.duplicate.title',
-                message: 'services.duplicate.message',
-                label: 'services.duplicate.nameLabel',
-                originalName: service.name,
-                existingNames: existingNames,
-              },
-            });
-
-            dialogRef.afterClosed().subscribe(newName => {
-              if (newName) {
-                // Create a copy of the service with the new name, including all config
-                const duplicatedService = {
-                  name: newName,
-                  label: service.label || newName,
-                  description: `${service.description || ''} (copy)`,
-                  is_active: service.isActive,
-                  type: service.type,
-                  // Copy the entire config object which contains all service-specific settings
-                  config: service.config ? { ...service.config } : {},
-                };
-
-                // Wrap in resource array as expected by the API
-                const payload = {
-                  resource: [duplicatedService],
-                };
-
-                // Create the new service
-                this.serviceService
-                  .create(payload, {
-                    snackbarSuccess: 'services.alerts.duplicateSuccess',
-                  })
-                  .pipe(
-                    catchError(error => {
-                      console.error('Failed to duplicate service:', error);
-                      return throwError(() => error);
-                    })
-                  )
-                  .subscribe(() => {
-                    this.refreshTable();
-                  });
-              }
-            });
+          const dialogRef = this.dialog.open(DfDuplicateDialogComponent, {
+            width: '400px',
+            data: {
+              title: 'services.duplicate.title',
+              message: 'services.duplicate.message',
+              label: 'services.duplicate.nameLabel',
+              originalName: service.name,
+              existingNames: existingNames,
+            },
           });
-      });
+
+          dialogRef.afterClosed().subscribe(newName => {
+            if (newName) {
+              // Create a copy of the service with the new name, including all config
+              const duplicatedService = {
+                name: newName,
+                label: service.label || newName,
+                description: `${service.description || ''} (copy)`,
+                is_active: service.isActive,
+                type: service.type,
+                // Copy the entire config object which contains all service-specific settings
+                config: service.config ? { ...service.config } : {},
+              };
+
+              // Wrap in resource array as expected by the API
+              const payload = {
+                resource: [duplicatedService],
+              };
+
+              // Create the new service
+              this.serviceService
+                .create(payload, {
+                  snackbarSuccess: 'services.alerts.duplicateSuccess',
+                })
+                .subscribe(() => {
+                  this.refreshTable();
+                });
+            }
+          });
+        });
+    });
   }
 }

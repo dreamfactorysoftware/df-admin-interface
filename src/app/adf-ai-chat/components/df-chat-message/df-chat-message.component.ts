@@ -8,15 +8,8 @@ import {
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faRobot,
-  faUser,
-  faCopy,
-  faCheck,
-  faRotateRight,
-  faCode,
-} from '@fortawesome/free-solid-svg-icons';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { ChatMessage, ToolCall } from '../../types/chat';
 import { DfChatToolResultComponent } from '../df-chat-tool-result/df-chat-tool-result.component';
 import { estimateCost, formatUSD } from 'src/app/adf-ai-usage/utils/cost';
@@ -52,453 +45,214 @@ interface ParsedContent {
   // content changes. Local view state (showRaw, copied) flips only from this
   // component's own handlers, which mark it dirty under OnPush.
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FontAwesomeModule, DfChatToolResultComponent],
+  imports: [
+    CommonModule,
+    DfChatToolResultComponent,
+    MatButtonModule,
+    MatIconModule,
+  ],
   template: `
     <ng-container [ngSwitch]="message.role">
-      <!-- Tool result: collapsible card -->
       <df-chat-tool-result
         *ngSwitchCase="'tool'"
         [message]="message"></df-chat-tool-result>
 
-      <!-- User message: right-aligned bubble -->
       <div *ngSwitchCase="'user'" class="msg msg--user">
-        <div class="msg__bubble">
-          <p>{{ message.content }}</p>
-        </div>
+        <span class="cdk-visually-hidden">You:</span>
+        <p>{{ message.content }}</p>
       </div>
 
-      <!-- Assistant message: left-aligned bubble -->
-      <div *ngSwitchCase="'assistant'" class="msg msg--assistant">
-        <div class="msg__avatar">
-          <fa-icon [icon]="faRobot"></fa-icon>
-        </div>
-        <div class="msg__bubble">
-          <!-- Raw view: verbatim content, markdown literal -->
-          <pre *ngIf="showRaw" class="msg__raw">{{ message.content }}</pre>
+      <div *ngSwitchCase="'assistant'" class="msg">
+        <span class="cdk-visually-hidden">Assistant:</span>
+        <!-- Raw view: verbatim content, markdown literal -->
+        <pre *ngIf="showRaw" class="msg__raw">{{ message.content }}</pre>
 
-          <ng-container *ngIf="!showRaw && message.content">
-            <ng-container *ngFor="let seg of segments; trackBy: trackSeg">
-              <pre
-                *ngIf="seg.type === 'code'"
-                class="msg__code"><code>{{ seg.text }}</code></pre>
-              <p *ngIf="seg.type === 'text'">
-                <ng-container
-                  *ngFor="let tok of inlineTokens(seg.text); trackBy: trackTok"
-                  ><ng-container [ngSwitch]="tok.kind"
-                    ><strong *ngSwitchCase="'bold'">{{ tok.text }}</strong
-                    ><em *ngSwitchCase="'italic'">{{ tok.text }}</em
-                    ><code *ngSwitchCase="'code'" class="msg__inline-code">{{
-                      tok.text
-                    }}</code
-                    ><a
-                      *ngSwitchCase="'link'"
-                      [href]="tok.href"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      >{{ tok.text }}</a
-                    ><span *ngSwitchDefault>{{ tok.text }}</span></ng-container
-                  ></ng-container
-                >
-              </p>
-            </ng-container>
+        <ng-container *ngIf="!showRaw && message.content">
+          <ng-container *ngFor="let seg of segments; trackBy: trackSeg">
+            <pre
+              *ngIf="seg.type === 'code'"
+              class="df-code msg__code"><code>{{ seg.text }}</code></pre>
+            <p *ngIf="seg.type === 'text'">
+              <ng-container
+                *ngFor="let tok of inlineTokens(seg.text); trackBy: trackTok"
+                ><ng-container [ngSwitch]="tok.kind"
+                  ><strong *ngSwitchCase="'bold'">{{ tok.text }}</strong
+                  ><em *ngSwitchCase="'italic'">{{ tok.text }}</em
+                  ><code *ngSwitchCase="'code'" class="msg__inline-code">{{
+                    tok.text
+                  }}</code
+                  ><a
+                    *ngSwitchCase="'link'"
+                    [href]="tok.href"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ tok.text }}</a
+                  ><span *ngSwitchDefault>{{ tok.text }}</span></ng-container
+                ></ng-container
+              >
+            </p>
           </ng-container>
-          <p *ngIf="!showRaw && !message.content" class="msg__empty">
-            (no text response)
-          </p>
+        </ng-container>
+        <p *ngIf="!showRaw && !message.content" class="msg__empty">
+          (no text response)
+        </p>
 
-          <div *ngIf="hasToolCalls" class="msg__tool-calls">
-            <div
-              *ngFor="let tc of message.tool_calls; trackBy: trackToolCall"
-              class="msg__tool-call">
-              <div class="msg__tool-call-head">
-                <span class="msg__tool-call-name">{{ tc.name }}</span>
-                <span *ngIf="tc.service" class="msg__tool-call-service">{{
-                  tc.service
-                }}</span>
-              </div>
-              <pre *ngIf="argsText(tc)" class="msg__tool-call-args">{{
-                argsText(tc)
-              }}</pre>
-            </div>
-          </div>
+        <div
+          *ngFor="let tc of message.tool_calls; trackBy: trackToolCall"
+          class="msg__tool-call">
+          <span
+            >Called <code>{{ tc.name }}</code
+            ><ng-container *ngIf="tc.service">
+              on <code>{{ tc.service }}</code></ng-container
+            ></span
+          >
+          <pre *ngIf="argsText(tc) as args" class="df-code">{{ args }}</pre>
+        </div>
 
-          <!-- Metering chip row: tokens + cost + latency, from the same
-               usage record adf-ai-usage reads. Cost is derived from the
-               connection's provider rate; omitted when no rate resolves. -->
-          <div *ngIf="hasUsage" class="msg__meter df-numeric">
-            <span *ngIf="message.input_tokens != null" class="msg__chip">
-              <span class="msg__chip-label">in</span
-              >{{ fmtNum(message.input_tokens) }}
-            </span>
-            <span *ngIf="message.output_tokens != null" class="msg__chip">
-              <span class="msg__chip-label">out</span
-              >{{ fmtNum(message.output_tokens) }}
-            </span>
-            <span
-              *ngIf="costText"
-              class="msg__chip msg__chip--cost"
-              [title]="costTitle">
-              {{ costText }}
-            </span>
-            <span *ngIf="message.latency_ms != null" class="msg__chip">
-              {{ fmtLatency(message.latency_ms) }}
-            </span>
-          </div>
+        <!-- The parent shows these on the newest message only. -->
+        <div
+          *ngIf="showSuggestions && !showRaw && suggestions.length"
+          class="msg__suggestions"
+          role="group"
+          aria-label="Suggested follow-ups">
+          <button
+            *ngFor="let s of suggestions; trackBy: trackSuggestion"
+            type="button"
+            class="msg__suggestion"
+            (click)="suggestionSelected.emit(s)">
+            {{ s }}
+          </button>
+        </div>
 
-          <!-- Suggested follow-ups: parsed from a trailing suggestions fence
-               in the assistant content. The parent gates visibility to the
-               newest assistant message while no reply is in flight; clicking
-               a chip sends its text through the normal send flow. -->
-          <div
-            *ngIf="showSuggestions && !showRaw && suggestions.length"
-            class="msg__suggestions"
-            role="group"
-            aria-label="Suggested follow-ups">
-            <button
-              *ngFor="let s of suggestions; trackBy: trackSuggestion"
-              type="button"
-              class="msg__suggestion"
-              [title]="s"
-              (click)="suggestionSelected.emit(s)">
-              {{ s }}
-            </button>
-          </div>
-
-          <!-- Hover actions -->
-          <div class="msg__actions">
-            <button
-              type="button"
-              class="msg__action"
-              [title]="copied ? 'Copied' : 'Copy'"
-              (click)="copy()">
-              <fa-icon [icon]="copied ? faCheck : faCopy"></fa-icon>
-            </button>
-            <button
-              type="button"
-              class="msg__action"
-              title="Regenerate"
-              (click)="regenerate.emit(message)">
-              <fa-icon [icon]="faRotateRight"></fa-icon>
-            </button>
-            <button
-              type="button"
-              class="msg__action"
-              [class.msg__action--on]="showRaw"
-              [title]="showRaw ? 'Show formatted' : 'View raw'"
-              (click)="showRaw = !showRaw">
-              <fa-icon [icon]="faCode"></fa-icon>
-            </button>
-          </div>
+        <div class="msg__foot">
+          <!-- Metered values; the cost needs a known price. -->
+          <span *ngIf="hasUsage" class="msg__meter">
+            <span *ngIf="message.input_tokens != null"
+              >{{ fmtNum(message.input_tokens) }} in</span
+            >
+            <span *ngIf="message.output_tokens != null"
+              >{{ fmtNum(message.output_tokens) }} out</span
+            >
+            <span *ngIf="costText" [title]="costTitle">{{ costText }}</span>
+            <span *ngIf="message.latency_ms != null">{{
+              fmtLatency(message.latency_ms)
+            }}</span>
+          </span>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="copied ? 'Copied' : 'Copy answer'"
+            (click)="copy()">
+            <mat-icon [svgIcon]="copied ? 'check' : 'content_copy'"></mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Ask again"
+            (click)="regenerate.emit(message)">
+            <mat-icon svgIcon="refresh"></mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Plain text"
+            [attr.aria-pressed]="showRaw"
+            (click)="showRaw = !showRaw">
+            <mat-icon svgIcon="code"></mat-icon>
+          </button>
         </div>
       </div>
 
-      <!-- Fallback: system / unknown -->
-      <div *ngSwitchDefault class="msg msg--system">
-        <div class="msg__bubble">
-          <p>{{ message.content }}</p>
-        </div>
-      </div>
+      <p *ngSwitchDefault class="msg__empty">{{ message.content }}</p>
     </ng-container>
   `,
   styles: [
     `
-      .msg {
+      :host {
+        display: block;
+      }
+      p {
+        margin: 0 0 8px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      p:last-child {
+        margin-bottom: 0;
+      }
+      strong {
+        font-weight: 500;
+      }
+      .msg--user {
+        width: fit-content;
+        max-width: 80%;
+        margin-left: auto;
+        padding: 10px 16px;
+        border: 1px solid var(--df-border);
+        border-radius: var(--df-radius);
+        background: var(--df-surface);
+      }
+      .msg__empty {
+        color: var(--df-text-2);
+      }
+      .msg__raw {
+        margin: 0;
+        font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .msg__inline-code {
+        padding: 1px 4px;
+        border-radius: var(--df-radius-sm);
+        background: var(--df-surface-2);
+      }
+      .msg__code {
+        margin: 8px 0;
+      }
+      .msg__tool-call {
+        margin-top: 8px;
+        color: var(--df-text-2);
+        font-size: var(--df-font-size-xs);
+      }
+      .msg__tool-call pre {
+        margin-top: 4px;
+      }
+      .msg__suggestions {
         display: flex;
-        gap: 0.75rem;
-        max-width: 100%;
-
-        // Departure: bubbles ride the shared corner scale, flat with
-        // hairline borders; the user bubble is the solid accent.
-        &--user {
-          justify-content: flex-end;
-
-          .msg__bubble {
-            background: var(--df-accent);
-            color: var(--df-accent-contrast);
-          }
-        }
-
-        &--assistant {
-          justify-content: flex-start;
-          align-items: flex-start;
-
-          .msg__bubble {
-            background: var(--chat-surface-2);
-            border: 1px solid var(--chat-border-2);
-          }
-
-          // Hover actions surface only over the assistant bubble.
-          &:hover .msg__actions,
-          .msg__bubble:focus-within .msg__actions {
-            opacity: 1;
-            pointer-events: auto;
-          }
-        }
-
-        &--system {
-          justify-content: center;
-
-          .msg__bubble {
-            background: var(--chat-hover);
-            color: var(--chat-text-muted);
-            font-style: italic;
-            font-size: 1.3rem;
-          }
-        }
-
-        &__avatar {
-          flex-shrink: 0;
-          width: 2rem;
-          height: 2rem;
-          border-radius: 999px;
-          background: var(--df-accent-soft);
-          color: var(--df-accent);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 1.4rem;
-        }
-
-        &__bubble {
-          position: relative;
-          padding: 0.75rem 1rem;
-          border-radius: var(--df-radius);
-          max-width: min(720px, 80%);
-
-          p {
-            margin: 0 0 0.5rem;
-            white-space: pre-wrap;
-            word-break: break-word;
-            line-height: 1.5;
-
-            &:last-child {
-              margin-bottom: 0;
-            }
-          }
-
-          strong {
-            font-weight: 600;
-          }
-
-          a {
-            color: var(--df-accent);
-            text-decoration: underline;
-          }
-        }
-
-        &__empty {
-          color: var(--chat-text-faint);
-          font-style: italic;
-          font-size: 1.3rem;
-        }
-
-        &__raw {
-          margin: 0;
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 13px;
-          line-height: 1.5;
-          white-space: pre-wrap;
-          word-break: break-word;
-          color: var(--df-code-text);
-        }
-
-        &__inline-code {
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 0.92em;
-          padding: 0.1rem 0.35rem;
-          border-radius: var(--df-radius-sm);
-          background: var(--chat-code-bg);
-          color: var(--df-code-text);
-        }
-
-        &__code {
-          margin: 0.5rem 0;
-          padding: 0.75rem 0.875rem;
-          background: var(--chat-code-bg);
-          // Hairline on a panel that stays dark in both themes: keep white.
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: var(--df-radius-sm);
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 13px;
-          line-height: 1.5;
-          overflow: auto;
-          white-space: pre;
-          color: var(--df-code-text);
-
-          code {
-            font-family: inherit;
-            background: transparent;
-            padding: 0;
-          }
-        }
-
-        &__tool-calls {
-          display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
-          margin-top: 0.5rem;
-          padding-top: 0.5rem;
-          border-top: 1px dashed var(--chat-border);
-          font-size: 13px;
-          color: var(--chat-text-2);
-        }
-
-        &__tool-call {
-          display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
-        }
-
-        &__tool-call-head {
-          display: flex;
-          gap: 0.5rem;
-          align-items: center;
-        }
-
-        &__tool-call-name {
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 13px;
-        }
-
-        &__tool-call-args {
-          margin: 0;
-          padding: 0.5rem 0.625rem;
-          background: var(--chat-code-bg);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: var(--df-radius-sm);
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 12px;
-          line-height: 1.45;
-          white-space: pre-wrap;
-          word-break: break-word;
-          color: var(--df-code-text);
-          overflow: auto;
-        }
-
-        &__tool-call-service {
-          padding: 0.1rem 0.5rem;
-          border-radius: var(--df-radius-sm);
-          background: var(--chat-surface-2);
-          border: 1px solid var(--chat-border-2);
-          font-size: 11px;
-        }
-
-        // Metering chips: tabular, quiet, one line. df-numeric on the row.
-        &__meter {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0.375rem;
-          margin-top: 0.5rem;
-          padding-top: 0.5rem;
-          border-top: 1px dashed var(--chat-border-2);
-        }
-
-        &__chip {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.3rem;
-          padding: 0.1rem 0.45rem;
-          border-radius: var(--df-radius-sm);
-          background: var(--chat-hover);
-          border: 1px solid var(--chat-border-2);
-          font-size: 11px;
-          line-height: 1.6;
-          color: var(--chat-text-2);
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-
-          &--cost {
-            color: var(--df-text);
-            border-color: var(--df-accent-border, var(--chat-border-2));
-          }
-        }
-
-        &__chip-label {
-          color: var(--chat-text-faint);
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-          font-size: 10px;
-        }
-
-        // Suggested follow-ups: real buttons (keyboard-focusable), styled as
-        // accent-tinted pills so they read as actions, not metering chips.
-        // Theme tokens keep them correct in dark mode for free.
-        &__suggestions {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 0.375rem;
-          margin-top: 0.5rem;
-          padding-top: 0.5rem;
-          border-top: 1px dashed var(--chat-border-2);
-        }
-
-        &__suggestion {
-          max-width: 100%;
-          padding: 0.25rem 0.75rem;
-          border: 1px solid var(--df-accent-border, var(--chat-border-2));
-          border-radius: 999px;
-          background: var(--df-accent-soft);
-          color: var(--df-accent);
-          font: inherit;
-          font-size: 1.2rem;
-          line-height: 1.5;
-          text-align: left;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          cursor: pointer;
-          transition:
-            background 120ms ease,
-            color 120ms ease;
-
-          &:hover {
-            background: var(--df-accent);
-            color: var(--df-accent-contrast);
-          }
-
-          &:focus-visible {
-            outline: none;
-            box-shadow: var(--df-focus-ring);
-          }
-        }
-
-        &__actions {
-          position: absolute;
-          top: -0.75rem;
-          right: 0.5rem;
-          display: flex;
-          gap: 0.125rem;
-          padding: 0.125rem;
-          border-radius: var(--df-radius-sm);
-          background: var(--chat-surface);
-          border: 1px solid var(--chat-border-2);
-          box-shadow: var(--df-shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.2));
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.12s ease;
-        }
-
-        &__action {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 2rem;
-          height: 2rem;
-          background: none;
-          border: none;
-          border-radius: var(--df-radius-sm);
-          color: var(--chat-text-muted);
-          cursor: pointer;
-          font-size: 1.2rem;
-
-          &:hover {
-            background: var(--chat-hover);
-            color: var(--df-text);
-          }
-
-          &--on {
-            color: var(--df-accent);
-          }
-        }
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .msg__suggestion {
+        min-height: var(--df-control-height);
+        padding: 6px 12px;
+        border: 1px solid var(--df-border-strong);
+        border-radius: var(--df-radius-sm);
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .msg__suggestion:hover {
+        background: var(--df-hover);
+      }
+      .msg__foot {
+        display: flex;
+        align-items: center;
+        margin-top: 4px;
+        color: var(--df-text-2);
+      }
+      .msg__meter {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 12px;
+        margin-right: 12px;
+        font-size: var(--df-font-size-xs);
+        font-variant-numeric: tabular-nums;
+      }
+      [aria-pressed='true'] {
+        background: var(--df-accent-soft);
       }
     `,
   ],
@@ -519,19 +273,8 @@ export class DfChatMessageComponent {
 
   private cdr = inject(ChangeDetectorRef);
 
-  faRobot = faRobot;
-  faUser = faUser;
-  faCopy = faCopy;
-  faCheck = faCheck;
-  faRotateRight = faRotateRight;
-  faCode = faCode;
-
   showRaw = false;
   copied = false;
-
-  get hasToolCalls(): boolean {
-    return !!(this.message.tool_calls && this.message.tool_calls.length);
-  }
 
   /** Memo for argsText: JSON parse/stringify per template evaluation (it is
    *  called twice per tool call per CD cycle) is a CD storm during the chat
@@ -655,9 +398,8 @@ export class DfChatMessageComponent {
   private segCache: ParsedContent | null = null;
 
   /**
-   * Split assistant content into text + fenced-code segments. Pure-text
-   * binding only — no innerHTML, so there is no XSS surface. Inline markdown
-   * inside each text segment is rendered structurally by inlineTokens().
+   * Splits assistant content into text and fenced code. Inline markdown in
+   * the text parts is rendered by inlineTokens().
    */
   get segments(): Array<{ type: 'text' | 'code'; text: string }> {
     return this.parsed.segs;
@@ -759,12 +501,8 @@ export class DfChatMessageComponent {
   private inlineCacheFor = '';
 
   /**
-   * Render inline markdown (bold, italic, inline code, links) as structural
-   * tokens. Fixes rollout punch item 3: assistant bubbles previously showed
-   * literal ** and * because content was bound as plain text. This tokenizes
-   * without innerHTML — every token renders through Angular's text/attr
-   * bindings, so there is no HTML-injection surface (link href is bound and
-   * sanitized by Angular, which blocks javascript: URLs).
+   * Inline markdown (bold, italic, code, links) as tokens, each rendered
+   * through plain text and attribute bindings.
    */
   inlineTokens(text: string): InlineToken[] {
     const content = this.message.content ?? '';

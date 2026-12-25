@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DfAppDetailsComponent } from './df-app-details.component';
 import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from '../../../transloco-loader';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -164,20 +164,74 @@ describe('DfAppDetailsComponent - Edit', () => {
     expect(component.appForm.value).toEqual(appFormPopulated);
     expect(component.appForm.valid).toBeTruthy();
   });
-  it('keeps "what this key can reach" collapsed until opened', () => {
-    const el: HTMLElement = fixture.nativeElement;
-    const reach = el.querySelector('#metering-reach') as HTMLElement;
-    expect(component.reachOpen).toBe(false);
-    expect(reach.hidden).toBe(true);
-    expect(el.querySelector('.metering-count')).toBeNull();
 
+  it('shows the key and leaves out the role sections without a role', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="api-key-panel"]')).not.toBeNull();
+    expect(el.querySelector('#metering-reach')).toBeNull();
+  });
+
+  it('shows what the role of the key can reach, with a count', () => {
+    component.appForm.patchValue({ defaultRole: ROLES[0] });
     component.reachSummary = { services: 152, entries: 152 };
     fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('#metering-reach')).not.toBeNull();
     expect(el.querySelector('.metering-count')).not.toBeNull();
+  });
+});
 
-    (el.querySelector('.metering-toggle') as HTMLButtonElement).click();
+describe('DfAppDetailsComponent - setup links', () => {
+  const open = (role: string) => {
+    TestBed.configureTestingModule({
+      imports: [
+        DfAppDetailsComponent,
+        HttpClientTestingModule,
+        MatSnackBarModule,
+        NoopAnimationsModule,
+      ],
+      providers: [
+        provideTransloco({
+          config: { defaultLang: 'en', availableLangs: ['en'] },
+          loader: TranslocoHttpLoader,
+        }),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({ roles: { resource: ROLES } }),
+            snapshot: { queryParamMap: convertToParamMap({ role }) },
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(DfAppDetailsComponent);
     fixture.detectChanges();
-    expect(component.reachOpen).toBe(true);
-    expect(reach.hidden).toBe(false);
+    return fixture.componentInstance;
+  };
+
+  it('?role= selects the role for a key without hosting', () => {
+    const { value } = open('2').appForm;
+    expect(value.defaultRole).toEqual(ROLES[1]);
+    expect(value.appLocation).toBe('0');
+    expect(value.active).toBe(true);
+  });
+
+  it.each(['999', 'abc', ''])('ignores ?role=%s', role => {
+    const { value } = open(role).appForm;
+    expect(value.defaultRole).toBeFalsy();
+    expect(value.appLocation).toBe('0');
+  });
+
+  it('opens the created key', () => {
+    const component = open('2');
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'create')
+      .mockReturnValue(of({ resource: [{ id: 7 }] }));
+    const navigate = jest
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    component.appForm.patchValue({ name: 'dashboard' });
+    component.save();
+    expect(navigate.mock.calls[0][0].join('')).toBe('../7');
   });
 });

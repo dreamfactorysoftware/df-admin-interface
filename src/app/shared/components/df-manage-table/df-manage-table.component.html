@@ -1,345 +1,345 @@
 <div class="top-action-bar">
   <button
-    *ngIf="allowCreate"
-    mat-mini-fab
-    class="save-btn"
+    *ngIf="allowCreate && !isEmpty"
+    mat-flat-button
+    color="primary"
     data-testid="manage-table-create"
-    [attr.aria-label]="'newEntry' | transloco"
     (click)="createRow()"
     type="button">
-    <fa-icon [icon]="faPlus" size="xl"></fa-icon>
+    {{ emptyStateActionLabel || 'create' | transloco }}
   </button>
   <button
     *ngIf="schema"
-    mat-mini-fab
-    color="alternate"
+    mat-stroked-button
     data-testid="manage-table-refresh-schema"
-    [attr.aria-label]="'importList' | transloco"
+    [disabled]="tableState === 'loading'"
     (click)="refreshSchema()"
     type="button">
-    <fa-icon [icon]="faRefresh" size="xl"></fa-icon>
+    {{ 'refreshSchema' | transloco }}
   </button>
   <ng-content select="[topActions]"></ng-content>
-  <div class="spacer"></div>
-  <ng-container *ngIf="accessUsage as usage">
+  <ng-container *ngIf="!isEmpty">
+    <ng-container *ngIf="accessUsage as usage">
+      <mat-form-field
+        *ngIf="usage.available"
+        class="df-usage-filter"
+        data-testid="access-usage-filter"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-label>{{ usage.label | transloco }}</mat-label>
+        <mat-select [formControl]="usage.filter">
+          <mat-select-trigger>{{
+            usage.chosenLabel | transloco
+          }}</mat-select-trigger>
+          <mat-option
+            *ngFor="let option of usage.filterOptions"
+            [value]="option.value">
+            {{ option.label | transloco }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+    </ng-container>
     <mat-form-field
-      *ngIf="usage.available"
-      class="df-usage-filter"
-      data-testid="access-usage-filter"
+      *ngIf="allowFilter"
+      class="search-input"
       appearance="outline"
       subscriptSizing="dynamic">
-      <mat-label>{{ 'accessUsage.filter.label' | transloco }}</mat-label>
-      <mat-select [formControl]="usage.filter">
-        <mat-option
-          *ngFor="let option of usage.filterOptions"
-          [value]="option.value">
-          {{ option.label | transloco }}
-        </mat-option>
-      </mat-select>
+      <mat-icon matPrefix svgIcon="search"></mat-icon>
+      <input
+        matInput
+        type="search"
+        [placeholder]="'search' | transloco"
+        [attr.aria-label]="'search' | transloco"
+        [formControl]="currentFilter" />
     </mat-form-field>
   </ng-container>
-  <mat-form-field
-    *ngIf="allowFilter"
-    class="search-input"
-    appearance="outline"
-    subscriptSizing="dynamic">
-    <mat-label>{{ 'search' | transloco }}</mat-label>
-    <input matInput [formControl]="currentFilter" />
-  </mat-form-field>
 </div>
-<ng-container
-  *ngIf="{
-    currentPageSize: currentPageSize$ | async,
-  } as data">
-  <mat-progress-bar
-    *ngIf="tableState === 'loading'"
-    class="table-loading-bar"
-    mode="indeterminate"></mat-progress-bar>
-  <div class="table-error-panel" *ngIf="tableState === 'error' && tableError">
-    <div class="table-error-headline">
-      <fa-icon [icon]="faTriangleExclamation" size="lg"></fa-icon>
-      <span>{{ tableError.message | transloco }}</span>
-      <button mat-stroked-button type="button" (click)="retryLastFetch()">
-        {{ 'retry' | transloco }}
-      </button>
-    </div>
-    <df-error-detail [error]="tableError"></df-error-detail>
-  </div>
-  <div class="table-container" [class.table-stale]="tableState === 'loading'">
-    <table
-      mat-table
-      [dataSource]="dataSource"
-      matSort
-      (matSortChange)="announceSortChange($event)">
-      <ng-container *ngFor="let column of columns">
-        <ng-container
-          [matColumnDef]="column.columnDef"
-          *ngIf="
-            column.columnDef !== 'actions' &&
-            column.columnDef !== 'scripting' &&
-            column.columnDef !== 'health'
+<mat-progress-bar
+  *ngIf="tableState === 'loading'"
+  class="table-loading-bar"
+  mode="indeterminate"></mat-progress-bar>
+<df-alert
+  *ngIf="tableState === 'error' && tableError"
+  class="table-error"
+  alertType="error"
+  [showAlert]="true"
+  [dismissible]="false">
+  {{ tableError.message | transloco }}
+  <button mat-stroked-button type="button" (click)="retry()">
+    {{ 'retry' | transloco }}
+  </button>
+  <df-error-detail [error]="tableError"></df-error-detail>
+</df-alert>
+<df-empty-state
+  *ngIf="isEmpty"
+  [title]="emptyStateMessage || 'noEntries' | transloco">
+  <button
+    *ngIf="allowCreate"
+    emptyStateSnippet
+    mat-flat-button
+    color="primary"
+    class="empty-create"
+    type="button"
+    data-testid="manage-table-create"
+    (click)="createRow()">
+    {{ emptyStateActionLabel || 'create' | transloco }}
+  </button>
+</df-empty-state>
+<div
+  class="table-container"
+  [class.table-stale]="tableState === 'loading'"
+  [hidden]="isEmpty || (tableState === 'error' && !dataSource.data.length)">
+  <table
+    mat-table
+    [dataSource]="dataSource"
+    matSort
+    (matSortChange)="announceSortChange($event)">
+    <ng-container *ngFor="let column of columns">
+      <ng-container
+        [matColumnDef]="column.columnDef"
+        *ngIf="
+          column.columnDef !== 'actions' &&
+          column.columnDef !== 'scripting' &&
+          column.columnDef !== 'health'
+        ">
+        <th
+          mat-header-cell
+          *matHeaderCellDef
+          mat-sort-header
+          class="df-eyebrow"
+          [class.wide-only]="isWide(column.columnDef)"
+          [class.df-numeric]="isNumericColumn(column.columnDef)"
+          [attr.sortActionDescription]="
+            sortDescription(column.header!) | async
           ">
-          <th
-            mat-header-cell
-            *matHeaderCellDef
-            mat-sort-header
-            class="df-eyebrow"
-            [class.df-numeric]="isNumericColumn(column.columnDef)"
-            [attr.sortActionDescription]="
-              sortDescription(column.header!) | async
-            ">
-            {{ column.header | transloco }}
-          </th>
-          <td
-            mat-cell
-            *matCellDef="let row"
-            [class.df-numeric]="isNumericColumn(column.columnDef)">
-            <fa-icon
-              *ngIf="column.columnDef === 'active'"
-              [icon]="activeIcon(isCellActive(column?.cell(row)))"
-              size="lg"
-              [class]="
-                isCellActive(column?.cell(row)) ? 'active' : 'inactive'
-              "></fa-icon>
-            <ng-container *ngIf="column.columnDef === 'registration'">
-              {{ (!!column?.cell(row) ? 'confirmed' : 'pending') | transloco }}
+          {{ column.header | transloco }}
+        </th>
+        <td
+          mat-cell
+          *matCellDef="let row"
+          [class.wide-only]="isWide(column.columnDef)"
+          [class.df-numeric]="isNumericColumn(column.columnDef)">
+          <ng-container [ngSwitch]="column.columnDef">
+            <ng-container *ngSwitchCase="'active'">
+              <ng-container
+                *ngTemplateOutlet="
+                  light;
+                  context: { $implicit: column.cell?.(row) }
+                "></ng-container>
             </ng-container>
-            <ng-container
-              *ngIf="
-                column.columnDef !== 'active' &&
-                column.columnDef !== 'registration' &&
-                column.columnDef !== 'log' &&
-                column.columnDef !== 'lastUsed'
-              ">
-              {{ column?.cell(row) }}
+            <ng-container *ngSwitchCase="'registration'">
+              {{ (column.cell?.(row) ? 'confirmed' : 'pending') | transloco }}
             </ng-container>
             <df-access-usage-cell
-              *ngIf="column.columnDef === 'lastUsed'"
+              *ngSwitchCase="'lastUsed'"
               [usage]="accessUsage?.get(row.id)"
               [staleDays]="accessUsage?.staleDays ?? null"
               [trackingStartedAt]="
                 accessUsage?.trackingStartedAt ?? null
               "></df-access-usage-cell>
-            <ng-container *ngIf="column.columnDef === 'log'">
+            <ng-container *ngSwitchCase="'log'">
               <fa-icon
-                *ngIf="!!column?.cell(row)"
+                *ngIf="column.cell?.(row); else none"
                 [icon]="faTriangleExclamation"
-                size="lg"
+                role="img"
+                [attr.aria-label]="'failed' | transloco"
+                [title]="'failed' | transloco"
                 class="log-warning"></fa-icon>
-              <span *ngIf="!!column?.cell(row) === false">{{ '-' }}</span>
             </ng-container>
-          </td>
-        </ng-container>
-        <ng-container
-          [matColumnDef]="column.columnDef"
-          *ngIf="column.columnDef === 'health'">
-          <th mat-header-cell *matHeaderCellDef class="df-eyebrow">
-            {{ column.header | transloco }}
-          </th>
-          <td mat-cell *matCellDef="let row">
-            <ng-container *ngIf="row.health as health">
-              <ng-container *ngIf="health.rules.length; else healthyChip">
-                <button
-                  type="button"
-                  class="df-health-chip"
-                  [matMenuTriggerFor]="healthMenu"
-                  (click)="$event.stopPropagation()"
-                  [attr.aria-label]="'services.health.whyAria' | transloco">
-                  <df-badge
-                    [variant]="health.level"
-                    [label]="
-                      'services.health.level.' + health.level | transloco
-                    "></df-badge>
-                </button>
-                <mat-menu #healthMenu="matMenu">
+            <ng-container *ngSwitchDefault>
+              <ng-container *ngIf="column === titleColumn; else plain">
+                <span class="row-title"
+                  ><span class="narrow-only" *ngIf="activeColumn">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        light;
+                        context: { $implicit: activeColumn.cell?.(row) }
+                      "></ng-container>
+                  </span>
                   <a
-                    *ngFor="let rule of health.rules"
-                    mat-menu-item
-                    [routerLink]="rule.fix"
-                    [disabled]="!rule.fix"
-                    (click)="$event.stopPropagation()">
-                    {{ 'services.health.rules.' + rule.id | transloco }}
-                  </a>
-                </mat-menu>
-              </ng-container>
-              <!-- Nothing failing. The chip still has to say which of those
-                   two it means: a service whose type has no connection check
-                   is "not checked", never "Healthy". -->
-              <ng-template #healthyChip>
+                    *ngIf="isClickable(row) && linkOf(row) as link; else plain"
+                    class="row-link"
+                    [routerLink]="link"
+                    (click)="$event.stopPropagation()"
+                    >{{ cellText(column, row) }}</a
+                  >
+                </span></ng-container
+              >
+              <ng-template #plain>
+                <ng-container
+                  *ngIf="cellText(column, row) as text; else none"
+                  >{{ text }}</ng-container
+                >
+              </ng-template>
+            </ng-container>
+          </ng-container>
+        </td>
+      </ng-container>
+      <ng-container
+        [matColumnDef]="column.columnDef"
+        *ngIf="column.columnDef === 'health'">
+        <th
+          mat-header-cell
+          *matHeaderCellDef
+          class="df-eyebrow"
+          [class.wide-only]="isWide('health')">
+          {{ column.header | transloco }}
+        </th>
+        <td mat-cell *matCellDef="let row" [class.wide-only]="isWide('health')">
+          <ng-container *ngIf="row.health as health">
+            <ng-container *ngIf="health.rules[0] as rule; else noFinding">
+              <button
+                type="button"
+                class="df-health-chip"
+                [matMenuTriggerFor]="healthMenu"
+                (click)="$event.stopPropagation()"
+                [attr.aria-label]="
+                  ('services.health.short.' + rule.id | transloco) +
+                  ': ' +
+                  rowName(row)
+                ">
                 <df-badge
-                  [variant]="row.probe === 'ok' ? 'success' : 'neutral'"
+                  [variant]="health.level"
                   [label]="
-                    (row.probe === 'ok'
+                    'services.health.short.' + rule.id | transloco
+                  "></df-badge>
+              </button>
+              <mat-menu #healthMenu="matMenu">
+                <a
+                  *ngFor="let rule of health.rules"
+                  mat-menu-item
+                  [routerLink]="rule.fix"
+                  [disabled]="!rule.fix">
+                  {{ 'services.health.rules.' + rule.id | transloco }}
+                </a>
+              </mat-menu>
+            </ng-container>
+            <!-- "Not checked" for a type without a connection check: that is
+                 not the same as healthy. -->
+            <ng-template #noFinding>
+              <df-badge
+                [variant]="row.probe === 'ok' ? 'success' : 'neutral'"
+                [label]="
+                  (!row.active
+                    ? 'inactive'
+                    : row.probe === 'ok'
                       ? 'services.health.level.success'
                       : row.probe === 'unsupported'
                         ? 'services.health.chip.notChecked'
                         : 'services.health.chip.checking'
-                    ) | transloco
-                  "></df-badge>
-              </ng-template>
-            </ng-container>
-          </td>
-        </ng-container>
-        <ng-container
-          [matColumnDef]="column.columnDef"
-          *ngIf="column.columnDef === 'scripting'">
-          <ng-container *ngIf="isDatabase; else notDatabase">
-            <th mat-header-cell *matHeaderCellDef class="df-eyebrow">
-              Scripting
-            </th>
-            <td class="actions" mat-cell *matCellDef="let row">
-              <fa-icon
-                (click)="
-                  goEventScriptsPage(column?.cell(row)?.toString() || '')
-                "
-                (click)="$event.stopPropagation()"
-                [icon]="activeIcon(column?.cell(row) !== 'not')"
-                size="lg"
-                [class]="
-                  column?.cell(row) !== 'not' ? 'active' : 'inactive'
-                "></fa-icon></td
-          ></ng-container>
-          <ng-template #notDatabase>
-            <th mat-header-cell *matHeaderCellDef></th>
-            <td class="actions" mat-cell *matCellDef="let row"></td>
-          </ng-template>
-        </ng-container>
-        <ng-container
-          [matColumnDef]="column.columnDef"
-          *ngIf="column.columnDef === 'actions'"
-          stickyEnd>
-          <th mat-header-cell *matHeaderCellDef></th>
-          <td class="actions df-row-actions" mat-cell *matCellDef="let row">
-            <ng-container
-              *ngIf="actions.additional && actions.additional.length > 0">
-              <ng-container
-                *ngIf="actions.additional.length === 1; else multiple">
-                <button
-                  class="action-btn"
-                  *ngIf="actions.additional[0].icon; else regular"
-                  mat-icon-button
-                  [attr.aria-label]="
-                    actions.additional[0].ariaLabel.key
-                      | transloco
-                        : { param: actions.additional[0].ariaLabel.param }
-                  "
-                  (click)="actions.additional[0].function(row)"
-                  (click)="$event.stopPropagation()"
-                  type="button">
-                  <fa-icon
-                    [icon]="actions.additional[0].icon"
-                    size="xs"></fa-icon>
-                </button>
-                <ng-template #regular>
-                  <button
-                    mat-flat-button
-                    color="primary"
-                    [attr.aria-label]="
-                      actions.additional[0].ariaLabel.key
-                        | transloco
-                          : { param: actions.additional[0].ariaLabel.param }
-                    "
-                    (click)="actions.additional[0].function(row)"
-                    (click)="$event.stopPropagation()"
-                    type="button">
-                    {{ actions.additional[0].label | transloco }}
-                  </button>
-                </ng-template>
-              </ng-container>
-              <ng-template #multiple>
-                <button
-                  mat-icon-button
-                  [matMenuTriggerFor]="actionsMenu"
-                  (click)="$event.stopPropagation()"
-                  aria-label="Actions"
-                  type="button">
-                  <fa-icon [icon]="faEllipsisV" size="xs"></fa-icon>
-                </button>
-                <mat-menu #actionsMenu="matMenu">
-                  <button
-                    type="button"
-                    *ngFor="let action of actions.additional"
-                    mat-menu-item
-                    [attr.aria-label]="
-                      action.ariaLabel.key
-                        | transloco: { param: action.ariaLabel.param }
-                    "
-                    (click)="action.function(row)"
-                    [disabled]="isActionDisabled(action, row)">
-                    {{ action.label | transloco }}
-                  </button>
-                </mat-menu>
-              </ng-template>
-            </ng-container>
-          </td>
-        </ng-container>
-      </ng-container>
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr
-        [attr.tabindex]="isClickable(row) ? 0 : -1"
-        mat-row
-        *matRowDef="let row; columns: displayedColumns"
-        [class.clickable]="isClickable(row)"
-        (click)="callDefaultAction(row)"
-        (keydown)="handleKeyDown($event, row)"></tr>
-
-      <tr class="mat-row no-data-row" *matNoDataRow>
-        <td class="mat-cell" [attr.colspan]="columns.length">
-          <ng-container
-            *ngIf="tableState !== 'loading' && tableState !== 'error'">
-            <ng-container
-              *ngIf="
-                currentFilter.value || accessUsage?.filterActive;
-                else noFilterActive
-              ">
-              {{ 'noFilterResults' | transloco }}
-              <button
-                mat-button
-                color="primary"
-                type="button"
-                (click)="clearFilter()">
-                {{ 'clearFilter' | transloco }}
-              </button>
-            </ng-container>
-            <ng-template #noFilterActive>
-              <div
-                class="empty-state"
-                *ngIf="emptyStateMessage; else genericEmpty">
-                <p class="empty-state-message">
-                  {{ emptyStateMessage | transloco }}
-                </p>
-                <button
-                  *ngIf="allowCreate"
-                  mat-flat-button
-                  color="primary"
-                  type="button"
-                  data-testid="empty-state-create"
-                  (click)="createRow()">
-                  {{ emptyStateActionLabel || 'create' | transloco }}
-                </button>
-              </div>
-              <ng-template #genericEmpty>
-                {{
-                  (allowCreate && tableLength === 0
-                    ? 'noEntriesCreate'
-                    : 'noEntries'
                   ) | transloco
-                }}
-              </ng-template>
+                "></df-badge>
             </ng-template>
           </ng-container>
         </td>
-      </tr>
-    </table>
-    <div class="bottom-action-bar">
-      <mat-paginator
-        [pageSize]="data.currentPageSize"
-        [pageSizeOptions]="pageSizes"
-        showFirstLastButtons
-        aria-label="'selectPage' | transloco"
-        [length]="tableLength"
-        (page)="changePage($event)">
-      </mat-paginator>
-    </div>
+      </ng-container>
+      <ng-container
+        [matColumnDef]="column.columnDef"
+        *ngIf="column.columnDef === 'scripting'">
+        <th mat-header-cell *matHeaderCellDef class="df-eyebrow wide-only">
+          {{ 'script' | transloco }}
+        </th>
+        <td class="actions wide-only" mat-cell *matCellDef="let row">
+          <a
+            *ngIf="row.scripting; else none"
+            mat-icon-button
+            [routerLink]="['/api-connections/event-scripts', row.scripting]"
+            [attr.aria-label]="('openScript' | transloco) + ': ' + rowName(row)"
+            [title]="'openScript' | transloco"
+            (click)="$event.stopPropagation()">
+            <mat-icon svgIcon="code"></mat-icon>
+          </a>
+        </td>
+      </ng-container>
+      <ng-container
+        [matColumnDef]="column.columnDef"
+        *ngIf="column.columnDef === 'actions'"
+        stickyEnd>
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td class="actions df-row-actions" mat-cell *matCellDef="let row">
+          <ng-container *ngIf="actions.additional?.length === 1; else several">
+            <button
+              *ngFor="let action of actions.additional"
+              mat-icon-button
+              [attr.aria-label]="
+                (action.label | transloco) + ' ' + rowName(row)
+              "
+              [title]="action.label | transloco"
+              (click)="action.function(row); $event.stopPropagation()"
+              type="button">
+              <fa-icon [icon]="action.icon!" size="xs"></fa-icon>
+            </button>
+          </ng-container>
+          <ng-template #several>
+            <ng-container *ngIf="actions.additional?.length">
+              <button
+                mat-icon-button
+                [matMenuTriggerFor]="actionsMenu"
+                (click)="$event.stopPropagation()"
+                [attr.aria-label]="
+                  'actionsFor' | transloco: { name: rowName(row) }
+                "
+                type="button">
+                <fa-icon [icon]="faEllipsisV" size="xs"></fa-icon>
+              </button>
+              <mat-menu #actionsMenu="matMenu">
+                <button
+                  *ngFor="let action of actions.additional"
+                  type="button"
+                  mat-menu-item
+                  (click)="action.function(row)"
+                  [disabled]="isActionDisabled(action, row)">
+                  {{ action.label | transloco }}
+                </button>
+              </mat-menu>
+            </ng-container>
+          </ng-template>
+        </td>
+      </ng-container>
+    </ng-container>
+    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+    <tr
+      mat-row
+      *matRowDef="let row; columns: displayedColumns"
+      [class.clickable]="isClickable(row)"
+      (click)="callDefaultAction(row)"></tr>
+
+    <tr class="mat-row no-data-row" *matNoDataRow>
+      <td class="mat-cell" [attr.colspan]="columns.length">
+        <ng-container
+          *ngIf="tableState !== 'loading' && tableState !== 'error'">
+          {{ 'noFilterResults' | transloco }}
+          <button
+            mat-button
+            color="primary"
+            type="button"
+            (click)="clearFilter()">
+            {{ 'clearFilter' | transloco }}
+          </button>
+        </ng-container>
+      </td>
+    </tr>
+  </table>
+  <div class="bottom-action-bar" [hidden]="tableLength <= pageSizes[0]">
+    <mat-paginator
+      [pageSize]="currentPageSize$ | async"
+      [pageSizeOptions]="pageSizes"
+      showFirstLastButtons
+      [attr.aria-label]="'selectPage' | transloco"
+      [length]="tableLength"
+      (page)="changePage($event)">
+    </mat-paginator>
   </div>
-</ng-container>
+</div>
+
+<ng-template #light let-on>
+  <span
+    class="port"
+    role="img"
+    [attr.data-st]="isCellActive(on) ? 'ok' : 'idle'"
+    [attr.aria-label]="(isCellActive(on) ? 'active' : 'inactive') | transloco"
+    [title]="(isCellActive(on) ? 'active' : 'inactive') | transloco"
+    ><i class="lk"></i><i class="ac"></i
+  ></span>
+</ng-template>
+<ng-template #none><span class="none">–</span></ng-template>

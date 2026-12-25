@@ -2,6 +2,7 @@ import { Component, Inject } from '@angular/core';
 import {
   DfManageTableComponent,
   DfManageTableModules,
+  IN_PLACE,
 } from '../../shared/components/df-manage-table/df-manage-table.component';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslocoService } from '@ngneat/transloco';
@@ -10,6 +11,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Router, ActivatedRoute } from '@angular/router';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
+import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { TableRow } from '../df-table-details/df-table-details.types';
@@ -37,13 +39,21 @@ export class DfManageTablesTableComponent extends DfManageTableComponent<Databas
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
   }
 
+  override emptyStateMessage = 'schema.noTables';
+  override emptyStateActionLabel = 'schema.createTable';
   override allowFilter = false;
+  override schema = true;
 
   override columns = [
     {
-      columnDef: 'tableName',
+      columnDef: 'name',
+      cell: (row: DatabaseTableRowData) => row.name,
+      header: 'schema.name',
+    },
+    {
+      columnDef: 'label',
       cell: (row: DatabaseTableRowData) => row.label,
-      header: 'schema.tableName',
+      header: 'schema.label',
     },
     {
       columnDef: 'actions',
@@ -52,9 +62,11 @@ export class DfManageTablesTableComponent extends DfManageTableComponent<Databas
 
   override deleteRow(row: TableRow): void {
     const dbName = this._activatedRoute.snapshot.paramMap.get('name');
-    this.service.delete(`${dbName}/_schema/${row.id}`).subscribe(() => {
-      this.refreshTable();
-    });
+    this.service
+      .delete(`${dbName}/_schema/${row.id}`, {
+        snackbarSuccess: 'schema.alerts.deleteSuccess',
+      })
+      .subscribe(() => this.refreshTable());
   }
 
   mapDataToTable(data: any[]): DatabaseTableRowData[] {
@@ -70,21 +82,26 @@ export class DfManageTablesTableComponent extends DfManageTableComponent<Databas
     limit?: number,
     offset?: number,
     filter?: string,
-    refresh?: boolean
+    refresh?: true
   ): void {
     const dbName = this._activatedRoute.snapshot.paramMap.get('name');
-    this.service
-      .get(`${dbName}/_schema`, {
-        fields: ['name', 'label'].join(','),
-        refresh: refresh,
-        limit,
-        offset,
-        filter,
-      })
-      .subscribe((data: any) => {
-        this.dataSource.data = this.mapDataToTable(data.resource);
-      });
+    this.read(() =>
+      this.service.get<GenericListResponse<DatabaseTableRowData>>(
+        `${dbName}/_schema`,
+        {
+          ...IN_PLACE,
+          fields: 'name,label',
+          refresh,
+          limit,
+          offset,
+          filter,
+          snackbarSuccess: refresh && 'schemaRefreshed',
+        }
+      )
+    );
   }
+
+  protected override deleteNote = () => 'deleteNote.table';
 
   filterQuery = getFilterQuery();
 }

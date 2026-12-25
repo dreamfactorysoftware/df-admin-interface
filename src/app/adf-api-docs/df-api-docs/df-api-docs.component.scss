@@ -1,592 +1,213 @@
-/* ============================================================
-   API docs, Meridian Phase 1: three-column spec-synced docs.
-   Tokens only: every color/space/type rides var(--df-*) so light,
-   dark and phosphor all resolve free. Swagger-scoped embed styling
-   lives in the bounded block at the END of src/styles.scss.
+@use '../../shared/components/df-try-it/native-field' as *;
+@use '../../adf-data-masking/dm-controls' as *;
+@include dm-field('docs-nav__search');
 
-   SCROLL CONTRACT (punch item 9 - keep this or the recurring
-   "cannot scroll with docs open" bug returns):
-   - Page scrolling is owned by .mat-drawer-content (the shell).
-     This screen reaches that scroller only by overflowing with
-     overflow VISIBLE all the way up.
-   - Therefore: NEVER put height, max-height, overflow, overflow-x
-     or contain on :host or the full-page .docs-two-col wrapper.
-   - Independent scroll for the left nav / right console is achieved
-     with position: sticky + a self-scoped max-height + overflow on
-     the INNER rail only. Sticky does not clip the ancestor height
-     chain, so page scroll survives. The center column flows with
-     the page.
-   ============================================================ */
-
+/* Endpoint list | call | code and response.
+   The page scrolls in the shell. Never put a height or an overflow on :host or
+   .docs: it stops the page from scrolling. The list sticks and scrolls inside
+   itself instead. */
 :host {
   display: block;
 }
+[hidden] {
+  display: none !important;
+}
 
-.docs-header-actions {
+.docs-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-3);
+  gap: var(--df-space-2);
 }
+.docs-health {
+  margin-left: var(--df-space-2);
+}
+.docs-unhealthy {
+  margin-bottom: var(--df-space-5);
 
-.health-detail {
-  margin: var(--df-space-2) 0 0;
-
-  .view-details-button {
-    color: var(--df-danger);
-    font-size: var(--df-font-size-xs);
-    padding: 2px var(--df-space-2);
-    min-width: auto;
-  }
-
-  .unhealthy-error-details {
-    margin-top: var(--df-space-2);
-    padding: var(--df-space-2) var(--df-space-3);
-    background-color: var(--df-code-bg);
-    border: 1px solid var(--df-border-2);
-    border-radius: var(--df-radius-sm);
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    color: var(--df-code-text);
+  p {
+    margin: 0 0 var(--df-space-2);
   }
 }
 
-/* ---- two-column grid (NO height/overflow here) ---- */
-/* LEFT = wide endpoint list (full names). RIGHT = split metadata / test. */
-.docs-two-col {
+.docs {
   display: grid;
-  grid-template-columns:
-    minmax(280px, 360px)
-    minmax(0, 1fr);
-  gap: var(--df-space-5);
+  grid-template-columns: 296px minmax(0, 1fr);
+  gap: var(--df-space-6);
   align-items: start;
-  margin-top: var(--df-space-5);
 }
 
-/* ---- left: operation nav ---- */
+/* the endpoint list */
 .docs-nav {
   position: sticky;
   top: var(--df-space-4);
-  align-self: start;
-  max-height: calc(100vh - var(--df-space-8));
-  overflow-y: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--df-space-2);
+  max-height: calc(100vh - 92px);
 
-  &__search {
-    width: 100%;
-    box-sizing: border-box;
-    font: inherit;
-    color: inherit;
-    background: transparent;
-    border: 1px solid rgba(127, 127, 127, 0.4);
-    border-radius: 4px;
-    padding: var(--df-space-1) var(--df-space-2);
+  &__list {
+    overflow-y: auto;
   }
-
   &__group {
-    margin: var(--df-space-3) 0 var(--df-space-1);
-    padding: 0 var(--df-space-2);
-  }
+    margin: 0;
+    padding: var(--df-space-4) var(--df-space-2) var(--df-space-1);
+    font: 400 var(--df-font-size-xs) var(--df-font-mono);
+    letter-spacing: normal;
+    color: var(--df-text-2);
 
-  mat-nav-list {
-    padding-top: 0;
+    &:first-child {
+      padding-top: var(--df-space-2);
+    }
   }
 }
 
 .docs-op {
-  /* Full endpoint names: the row grows to fit and wraps rather than truncating,
-     so long `/_schema/{table_name}/_field/{field_name}` paths read in full. */
-  display: flex;
-  align-items: flex-start;
-  gap: var(--df-space-2);
-  min-height: var(--df-row-height);
-  height: auto;
-  padding-top: var(--df-space-1);
-  padding-bottom: var(--df-space-1);
-  border-left: 3px solid transparent;
-  border-radius: 0 var(--df-radius-sm) var(--df-radius-sm) 0;
-
-  &__method {
-    flex: 0 0 auto;
-    width: 3.6em;
-    padding-top: 0.2em;
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    font-weight: var(--df-font-weight-medium);
-    text-transform: uppercase;
-  }
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  align-items: baseline;
+  width: 100%;
+  min-height: 30px;
+  padding: 6px var(--df-space-2);
+  border: 0;
+  border-radius: var(--df-radius-sm);
+  background: none;
+  color: var(--df-text);
+  font: 400 var(--df-font-size-xs) / 1.45 var(--df-font-mono);
+  text-align: left;
+  cursor: pointer;
 
   &__path {
-    flex: 1 1 auto;
-    min-width: 0;
     overflow-wrap: anywhere;
-    word-break: break-word;
-    white-space: normal;
-    line-height: var(--df-lh-tight);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    color: var(--df-text-2);
   }
-
+  &:hover {
+    background: var(--df-hover);
+  }
   &.is-active {
-    background-color: var(--df-hover);
-    font-weight: var(--df-font-weight-medium);
+    background: var(--df-shell-active-bg);
+  }
+  &:focus-visible {
+    outline-offset: -2px;
   }
 }
 
-/* mat-list-item forces a fixed row height + single-line ellipsis on its text
-   wrapper; override so the full path can wrap. */
-.docs-op.mat-mdc-list-item {
-  height: auto;
-
-  ::ng-deep .mdc-list-item__content {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--df-space-2);
-    white-space: normal;
-  }
-
-  ::ng-deep .mat-mdc-list-item-unscoped-content {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-  }
-}
-
-/* ---- right column: the request builder rail ----
-   Sticky + self-scoped max-height keeps page scroll intact (see SCROLL
-   CONTRACT above): overflow lives on THIS sticky rail only, exactly like
-   .docs-nav, so the ancestor height chain is never clipped. The single .rb
-   child flows at its natural height, so the whole builder is visible on load
-   (no zero-height collapse) and the rail scrolls as one unit when tall. */
-.docs-right {
-  position: sticky;
-  top: var(--df-space-4);
-  align-self: start;
-  display: flex;
-  flex-direction: column;
+/* the call */
+.docs-call {
+  display: grid;
   gap: var(--df-space-4);
   min-width: 0;
-  max-height: calc(100vh - var(--df-space-8));
-  overflow-y: auto;
-}
 
-/* The request builder: one vertical stack — request line, parameters, the
-   send+response console, then the export, then a tamed reference. */
-.rb {
-  display: flex;
-  flex-direction: column;
-  gap: var(--df-space-3);
-  min-width: 0;
-  padding-right: var(--df-space-2);
-
-  &__label {
+  > h2 {
     margin: 0;
+    font-size: var(--df-font-size-xl);
+    line-height: 1.2;
   }
 }
-
-/* 1. REQUEST LINE: method chip + path with inline token pickers. */
+.docs-call--free {
+  grid-column: 1 / -1;
+}
 .rb-line {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--df-space-2);
-  padding: var(--df-space-2) var(--df-space-3);
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius-sm);
-  background-color: var(--df-surface-2);
+  align-items: center;
+  gap: var(--df-space-1) 0;
+  min-height: var(--df-control-height);
+  font-family: var(--df-font-mono);
 
   &__method {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    height: var(--df-field-height);
-    padding: 0 var(--df-space-3);
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-    background: var(--df-surface);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-sm);
-    font-weight: var(--df-font-weight-heading);
-    text-transform: uppercase;
-    color: var(--df-text);
-
-    &.m-get {
-      color: var(--df-tint-data-fg);
-      border-color: var(--df-tint-data-fg);
-    }
-    &.m-post {
-      color: var(--df-tint-security-fg);
-      border-color: var(--df-tint-security-fg);
-    }
-    &.m-put {
-      color: var(--df-tint-system-fg);
-      border-color: var(--df-tint-system-fg);
-    }
-    &.m-patch {
-      color: var(--df-tint-docs-fg);
-      border-color: var(--df-tint-docs-fg);
-    }
-    &.m-delete {
-      color: var(--df-danger);
-      border-color: var(--df-danger);
-    }
-  }
-
-  &__path {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 2px;
-    min-width: 0;
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-sm);
-    color: var(--df-text-2);
+    margin-right: var(--df-space-3);
   }
 }
-
 .rb-seg {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--df-text-2);
 }
-
-/* Inline token pickers: fill-in-the-blank chips that build the URL in place. */
 .rb-token {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-sm);
-  color: var(--df-accent);
-  background: var(--df-accent-soft, var(--df-hover));
-  border: 1px solid var(--df-accent);
-  border-radius: var(--df-radius-sm);
-  padding: 2px var(--df-space-2);
+  @include native-field(30px);
   max-width: 100%;
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--df-focus-ring);
-  }
-
-  &--empty {
-    border-style: dashed;
-  }
+  padding: 0 var(--df-space-2);
+  font: 400 var(--df-font-size-sm) / 28px var(--df-font-mono);
 
   &--text {
-    width: 12rem;
-    max-width: 100%;
+    width: 130px;
   }
-
-  // Searchable mat-select picker: size to the chosen value, not the row.
   &.mat-mdc-select {
     display: inline-block;
     width: auto;
-    min-width: 8rem;
-    vertical-align: middle;
-  }
-}
+    min-width: 96px;
 
-/* Resolved effective path: what the request actually hits. */
-.rb-resolved {
-  margin: 0;
-  padding: var(--df-space-2) var(--df-space-3);
-  background: var(--df-code-bg);
-  border-radius: var(--df-radius-sm);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  overflow-x: auto;
-  white-space: nowrap;
-
-  &__base {
-    color: var(--df-text-muted);
-  }
-  &__path {
-    color: var(--df-code-text);
-  }
-}
-
-.rb-hint {
-  margin: 0;
-  color: var(--df-text-muted);
-  font-size: var(--df-font-size-xs);
-  line-height: var(--df-lh-base);
-}
-
-.rb-summary {
-  margin: 0;
-  font-size: var(--df-font-size-sm);
-  color: var(--df-text-2);
-  line-height: var(--df-lh-base);
-}
-
-/* 2. PARAMETERS: compact rows, each with an always-visible add/remove. */
-.rb-params {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--df-border-2);
-  border-radius: var(--df-radius-sm);
-  overflow: hidden;
-}
-
-.rb-param {
-  display: flex;
-  align-items: center;
-  gap: var(--df-space-2);
-  padding: var(--df-space-1) var(--df-space-2);
-  border-bottom: 1px solid var(--df-border-2);
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  &.is-added {
-    background: var(--df-tint-data-bg, var(--df-hover));
-  }
-
-  &__add {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--df-space-1);
-    padding: 2px var(--df-space-2);
-    border: 1px solid var(--df-accent);
-    border-radius: var(--df-radius-sm);
-    background: none;
-    color: var(--df-accent);
-    cursor: pointer;
-    font-size: var(--df-font-size-xs);
-    text-transform: uppercase;
-    letter-spacing: var(--df-tracking-eyebrow);
-
-    mat-icon {
-      font-size: 1.4rem;
-      width: 1.4rem;
-      height: 1.4rem;
-    }
-
-    &:hover,
-    &:focus-visible {
-      background: var(--df-accent-soft, var(--df-hover));
-      outline: none;
-    }
-
-    &.is-added {
-      background: var(--df-accent);
-      border-color: var(--df-accent);
-      color: var(--df-on-accent, var(--df-surface));
+    ::ng-deep .mat-mdc-select-arrow-wrapper {
+      padding-left: var(--df-space-2);
     }
   }
-
-  &__name {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-sm);
-    color: var(--df-text);
-  }
-
-  &__type {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    color: var(--df-accent);
-  }
-
-  &__loc {
-    font-size: var(--df-font-size-xs);
-    color: var(--df-text-muted);
-    text-transform: uppercase;
-    letter-spacing: var(--df-tracking-eyebrow);
-  }
-
-  &__info {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    border: none;
-    background: none;
-    padding: 0;
-    color: var(--df-text-muted);
-    cursor: help;
-
-    mat-icon {
-      font-size: 1.5rem;
-      width: 1.5rem;
-      height: 1.5rem;
-    }
+  @media (pointer: coarse), (max-width: 599px) {
+    height: 44px;
+    line-height: 42px;
   }
 }
 
-/* Tamed reference disclosure: long-form metadata folded away. */
-.rb-ref {
-  border: 1px solid var(--df-border-2);
-  border-radius: var(--df-radius-sm);
-  padding: var(--df-space-2) var(--df-space-3);
-
-  &__summary {
-    cursor: pointer;
-    font-size: var(--df-font-size-sm);
-    color: var(--df-text-muted);
-  }
-
-  &__body {
-    margin-top: var(--df-space-3);
-  }
-
-  &__prose {
-    margin: 0 0 var(--df-space-3);
-    font-size: var(--df-font-size-sm);
-    line-height: var(--df-lh-base);
-    color: var(--df-text-2);
-  }
-}
-
-.docs-section-label {
-  margin: var(--df-space-5) 0 var(--df-space-2);
-}
-
-.docs-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--df-font-size-sm);
-
-  thead th {
-    text-align: left;
-    padding: var(--df-space-2) var(--df-space-3);
-    font-size: var(--df-font-size-xs);
-    font-weight: var(--df-font-weight-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--df-tracking-eyebrow);
-    color: var(--df-text-muted);
-    border-bottom: 1px solid var(--df-border);
-  }
-
-  tbody td {
-    padding: var(--df-space-2) var(--df-space-3);
-    border-bottom: 1px solid var(--df-border-2);
-    vertical-align: top;
-    color: var(--df-text-2);
-  }
-
-  &__name {
-    font-family: var(--df-font-mono);
-    color: var(--df-text) !important;
-  }
-
-  &__type {
-    font-family: var(--df-font-mono);
-    color: var(--df-accent) !important;
-  }
-}
-
-.docs-schema {
-  margin: 0;
-  padding: var(--df-space-3) var(--df-space-4);
-  background-color: var(--df-code-bg);
-  color: var(--df-code-text);
-  border-radius: var(--df-radius-sm);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  overflow-x: auto;
-}
-
-/* ---- filter builder card ---- */
-.console-card {
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background-color: var(--df-surface);
-  padding: var(--df-space-3);
-}
-
-/* ---- method color wash + left spine (punch item 22) ----
-   GET=data/blue, POST=security/green, PUT=system/amber,
-   PATCH=docs/teal, DELETE=danger. Category tints, all three themes.
-   Applied to the left endpoint nav rows (the request-line method chip carries
-   its own tint via .rb-line__method). */
 .m-get {
-  border-left-color: var(--df-tint-data-fg);
-  &.docs-op:hover {
-    background-color: var(--df-tint-data-bg);
-  }
-  .docs-op__method {
-    color: var(--df-tint-data-fg);
-  }
+  color: var(--df-verb-get);
 }
 .m-post {
-  border-left-color: var(--df-tint-security-fg);
-  &.docs-op:hover {
-    background-color: var(--df-tint-security-bg);
-  }
-  .docs-op__method {
-    color: var(--df-tint-security-fg);
-  }
+  color: var(--df-verb-post);
 }
 .m-put {
-  border-left-color: var(--df-tint-system-fg);
-  &.docs-op:hover {
-    background-color: var(--df-tint-system-bg);
-  }
-  .docs-op__method {
-    color: var(--df-tint-system-fg);
-  }
+  color: var(--df-verb-put);
 }
 .m-patch {
-  border-left-color: var(--df-tint-docs-fg);
-  &.docs-op:hover {
-    background-color: var(--df-tint-docs-bg);
-  }
-  .docs-op__method {
-    color: var(--df-tint-docs-fg);
-  }
+  color: var(--df-verb-patch);
 }
 .m-delete {
-  border-left-color: var(--df-danger);
-  &.docs-op:hover {
-    background-color: var(--df-danger-soft);
-  }
-  .docs-op__method {
-    color: var(--df-danger);
-  }
+  color: var(--df-verb-delete);
 }
 
-/* ---- raw spec (demoted swagger) ---- */
-.raw-spec {
-  margin-top: var(--df-space-6);
-  border-top: 1px solid var(--df-border-2);
-  padding-top: var(--df-space-4);
-
-  &__toggle {
-    color: var(--df-text-muted);
-    font-size: var(--df-font-size-sm);
-  }
-
-  &__body {
-    margin-top: var(--df-space-3);
-  }
-}
-
-.expand-schema-row {
-  margin: var(--df-space-4) 0 var(--df-space-2);
-}
-.expand-schema-hint {
-  font-size: var(--df-font-size-xs);
-  color: var(--df-text-muted);
-  margin-left: var(--df-space-8);
-}
-
-/* NEVER add overflow/height to .swagger-ui itself: page scroll owns it. */
-.swagger-ui {
+/* reference */
+.docs-ref {
   margin-top: var(--df-space-4);
+
+  h3 {
+    margin: var(--df-space-5) 0 var(--df-space-3);
+    font-size: var(--df-font-size-md);
+  }
+  &__prose {
+    margin: 0;
+    max-width: 72ch;
+  }
+  &__list {
+    display: grid;
+    grid-template-columns: minmax(120px, max-content) minmax(0, 72ch);
+    gap: var(--df-space-2) var(--df-space-5);
+    margin: 0;
+  }
+  dt {
+    font-family: var(--df-font-mono);
+    font-size: var(--df-font-size-xs);
+    line-height: 20px;
+
+    small {
+      color: var(--df-text-2);
+    }
+  }
+  dd {
+    margin: 0;
+    color: var(--df-text-2);
+  }
+}
+.docs-schema {
+  max-height: 420px;
 }
 
-/* ---- responsive: stack below the two-column breakpoint ---- */
 @media (max-width: 1100px) {
-  .docs-two-col {
-    grid-template-columns: 1fr;
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--df-space-5);
   }
-  .docs-nav,
-  .docs-right {
+  .docs-nav {
     position: static;
-    max-height: none;
-    overflow: visible;
+    max-height: 260px;
+  }
+  .docs-op {
+    min-height: max(36px, var(--df-control-height));
+    align-items: center;
   }
 }

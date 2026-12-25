@@ -1,274 +1,81 @@
-// df-scope-matrix — roles x verbs grid. Tokens only; no color/space/type
-// literals so cells resolve in light, dark, and phosphor. Cell fill is the
-// status trio: --df-success (full) / --df-warning (filtered) / --df-text-muted
-// (none). Dots ride a ~14% alpha wash of the same hue, like df-badge.
+@use '../df-rows' as *;
+
 :host {
   display: block;
 }
 
+@include df-rows;
+
 .scope-matrix {
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-4);
+  gap: 16px;
 
-  &__loading {
-    padding: var(--df-space-2) 0;
-  }
-
-  // ---- narrowing controls ----
   &__toolbar {
     display: flex;
-    align-items: center;
     flex-wrap: wrap;
-    gap: var(--df-space-3);
-  }
-
-  &__search {
-    display: flex;
     align-items: center;
-    gap: var(--df-space-2);
-    flex: 1 1 24rem;
-    max-width: 36rem;
-    min-height: 3.8rem;
-    padding: 0 var(--df-space-3);
-    background: var(--df-surface);
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-    cursor: text;
-
-    &:focus-within {
-      border-color: var(--df-accent);
-    }
-
-    mat-icon {
-      color: var(--df-text-muted);
-      font-size: 2rem;
-      width: 2rem;
-      height: 2rem;
-    }
-
-    input {
-      flex: 1;
-      min-width: 0;
-      border: 0;
-      background: transparent;
-      font: inherit;
-      font-size: var(--df-font-size-sm);
-      color: inherit;
-      outline: none;
-
-      &::placeholder {
-        color: var(--df-text-muted);
-      }
-      &::-webkit-search-cancel-button {
-        display: none;
-      }
-    }
+    gap: 8px;
   }
-
-  &__views {
-    display: inline-flex;
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-    overflow: hidden;
-  }
-
-  &__view {
-    padding: 0 var(--df-space-3);
-    min-height: 3.6rem;
-    border: 0;
-    background: transparent;
-    font: inherit;
-    font-size: var(--df-font-size-sm);
-    color: var(--df-text-2);
-    cursor: pointer;
-
-    & + & {
-      border-left: 1px solid var(--df-border);
-    }
-
-    &:hover {
-      background: var(--df-hover);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--df-accent);
-      outline-offset: -2px;
-    }
-
-    &--active {
-      background: var(--df-accent-soft);
-      color: var(--df-text);
-    }
-  }
-
-  // ---- the grid ----
   &__grid {
-    display: flex;
-    flex-direction: column;
-    gap: var(--df-space-1);
     overflow-x: auto;
-    padding-bottom: var(--df-space-1);
 
-    // The bound: rows scroll under a sticky header, so the section stays
-    // the same height at 12 or 1,200 roles.
+    /* Rows scroll under the header, so the section keeps its height at 12
+       roles or 1,200. */
     &--bounded {
-      max-height: 36rem;
-      overflow-y: auto;
+      max-height: 360px;
       overscroll-behavior: contain;
-      padding: 0 var(--df-space-3) var(--df-space-2);
-      background: var(--df-surface);
-      border: 1px solid var(--df-border-2);
-      border-radius: var(--df-radius-sm);
 
-      .scope-matrix__row--head {
+      thead th {
         position: sticky;
         top: 0;
         z-index: 1;
-        padding-top: var(--df-space-2);
-        background: var(--df-surface);
+        background: var(--df-bg);
       }
     }
   }
-
-  &__more {
-    padding-top: var(--df-space-2);
+  .rows .scope-matrix__role {
+    max-width: 280px;
+    padding: 0 16px 0 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--df-text);
+  }
+  .rows td {
+    padding: 0 16px 0 0;
   }
 
-  &__more-btn {
-    padding: var(--df-space-1) var(--df-space-3);
-    border: 1px dashed var(--df-border);
-    border-radius: var(--df-radius-sm);
-    background: transparent;
+  &__cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 44px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
     font: inherit;
-    font-size: var(--df-font-size-sm);
     color: var(--df-text-2);
     cursor: pointer;
 
-    &:hover {
-      border-color: var(--df-accent);
+    &:disabled {
+      cursor: default;
+    }
+    &:hover:not(:disabled) {
       color: var(--df-text);
+      text-decoration: underline;
     }
   }
 
   &__status {
     margin: 0;
-    font-size: var(--df-font-size-xs);
-    color: var(--df-text-muted);
-  }
-
-  &__row {
-    display: grid;
-    // role label + 5 verb columns
-    grid-template-columns: minmax(12rem, 1.4fr) repeat(5, minmax(4.4rem, 1fr));
-    align-items: center;
-    gap: var(--df-space-2);
-    min-width: 40rem;
-
-    &--head {
-      padding-bottom: var(--df-space-1);
-      border-bottom: 1px solid var(--df-border-2);
-    }
-  }
-
-  &__corner {
-    font-size: var(--df-font-size-xs);
-    font-weight: var(--df-font-weight-heading);
-    color: var(--df-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  &__verb {
-    justify-self: center;
-    font-size: var(--df-font-size-xs);
-    font-weight: var(--df-font-weight-heading);
     color: var(--df-text-2);
-    letter-spacing: 0.02em;
   }
-
-  &__role {
-    font-size: var(--df-font-size-sm);
-    color: var(--df-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  // ---- a cell: a clickable dot ----
-  &__cell {
-    justify-self: center;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.8rem;
-    height: 2.8rem;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--df-radius-sm);
-    background: transparent;
-    cursor: pointer;
-    transition:
-      background-color 120ms ease,
-      border-color 120ms ease;
-
-    &:hover:not(:disabled) {
-      background: var(--df-hover);
-      border-color: var(--df-border);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--df-accent);
-      outline-offset: 1px;
-    }
-
-    &:disabled {
-      cursor: default;
-    }
-  }
-
-  // ---- the dot itself (shared with legend) ----
-  &__dot {
-    width: 1.2rem;
-    height: 1.2rem;
-    border-radius: 50%;
-    display: inline-block;
-    flex: none;
-    background: var(--df-text-muted);
-    box-shadow: 0 0 0 0.3rem transparent;
-  }
-
-  &__cell--full &__dot,
-  &__dot--full {
-    background: var(--df-success);
-    box-shadow: 0 0 0 0.3rem var(--df-success-soft);
-  }
-
-  &__cell--filtered &__dot,
-  &__dot--filtered {
-    background: var(--df-warning);
-    box-shadow: 0 0 0 0.3rem var(--df-warning-soft);
-  }
-
-  &__cell--none &__dot,
-  &__dot--none {
-    background: var(--df-text-faint);
-    box-shadow: none;
-  }
-
-  // ---- legend ----
-  &__legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--df-space-4);
-    padding-top: var(--df-space-1);
-  }
-
-  &__legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--df-space-2);
-    font-size: var(--df-font-size-xs);
-    color: var(--df-text-muted);
+  &__create {
+    align-self: flex-start;
   }
 }

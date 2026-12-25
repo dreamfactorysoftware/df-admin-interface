@@ -1,30 +1,54 @@
-import { CommonModule } from '@angular/common';
+import { DatePipe, NgFor, NgIf } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
-import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { catchError, forkJoin, of } from 'rxjs';
+import { Router } from '@angular/router';
+import {
+  TranslocoPipe,
+  TranslocoService,
+  provideTranslocoScope,
+} from '@ngneat/transloco';
+import { EMPTY, Observable, catchError, finalize, forkJoin, of } from 'rxjs';
+import {
+  AlertType,
+  DfAlertComponent,
+} from 'src/app/shared/components/df-alert/df-alert.component';
+import {
+  BadgeVariant,
+  DfBadgeComponent,
+} from 'src/app/shared/components/df-badge/df-badge.component';
+import {
+  ConfirmDialogOptions,
+  DfConfirmDialogComponent,
+} from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
+import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { SERVICES_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
-import { AlertType } from 'src/app/shared/components/df-alert/df-alert.component';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { ROUTES } from 'src/app/shared/types/routes';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
 import { DfOpenApiDialogComponent } from '../df-openapi-dialog/df-openapi-dialog.component';
 import { DfSnapshotHistoryDialogComponent } from '../df-snapshot-history-dialog/df-snapshot-history-dialog.component';
-import { DfTableDiffDialogComponent } from '../df-table-diff-dialog/df-table-diff-dialog.component';
+import {
+  DfTableDiffDialogComponent,
+  DiffDialogMode,
+} from '../df-table-diff-dialog/df-table-diff-dialog.component';
 import { DfSchemaContractsService } from '../services/df-schema-contracts.service';
 import {
   ContractMode,
-  PromoteResponse,
+  DriftSeverity,
   RuntimeEnforcement,
   ServiceDescriptor,
   ServiceSummary,
@@ -55,106 +79,110 @@ const SQL_SERVICE_TYPES: ReadonlySet<string> = new Set([
   'dremio',
 ]);
 
+type TableState = DriftSeverity | 'none' | 'unlocked';
+type TableRow = TableEntry & { state: TableState; light: BadgeVariant };
+
+const LIGHTS: Record<TableState, BadgeVariant> = {
+  unlocked: 'neutral',
+  none: 'success',
+  breaking: 'danger',
+  potentially_breaking: 'warning',
+  additive: 'warning',
+  cosmetic: 'neutral',
+};
+
 @Component({
   selector: 'df-manage-schema-contracts',
   templateUrl: './df-manage-schema-contracts.component.html',
   styleUrls: ['./df-manage-schema-contracts.component.scss'],
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
+    DatePipe,
+    DfAlertComponent,
+    DfBadgeComponent,
+    DfEmptyStateComponent,
     MatButtonModule,
-    MatCardModule,
-    MatChipsModule,
     MatDialogModule,
-    MatDividerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
-    MatSelectModule,
     MatMenuModule,
+    MatSelectModule,
     MatTableModule,
-    MatTooltipModule,
+    NgFor,
+    NgIf,
+    ReactiveFormsModule,
+    TranslocoPipe,
   ],
+  providers: [provideTranslocoScope('schemaContracts')],
 })
 export class DfManageSchemaContractsComponent implements OnInit {
   private readonly servicesApi = inject(SERVICES_SERVICE_TOKEN);
   private readonly contracts = inject(DfSchemaContractsService);
   private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
   private readonly snackbar = inject(DfSnackbarService);
+  private readonly transloco = inject(TranslocoService);
 
   readonly serviceControl = new FormControl<string | null>(null);
+  readonly displayedColumns = ['name', 'drift', 'version', 'actions'];
+  readonly modes: ContractMode[] = ['none', 'auto', 'strict'];
+  readonly enforcements: RuntimeEnforcement[] = [
+    'off',
+    'shape_response',
+    'strict',
+  ];
+  readonly rules = new FormGroup({
+    mode: new FormControl<ContractMode>('none', { nonNullable: true }),
+    runtimeEnforcement: new FormControl<RuntimeEnforcement>('off', {
+      nonNullable: true,
+    }),
+    archiveRetentionCount: new FormControl<number | null>(
+      null,
+      Validators.min(0)
+    ),
+  });
 
-  sqlServices: ServiceDescriptor[] = [];
-  tablesResponse: TablesResponse | null = null;
+  /** Null until loaded. */
+  sqlServices: ServiceDescriptor[] | null = null;
+  tablesResponse: (TablesResponse & { tables: TableRow[] }) | null = null;
   serviceSummary: ServiceSummary | null = null;
-
-  loadingServices = false;
-  loadingTables = false;
+  loadError = '';
   busyAction = false;
 
-  readonly displayedColumns = ['name', 'locked', 'drift', 'actions'];
-
-  // Service-level config — mirrors what PATCH /{service} accepts. The local
-  // model tracks user intent; we only push to the server when "Save" is hit
-  // so the user can experiment before committing.
-  pendingMode: ContractMode = 'none';
-  pendingEnforcement: RuntimeEnforcement = 'off';
-  pendingRetention: number | null = null;
-  configDirty = false;
+  trackByName = (_: number, item: { name: string }) => item.name;
 
   ngOnInit(): void {
-    this.loadServices();
-  }
-
-  loadServices(): void {
-    this.loadingServices = true;
     this.servicesApi
       .getAll<{ resource: ServiceDescriptor[] }>({ limit: 1000, sort: 'name' })
-      .pipe(catchError(() => of({ resource: [] })))
       .subscribe(({ resource }) => {
         this.sqlServices = (resource ?? []).filter(s =>
           SQL_SERVICE_TYPES.has((s.type ?? '').toLowerCase())
         );
-        this.loadingServices = false;
+        if (this.sqlServices.length === 1) {
+          this.serviceControl.setValue(this.sqlServices[0].name);
+          this.refreshTables();
+        }
       });
   }
 
-  private notify(message: string, alertType: AlertType = 'info'): void {
-    this.snackbar.openSnackBar(message, alertType);
+  connect(): void {
+    this.router.navigate([
+      ROUTES.API_CONNECTIONS,
+      ROUTES.API_TYPES,
+      ROUTES.DATABASE,
+      ROUTES.CREATE,
+    ]);
   }
 
-  onServiceChange(): void {
-    const name = this.serviceControl.value;
-    if (!name) {
-      this.tablesResponse = null;
-      this.serviceSummary = null;
-      return;
-    }
-    this.refreshTables();
-  }
-
-  /**
-   * Pulls both endpoints in parallel: `/tables` drives the table grid,
-   * `/{service}` drives the service-wide summary card. The /{service}
-   * call cheap-paths when no active snapshots exist, so the parallel cost
-   * is essentially one describeService() round trip total.
-   */
   refreshTables(): void {
     const name = this.serviceControl.value;
-    if (!name) {
-      return;
-    }
-    this.loadingTables = true;
+    if (!name) return;
+    this.loadError = '';
     forkJoin({
       tables: this.contracts.listTables(name).pipe(
         catchError(err => {
-          this.notify(
-            `Failed to load tables: ${err?.error?.error?.message ?? err?.message ?? 'unknown error'}`,
-            'error'
-          );
+          this.loadError = normalizeError(err).message;
           return of(null);
         })
       ),
@@ -162,277 +190,176 @@ export class DfManageSchemaContractsComponent implements OnInit {
         .getServiceSummary(name)
         .pipe(catchError(() => of(null))),
     }).subscribe(({ tables, summary }) => {
-      this.tablesResponse = tables;
-      this.serviceSummary = summary;
-      this.loadingTables = false;
-
-      // Sync the user-facing form state with what the server actually has.
-      // Until the user edits, pending state equals server state.
-      this.pendingMode = summary?.mode ?? 'none';
-      this.pendingEnforcement = summary?.runtimeEnforcement ?? 'off';
-      this.pendingRetention = summary?.archiveRetentionCount ?? null;
-      this.configDirty = false;
+      // Another database was picked in the meantime.
+      if (name !== this.serviceControl.value) return;
+      this.tablesResponse = tables && {
+        ...tables,
+        tables: tables.tables.map(t => {
+          const state = stateOf(t);
+          return { ...t, state, light: LIGHTS[state] };
+        }),
+      };
+      this.showSummary(summary);
     });
   }
 
-  onConfigEdit(): void {
-    this.configDirty = true;
+  private showSummary(summary: ServiceSummary | null): void {
+    this.serviceSummary = summary;
+    this.rules.reset({
+      mode: summary?.mode,
+      runtimeEnforcement: summary?.runtimeEnforcement,
+      archiveRetentionCount: summary?.archiveRetentionCount ?? null,
+    });
+  }
+
+  /** One change at a time; the toast of a failed one comes from the shell. */
+  private run<T>(request: Observable<T>, done: (result: T) => void): void {
+    this.busyAction = true;
+    request
+      .pipe(
+        catchError(() => EMPTY),
+        finalize(() => (this.busyAction = false))
+      )
+      .subscribe(done);
+  }
+
+  private notify(
+    key: string,
+    params: Record<string, unknown> = {},
+    type: AlertType = 'success'
+  ): void {
+    this.snackbar.openSnackBar(this.text(key, params), type);
+  }
+
+  private text(key: string, params: Record<string, unknown> = {}): string {
+    return this.transloco.translate(`schemaContracts.${key}`, params);
   }
 
   saveConfig(): void {
     const name = this.serviceControl.value;
-    if (!name) {
-      return;
-    }
-    this.busyAction = true;
-    this.contracts
-      .updateServiceConfig(name, {
-        mode: this.pendingMode,
-        runtimeEnforcement: this.pendingEnforcement,
-        archiveRetentionCount: this.pendingRetention,
-      })
-      .pipe(
-        catchError(err => {
-          this.notify(
-            `Save failed: ${err?.error?.error?.message ?? 'unknown error'}`,
-            'error'
-          );
-          return of(null);
-        })
-      )
-      .subscribe(updated => {
-        this.busyAction = false;
-        if (updated) {
-          this.serviceSummary = updated;
-          this.pendingMode = updated.mode;
-          this.pendingEnforcement = updated.runtimeEnforcement;
-          this.pendingRetention = updated.archiveRetentionCount;
-          this.configDirty = false;
-          this.notify(
-            `${name}: mode=${updated.mode}, enforcement=${updated.runtimeEnforcement}`,
-            'success'
-          );
-        }
-      });
+    if (!name || this.rules.invalid) return;
+    this.run(
+      this.contracts.updateServiceConfig(name, this.rules.getRawValue()),
+      updated => {
+        this.showSummary(updated);
+        this.notify('settings.saved');
+      }
+    );
   }
 
   promote(): void {
     const name = this.serviceControl.value;
-    if (!name) {
-      return;
-    }
-    this.busyAction = true;
-    this.contracts
-      .promoteService(name)
-      .pipe(
-        catchError(err => {
-          this.notify(
-            `Promote failed: ${err?.error?.error?.message ?? 'unknown error'}`,
-            'error'
-          );
-          return of(null);
-        })
-      )
-      .subscribe((response: PromoteResponse | null) => {
-        this.busyAction = false;
-        if (!response) {
-          return;
-        }
-        const s = response.summary;
-        const parts: string[] = [];
-        if (s.tablesPromoted > 0) {
-          parts.push(`${s.tablesPromoted} promoted`);
-        }
-        if (s.tablesNeedsReview > 0) {
-          parts.push(`${s.tablesNeedsReview} need review`);
-        }
-        if (s.tablesNoDrift > 0) {
-          parts.push(`${s.tablesNoDrift} unchanged`);
-        }
-        const tone: AlertType = s.tablesNeedsReview > 0 ? 'warning' : 'success';
-        this.notify(
-          `${name} (${response.mode}): ${parts.join(', ') || 'nothing to do'}`,
-          tone
-        );
-        this.refreshTables();
-      });
+    if (!name) return;
+    this.run(this.contracts.promoteService(name), ({ summary }) => {
+      const parts = [
+        summary.tablesPromoted &&
+          this.text('result.promoted', { n: summary.tablesPromoted }),
+        summary.tablesNeedsReview &&
+          this.text('result.review', { n: summary.tablesNeedsReview }),
+        summary.tablesNoDrift &&
+          this.text('result.unchanged', { n: summary.tablesNoDrift }),
+      ].filter(Boolean);
+      this.snackbar.openSnackBar(
+        parts.join(', ') || this.text('result.nothing'),
+        summary.tablesNeedsReview ? 'warning' : 'success'
+      );
+      this.refreshTables();
+    });
+  }
+
+  private confirm(data: ConfirmDialogOptions, then: () => void): void {
+    this.dialog
+      .open(DfConfirmDialogComponent, { data, restoreFocus: dialogOpener() })
+      .afterClosed()
+      .subscribe(ok => ok && then());
   }
 
   unlockService(): void {
     const name = this.serviceControl.value;
-    if (!name) {
-      return;
-    }
-    if (
-      !confirm(
-        `Archive every active snapshot for "${name}" and clear its mode? Snapshots are kept as history.`
-      )
-    ) {
-      return;
-    }
-    this.busyAction = true;
-    this.contracts
-      .unlockService(name)
-      .pipe(
-        catchError(err => {
-          this.notify(
-            `Unlock service failed: ${err?.error?.error?.message ?? 'unknown error'}`,
-            'error'
-          );
-          return of(null);
-        })
-      )
-      .subscribe(result => {
-        this.busyAction = false;
-        if (result) {
-          this.notify(
-            `${name}: unlocked (${result.snapshotsArchived} snapshot${result.snapshotsArchived === 1 ? '' : 's'} archived)`,
-            'success'
-          );
+    if (!name) return;
+    this.confirm(
+      {
+        title: 'schemaContracts.confirm.unlockAllTitle',
+        message: 'schemaContracts.confirm.unlockAll',
+        confirm: 'schemaContracts.settings.unlockAll',
+        item: name,
+        destructive: true,
+      },
+      () =>
+        this.run(this.contracts.unlockService(name), () => {
+          this.notify('result.unlockedAll', { name });
           this.refreshTables();
-        }
-      });
+        })
+    );
   }
 
-  lock(row: TableEntry): void {
+  lock(table: string): void {
     const service = this.serviceControl.value;
-    if (!service) {
-      return;
-    }
-    this.busyAction = true;
-    this.contracts
-      .lockTable(service, row.name)
-      .pipe(
-        catchError(err => {
-          this.notify(
-            `Lock failed: ${err?.error?.error?.message ?? 'unknown error'}`,
-            'error'
-          );
-          return of(null);
-        })
-      )
-      .subscribe(result => {
-        this.busyAction = false;
-        if (result) {
-          const action = result.lockResult ?? 'updated';
-          // "no_change" is an info; "locked" and "promoted" are successes.
-          const tone: AlertType = action === 'no_change' ? 'info' : 'success';
-          this.notify(
-            `${row.name}: ${action} (v${result.contractVersion})`,
-            tone
-          );
-          this.refreshTables();
-        }
-      });
+    if (!service) return;
+    this.run(this.contracts.lockTable(service, table), result => {
+      const same = result.lockResult === 'no_change';
+      this.notify(
+        same ? 'result.no_change' : 'result.locked',
+        { name: table, version: result.contractVersion },
+        same ? 'info' : 'success'
+      );
+      this.refreshTables();
+    });
   }
 
   unlock(row: TableEntry): void {
     const service = this.serviceControl.value;
-    if (!service) {
-      return;
-    }
-    this.busyAction = true;
-    this.contracts
-      .unlockTable(service, row.name)
-      .pipe(
-        catchError(err => {
-          this.notify(
-            `Unlock failed: ${err?.error?.error?.message ?? 'unknown error'}`,
-            'error'
-          );
-          return of(null);
+    if (!service) return;
+    this.confirm(
+      {
+        title: 'schemaContracts.confirm.unlockTitle',
+        message: 'schemaContracts.confirm.unlock',
+        confirm: 'schemaContracts.unlock',
+        item: row.name,
+        destructive: true,
+      },
+      () =>
+        this.run(this.contracts.unlockTable(service, row.name), () => {
+          this.notify('result.unlocked', { name: row.name });
+          this.refreshTables();
         })
-      )
-      .subscribe(() => {
-        this.busyAction = false;
-        this.notify(`${row.name}: unlocked`, 'success');
-        this.refreshTables();
-      });
+    );
   }
 
-  viewDiff(row: TableEntry): void {
-    const service = this.serviceControl.value;
-    if (!service) {
-      return;
-    }
-    this.dialog.open(DfTableDiffDialogComponent, {
-      width: '900px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      data: { service, table: row.name, mode: 'diff' },
-    });
-  }
-
-  /**
-   * Dry-run preview of what locking would do right now. Works on unlocked
-   * tables too — shows the candidate that would become v1.
-   */
-  test(row: TableEntry): void {
-    const service = this.serviceControl.value;
-    if (!service) {
-      return;
-    }
-    this.dialog.open(DfTableDiffDialogComponent, {
-      width: '900px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      data: { service, table: row.name, mode: 'test' },
-    });
+  /** `diff` shows the drift, `test` what locking would do right now. */
+  viewDiff(row: TableEntry, mode: DiffDialogMode): void {
+    this.dialog
+      .open(DfTableDiffDialogComponent, {
+        width: '900px',
+        restoreFocus: dialogOpener(),
+        data: { service: this.serviceControl.value, table: row.name, mode },
+      })
+      .afterClosed()
+      .subscribe(lock => lock && this.lock(row.name));
   }
 
   viewHistory(row: TableEntry): void {
-    const service = this.serviceControl.value;
-    if (!service) {
-      return;
-    }
     this.dialog.open(DfSnapshotHistoryDialogComponent, {
-      width: '1000px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      data: { service, table: row.name },
+      width: '900px',
+      restoreFocus: dialogOpener(),
+      data: { service: this.serviceControl.value, table: row.name },
     });
   }
 
   viewOpenApi(row: TableEntry): void {
-    const service = this.serviceControl.value;
-    if (!service) {
-      return;
-    }
     this.dialog.open(DfOpenApiDialogComponent, {
       width: '800px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      data: { service, table: row.name },
+      restoreFocus: dialogOpener(),
+      data: { service: this.serviceControl.value, table: row.name },
     });
   }
+}
 
-  /**
-   * Pick the worst severity present on the table so the row badge reflects
-   * the strongest signal, not just the most common one.
-   */
-  driftBadge(entry: TableEntry): {
-    label: string;
-    color: 'red' | 'orange' | 'yellow' | 'green' | 'grey';
-  } {
-    if (!entry.locked) {
-      return { label: 'unlocked', color: 'grey' };
-    }
-    const d = entry.drift;
-    if (!d || !d.hasDrift) {
-      return { label: 'no drift', color: 'green' };
-    }
-    if (d.hasBreaking) {
-      return { label: 'breaking', color: 'red' };
-    }
-    if (d.summary.potentiallyBreakingCount > 0) {
-      return { label: 'potentially breaking', color: 'orange' };
-    }
-    if (d.summary.additiveCount > 0) {
-      return { label: 'additive', color: 'yellow' };
-    }
-    if (d.summary.cosmeticCount > 0) {
-      return { label: 'cosmetic', color: 'grey' };
-    }
-    return { label: 'no drift', color: 'green' };
-  }
+/** The worst change on the table, not the most common one. */
+function stateOf({ locked, drift }: TableEntry): TableState {
+  if (!locked) return 'unlocked';
+  if (!drift?.hasDrift) return 'none';
+  if (drift.hasBreaking) return 'breaking';
+  if (drift.summary.potentiallyBreakingCount) return 'potentially_breaking';
+  return drift.summary.additiveCount ? 'additive' : 'cosmetic';
 }

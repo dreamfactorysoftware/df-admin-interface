@@ -17,7 +17,7 @@ export const corsConfigResolver: ResolveFn<
     // own error contract; never return the list fallback shape from it.
     return corsConfigService
       .getAll<GenericListResponse<CorsConfigData>>({
-        includeCount: true,
+        errorHandling: 'toast-off',
       })
       .pipe(catchError(err => of(emptyListWithError(err))));
   }

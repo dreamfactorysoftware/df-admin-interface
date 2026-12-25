@@ -33,6 +33,7 @@ export const schedulerResolver: ResolveFn<
         return schedulerService
           .getAll<GenericListResponse<SchedulerTaskData>>({
             related: 'task_log_by_task_id,service_by_service_id',
+            errorHandling: 'toast-off',
           })
           .pipe(catchError(err => of(emptyListWithError(err))));
       }

@@ -3,6 +3,7 @@ import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from '../../../transloco-loader';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
 import { DfCorsConfigDetailsComponent } from './df-cors-config-details.component';
@@ -49,6 +50,7 @@ describe('DfCorsConfigDetailsComponent - Create view', () => {
       imports: [
         DfCorsConfigDetailsComponent,
         HttpClientTestingModule,
+        MatSnackBarModule,
         NoopAnimationsModule,
         RouterTestingModule,
       ],
@@ -104,6 +106,19 @@ describe('DfCorsConfigDetailsComponent - Create view', () => {
     expect(crudServiceSpy).toHaveBeenCalled();
   });
 
+  it('counts typed input as unsaved until it is saved', () => {
+    jest.spyOn(router, 'navigate').mockResolvedValue(true);
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'create')
+      .mockReturnValueOnce(of({ resource: [{ id: 4 }] }));
+    expect(component.hasUnsavedChanges()).toBe(false);
+    component.corsForm.patchValue(FORM_DATA);
+    component.corsForm.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBe(true);
+    component.onSubmit();
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
   it('should navigate to the expected route on cancel', () => {
     const navigateSpy = jest.spyOn(router, 'navigate');
 
@@ -122,6 +137,7 @@ describe('DfCorsConfigDetailsComponent - Edit view', () => {
       imports: [
         DfCorsConfigDetailsComponent,
         HttpClientTestingModule,
+        MatSnackBarModule,
         NoopAnimationsModule,
       ],
       providers: [

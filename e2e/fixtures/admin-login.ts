@@ -30,7 +30,7 @@ export async function loginAsAdmin(
       r.url().includes('/api/v2/system/admin/session') &&
       r.request().method() === 'POST'
   );
-  await page.getByRole('button', { name: /^login$/i }).click();
+  await page.getByRole('button', { name: /^log in$/i }).click();
   const resp = await loginReq;
   expect(
     resp.ok(),

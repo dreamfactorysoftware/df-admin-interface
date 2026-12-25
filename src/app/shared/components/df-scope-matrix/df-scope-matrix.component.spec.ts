@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { of } from 'rxjs';
@@ -95,7 +96,10 @@ describe('DfScopeMatrixComponent', () => {
           preloadLangs: true,
         }),
       ],
-      providers: [{ provide: DfScopeService, useValue: scope }],
+      providers: [
+        provideRouter([]),
+        { provide: DfScopeService, useValue: scope },
+      ],
     });
     fixture = TestBed.createComponent(DfScopeMatrixComponent);
     component = fixture.componentInstance;
@@ -119,6 +123,13 @@ describe('DfScopeMatrixComponent', () => {
       expect(el.querySelectorAll('.scope-matrix__cell--full').length).toBe(1);
       expect(Array.from(cells).filter(c => c.disabled).length).toBe(
         12 * SCOPE_VERBS.length - 1
+      );
+    });
+
+    it('links to a new role for this service', () => {
+      load(roles(1));
+      expect(q('scope-matrix-create-role')?.getAttribute('href')).toBe(
+        '/api-connections/role-based-access/create?service=7'
       );
     });
 

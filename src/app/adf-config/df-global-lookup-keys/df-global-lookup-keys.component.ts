@@ -1,4 +1,10 @@
-import { Component, Inject, OnInit, ViewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Inject,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import {
   FormArray,
   FormBuilder,
@@ -15,6 +21,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute } from '@angular/router';
 import { LookupKeyType } from '../../shared/types/global-lookup-keys';
 import { LOOKUP_KEYS_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { UntilDestroy } from '@ngneat/until-destroy';
@@ -32,9 +39,11 @@ import { forkJoin, Observable } from 'rxjs';
     MatButtonModule,
   ],
 })
-export class DfGlobalLookupKeysComponent implements OnInit {
+export class DfGlobalLookupKeysComponent implements OnInit, HasUnsavedChanges {
   lookupKeysForm: FormGroup;
   deletedKeyIds: number[] = [];
+  @ViewChild('saveButton', { read: ElementRef })
+  private saveButton?: ElementRef<HTMLElement>;
   @ViewChild(DfLookupKeysComponent) lookupKeysChild?: DfLookupKeysComponent;
 
   constructor(
@@ -46,6 +55,10 @@ export class DfGlobalLookupKeysComponent implements OnInit {
     this.lookupKeysForm = this.fb.group({
       lookupKeys: this.fb.array([], [uniqueNameValidator]),
     });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.lookupKeysForm.dirty;
   }
 
   onLookupDeleted(item: LookupKeyType) {
@@ -87,11 +100,18 @@ export class DfGlobalLookupKeysComponent implements OnInit {
       .getAll<GenericListResponse<LookupKeyType>>()
       .subscribe(response => {
         this.populateForm(response?.resource ?? []);
+        // Enter in a row saves too, and the rows are new ones now.
+        setTimeout(() => {
+          if (document.activeElement === document.body) {
+            this.saveButton?.nativeElement.focus();
+          }
+        });
       });
   }
 
   save() {
     if (this.lookupKeysForm.invalid) {
+      this.lookupKeysForm.markAllAsTouched();
       return;
     }
     if (this.lookupKeysForm.pristine && this.deletedKeyIds.length === 0) {

@@ -42,6 +42,7 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow
     this.enableAccessUsage('user', { header: 'accessUsage.lastActive' });
   }
   override columns = USER_COLUMNS;
+  protected override compactColumns = ['lastUsed'];
 
   private readonly manageActions = this.actions;
 
@@ -80,7 +81,11 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<UserRow
       });
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
     this.fetchTable(this.adminService, { limit, offset, filter });
   }
 

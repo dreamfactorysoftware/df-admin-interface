@@ -73,6 +73,12 @@ describe('DfAiAliasesComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The form is folded until someone wants to add an alias. */
+  function openForm() {
+    el().querySelector<HTMLButtonElement>('.disclosure__header')?.click();
+    fixture.detectChanges();
+  }
+
   beforeEach(() => {
     available$ = new BehaviorSubject<boolean>(false);
     probed = [alias()];
@@ -193,6 +199,7 @@ describe('DfAiAliasesComponent', () => {
         of({ items: connections(400), truncated: true })
       );
       create(true);
+      openForm();
       expect(qa('alias-connections-item').length).toBeLessThanOrEqual(60);
       expect(q('alias-connections-search')).not.toBeNull();
       expect(el().querySelectorAll('mat-option')).toHaveLength(0);
@@ -208,6 +215,7 @@ describe('DfAiAliasesComponent', () => {
 
   describe('create', () => {
     function fill() {
+      openForm();
       component.draft.name = ' claude-main ';
       component.draft.physical_model = ' claude-sonnet-4-6 ';
       component.pickConnection(2);
@@ -216,6 +224,7 @@ describe('DfAiAliasesComponent', () => {
 
     it('keeps Add disabled until name, model and connection are set', () => {
       create(true);
+      openForm();
       const add = q('alias-add') as HTMLButtonElement;
       expect(add.disabled).toBe(true);
       component.draft.name = 'x';
@@ -329,6 +338,7 @@ describe('DfAiAliasesComponent', () => {
 
   it('has no untranslated key on screen', () => {
     create(true);
+    openForm();
     expect(el().textContent).not.toMatch(/aiBudgets\./);
   });
 });

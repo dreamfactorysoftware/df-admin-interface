@@ -1,19 +1,17 @@
-<div>
-  <mat-form-field subscriptSizing="dynamic" appearance="outline">
-    <mat-label *ngIf="showLabel">{{ schema.label }}</mat-label>
-    <mat-select
-      [formControl]="control"
-      [multiple]="this.type === 'verb_multiple' || this.type === 'number'"
-      [attr.aria-label]="schema.label">
-      <mat-option *ngFor="let verb of verbs" [value]="verb.value">
-        {{ verb.label }}
-      </mat-option>
-    </mat-select>
-    <fa-icon
-      *ngIf="schema.description"
-      class="tool-tip-trigger"
-      matSuffix
-      [icon]="faCircleInfo"
-      [matTooltip]="schema.description" />
-  </mat-form-field>
-</div>
+<mat-form-field subscriptSizing="dynamic" appearance="outline">
+  <mat-label *ngIf="showLabel">{{ schema.label }}</mat-label>
+  <mat-select
+    [formControl]="control"
+    [multiple]="multiple"
+    [attr.aria-label]="schema.label"
+    (closed)="onTouched()">
+    <mat-option *ngFor="let verb of verbs" [value]="verb.value">
+      {{ verb.label }}
+    </mat-option>
+  </mat-select>
+  <df-field-info
+    *ngIf="schema.description"
+    matSuffix
+    [label]="schema.label || ''"
+    [text]="schema.description"></df-field-info>
+</mat-form-field>

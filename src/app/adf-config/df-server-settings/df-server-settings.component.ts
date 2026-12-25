@@ -3,10 +3,13 @@ import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatSelectModule } from '@angular/material/select';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.component';
 import { DfConfirmDialogComponent } from '../../shared/components/df-confirm-dialog/df-confirm-dialog.component';
+import { DfEmptyStateComponent } from '../../shared/components/df-empty-state/df-empty-state.component';
 import {
   DfServerSettingsService,
   ServerSettingSaved,
@@ -25,9 +28,12 @@ interface SettingRow {
   styleUrls: ['./df-server-settings.component.scss'],
   standalone: true,
   imports: [
+    DfAlertComponent,
+    DfEmptyStateComponent,
     FormsModule,
     MatButtonModule,
     MatDialogModule,
+    MatFormFieldModule,
     MatSelectModule,
     NgFor,
     NgIf,
@@ -50,6 +56,8 @@ export class DfServerSettingsComponent implements OnInit {
     private service: DfServerSettingsService,
     private dialog: MatDialog
   ) {}
+
+  trackByName = (_: number, row: SettingRow) => row.setting.name;
 
   ngOnInit() {
     this.service.load().subscribe({
@@ -80,10 +88,10 @@ export class DfServerSettingsComponent implements OnInit {
     return row.setting.source === 'override';
   }
 
-  save(row: SettingRow) {
+  save(row: SettingRow, select?: MatSelect) {
     this.clearStatus();
     this.service.update(row.setting.name, row.draft).subscribe({
-      next: result => this.applySaved(row, result),
+      next: result => this.applySaved(row, result, select),
       error: () => {
         row.draft = row.setting.value;
         this.error = 'serverSettings.saveError';
@@ -91,20 +99,21 @@ export class DfServerSettingsComponent implements OnInit {
     });
   }
 
-  reset(row: SettingRow) {
+  reset(row: SettingRow, select?: MatSelect) {
     this.clearStatus();
     this.dialog
       .open(DfConfirmDialogComponent, {
         data: {
           title: 'serverSettings.resetTitle',
           message: 'serverSettings.resetMessage',
+          confirm: 'serverSettings.resetConfirm',
         },
       })
       .afterClosed()
       .subscribe(confirmed => {
         if (!confirmed) return;
         this.service.reset(row.setting.name).subscribe({
-          next: result => this.applySaved(row, result),
+          next: result => this.applySaved(row, result, select),
           error: () => (this.error = 'serverSettings.saveError'),
         });
       });
@@ -118,7 +127,13 @@ export class DfServerSettingsComponent implements OnInit {
 
   // The write succeeded whatever happened to the environment refresh, so the
   // row always takes the saved value; `stale` only adds a note.
-  private applySaved(row: SettingRow, result: ServerSettingSaved) {
+  private applySaved(
+    row: SettingRow,
+    result: ServerSettingSaved,
+    select?: MatSelect
+  ) {
+    // The button that was pressed is disabled now.
+    select?.focus();
     row.setting = result.setting;
     row.draft = result.setting.value;
     this.saved = true;

@@ -1,18 +1,19 @@
 {
-  "createFolder": "Create Folder",
-  "folderName": "Folder Name",
-  "importList": "Upload File",
+  "createFolder": "Create folder",
+  "folderName": "Folder name",
   "size": "Size",
-  "deleteFile": "Delete File",
-  "downloadFile": "Download File",
-  "editFile": "Edit File",
-  "deleteFolder": "Delete Folder",
-  "openFolder": "Open {{name}} folder",
   "download": "Download",
   "alerts": {
-    "uploadSuccess": "File uploaded",
+    "uploadSuccess": "Upload finished",
     "createFolderSuccess": "Folder created",
+    "deleteFileSuccess": "File deleted",
     "deleteFolderSuccess": "Folder deleted",
-    "downloadSuccess": "File downloaded"
-  }
+    "uploadPartial": "{{done}} of {{total}} files uploaded",
+    "uploadFailed": "{{names}} not uploaded: {{reason}}",
+    "refused": "refused by the server"
+  },
+  "upload": "Upload files",
+  "folder": "Folder",
+  "modified": "Modified",
+  "empty": "This folder is empty."
 }

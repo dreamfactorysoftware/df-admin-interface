@@ -6,7 +6,8 @@ import { DfApi } from './fixtures/df-api';
  * The opt-in semantic switches on the MCP Settings tab (Semantic catalog,
  * Semantic tools, Compact results): flipping one and saving writes its
  * stored flag. Runs against an existing MCP service named by
- * E2E_SEMANTIC_MCP (default eval_employees); each test reads the flag first
+ * E2E_SEMANTIC_MCP (default eval_employees). Semantic tools need the catalog,
+ * so that test turns the catalog on first. Each test reads the flag first
  * and puts it back, so the service ends as it started.
  */
 const SERVICE = process.env['E2E_SEMANTIC_MCP'] || 'eval_employees';
@@ -23,7 +24,8 @@ async function saveAndWait(page: Page, id: number): Promise<void> {
       r.url().includes(`/api/v2/system/service/${id}`) &&
       r.request().method() === 'PUT'
   );
-  await page.getByTestId('mcp-save').click();
+  // Shorter than the toast of the save before, which must not cover the button.
+  await page.getByTestId('mcp-save').click({ timeout: 3_000 });
   const resp = await put;
   expect(resp.ok(), `save PUT -> HTTP ${resp.status()}`).toBe(true);
 }
@@ -52,15 +54,21 @@ for (const sw of SWITCHES) {
     );
     const initial = config[sw.column] === true;
 
-    await loginAsAdmin(page);
-    await waitForAppReady(page);
-    await openSettings(page, id);
-
-    const toggle = page.getByTestId(sw.testId);
-    const switchBtn = toggle.locator('button[role="switch"]');
-    await expect(switchBtn).toHaveAttribute('aria-checked', String(initial));
-
     try {
+      if (sw.column === 'semantic_tools' && config.semantic_catalog !== true) {
+        await api.putService(id, {
+          ...snapshot,
+          config: { ...config, semantic_catalog: true },
+        });
+      }
+      await loginAsAdmin(page);
+      await waitForAppReady(page);
+      await openSettings(page, id);
+
+      const toggle = page.getByTestId(sw.testId);
+      const switchBtn = toggle.locator('button[role="switch"]');
+      await expect(switchBtn).toHaveAttribute('aria-checked', String(initial));
+
       await toggle.click();
       await expect(switchBtn).toHaveAttribute('aria-checked', String(!initial));
       await expect(page.getByTestId('mcp-dirty-bar')).toBeVisible();

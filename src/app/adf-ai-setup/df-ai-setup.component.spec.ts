@@ -1,29 +1,64 @@
+import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { BehaviorSubject } from 'rxjs';
+import { TranslocoTestingModule } from '@ngneat/transloco';
+import { BehaviorSubject, Subject, of } from 'rxjs';
+import { AiBudgetsAvailabilityService } from '../adf-ai-budgets/ai-budgets-availability.service';
 import { DfAiAliasesComponent } from '../adf-ai-budgets/df-ai-aliases.component';
 import { SemanticAvailabilityService } from '../adf-semantic-catalog/semantic-availability.service';
+import { DfSetupService } from '../shared/setup/df-setup.service';
 import { DfAiSetupComponent } from './df-ai-setup.component';
 
-describe('DfAiSetupComponent cards', () => {
+const aliasesLoaded = new Subject<void>();
+
+/** Like the real one, it fills itself in after a request. */
+@Component({
+  selector: 'df-ai-aliases',
+  standalone: true,
+  template: `{{ text }}`,
+})
+class AliasesStubComponent {
+  text = '';
+  constructor() {
+    aliasesLoaded.subscribe(() => (this.text = 'fast-model'));
+  }
+}
+
+describe('DfAiSetupComponent', () => {
   let fixture: ComponentFixture<DfAiSetupComponent>;
   const available$ = new BehaviorSubject(false);
 
   beforeEach(() => {
     available$.next(false);
     TestBed.configureTestingModule({
-      imports: [DfAiSetupComponent, RouterTestingModule],
+      imports: [
+        DfAiSetupComponent,
+        HttpClientTestingModule,
+        RouterTestingModule,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+      ],
       providers: [
         { provide: SemanticAvailabilityService, useValue: { available$ } },
+        {
+          provide: AiBudgetsAvailabilityService,
+          useValue: { available$: of(false) },
+        },
+        {
+          provide: DfSetupService,
+          useValue: {
+            state: signal(null),
+            hidden: signal(false),
+            countIn: (groups: string[]) =>
+              groups.includes('AI Chat') ? 2 : undefined,
+          },
+        },
       ],
     });
-    // It loads model aliases of its own and is not under test.
     TestBed.overrideComponent(DfAiSetupComponent, {
       remove: { imports: [DfAiAliasesComponent] },
-    }).overrideTemplate(
-      DfAiSetupComponent,
-      '<df-section-landing [groups]="(groups$ | async) ?? []"></df-section-landing>'
-    );
+      add: { imports: [AliasesStubComponent] },
+    });
     fixture = TestBed.createComponent(DfAiSetupComponent);
     fixture.detectChanges();
   });
@@ -45,5 +80,18 @@ describe('DfAiSetupComponent cards', () => {
       withCatalog.indexOf('/ai/mcp') - 1
     );
     expect(withCatalog).toHaveLength(without.length + 1);
+  });
+
+  it('counts the chat services', () => {
+    expect(
+      fixture.nativeElement.querySelector('a[href="/ai/chat-services"]')
+        .textContent
+    ).toMatch(/2\s*$/);
+  });
+
+  it('shows the model aliases when they arrive', () => {
+    aliasesLoaded.next();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('fast-model');
   });
 });

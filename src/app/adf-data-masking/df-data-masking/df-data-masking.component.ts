@@ -104,7 +104,7 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
       this.route.queryParamMap.subscribe(q => {
         const t = q.get('tab') as DmTab | null;
         this.tab = t && DM_TABS.includes(t) ? t : 'columns';
-        this.consumeFilter(q.get('filter'));
+        this.consumeTarget(q.get('filter'), q.get('service'));
       })
     );
   }
@@ -150,21 +150,23 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * ?filter=review|masked|clear|all opens Columns on that filter (deep
-   * links such as a Compliance check's Fix). Applied once, then dropped
-   * from the URL so later tab switches never re-impose it.
+   * ?service=<name> opens Columns on that database, ?filter=review|masked|
+   * clear|all on that filter (links from an API, a Compliance check). Applied
+   * once, then dropped from the URL so later tab switches never re-impose it.
    */
-  private consumeFilter(f: string | null): void {
-    if (!f || !COLUMN_FILTERS.includes(f as ColumnFilter)) return;
+  private consumeTarget(f: string | null, service: string | null): void {
+    const filter = COLUMN_FILTERS.find(x => x === f) ?? null;
+    if (!filter && !service) return;
     if (this.store.loading || !this.store.overview) {
       // Read by the Columns tab when its first view is built.
-      this.store.filter = f as ColumnFilter;
+      this.store.filter = filter;
+      this.store.focusService = service;
     } else {
-      this.store.showColumns(f as ColumnFilter);
+      this.store.showColumns(filter, null, service);
     }
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { filter: null },
+      queryParams: { filter: null, service: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

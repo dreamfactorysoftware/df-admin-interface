@@ -1,0 +1,23 @@
+@import '../../shared/components/df-rows';
+@import '../../shared/components/df-dialog-surface';
+@include df-dialog-surface;
+@include df-rows;
+
+p {
+  margin: 0 0 16px;
+}
+.rows tr.open {
+  border-top: 0;
+}
+.df-code {
+  max-height: 40vh;
+  // As wide as the table, never the reason it grows.
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 599px) {
+  .hash {
+    display: none;
+  }
+}

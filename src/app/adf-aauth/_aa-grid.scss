@@ -1,32 +1,30 @@
-// CSS-grid tables shared by the AAuth tabs (masking's pattern): a header
-// row, hairline rows, and a phone layout where each row becomes a card.
-// Each tab sets its own grid-template-columns on `.row`.
+// CSS-grid tables shared by the AAuth tabs: a header row, hairline rows, and
+// a phone layout where each row stacks. Each tab sets its own columns.
+@use '../adf-data-masking/dm-controls' as *;
+
 @mixin aa-grid {
   .grid {
-    font-size: var(--df-font-size-sm);
+    background: var(--df-surface);
+    border: 1px solid var(--df-border);
+    border-radius: var(--df-radius);
   }
 
   .row {
     align-items: center;
     border-bottom: 1px solid var(--df-border-2);
-    color: var(--df-text);
     display: grid;
     gap: var(--df-space-3);
     min-height: var(--df-row-height);
-    padding: var(--df-space-1) var(--df-space-2);
+    padding: 0 var(--df-space-4);
 
-    &.head {
-      border-top: 1px solid var(--df-border-2);
-      color: var(--df-text-muted);
-      font-size: var(--df-font-size-xs);
-      font-weight: var(--df-font-weight-medium);
-      min-height: 32px;
-      padding-bottom: 0;
-      padding-top: 0;
+    &:last-child {
+      border-bottom: 0;
     }
 
-    &:not(.head):hover {
-      background: var(--df-hover);
+    &.head {
+      @include dm-head;
+      border-bottom-color: var(--df-border);
+      min-height: 32px;
     }
   }
 
@@ -42,19 +40,17 @@
   }
 
   .muted {
-    color: var(--df-text-muted);
+    color: var(--df-text-2);
   }
 
-  .num {
+  .num,
+  .end {
     justify-self: end;
     text-align: right;
   }
 
-  .end {
-    justify-self: end;
-  }
-
-  .nowrap {
+  .nowrap,
+  .who-name {
     white-space: nowrap;
   }
 
@@ -63,69 +59,20 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--df-space-3);
-    margin-bottom: var(--df-space-3);
+    margin-bottom: var(--df-space-4);
   }
 
-  // Plain text field (masking's search pattern), as tall as a button.
-  .field {
+  // An agent's name, then the mark when it is this DreamFactory's own.
+  .who {
     align-items: center;
-    background: var(--df-surface);
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-    box-sizing: border-box;
-    color: var(--df-text-muted);
-    cursor: text;
     display: flex;
-    gap: var(--df-space-1);
-    height: 36px;
-    padding: 0 var(--df-space-3);
-
-    &:hover {
-      border-color: var(--df-text-faint);
-    }
-
-    &:focus-within {
-      border-color: var(--df-accent);
-      box-shadow: var(--df-focus-ring);
-    }
-
-    mat-icon {
-      flex-shrink: 0;
-      font-size: 18px;
-      height: 18px;
-      width: 18px;
-    }
-
-    input {
-      background: transparent;
-      border: 0;
-      color: var(--df-text);
-      flex: 1;
-      font: inherit;
-      font-size: var(--df-font-size-sm);
-      height: 100%;
-      min-width: 0;
-      outline: none;
-
-      &:focus,
-      &:focus-visible {
-        box-shadow: none;
-        outline: none;
-      }
-
-      &::placeholder {
-        color: var(--df-text-faint);
-      }
-
-      &::-webkit-search-cancel-button {
-        display: none;
-      }
-    }
+    gap: var(--df-space-2);
   }
 
-  .search {
-    max-width: 280px;
-    width: 100%;
+  .who-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .chips {
@@ -135,13 +82,12 @@
   }
 
   .chip {
-    background: var(--df-accent-soft);
-    border-radius: 999px;
-    color: var(--aa-accent-ink, var(--df-accent-strong));
+    background: var(--df-surface-2);
+    border-radius: var(--df-radius-sm);
     font-family: var(--df-font-mono);
     font-size: var(--df-font-size-xs);
     line-height: 20px;
-    padding: 0 8px;
+    padding: 0 6px;
     white-space: nowrap;
   }
 
@@ -154,7 +100,7 @@
     .row:not(.head) {
       gap: var(--df-space-1) var(--df-space-3);
       grid-template-columns: minmax(0, 1fr) auto !important;
-      padding: var(--df-space-3) var(--df-space-2);
+      padding: var(--df-space-3) var(--df-space-4);
 
       > .cell {
         grid-column: 1;
@@ -166,70 +112,5 @@
         grid-row: 1;
       }
     }
-  }
-}
-
-// An agent: its tile, then its name (ellipsis, never wraps).
-@mixin aa-who {
-  .who {
-    align-items: center;
-    display: flex;
-    gap: var(--df-space-2);
-    min-width: 0;
-  }
-
-  .who-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    &.mono {
-      font-family: var(--df-font-mono);
-      font-size: var(--df-font-size-xs);
-    }
-  }
-}
-
-// Single-select pill filter (the platform's Data Masking activity filter).
-@mixin aa-filters {
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--df-space-1);
-  }
-
-  .filter {
-    background: transparent;
-    border: 1px solid var(--df-border);
-    border-radius: 999px;
-    color: var(--df-text-2);
-    cursor: pointer;
-    font: inherit;
-    font-size: var(--df-font-size-sm);
-    height: 30px;
-    padding: 0 var(--df-space-3);
-    white-space: nowrap;
-
-    &:hover {
-      background: var(--df-hover);
-    }
-
-    &:focus-visible {
-      box-shadow: var(--df-focus-ring);
-      outline: none;
-    }
-
-    &.is-on {
-      background: var(--df-accent-soft);
-      border-color: transparent;
-      color: var(--aa-accent-ink, var(--df-accent-strong));
-      font-weight: var(--df-font-weight-medium);
-    }
-  }
-
-  .refresh {
-    --mdc-outlined-button-container-height: 30px;
-    flex: none;
   }
 }

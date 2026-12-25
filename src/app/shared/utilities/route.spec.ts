@@ -21,21 +21,9 @@ describe('Route Utilities', () => {
       {
         path: '/test',
         route: 'test',
-        icon: '',
-        subRoutes: [{ path: '/test/child', route: 'child', icon: '' }],
+        subRoutes: [{ path: '/test/child', route: 'child' }],
       },
     ]);
-  });
-
-  it('should give an icon to top-level pillar routes only', () => {
-    const routes: Routes = [
-      { path: ROUTES.HOME, children: [{ path: ROUTES.HOME }] },
-    ];
-
-    const result = transformRoutes(routes);
-
-    expect(result[0].icon).toBe(`assets/img/nav/${ROUTES.HOME}.svg`);
-    expect(result[0].subRoutes?.[0].icon).toBe('');
   });
 
   it('should filter and transform routes based on allowed tabs', () => {
@@ -98,6 +86,21 @@ describe('Route Utilities', () => {
     );
     expect(index.path).toBe('ai/semantic-catalog');
     expect(database).toEqual({ label: 'my-claims' });
+  });
+
+  it.each([
+    ['/alerts', ['system-settings', 'alerts']],
+    ['/agents', ['ai', 'agents']],
+    ['/admin-settings/logs', ['system-settings', 'logs']],
+    [
+      '/admin-settings/logs/view/app.log',
+      ['system-settings', 'logs', 'app.log'],
+    ],
+    ['/system-settings/config/cache', ['system-settings', 'cache']],
+  ])('names the pages above %s', (url, labels) => {
+    expect(generateBreadcrumb(appRoutes, url).map(c => c.label)).toEqual(
+      labels
+    );
   });
 
   describe('recordLabelFromRouteData', () => {

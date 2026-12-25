@@ -1,199 +1,115 @@
-<df-alert
-  [showAlert]="showAlert"
-  [alertType]="alertType"
-  (alertClosed)="showAlert = false">
-  {{ alertMsg | transloco }}
-</df-alert>
-<div
-  class="email-template-details-container"
-  [class.x-small]="breakpointService.isXSmallScreen | async">
-  <form
-    [formGroup]="emailTemplateForm"
-    (ngSubmit)="onSubmit()"
-    class="details-section">
-    <mat-form-field appearance="outline" class="dynamic-width">
-      <mat-label>{{
-        'emailTemplates.templateName.label' | transloco
-      }}</mat-label>
-      <input
-        matInput
-        formControlName="name"
-        required
-        placeholder="{{
-          'emailTemplates.templateName.placeholder' | transloco
-        }}" />
-      <mat-error
-        *ngIf="emailTemplateForm.controls['name'].hasError('required')">
-        {{ 'emailTemplates.templateName.error' | transloco }}
-      </mat-error>
-      <mat-error *ngIf="emailTemplateForm.controls['name'].hasError('server')">
-        {{ emailTemplateForm.controls['name'].getError('server') | transloco }}
-      </mat-error>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="dynamic-width">
-      <mat-label>{{
-        'emailTemplates.templateDescription.label' | transloco
-      }}</mat-label>
-      <input
-        matInput
-        formControlName="description"
-        placeholder="{{
-          'emailTemplates.templateDescription.placeholder' | transloco
-        }}" />
-      <mat-error
-        *ngIf="emailTemplateForm.controls['description'].hasError('server')">
-        {{
-          emailTemplateForm.controls['description'].getError('server')
-            | transloco
-        }}
-      </mat-error>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="third-width">
-      <mat-label>{{ 'emailTemplates.recipient.label' | transloco }}</mat-label>
-      <input matInput formControlName="to" />
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="third-width">
-      <mat-label>{{ 'emailTemplates.cc.label' | transloco }}</mat-label>
-      <input matInput formControlName="cc" />
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="third-width">
-      <mat-label>{{ 'emailTemplates.bcc.label' | transloco }}</mat-label>
-      <input matInput formControlName="bcc" />
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'emailTemplates.subject.label' | transloco }}</mat-label>
-      <input
-        matInput
-        formControlName="subject"
-        placeholder="{{ 'emailTemplates.subject.placeholder' | transloco }}" />
-      <mat-error
-        *ngIf="emailTemplateForm.controls['subject'].hasError('server')">
-        {{
-          emailTemplateForm.controls['subject'].getError('server') | transloco
-        }}
-      </mat-error>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>{{ 'emailTemplates.attachment.label' | transloco }}</mat-label>
-      <input
-        matInput
-        formControlName="attachment"
-        placeholder="{{
-          'emailTemplates.attachment.placeholder' | transloco
-        }}" />
-      <mat-error
-        *ngIf="emailTemplateForm.controls['attachment'].hasError('server')">
-        {{
-          emailTemplateForm.controls['attachment'].getError('server')
-            | transloco
-        }}
-      </mat-error>
-    </mat-form-field>
-
+<form [formGroup]="emailTemplateForm" (ngSubmit)="onSubmit()">
+  <div class="df-form">
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'emailTemplates.name' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="name" required />
+        <mat-error>{{ errorOf('name') | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'emailTemplates.description' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="description" />
+        <mat-error>{{ errorOf('description') | transloco }}</mat-error>
+      </mat-form-field>
+    </div>
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'emailTemplates.subject' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="subject" />
+        <mat-error>{{ errorOf('subject') | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'emailTemplates.to' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="to" /><mat-hint>{{
+          'emailTemplates.addresses' | transloco
+        }}</mat-hint>
+        <mat-error>{{ errorOf('to') | transloco }}</mat-error>
+      </mat-form-field>
+    </div>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'emailTemplates.body' | transloco }}</mat-label>
       <textarea
-        rows="1"
+        class="body"
         matInput
-        formControlName="body"
-        class="email-template-body"></textarea>
-      <mat-error *ngIf="emailTemplateForm.controls['body'].hasError('server')">
-        {{ emailTemplateForm.controls['body'].getError('server') | transloco }}
-      </mat-error>
+        cdkTextareaAutosize
+        cdkAutosizeMinRows="12"
+        cdkAutosizeMaxRows="40"
+        formControlName="body"></textarea>
+      <mat-hint>{{ 'emailTemplates.bodyHint' | transloco }}</mat-hint>
+      <mat-error>{{ errorOf('body') | transloco }}</mat-error>
     </mat-form-field>
-
-    <mat-form-field appearance="outline" class="dynamic-width">
-      <mat-label>{{ 'emailTemplates.senderName.label' | transloco }}</mat-label>
-      <input
-        matInput
-        formControlName="senderName"
-        placeholder="{{
-          'emailTemplates.senderName.placeholder' | transloco
-        }}" />
-      <mat-error
-        *ngIf="emailTemplateForm.controls['senderName'].hasError('server')">
-        {{
-          emailTemplateForm.controls['senderName'].getError('server')
-            | transloco
-        }}
-      </mat-error>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="dynamic-width">
-      <mat-label>{{
-        'emailTemplates.senderEmail.label' | transloco
-      }}</mat-label>
-      <input
-        matInput
-        formControlName="senderEmail"
-        placeholder="{{
-          'emailTemplates.senderEmail.placeholder' | transloco
-        }}" />
-      <mat-error
-        *ngIf="emailTemplateForm.controls['senderEmail'].hasError('server')">
-        {{
-          emailTemplateForm.controls['senderEmail'].getError('server')
-            | transloco
-        }}
-      </mat-error>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="dynamic-width">
-      <mat-label>{{
-        'emailTemplates.replyToName.label' | transloco
-      }}</mat-label>
-      <input
-        matInput
-        formControlName="replyToName"
-        placeholder="{{
-          'emailTemplates.replyToName.placeholder' | transloco
-        }}" />
-      <mat-error
-        *ngIf="emailTemplateForm.controls['replyToName'].hasError('server')">
-        {{
-          emailTemplateForm.controls['replyToName'].getError('server')
-            | transloco
-        }}
-      </mat-error>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" class="dynamic-width">
-      <mat-label>{{
-        'emailTemplates.replyToEmail.label' | transloco
-      }}</mat-label>
-      <input
-        matInput
-        formControlName="replyToEmail"
-        placeholder="{{
-          'emailTemplates.replyToEmail.placeholder' | transloco
-        }}" />
-      <mat-error
-        *ngIf="emailTemplateForm.controls['replyToEmail'].hasError('server')">
-        {{
-          emailTemplateForm.controls['replyToEmail'].getError('server')
-            | transloco
-        }}
-      </mat-error>
-    </mat-form-field>
-
-    <div class="full-width action-bar">
-      <button
-        class="cancel-btn"
-        mat-flat-button
-        type="button"
-        (click)="goBack()">
-        {{ 'cancel' | transloco }}
-      </button>
-      <button class="save-btn" mat-flat-button color="primary">
-        <span *ngIf="editApp">{{ 'update' | transloco }}</span>
-        <span *ngIf="!editApp">{{ 'save' | transloco }}</span>
-      </button>
-    </div>
-  </form>
-</div>
+    <df-disclosure
+      [title]="'emailTemplates.more' | transloco"
+      [(open)]="showMore">
+      <div class="df-form">
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'emailTemplates.senderName' | transloco }}</mat-label>
+            <input matInput type="text" formControlName="senderName" />
+            <mat-error>{{ errorOf('senderName') | transloco }}</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'emailTemplates.senderEmail' | transloco
+            }}</mat-label>
+            <input matInput type="text" formControlName="senderEmail" />
+            <mat-error>{{ errorOf('senderEmail') | transloco }}</mat-error>
+          </mat-form-field>
+        </div>
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'emailTemplates.replyToName' | transloco
+            }}</mat-label>
+            <input matInput type="text" formControlName="replyToName" />
+            <mat-error>{{ errorOf('replyToName') | transloco }}</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'emailTemplates.replyToEmail' | transloco
+            }}</mat-label>
+            <input matInput type="text" formControlName="replyToEmail" />
+            <mat-error>{{ errorOf('replyToEmail') | transloco }}</mat-error>
+          </mat-form-field>
+        </div>
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'emailTemplates.cc' | transloco }}</mat-label>
+            <input matInput type="text" formControlName="cc" />
+            <mat-error>{{ errorOf('cc') | transloco }}</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'emailTemplates.bcc' | transloco }}</mat-label>
+            <input matInput type="text" formControlName="bcc" />
+            <mat-error>{{ errorOf('bcc') | transloco }}</mat-error>
+          </mat-form-field>
+        </div>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'emailTemplates.attachment' | transloco }}</mat-label>
+          <input
+            matInput
+            type="text"
+            formControlName="attachment" /><mat-hint>{{
+            'emailTemplates.attachmentHint' | transloco
+          }}</mat-hint>
+          <mat-error>{{ errorOf('attachment') | transloco }}</mat-error>
+        </mat-form-field>
+      </div>
+    </df-disclosure>
+  </div>
+  <div class="df-actions">
+    <df-alert
+      *ngIf="alertMsg"
+      [showAlert]="true"
+      alertType="error"
+      (alertClosed)="alertMsg = ''"
+      >{{ alertMsg | transloco }}</df-alert
+    >
+    <button class="save-btn" mat-flat-button color="primary">
+      {{ (editApp ? 'save' : 'emptyState.emailTemplates.action') | transloco }}
+    </button>
+    <button class="cancel-btn" type="button" mat-button (click)="goBack()">
+      {{ 'cancel' | transloco }}
+    </button>
+  </div>
+</form>

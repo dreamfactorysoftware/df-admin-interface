@@ -1,12 +1,8 @@
-import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
+import { IconDefinition } from 'src/app/shared/icons';
 
 interface DefaultAction<T> {
   label: string;
   function: (row: T) => void;
-  ariaLabel: {
-    key: string;
-    param?: string;
-  };
   disabled?: (row: T) => boolean;
 }
 

@@ -1,16 +1,36 @@
-<div class="cache-container">
-  <p>
-    {{ 'cache.description' | transloco }}
-  </p>
-  <df-cache-table>
-    <ng-container topActions
-      ><button
-        mat-flat-button
-        class="save-btn"
-        [attr.aria-label]="'importList' | transloco"
-        (click)="flushSystemCache()">
-        {{ 'cache.flushSystemCache' | transloco }}
-      </button></ng-container
-    >
-  </df-cache-table>
-</div>
+<ul class="df-list">
+  <li>
+    <div>
+      <h2>{{ 'cache.server' | transloco }}</h2>
+      <p>{{ 'cache.serverDesc' | transloco }}</p>
+    </div>
+    <span role="status" *ngIf="clearedAt">{{
+      'cache.clearedAt' | transloco: { time: clearedAt | date: 'HH:mm:ss' }
+    }}</span>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="cache-clear-server"
+      (click)="flushSystemCache()">
+      {{ 'cache.clearAll' | transloco }}
+    </button>
+  </li>
+  <li>
+    <div>
+      <h2>{{ 'cache.browser' | transloco }}</h2>
+      <p>{{ 'cache.browserDesc' | transloco }}</p>
+    </div>
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="cache-clear-browser"
+      [disabled]="reloading"
+      (click)="clearBrowser()">
+      {{ 'cache.clearBrowser' | transloco }}
+    </button>
+  </li>
+</ul>
+<df-cache-table>
+  <h2 topActions>{{ 'cache.oneService' | transloco }}</h2>
+</df-cache-table>

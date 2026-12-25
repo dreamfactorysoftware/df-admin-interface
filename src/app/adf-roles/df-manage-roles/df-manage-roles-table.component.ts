@@ -13,16 +13,10 @@ import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import {
-  trigger,
-  state,
-  style,
-  animate,
-  transition,
-} from '@angular/animations';
 import { DfDuplicateDialogComponent } from 'src/app/shared/components/df-duplicate-dialog/df-duplicate-dialog.component';
-import { faCopy, faEye } from '@fortawesome/free-solid-svg-icons';
+import { faCopy, faEye } from 'src/app/shared/icons';
 import { catchError, throwError } from 'rxjs';
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-manage-roles-table',
@@ -33,21 +27,10 @@ import { catchError, throwError } from 'rxjs';
   ],
   standalone: true,
   imports: DfManageTableModules,
-  animations: [
-    trigger('detailExpand', [
-      state('collapsed,void', style({ height: '0px', minHeight: '0' })),
-      state('expanded', style({ height: '*' })),
-      transition(
-        'expanded <=> collapsed',
-        animate('225ms cubic-bezier(0.4, 0.0, 0.2, 1)')
-      ),
-    ]),
-  ],
 })
 export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow> {
   override emptyStateMessage = 'emptyState.roles.message';
   override emptyStateActionLabel = 'emptyState.roles.action';
-  expandedElement: any | null;
   constructor(
     @Inject(ROLE_SERVICE_TOKEN)
     private roleService: DfBaseCrudService,
@@ -63,10 +46,6 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
     const duplicateAction = {
       label: 'duplicate',
       function: (row: RoleRow) => this.duplicateRole(row),
-      ariaLabel: {
-        key: 'duplicateRole',
-        param: 'name',
-      },
       icon: faCopy,
     };
 
@@ -76,10 +55,6 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
         this.router.navigate([row.id, 'scope'], {
           relativeTo: this._activatedRoute,
         }),
-      ariaLabel: {
-        key: 'roles.roleScope.action',
-        param: 'name',
-      },
       icon: faEye,
     };
 
@@ -99,7 +74,11 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
     this.enableAccessUsage('role', { header: 'accessUsage.lastUsed' });
   }
 
+  protected override compactColumns = ['lastUsed'];
+
   filterQuery = getFilterQuery('roles');
+
+  protected override deleteNote = () => 'deleteNote.role';
 
   override columns = [
     {
@@ -134,12 +113,16 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
   }
 
   override deleteRow(row: RoleRow): void {
-    this.roleService.delete(row.id).subscribe(() => {
-      this.refreshTable();
-    });
+    this.roleService
+      .delete(row.id, { snackbarSuccess: 'roles.deleteSuccess' })
+      .subscribe(() => this.refreshTable());
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
     this.fetchTable(this.roleService, { limit, offset, filter });
   }
 
@@ -216,11 +199,6 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
                 const payload = {
                   resource: [duplicatedRole],
                 };
-
-                console.log(
-                  'Sending payload:',
-                  JSON.stringify(payload, null, 2)
-                );
 
                 // Create the new role
                 this.roleService

@@ -2,91 +2,32 @@
 @include semantic-dialog;
 
 .import__form {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--df-space-4);
+  display: grid;
+  gap: var(--df-space-5);
 }
 
 // The dashed edge is what says a file can be dropped.
 .import__file {
+  align-items: center;
+  border: 1px dashed var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--df-space-2) var(--df-space-3);
   padding: var(--df-space-3);
-  border: 1px dashed var(--df-text-faint);
-  border-radius: var(--df-radius-sm);
 }
 
 .import__file--over {
-  border: 1px solid var(--df-accent);
   background: var(--df-accent-soft);
+  border: 1px solid var(--df-text);
 }
 
 .import__name {
   min-width: 0;
-  color: var(--df-text);
   overflow-wrap: anywhere;
 }
 
 .import__json {
   font-family: var(--df-font-mono);
   font-size: var(--df-font-size-xs);
-}
-
-.import__approve {
-  // Lines its box up with the field above.
-  margin-left: calc(-1 * var(--df-space-2));
-}
-
-.import__result {
-  display: flex;
-  flex-direction: column;
-  gap: var(--df-space-5);
-  color: var(--df-text);
-
-  p {
-    margin: 0;
-  }
-
-  ul {
-    margin: var(--df-space-1) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    padding: var(--df-space-2) 0;
-    overflow-wrap: anywhere;
-
-    & + li {
-      border-top: 1px solid var(--df-border-2);
-    }
-  }
-}
-
-.import__count {
-  color: var(--df-text-muted);
-  font-size: var(--df-font-size-sm);
-  font-weight: var(--df-font-weight-body);
-  font-variant-numeric: tabular-nums;
-}
-
-.import__entry {
-  font-weight: var(--df-font-weight-medium);
-}
-
-.import__reason {
-  color: var(--df-text-2);
-}
-
-.import__progress {
-  position: absolute;
-  top: -1px;
-  right: 0;
-  left: 0;
-  height: 2px;
-  --mdc-linear-progress-active-indicator-color: var(--df-accent);
-  --mdc-linear-progress-track-color: var(--df-accent-soft);
 }

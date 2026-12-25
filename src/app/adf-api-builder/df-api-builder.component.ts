@@ -1,36 +1,48 @@
-import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
-  HostListener,
+  ElementRef,
   OnInit,
   inject,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LowerCasePipe, NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatOptionModule } from '@angular/material/core';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { finalize } from 'rxjs';
-import { TranslocoService } from '@ngneat/transloco';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { DfBadgeComponent } from '../shared/components/df-badge/df-badge.component';
+import { DfConfirmDialogComponent } from '../shared/components/df-confirm-dialog/df-confirm-dialog.component';
+import { DfDisclosureComponent } from '../shared/components/df-disclosure/df-disclosure.component';
+import { DfEmptyStateComponent } from '../shared/components/df-empty-state/df-empty-state.component';
+import { DfErrorDetailComponent } from '../shared/components/df-error-detail/df-error-detail.component';
+import { DfPageHeaderComponent } from '../shared/components/df-page-header/df-page-header.component';
+import { DfSkeletonComponent } from '../shared/components/df-skeleton/df-skeleton.component';
+import { DfCodeTextDirective } from '../shared/components/df-try-it/df-code-text.directive';
 import { BASE_URL } from '../shared/constants/urls';
-import { normalizeError, rawErrorBody } from '../shared/utilities/app-error';
-import { silent, toastOff } from '../shared/utilities/http-contexts';
-import { DfApiBuilderWorkspaceComponent } from './df-api-builder-workspace.component';
+import { HasUnsavedChanges } from '../shared/guards/unsaved-changes.guard';
+import { DfSnackbarService } from '../shared/services/df-snackbar.service';
 import { GenericListResponse } from '../shared/types/generic-http';
+import { ROUTES } from '../shared/types/routes';
+import {
+  AppError,
+  normalizeError,
+  rawErrorBody,
+} from '../shared/utilities/app-error';
+import { silent, toastOff } from '../shared/utilities/http-contexts';
+import { focusFirstInvalid } from '../shared/utilities/invalid-fields';
 import { ApiBuilderMapperService } from './api-builder-mapper.service';
 import { DfApiBuilderPreviewComponent } from './df-api-builder-preview.component';
+import { DfApiBuilderWorkspaceComponent } from './df-api-builder-workspace.component';
 
 type ApiDefinition = {
   id: number;
@@ -61,16 +73,12 @@ type EndpointDefinition = {
   request_schema?: unknown;
 };
 
-type StepPreview = {
-  title: string;
-  detail: string;
-};
-
 type SourceService = {
-  id?: number;
+  id: number;
   name: string;
   label?: string;
   type: string;
+  typeLabel?: string;
 };
 
 type SourceTable = {
@@ -140,2009 +148,55 @@ type OpenApiDocument = {
   paths?: Record<string, unknown>;
 };
 
-type WorkflowStepKey =
-  | 'source'
-  | 'shape'
-  | 'rules'
-  | 'route'
-  | 'output'
-  | 'publish';
-
-type WorkflowStep = {
-  key: WorkflowStepKey;
-  label: string;
-  detail: string;
-  complete: boolean;
-};
-
 @Component({
   selector: 'df-api-builder',
   standalone: true,
+  templateUrl: './df-api-builder.component.html',
+  styleUrls: ['./df-api-builder.component.scss'],
   imports: [
-    CommonModule,
+    RouterLink,
+    LowerCasePipe,
+    NgFor,
+    NgIf,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     MatAutocompleteModule,
     MatButtonModule,
-    MatCardModule,
     MatCheckboxModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatOptionModule,
-    MatProgressBarModule,
     MatSelectModule,
-    MatSnackBarModule,
-    MatTabsModule,
-    MatTooltipModule,
+    TranslocoPipe,
     DfApiBuilderPreviewComponent,
     DfApiBuilderWorkspaceComponent,
-  ],
-  template: `
-    <section class="builder-shell">
-      <header class="builder-header">
-        <div *ngIf="!editorOpen">
-          <p class="eyebrow">API Builder</p>
-          <h1>Custom APIs</h1>
-          <p>
-            Expose purpose-built datasets without publishing your underlying
-            service structure.
-          </p>
-        </div>
-        <a
-          *ngIf="editorOpen"
-          class="back-link"
-          role="button"
-          tabindex="0"
-          (click)="closeEditor()"
-          (keydown.enter)="closeEditor()">
-          <mat-icon>arrow_back</mat-icon>
-          All APIs
-        </a>
-        <div class="header-actions">
-          <button
-            mat-flat-button
-            color="primary"
-            *ngIf="!editorOpen"
-            type="button"
-            (click)="newApi()">
-            <mat-icon>add</mat-icon>
-            New API
-          </button>
-        </div>
-      </header>
-
-      <mat-progress-bar
-        *ngIf="loading || saving || previewing"
-        mode="indeterminate"></mat-progress-bar>
-
-      <div class="api-list" *ngIf="!editorOpen">
-        <mat-card class="create-card" (click)="newApi()">
-          <mat-card-content>
-            <mat-icon>add_circle</mat-icon>
-            <strong>Create API</strong>
-            <span>Start a custom API with one or more endpoints.</span>
-          </mat-card-content>
-        </mat-card>
-
-        <mat-card
-          class="api-card"
-          *ngFor="let api of apis; trackBy: trackById"
-          (click)="selectApi(api.id)">
-          <mat-card-header>
-            <mat-icon mat-card-avatar>api</mat-icon>
-            <mat-card-title>{{ api.label || api.name }}</mat-card-title>
-            <mat-card-subtitle
-              >/{{ api.basePath || api.base_path }}</mat-card-subtitle
-            >
-            <button
-              mat-icon-button
-              class="api-card-delete"
-              type="button"
-              aria-label="Delete API"
-              matTooltip="Delete API"
-              (click)="deleteApi(api.id, $event)">
-              <mat-icon>delete</mat-icon>
-            </button>
-          </mat-card-header>
-          <mat-card-content>
-            <p>{{ api.description || 'No description yet.' }}</p>
-            <div class="card-meta">
-              <span class="status-chip status-{{ api.status || 'draft' }}">{{
-                api.status || 'draft'
-              }}</span>
-              <span class="count-chip">
-                {{ endpointCounts.get(api.id) ?? 0 }}
-                {{
-                  (endpointCounts.get(api.id) ?? 0) === 1
-                    ? 'endpoint'
-                    : 'endpoints'
-                }}
-              </span>
-            </div>
-          </mat-card-content>
-        </mat-card>
-      </div>
-
-      <div
-        class="empty-state"
-        *ngIf="!editorOpen && !loading && apis.length === 0">
-        <mat-icon>api</mat-icon>
-        <strong>No custom APIs yet</strong>
-        <span
-          >Create one to start composing database, RWS, and scripted
-          calls.</span
-        >
-      </div>
-
-      <div class="api-detail" *ngIf="editorOpen">
-        <mat-card class="api-settings-card">
-          <form
-            [formGroup]="apiForm"
-            class="api-settings-form"
-            (ngSubmit)="saveApi()">
-            <div class="api-settings-head">
-              <div class="api-title-block">
-                <p class="eyebrow">Custom API</p>
-                <h2>
-                  {{
-                    apiForm.value.label ||
-                      apiForm.value.basePath ||
-                      'Untitled API'
-                  }}
-                </h2>
-                <code class="base-url" *ngIf="apiForm.value.basePath"
-                  >/api/v2/{{ apiForm.value.basePath }}</code
-                >
-              </div>
-              <div class="api-settings-actions">
-                <span class="status-chip status-{{ apiForm.value.status }}">{{
-                  apiForm.value.status || 'draft'
-                }}</span>
-                <button
-                  mat-flat-button
-                  color="primary"
-                  type="button"
-                  *ngIf="selectedApiId && apiForm.value.status !== 'published'"
-                  [disabled]="saving"
-                  (click)="updateApiStatus('published')">
-                  <mat-icon>publish</mat-icon>
-                  Publish API
-                </button>
-                <button
-                  mat-button
-                  type="button"
-                  *ngIf="selectedApiId && apiForm.value.status === 'published'"
-                  [disabled]="saving"
-                  (click)="updateApiStatus('draft')">
-                  Move to draft
-                </button>
-                <button
-                  mat-button
-                  type="button"
-                  *ngIf="selectedApiId"
-                  (click)="apiDetailsOpen = !apiDetailsOpen">
-                  <mat-icon>{{ apiDetailsOpen ? 'close' : 'edit' }}</mat-icon>
-                  {{ apiDetailsOpen ? 'Close details' : 'Edit details' }}
-                </button>
-                <button
-                  mat-button
-                  type="button"
-                  [disabled]="!selectedApiId"
-                  (click)="openApiDocs()">
-                  <mat-icon>description</mat-icon>
-                  API Docs
-                </button>
-                <button
-                  mat-button
-                  color="warn"
-                  type="button"
-                  *ngIf="selectedApiId"
-                  (click)="deleteApi(selectedApiId)">
-                  <mat-icon>delete</mat-icon>
-                  Delete
-                </button>
-              </div>
-            </div>
-            <div
-              class="api-settings-grid"
-              *ngIf="apiDetailsOpen || !selectedApiId">
-              <mat-form-field appearance="outline">
-                <mat-label>API Name</mat-label>
-                <input matInput formControlName="label" />
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Base URL Path</mat-label>
-                <input matInput formControlName="basePath" />
-                <mat-hint
-                  >Your endpoints start at /api/v2/&lt;path&gt;</mat-hint
-                >
-                <mat-error
-                  *ngIf="apiForm.controls.basePath.hasError('required')">
-                  API URL is required.
-                </mat-error>
-                <mat-error
-                  *ngIf="apiForm.controls.basePath.hasError('pattern')">
-                  Use letters, numbers, dashes, or underscores only.
-                </mat-error>
-              </mat-form-field>
-              <mat-form-field appearance="outline" class="span-all">
-                <mat-label>Description</mat-label>
-                <textarea
-                  matInput
-                  rows="2"
-                  formControlName="description"></textarea>
-              </mat-form-field>
-              <button
-                mat-flat-button
-                color="primary"
-                type="submit"
-                class="save-api-btn"
-                [disabled]="apiForm.invalid || saving">
-                <mat-icon>save</mat-icon>
-                Save details
-              </button>
-            </div>
-          </form>
-        </mat-card>
-
-        <df-api-builder-workspace
-          *ngIf="selectedApiId"
-          [apiId]="selectedApiId"
-          (workspaceChanged)="
-            loadWorkspaceServices(selectedApiId)
-          "></df-api-builder-workspace>
-
-        <div class="endpoints-section">
-          <div class="endpoints-bar">
-            <div>
-              <h3>Endpoints</h3>
-              <p class="muted">
-                Define the public paths and response shapes consumers will use.
-              </p>
-            </div>
-            <button
-              mat-flat-button
-              color="primary"
-              type="button"
-              [disabled]="!selectedApiId"
-              (click)="addEndpoint()">
-              <mat-icon>add</mat-icon>
-              Add Endpoint
-            </button>
-          </div>
-
-          <p class="save-hint" *ngIf="!selectedApiId">
-            <mat-icon>info</mat-icon>
-            <span
-              >Save the API above first — then you can add endpoints to
-              it.</span
-            >
-          </p>
-
-          <div class="endpoint-accordion">
-            <div class="endpoint-card open" *ngIf="addingEndpoint">
-              <div class="endpoint-row">
-                <div class="endpoint-row-main static">
-                  <span class="method-chip method-get">NEW</span>
-                  <span class="ep-path">{{
-                    endpointForm.value.path || 'new endpoint'
-                  }}</span>
-                  <span class="ep-label">{{
-                    endpointForm.value.label || 'Unsaved endpoint'
-                  }}</span>
-                </div>
-                <button
-                  mat-icon-button
-                  type="button"
-                  matTooltip="Discard"
-                  (click)="cancelAddEndpoint()">
-                  <mat-icon>close</mat-icon>
-                </button>
-              </div>
-              <div class="endpoint-editor">
-                <ng-container *ngTemplateOutlet="endpointEditor"></ng-container>
-              </div>
-            </div>
-
-            <div
-              class="endpoint-card"
-              *ngFor="let endpoint of selectedEndpoints; trackBy: trackById"
-              [class.open]="
-                endpoint.id === selectedEndpointId && !addingEndpoint
-              ">
-              <div class="endpoint-row">
-                <button
-                  type="button"
-                  class="endpoint-row-main"
-                  (click)="toggleEndpoint(endpoint)">
-                  <span
-                    class="method-chip method-{{
-                      endpoint.method || 'get' | lowercase
-                    }}"
-                    >{{ endpoint.method }}</span
-                  >
-                  <span class="ep-path">{{ endpoint.path }}</span>
-                  <span class="ep-label">{{
-                    endpoint.label || 'Untitled endpoint'
-                  }}</span>
-                  <span class="spacer"></span>
-                  <mat-icon class="ep-chevron">{{
-                    endpoint.id === selectedEndpointId && !addingEndpoint
-                      ? 'expand_less'
-                      : 'expand_more'
-                  }}</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  class="endpoint-row-delete"
-                  type="button"
-                  matTooltip="Delete endpoint"
-                  (click)="deleteEndpoint(endpoint.id, $event)">
-                  <mat-icon>delete</mat-icon>
-                </button>
-              </div>
-              <div
-                class="endpoint-editor"
-                *ngIf="endpoint.id === selectedEndpointId && !addingEndpoint">
-                <ng-container *ngTemplateOutlet="endpointEditor"></ng-container>
-              </div>
-            </div>
-
-            <div
-              class="empty-state small"
-              *ngIf="
-                selectedApiId &&
-                selectedEndpoints.length === 0 &&
-                !addingEndpoint
-              ">
-              <mat-icon>route</mat-icon>
-              <strong>No endpoints yet</strong>
-              <span>Add an endpoint to expose data from a source.</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <ng-template #endpointEditor>
-        <form
-          [formGroup]="endpointForm"
-          class="endpoint-shell"
-          (ngSubmit)="saveEndpoint(false)">
-          <div class="endpoint-main">
-            <section class="workflow-stage" id="workflow-route">
-              <div class="stage-heading">
-                <span class="stage-number">1</span>
-                <span>
-                  <strong>Define the public endpoint</strong>
-                  <small
-                    >Name the operation and choose the path consumers
-                    use.</small
-                  >
-                </span>
-              </div>
-              <div class="route-preview hero-preview">
-                <mat-icon>route</mat-icon>
-                <span>
-                  <strong>{{ generatedRouteLabel }}</strong>
-                  <small>{{ sourceSummary }}</small>
-                </span>
-              </div>
-
-              <div class="endpoint-identity" [formGroup]="endpointForm">
-                <mat-form-field appearance="outline">
-                  <mat-label>Endpoint name</mat-label>
-                  <input
-                    matInput
-                    formControlName="label"
-                    placeholder="e.g. List active customers" />
-                  <mat-hint>A friendly name for this endpoint.</mat-hint>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>Public URL path</mat-label>
-                  <input
-                    matInput
-                    formControlName="path"
-                    placeholder="/customers" />
-                  <mat-hint
-                    >The path for this endpoint under the API (e.g.
-                    /customers).</mat-hint
-                  >
-                </mat-form-field>
-              </div>
-            </section>
-
-            <section class="workflow-strip" aria-label="Workflow status">
-              <button
-                type="button"
-                class="workflow-step"
-                *ngFor="let step of workflowSteps; trackBy: trackByStepKey"
-                [class.complete]="step.complete"
-                (click)="focusWorkflowStep(step.key)">
-                <span class="step-top">
-                  <mat-icon class="step-check">{{
-                    step.complete ? 'check_circle' : 'radio_button_unchecked'
-                  }}</mat-icon>
-                  <span class="step-label">{{ step.label }}</span>
-                </span>
-                <span class="step-detail">{{ step.detail }}</span>
-              </button>
-            </section>
-
-            <section class="workflow-stage" id="workflow-source">
-              <div class="stage-heading">
-                <span class="stage-number">2</span>
-                <span>
-                  <strong>Choose the primary data</strong>
-                  <small
-                    >Start with the dataset every response record
-                    represents.</small
-                  >
-                </span>
-              </div>
-              <div class="source-builder" [formGroup]="sourceForm">
-                <mat-form-field appearance="outline" class="span-2">
-                  <mat-label>Data source</mat-label>
-                  <input
-                    matInput
-                    type="text"
-                    placeholder="Search connected data sources…"
-                    [value]="sourceServiceSearch"
-                    (input)="sourceServiceSearch = $any($event.target).value"
-                    (focus)="onSourceFocus()"
-                    (blur)="onSourceBlur()"
-                    [matAutocomplete]="svcAuto" />
-                  <mat-icon matSuffix>search</mat-icon>
-                  <mat-autocomplete
-                    #svcAuto="matAutocomplete"
-                    (optionSelected)="chooseSourceService($event.option.value)">
-                    <mat-option *ngIf="sourceServicesLoading" disabled>
-                      Loading sources…
-                    </mat-option>
-                    <mat-option
-                      *ngFor="
-                        let service of filteredSourceServices;
-                        trackBy: trackByName
-                      "
-                      [value]="service.name">
-                      {{ service.label || service.name }}
-                      <small class="option-meta"
-                        >{{ service.type }} ·
-                        {{ introspectionBadge(service) }}</small
-                      >
-                    </mat-option>
-                    <mat-option
-                      *ngIf="
-                        !sourceServicesLoading &&
-                        filteredSourceServices.length === 0
-                      "
-                      disabled>
-                      No matching data sources
-                    </mat-option>
-                  </mat-autocomplete>
-                </mat-form-field>
-                <div
-                  class="recent-source-chips"
-                  *ngIf="recentSourceServices.length">
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    *ngFor="
-                      let recent of recentSourceServices;
-                      trackBy: trackByName
-                    "
-                    (click)="selectRecentSource(recent.name)">
-                    {{ recent.label || recent.name }}
-                  </button>
-                </div>
-                <mat-form-field appearance="outline" class="span-2">
-                  <mat-label>Dataset / table</mat-label>
-                  <input
-                    matInput
-                    type="text"
-                    placeholder="Search datasets and tables…"
-                    [value]="sourceTableSearch"
-                    (input)="sourceTableSearch = $any($event.target).value"
-                    (focus)="onTableFocus()"
-                    (blur)="onTableBlur()"
-                    [matAutocomplete]="tblAuto"
-                    [disabled]="!sourceForm.value.service" />
-                  <mat-icon matSuffix>search</mat-icon>
-                  <mat-autocomplete
-                    #tblAuto="matAutocomplete"
-                    (optionSelected)="chooseSourceTable($event.option.value)">
-                    <mat-option
-                      *ngFor="
-                        let table of filteredSourceTables;
-                        trackBy: trackByName
-                      "
-                      [value]="table.name">
-                      {{ table.label || titleFromName(table.name) }}
-                    </mat-option>
-                    <mat-option
-                      *ngIf="filteredSourceTables.length === 0"
-                      disabled>
-                      {{
-                        sourceForm.value.service
-                          ? 'No matching tables'
-                          : 'Select a source API first'
-                      }}
-                    </mat-option>
-                  </mat-autocomplete>
-                </mat-form-field>
-                <p class="source-hint" *ngIf="sourceIntrospectionHint">
-                  {{ sourceIntrospectionHint }}
-                </p>
-                <mat-checkbox
-                  class="id-toggle"
-                  formControlName="includeId"
-                  (change)="generateEndpointFromSource()">
-                  Return one record by ID
-                </mat-checkbox>
-              </div>
-            </section>
-
-            <section
-              class="builder-section workflow-stage"
-              *ngIf="sourceFields.length"
-              id="workflow-shape">
-              <div class="section-heading">
-                <span class="stage-title">
-                  <span class="stage-number">3</span>
-                  <span>
-                    <strong>Choose response fields</strong>
-                    <small
-                      >Choose what consumers can see and rename it if
-                      needed.</small
-                    >
-                  </span>
-                </span>
-                <span
-                  >{{ selectedFieldNames.length }} of
-                  {{ sourceFields.length }}</span
-                >
-              </div>
-              <div class="field-toolbar">
-                <mat-form-field appearance="outline">
-                  <mat-label>Find Fields</mat-label>
-                  <input
-                    matInput
-                    [value]="fieldSearch"
-                    (input)="fieldSearch = $any($event.target).value" />
-                </mat-form-field>
-                <button mat-button type="button" (click)="selectAllFields()">
-                  <mat-icon>select_all</mat-icon>
-                  Select All
-                </button>
-                <button mat-button type="button" (click)="clearAllFields()">
-                  <mat-icon>deselect</mat-icon>
-                  Clear
-                </button>
-              </div>
-              <div class="field-grid">
-                <div
-                  class="field-item"
-                  *ngFor="
-                    let field of displayedSourceFields;
-                    trackBy: trackByName
-                  ">
-                  <mat-checkbox
-                    [checked]="isFieldSelected(field.name)"
-                    (change)="toggleField(field.name, $event.checked)">
-                    <span class="field-name">{{
-                      field.label || titleFromName(field.name)
-                    }}</span>
-                    <small>{{ fieldTypeLabel(field) }}</small>
-                    <span class="field-badge" *ngIf="isPrimaryKey(field)"
-                      >Primary key</span
-                    >
-                    <span class="field-badge" *ngIf="isUnique(field)"
-                      >Unique</span
-                    >
-                    <span class="field-badge" *ngIf="isForeignKey(field)"
-                      >Relationship</span
-                    >
-                    <span
-                      class="field-badge"
-                      *ngIf="field.allowNull ?? field.allow_null"
-                      >Nullable</span
-                    >
-                  </mat-checkbox>
-                  <input
-                    class="rename-input"
-                    *ngIf="
-                      isFieldSelected(field.name) && isRenaming(field.name)
-                    "
-                    [value]="aliasFor(field.name)"
-                    [placeholder]="'Return as ' + field.name"
-                    (input)="setAlias(field.name, $any($event.target).value)"
-                    (blur)="finishRenaming(field.name)" />
-                  <button
-                    class="rename-trigger"
-                    type="button"
-                    *ngIf="
-                      isFieldSelected(field.name) && !isRenaming(field.name)
-                    "
-                    (click)="startRenaming(field.name)">
-                    <mat-icon>drive_file_rename_outline</mat-icon>
-                    Rename
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            <section
-              class="builder-section workflow-stage"
-              *ngIf="sourceRelationships.length || selectedRelationships.size">
-              <div class="section-heading">
-                <span class="stage-title">
-                  <span class="stage-number">4</span>
-                  <span>
-                    <strong>Add related data</strong>
-                    <small
-                      >Choose related resources to include in the same
-                      call.</small
-                    >
-                  </span>
-                </span>
-              </div>
-              <div
-                class="contract-warning"
-                *ngIf="relationshipContractWarnings.length">
-                <mat-icon>warning</mat-icon>
-                <span>
-                  <strong>Relationship configuration changed</strong>
-                  <small *ngFor="let warning of relationshipContractWarnings">
-                    {{ warning }}
-                  </small>
-                </span>
-              </div>
-              <div class="relationship-grid">
-                <div
-                  class="relationship-item"
-                  *ngFor="
-                    let relationship of sourceRelationships;
-                    trackBy: trackByName
-                  ">
-                  <mat-checkbox
-                    class="relationship-pill"
-                    [checked]="isRelationshipSelected(relationship.name)"
-                    (change)="
-                      toggleRelationship(relationship.name, $event.checked)
-                    ">
-                    <strong>{{
-                      relationship.label || titleFromName(relationship.name)
-                    }}</strong>
-                    <small>
-                      {{ relationshipTypeLabel(relationship.type) }} ·
-                      {{ relationshipContractLabel(relationship.type) }} ·
-                      {{
-                        relationship.refTable ||
-                          relationship.ref_table ||
-                          'related dataset'
-                      }}
-                    </small>
-                  </mat-checkbox>
-                  <input
-                    class="rename-input"
-                    *ngIf="
-                      isRelationshipSelected(relationship.name) &&
-                      isRenaming(relationship.name)
-                    "
-                    [value]="aliasFor(relationship.name)"
-                    [placeholder]="'Return as ' + relationship.name"
-                    (input)="
-                      setAlias(relationship.name, $any($event.target).value)
-                    "
-                    (blur)="finishRenaming(relationship.name)" />
-                  <button
-                    class="rename-trigger"
-                    type="button"
-                    *ngIf="
-                      isRelationshipSelected(relationship.name) &&
-                      !isRenaming(relationship.name)
-                    "
-                    (click)="startRenaming(relationship.name)">
-                    <mat-icon>drive_file_rename_outline</mat-icon>
-                    Rename response field
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            <section class="builder-section" id="workflow-rules">
-              <div class="section-heading">
-                <span>
-                  <strong>Filter records</strong>
-                  <small
-                    >Add simple rules to limit what this endpoint
-                    returns.</small
-                  >
-                </span>
-                <button mat-button type="button" (click)="addFilter()">
-                  <mat-icon>add</mat-icon>
-                  Add Filter
-                </button>
-              </div>
-
-              <div class="filter-empty" *ngIf="filterRules.length === 0">
-                <mat-icon>filter_alt_off</mat-icon>
-                <span
-                  >No filters yet. This endpoint will return matching records
-                  from the selected table.</span
-                >
-              </div>
-
-              <div
-                class="filter-row"
-                *ngFor="
-                  let filter of filterRules;
-                  let i = index;
-                  trackBy: trackByFilterIndex
-                ">
-                <mat-form-field appearance="outline">
-                  <mat-label>Field</mat-label>
-                  <mat-select
-                    [value]="filter.field"
-                    (selectionChange)="updateFilter(i, 'field', $event.value)">
-                    <mat-option
-                      *ngFor="let field of sourceFields; trackBy: trackByName"
-                      [value]="field.name">
-                      {{ field.label || titleFromName(field.name) }}
-                    </mat-option>
-                  </mat-select>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>Match</mat-label>
-                  <mat-select
-                    [value]="filter.operator"
-                    (selectionChange)="
-                      updateFilter(i, 'operator', $event.value)
-                    ">
-                    <mat-option
-                      *ngFor="
-                        let option of filterOperatorOptions(filter.field);
-                        trackBy: trackByOptionValue
-                      "
-                      [value]="option.value">
-                      {{ option.label }}
-                    </mat-option>
-                  </mat-select>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>Value</mat-label>
-                  <input
-                    matInput
-                    [value]="filter.value"
-                    (input)="
-                      updateFilter(i, 'value', $any($event.target).value)
-                    " />
-                </mat-form-field>
-                <button
-                  mat-icon-button
-                  type="button"
-                  aria-label="Remove filter"
-                  (click)="removeFilter(i)">
-                  <mat-icon>delete</mat-icon>
-                </button>
-              </div>
-            </section>
-
-            <details
-              class="builder-section collapsible-section"
-              id="workflow-output">
-              <summary class="section-heading">
-                <span>
-                  <strong>Response options</strong>
-                  <small
-                    >Set the default sort, row limit, and response
-                    wrapper.</small
-                  >
-                </span>
-                <mat-icon>expand_more</mat-icon>
-              </summary>
-              <div class="result-options" [formGroup]="sourceForm">
-                <mat-form-field appearance="outline">
-                  <mat-label>Sort By</mat-label>
-                  <mat-select
-                    formControlName="sortField"
-                    (selectionChange)="generateEndpointFromSource()">
-                    <mat-option value="">No sort</mat-option>
-                    <mat-option
-                      *ngFor="let field of sourceFields; trackBy: trackByName"
-                      [value]="field.name">
-                      {{ field.label || titleFromName(field.name) }}
-                    </mat-option>
-                  </mat-select>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>Direction</mat-label>
-                  <mat-select
-                    formControlName="sortDirection"
-                    (selectionChange)="generateEndpointFromSource()">
-                    <mat-option value="ASC">Ascending</mat-option>
-                    <mat-option value="DESC">Descending</mat-option>
-                  </mat-select>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>Limit</mat-label>
-                  <input
-                    matInput
-                    type="number"
-                    min="1"
-                    max="1000"
-                    formControlName="limit"
-                    (input)="generateEndpointFromSource()" />
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>Response Shape</mat-label>
-                  <mat-select
-                    formControlName="outputShape"
-                    (selectionChange)="generateEndpointFromSource()">
-                    <mat-option value="resource"
-                      >Wrap in "resource" key (DreamFactory default)</mat-option
-                    >
-                    <mat-option value="data">Wrap in "data" key</mat-option>
-                    <mat-option value="table"
-                      >Wrap in table-named key</mat-option
-                    >
-                  </mat-select>
-                </mat-form-field>
-              </div>
-            </details>
-
-            <p class="save-hint" *ngIf="!selectedApiId">
-              <mat-icon>info</mat-icon>
-              <span
-                >Save the API above first — then you can create endpoints inside
-                it.</span
-              >
-            </p>
-
-            <div class="save-row" id="workflow-publish">
-              <button
-                mat-flat-button
-                color="primary"
-                type="submit"
-                [disabled]="endpointForm.invalid || saving || hasJsonErrors">
-                <mat-icon>add_link</mat-icon>
-                {{ selectedEndpointId ? 'Update Endpoint' : 'Create Endpoint' }}
-              </button>
-              <button
-                mat-stroked-button
-                type="button"
-                [disabled]="endpointForm.invalid || saving || hasJsonErrors"
-                (click)="saveEndpoint(true)">
-                <mat-icon>playlist_add</mat-icon>
-                Save + New
-              </button>
-              <button
-                mat-stroked-button
-                type="button"
-                [disabled]="saving || previewing || !canGenerateFromSource"
-                (click)="runPreview()">
-                <mat-icon>play_arrow</mat-icon>
-                {{ previewStale ? 'Refresh preview' : 'Preview results' }}
-              </button>
-              <span class="save-row-spacer"></span>
-              <button
-                mat-button
-                type="button"
-                *ngIf="selectedEndpointId"
-                (click)="duplicateSelectedEndpoint()">
-                <mat-icon>content_copy</mat-icon>
-                Duplicate
-              </button>
-              <button
-                mat-button
-                color="warn"
-                type="button"
-                *ngIf="selectedEndpointId"
-                (click)="deleteEndpoint(selectedEndpointId)">
-                <mat-icon>delete</mat-icon>
-                Delete
-              </button>
-            </div>
-          </div>
-
-          <df-api-builder-preview
-            [routeLabel]="generatedRouteLabel"
-            [sourceSummary]="sourceSummary"
-            [fieldNames]="responseContractFields"
-            [relationshipNames]="selectedRelationshipLabels"
-            [previewResult]="previewResult"
-            [previewStale]="previewStale"
-            [previewing]="previewing"
-            [canPreview]="canGenerateFromSource"
-            [previewOk]="previewOk"
-            [trace]="previewTrace"
-            (previewRequested)="runPreview()"></df-api-builder-preview>
-        </form>
-
-        <section class="endpoint-inspect">
-          <p class="inspect-heading">Advanced tools</p>
-          <mat-tab-group class="endpoint-panel-tabs">
-            <mat-tab label="Inspector">
-              <div class="inspector-panel">
-                <div class="inspector-block">
-                  <strong>Execution Steps</strong>
-                  <div
-                    class="preview-list"
-                    *ngIf="executionStepsPreview.length; else noSteps">
-                    <div
-                      class="preview-row"
-                      *ngFor="
-                        let step of executionStepsPreview;
-                        trackBy: trackByTitle
-                      ">
-                      <span>{{ step.title }}</span>
-                      <small>{{ step.detail }}</small>
-                    </div>
-                  </div>
-                  <ng-template #noSteps>
-                    <p class="inspector-empty">
-                      No execution steps in JSON yet.
-                    </p>
-                  </ng-template>
-                </div>
-
-                <div class="inspector-block">
-                  <strong>Response Fields</strong>
-                  <div
-                    class="response-tags"
-                    *ngIf="responseFieldsPreview.length; else noResponseFields">
-                    <span
-                      class="response-tag"
-                      *ngFor="
-                        let field of responseFieldsPreview;
-                        trackBy: trackByValue
-                      "
-                      >{{ field }}</span
-                    >
-                  </div>
-                  <ng-template #noResponseFields>
-                    <p class="inspector-empty">
-                      No response mapping fields yet.
-                    </p>
-                  </ng-template>
-                </div>
-              </div>
-            </mat-tab>
-
-            <mat-tab label="Advanced JSON">
-              <div class="advanced-json-panel" [formGroup]="endpointForm">
-                <mat-form-field appearance="outline" class="json-field">
-                  <mat-label>Execution Plan JSON</mat-label>
-                  <textarea
-                    matInput
-                    rows="10"
-                    formControlName="executionPlan"></textarea>
-                  <mat-error *ngIf="executionPlanError">{{
-                    executionPlanError
-                  }}</mat-error>
-                </mat-form-field>
-
-                <mat-form-field appearance="outline" class="json-field">
-                  <mat-label>Response Mapping JSON</mat-label>
-                  <textarea
-                    matInput
-                    rows="8"
-                    formControlName="responseMapping"></textarea>
-                  <mat-error *ngIf="responseMappingError">{{
-                    responseMappingError
-                  }}</mat-error>
-                </mat-form-field>
-
-                <details style="margin-top: 4px;">
-                  <summary
-                    style="cursor: pointer; color: #2a4b8d; font-weight: 600;">
-                    Step types &amp; examples
-                  </summary>
-                  <div
-                    style="font-size: 0.88em; color: rgba(0,0,0,0.75); padding: 8px 2px;">
-                    <p>
-                      <strong>service_request</strong> — call a workspace
-                      service (database / file / remote). Selectors are static;
-                      <code>params</code>/<code>body</code> resolve caller input
-                      via <code>&#123;path.*&#125;</code>,
-                      <code>&#123;query.*&#125;</code>,
-                      <code>&#123;body.*&#125;</code>,
-                      <code>&#123;steps.&lt;id&gt;.*&#125;</code>.
-                    </p>
-                    <p>
-                      <strong>transform</strong> — reshape a prior step
-                      in-memory (no request). <code>from</code> = a context
-                      path; <code>ops</code> run in order. Ops:
-                      <code>pick</code>, <code>omit</code>, <code>rename</code>,
-                      <code>defaults</code>, <code>first</code>,
-                      <code>limit</code>, <code>count</code>, <code>wrap</code>,
-                      <code>unwrap</code>.
-                    </p>
-                    <p style="margin-bottom: 4px;">
-                      Example — fetch rows, then shape them:
-                    </p>
-                    <pre
-                      style="background: rgba(0,0,0,0.05); padding: 10px; border-radius: 6px; overflow: auto;"
-                      >{{ stepExample }}</pre
-                    >
-                    <p>
-                      Run <strong>Preview Return</strong> to execute it and see
-                      each step's result, status, and timing.
-                    </p>
-                  </div>
-                </details>
-              </div>
-            </mat-tab>
-
-            <mat-tab label="Test">
-              <div class="test-panel" [formGroup]="testForm">
-                <p class="inspector-empty" *ngIf="!selectedEndpointId">
-                  Save and select an endpoint to run a live test against it.
-                </p>
-                <ng-container *ngIf="selectedEndpointId">
-                  <mat-form-field appearance="outline" class="json-field">
-                    <mat-label>Path Params JSON</mat-label>
-                    <textarea
-                      matInput
-                      rows="4"
-                      formControlName="pathParams"></textarea>
-                  </mat-form-field>
-                  <mat-form-field appearance="outline" class="json-field">
-                    <mat-label>Query JSON</mat-label>
-                    <textarea
-                      matInput
-                      rows="3"
-                      formControlName="query"></textarea>
-                  </mat-form-field>
-                  <button
-                    mat-flat-button
-                    color="primary"
-                    type="button"
-                    [disabled]="saving || testForm.invalid"
-                    (click)="testEndpoint()">
-                    <mat-icon>play_arrow</mat-icon>
-                    Run Test
-                  </button>
-                  <pre *ngIf="testResult">{{ testResult }}</pre>
-                </ng-container>
-              </div>
-            </mat-tab>
-          </mat-tab-group>
-        </section>
-      </ng-template>
-    </section>
-  `,
-  styles: [
-    `
-      .builder-shell {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        padding: 24px;
-      }
-
-      .builder-header {
-        align-items: flex-start;
-        display: flex;
-        gap: 16px;
-        justify-content: space-between;
-      }
-
-      .header-actions {
-        display: flex;
-        gap: 8px;
-      }
-
-      .back-link {
-        align-items: center;
-        cursor: pointer;
-        display: inline-flex;
-        font-weight: 600;
-        gap: 6px;
-        opacity: 0.85;
-      }
-
-      .back-link:hover {
-        opacity: 1;
-      }
-
-      .builder-header h1 {
-        font-size: 28px;
-        line-height: 1.2;
-        margin: 0 0 6px;
-      }
-
-      .builder-header p {
-        margin: 0;
-        max-width: 720px;
-      }
-
-      .eyebrow {
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0;
-        text-transform: uppercase;
-      }
-
-      /* ===== Restructured API detail view ===== */
-      .api-detail {
-        display: flex;
-        flex-direction: column;
-        gap: 22px;
-      }
-
-      .api-settings-card {
-        border-radius: 10px;
-      }
-
-      .api-settings-head {
-        align-items: flex-start;
-        display: flex;
-        gap: 16px;
-        justify-content: space-between;
-        margin-bottom: 14px;
-      }
-
-      .api-title-block h2 {
-        font-size: 22px;
-        line-height: 1.2;
-        margin: 4px 0 8px;
-      }
-
-      .base-url {
-        background: rgba(127, 127, 127, 0.12);
-        border-radius: 6px;
-        font-family:
-          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 13px;
-        padding: 3px 8px;
-      }
-
-      .api-settings-actions {
-        align-items: center;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      .status-chip {
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        padding: 4px 10px;
-        text-transform: uppercase;
-      }
-
-      .status-draft {
-        background: rgba(255, 171, 0, 0.16);
-        color: #b07400;
-      }
-
-      .status-published {
-        background: rgba(34, 197, 94, 0.16);
-        color: #1a7f43;
-      }
-
-      .api-settings-grid {
-        align-items: start;
-        display: grid;
-        gap: 12px 14px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .api-settings-grid .span-all {
-        grid-column: 1 / -1;
-      }
-
-      .api-settings-grid .save-api-btn {
-        justify-self: start;
-      }
-
-      /* ===== Endpoints section ===== */
-      .endpoints-section {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-
-      .endpoints-bar {
-        align-items: center;
-        display: flex;
-        gap: 12px;
-        justify-content: space-between;
-      }
-
-      .endpoints-bar h3 {
-        font-size: 18px;
-        margin: 0;
-      }
-
-      .endpoints-bar .muted {
-        margin: 2px 0 0;
-        opacity: 0.7;
-      }
-
-      .endpoint-accordion {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-
-      .endpoint-card {
-        border: 1px solid rgba(127, 127, 127, 0.28);
-        border-radius: 8px;
-        overflow: hidden;
-        transition:
-          border-color 0.15s,
-          box-shadow 0.15s;
-      }
-
-      .endpoint-card.open {
-        border-color: rgba(63, 81, 181, 0.55);
-        box-shadow: 0 1px 12px rgba(63, 81, 181, 0.12);
-        overflow: visible;
-      }
-
-      .endpoint-row {
-        align-items: center;
-        display: flex;
-        gap: 4px;
-      }
-
-      .endpoint-row-main {
-        align-items: center;
-        background: transparent;
-        border: none;
-        color: inherit;
-        cursor: pointer;
-        display: flex;
-        flex: 1;
-        font: inherit;
-        gap: 12px;
-        min-width: 0;
-        padding: 12px 14px;
-        text-align: left;
-        width: 100%;
-      }
-
-      .endpoint-row-main.static {
-        cursor: default;
-      }
-
-      .endpoint-row-main:hover:not(.static) {
-        background: rgba(127, 127, 127, 0.06);
-      }
-
-      .method-chip {
-        border-radius: 5px;
-        color: #fff;
-        flex: none;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        min-width: 56px;
-        padding: 4px 8px;
-        text-align: center;
-      }
-
-      .method-get {
-        background: #49cc90;
-      }
-      .method-post {
-        background: #61affe;
-      }
-      .method-put {
-        background: #fca130;
-      }
-      .method-delete {
-        background: #f93e3e;
-      }
-      .method-patch {
-        background: #50e3c2;
-      }
-
-      .ep-path {
-        font-family:
-          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-weight: 600;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .ep-label {
-        opacity: 0.68;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .spacer {
-        flex: 1;
-      }
-
-      .ep-chevron {
-        flex: none;
-        opacity: 0.55;
-      }
-
-      .endpoint-row-delete {
-        flex: none;
-        opacity: 0.45;
-      }
-
-      .endpoint-row:hover .endpoint-row-delete {
-        opacity: 1;
-      }
-
-      .endpoint-editor {
-        border-top: 1px solid rgba(127, 127, 127, 0.2);
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        padding: 18px 16px;
-      }
-
-      .endpoint-inspect {
-        border-top: 1px solid rgba(127, 127, 127, 0.18);
-        padding-top: 10px;
-      }
-
-      .inspect-heading {
-        font-size: 13px;
-        font-weight: 700;
-        margin: 0 0 4px;
-        opacity: 0.7;
-      }
-
-      .empty-state.small {
-        gap: 6px;
-        padding: 32px 16px;
-      }
-
-      .endpoint-panel-tabs {
-        margin-top: 12px;
-      }
-
-      .inspector-panel {
-        display: grid;
-        gap: 12px;
-        padding-top: 12px;
-      }
-
-      .inspector-block {
-        border: 1px solid rgba(127, 127, 127, 0.25);
-        border-radius: 8px;
-        display: grid;
-        gap: 8px;
-        padding: 10px;
-      }
-
-      .inspector-empty {
-        margin: 0;
-        opacity: 0.72;
-      }
-
-      .response-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      .response-tag {
-        border: 1px solid rgba(127, 127, 127, 0.3);
-        border-radius: 999px;
-        font-size: 12px;
-        padding: 2px 8px;
-      }
-
-      .advanced-json-panel {
-        display: grid;
-        gap: 10px;
-        padding-top: 12px;
-      }
-
-      .workflow-strip {
-        display: grid;
-        gap: 8px;
-        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-        margin-bottom: 8px;
-      }
-
-      .workflow-step {
-        align-items: stretch;
-        background: rgba(127, 127, 127, 0.05);
-        border: 1px solid rgba(148, 163, 184, 0.4);
-        border-radius: 8px;
-        color: inherit;
-        cursor: pointer;
-        display: flex;
-        flex-direction: column;
-        font: inherit;
-        gap: 5px;
-        line-height: 1.3;
-        padding: 10px 12px;
-        text-align: left;
-      }
-
-      .workflow-step:hover {
-        border-color: rgba(148, 163, 184, 0.7);
-      }
-
-      .workflow-step.complete {
-        background: rgba(34, 197, 94, 0.1);
-        border-color: rgba(34, 197, 94, 0.55);
-      }
-
-      .step-top {
-        align-items: center;
-        display: flex;
-        gap: 6px;
-      }
-
-      .step-check {
-        font-size: 17px;
-        height: 17px;
-        opacity: 0.45;
-        width: 17px;
-      }
-
-      .workflow-step.complete .step-check {
-        color: #16a34a;
-        opacity: 1;
-      }
-
-      .workflow-step .step-label {
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-      }
-
-      .workflow-step.complete .step-label {
-        color: #15803d;
-      }
-
-      .workflow-step .step-detail {
-        font-size: 12.5px;
-        opacity: 0.92;
-      }
-
-      .api-list {
-        display: grid;
-        gap: 16px;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      }
-
-      .api-card,
-      .create-card {
-        border-radius: 8px;
-        cursor: pointer;
-        min-height: 156px;
-      }
-
-      .create-card mat-card-content {
-        align-items: center;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        height: 100%;
-        justify-content: center;
-        text-align: center;
-      }
-
-      .create-card mat-icon {
-        font-size: 34px;
-        height: 34px;
-        width: 34px;
-      }
-
-      .api-card p {
-        margin: 8px 0 14px;
-        min-height: 40px;
-      }
-
-      .card-meta {
-        display: flex;
-        gap: 8px;
-      }
-
-      .card-meta span {
-        border: 1px solid rgba(127, 127, 127, 0.35);
-        border-radius: 999px;
-        font-size: 12px;
-        padding: 4px 8px;
-      }
-
-      .empty-state {
-        align-items: center;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 48px 16px;
-        text-align: center;
-      }
-
-      .endpoint-shell {
-        align-items: start;
-        display: grid;
-        gap: 16px;
-        grid-template-columns: minmax(0, 1fr) minmax(290px, 360px);
-      }
-
-      .endpoint-main {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        min-width: 0;
-      }
-
-      .workflow-stage {
-        border: 1px solid rgba(127, 127, 127, 0.24);
-        border-radius: 8px;
-        display: grid;
-        gap: 12px;
-        padding: 12px;
-      }
-
-      .stage-heading,
-      .stage-title {
-        align-items: center;
-        display: flex;
-        gap: 9px;
-      }
-
-      .stage-heading > span:last-child,
-      .section-heading .stage-title > span:last-child {
-        display: flex;
-        flex-direction: column;
-      }
-
-      .stage-heading small {
-        opacity: 0.68;
-      }
-
-      .stage-number {
-        align-items: center;
-        background: #3f51b5;
-        border-radius: 50%;
-        color: #fff;
-        display: inline-flex;
-        flex: none;
-        font-size: 12px;
-        font-weight: 700;
-        height: 24px;
-        justify-content: center;
-        width: 24px;
-      }
-
-      .preview-row small {
-        opacity: 0.72;
-      }
-
-      .preview-list {
-        display: grid;
-        gap: 8px;
-      }
-
-      .source-builder {
-        display: grid;
-        align-items: center;
-        gap: 12px;
-        grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr) minmax(
-            180px,
-            auto
-          );
-      }
-
-      .recent-source-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      .source-hint {
-        font-size: 12px;
-        margin: 0;
-        opacity: 0.82;
-      }
-
-      .option-meta {
-        margin-left: 6px;
-        opacity: 0.6;
-      }
-
-      .source-builder mat-form-field {
-        margin-bottom: -20px;
-      }
-
-      .route-preview {
-        align-items: flex-start;
-        border: 1px solid rgba(63, 81, 181, 0.24);
-        border-radius: 8px;
-        display: flex;
-        gap: 10px;
-        padding: 12px;
-      }
-
-      .hero-preview {
-        background: rgba(63, 81, 181, 0.08);
-      }
-
-      .endpoint-identity {
-        display: grid;
-        gap: 12px;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      }
-
-      @media (max-width: 980px) {
-        .endpoint-identity {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .route-preview span {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        min-width: 0;
-      }
-
-      .route-preview small {
-        opacity: 0.72;
-      }
-
-      .builder-section {
-        border: 1px solid rgba(127, 127, 127, 0.24);
-        border-radius: 8px;
-        padding: 12px;
-      }
-
-      .collapsible-section > summary {
-        cursor: pointer;
-        list-style: none;
-        margin-bottom: 0;
-      }
-
-      .collapsible-section > summary::-webkit-details-marker {
-        display: none;
-      }
-
-      .collapsible-section[open] > summary {
-        margin-bottom: 10px;
-      }
-
-      .collapsible-section > summary mat-icon {
-        opacity: 0.6;
-        transition: transform 0.15s ease;
-      }
-
-      .collapsible-section[open] > summary mat-icon {
-        transform: rotate(180deg);
-      }
-
-      .section-heading {
-        align-items: center;
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 10px;
-      }
-
-      .section-heading span {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .section-heading .stage-title {
-        align-items: center;
-        flex-direction: row;
-      }
-
-      .section-heading small {
-        opacity: 0.72;
-      }
-
-      .field-grid {
-        display: grid;
-        gap: 8px;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      }
-
-      .field-toolbar {
-        align-items: center;
-        display: grid;
-        gap: 8px;
-        grid-template-columns: minmax(220px, 1fr) auto auto;
-        margin-bottom: 8px;
-      }
-
-      .field-toolbar mat-form-field {
-        margin-bottom: -18px;
-      }
-
-      .field-item {
-        border: 1px solid rgba(127, 127, 127, 0.22);
-        border-radius: 6px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 6px 8px;
-      }
-
-      .rename-input {
-        background: rgba(127, 127, 127, 0.06);
-        border: 1px solid rgba(127, 127, 127, 0.28);
-        border-radius: 4px;
-        font-size: 12px;
-        margin-top: 2px;
-        outline: none;
-        padding: 3px 6px;
-        width: 100%;
-      }
-
-      .rename-input:focus {
-        border-color: rgba(63, 81, 181, 0.6);
-      }
-
-      .rename-trigger {
-        align-items: center;
-        align-self: flex-start;
-        background: transparent;
-        border: 0;
-        color: #3f51b5;
-        cursor: pointer;
-        display: inline-flex;
-        font: inherit;
-        font-size: 12px;
-        gap: 4px;
-        padding: 2px 0;
-      }
-
-      .rename-trigger mat-icon {
-        font-size: 15px;
-        height: 15px;
-        width: 15px;
-      }
-
-      .field-name {
-        font-weight: 600;
-      }
-
-      .field-grid small {
-        margin-left: 4px;
-        opacity: 0.7;
-      }
-
-      .field-badge {
-        border: 1px solid rgba(127, 127, 127, 0.32);
-        border-radius: 999px;
-        font-size: 11px;
-        margin-left: 5px;
-        padding: 2px 6px;
-      }
-
-      .relationship-grid {
-        display: grid;
-        gap: 8px;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      }
-
-      .relationship-item {
-        border: 1px solid rgba(127, 127, 127, 0.28);
-        border-radius: 6px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 8px 10px;
-      }
-
-      .relationship-pill {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .relationship-pill small {
-        opacity: 0.72;
-      }
-
-      .filter-empty {
-        align-items: center;
-        border: 1px dashed rgba(127, 127, 127, 0.35);
-        border-radius: 8px;
-        display: flex;
-        gap: 8px;
-        padding: 12px;
-      }
-
-      .contract-warning {
-        align-items: flex-start;
-        background: rgba(255, 171, 0, 0.1);
-        border: 1px solid rgba(255, 171, 0, 0.4);
-        border-radius: 7px;
-        display: flex;
-        gap: 8px;
-        margin-bottom: 10px;
-        padding: 9px;
-      }
-
-      .contract-warning > span {
-        display: flex;
-        flex-direction: column;
-      }
-
-      .contract-warning mat-icon {
-        color: #b36b00;
-      }
-
-      .filter-row {
-        align-items: center;
-        display: grid;
-        gap: 10px;
-        grid-template-columns:
-          minmax(170px, 1fr) minmax(160px, 0.8fr) minmax(160px, 1fr)
-          auto;
-      }
-
-      .filter-row mat-form-field {
-        margin-bottom: -18px;
-      }
-
-      .result-options {
-        display: grid;
-        gap: 10px;
-        grid-template-columns: repeat(4, minmax(140px, 1fr));
-      }
-
-      .result-options mat-form-field {
-        margin-bottom: -18px;
-      }
-
-      .save-row {
-        align-items: center;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      .save-row-spacer {
-        flex: 1;
-      }
-
-      .count-chip {
-        border: 1px solid rgba(127, 127, 127, 0.35);
-        border-radius: 999px;
-        font-size: 12px;
-        padding: 4px 8px;
-      }
-
-      .save-hint {
-        align-items: center;
-        background: rgba(255, 171, 0, 0.1);
-        border: 1px solid rgba(255, 171, 0, 0.4);
-        border-radius: 8px;
-        display: flex;
-        gap: 8px;
-        margin: 0;
-        padding: 10px 12px;
-      }
-
-      .save-hint mat-icon {
-        color: #c77700;
-        flex: none;
-      }
-
-      .preview-row {
-        align-items: flex-start;
-        border: 1px solid rgba(127, 127, 127, 0.28);
-        border-radius: 8px;
-        display: flex;
-        gap: 10px;
-        padding: 10px;
-      }
-
-      .preview-row span {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        min-width: 0;
-      }
-
-      .muted {
-        opacity: 0.72;
-      }
-
-      .span-2 {
-        grid-column: 1 / -1;
-      }
-
-      .json-field textarea,
-      pre {
-        font-family:
-          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-          'Liberation Mono', monospace;
-      }
-
-      .api-card mat-card-header {
-        position: relative;
-      }
-
-      .api-card-delete {
-        position: absolute;
-        right: 4px;
-        top: 4px;
-      }
-
-      .api-card mat-card-title {
-        overflow: hidden;
-        padding-right: 32px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .route-preview small {
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .test-panel {
-        display: grid;
-        gap: 10px;
-        padding-top: 12px;
-      }
-
-      pre {
-        background: var(--df-code-bg);
-        border-radius: 6px;
-        color: var(--df-code-text);
-        margin: 16px 0 0;
-        max-height: 420px;
-        overflow: auto;
-        padding: 14px;
-        white-space: pre-wrap;
-      }
-
-      @media (max-width: 980px) {
-        .builder-header {
-          display: flex;
-          flex-direction: column;
-        }
-
-        .header-actions {
-          flex-wrap: wrap;
-        }
-
-        .source-builder,
-        .filter-row,
-        .field-toolbar,
-        .result-options {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      @media (max-width: 1120px) {
-        .endpoint-shell {
-          grid-template-columns: 1fr;
-        }
-      }
-    `,
+    DfBadgeComponent,
+    DfCodeTextDirective,
+    DfDisclosureComponent,
+    DfEmptyStateComponent,
+    DfErrorDetailComponent,
+    DfPageHeaderComponent,
+    DfSkeletonComponent,
   ],
 })
-export class DfApiBuilderComponent implements OnInit {
+export class DfApiBuilderComponent implements OnInit, HasUnsavedChanges {
   private fb = inject(FormBuilder);
   private http = inject(HttpClient);
   private transloco = inject(TranslocoService);
-  private snackBar = inject(MatSnackBar);
+  private snackbar = inject(DfSnackbarService);
+  private dialog = inject(MatDialog);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private mapper = inject(ApiBuilderMapperService);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   apis: ApiDefinition[] = [];
   endpoints: EndpointDefinition[] = [];
   endpointCounts = new Map<number, number>();
+  /** Every service; `sourceServices` are those with tables to build from. */
+  allServices: SourceService[] = [];
   sourceServices: SourceService[] = [];
   sourceTables: SourceTable[] = [];
   sourceFields: SourceField[] = [];
@@ -2150,7 +204,10 @@ export class DfApiBuilderComponent implements OnInit {
   sourceOpenApiPaths: string[] = [];
   sourceServiceSearch = '';
   sourceTableSearch = '';
-  sourceIntrospectionHint = '';
+  /** Why the chosen source offers no tables. */
+  sourceProblem = '';
+  loadError: AppError | null = null;
+  jsonOpen = false;
   private readonly recentSourceKey = 'df_api_builder_recent_sources';
   // Service types that expose no buildable tables/resources, so they are hidden
   // from the source picker (you can't build a data endpoint off a file store,
@@ -2195,7 +252,6 @@ export class DfApiBuilderComponent implements OnInit {
   // Output rename map: source field/relationship name -> alias to emit in the
   // response. Applied as a cheap key-remap pass on the fetched rows server-side.
   fieldAliases: Record<string, string> = {};
-  renamingFields = new Set<string>();
   private pendingSelectedFieldNames: string[] | null = null;
   filterRules: FilterRule[] = [];
   fieldSearch = '';
@@ -2215,7 +271,11 @@ export class DfApiBuilderComponent implements OnInit {
   loading = false;
   saving = false;
   sourceServicesLoading = false;
+  readonly builderPath = `/${ROUTES.API_CONNECTIONS}/${ROUTES.API_TYPES}/${ROUTES.API_BUILDER}`;
+  /** The page shows one API, at /create or /:id, instead of the list. */
   editorOpen = false;
+  creating = false;
+  private openId: number | null = null;
   apiDetailsOpen = false;
   selectedApiId: number | null = null;
   selectedEndpointId: number | null = null;
@@ -2232,7 +292,6 @@ export class DfApiBuilderComponent implements OnInit {
     error?: string;
     ms?: number;
   }> = [];
-  previewOk: boolean | null = null;
   previewStale = false;
   previewing = false;
   stepExample = `{
@@ -2249,15 +308,6 @@ export class DfApiBuilderComponent implements OnInit {
 }
 
 Response Mapping  ->  { "items": "{steps.shaped}" }`;
-
-  // Memo caches for the two JSON-parsing preview getters. These getters are
-  // bound in the template (*ngIf / *ngFor) and run on every change-detection
-  // pass; without memoization they JSON.parse the editor text every tick and
-  // return a fresh array reference each time. The cache key is the exact raw
-  // editor string, so a cache hit is provably identical to a recompute.
-  private executionStepsCache: { key: string; value: StepPreview[] } | null =
-    null;
-  private responseFieldsCache: { key: string; value: string[] } | null = null;
 
   // Last identity values auto-generated from the source. Used so regeneration
   // only overwrites path/label/description that the user hasn't manually edited:
@@ -2307,8 +357,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
   // Getter results below are memoized on their inputs (all list dependencies
   // are replaced wholesale, never mutated in place) so template bindings get
   // stable references across change-detection cycles instead of fresh arrays.
-  // Same pattern as executionStepsCache; motivated by the Create API tab
-  // freeze caused by allocating bindings on this screen.
   private selectedEndpointsCache: {
     endpoints: EndpointDefinition[];
     apiId: number | null;
@@ -2362,9 +410,8 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     // APIs created before workspaces existed keep working.
     let value = this.sourceServices;
     if (this.workspaceServiceIds && this.workspaceServiceIds.size) {
-      value = value.filter(
-        service =>
-          service.id != null && this.workspaceServiceIds!.has(service.id)
+      value = value.filter(service =>
+        this.workspaceServiceIds?.has(service.id)
       );
     }
 
@@ -2372,7 +419,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     if (query) {
       value = value.filter(service => {
         const haystack =
-          `${service.name} ${service.label ?? ''} ${service.type}`.toLowerCase();
+          `${service.name} ${service.label ?? ''} ${service.type} ${service.typeLabel}`.toLowerCase();
         return haystack.includes(query);
       });
     }
@@ -2386,30 +433,8 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     return value;
   }
 
-  /** Service ids in the selected API's workspace, or null when none defined. */
+  /** The sources of the open API, or null when it has none. */
   workspaceServiceIds: Set<number> | null = null;
-
-  loadWorkspaceServices(apiId: number | null): void {
-    if (!apiId) {
-      this.workspaceServiceIds = null;
-      return;
-    }
-    // Silent by design: workspace badges are decorative enrichment; on
-    // failure the UI just shows unfiltered sources instead of toasting.
-    this.http
-      .get<
-        GenericListResponse<{ serviceId?: number; service_id?: number }>
-      >(`${BASE_URL}/api_builder/services`, { params: { filter: `api_id=${apiId}`, limit: 500 }, context: silent() })
-      .subscribe({
-        next: response => {
-          const ids = (response.resource ?? [])
-            .map(r => r.serviceId ?? r.service_id)
-            .filter((v): v is number => v != null);
-          this.workspaceServiceIds = ids.length ? new Set(ids) : null;
-        },
-        error: () => (this.workspaceServiceIds = null),
-      });
-  }
 
   private filteredSourceTablesCache: {
     tables: SourceTable[];
@@ -2470,138 +495,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     return value;
   }
 
-  private workflowStepsCache: {
-    service: string | null | undefined;
-    table: string | null | undefined;
-    outputShape: OutputShape | null | undefined;
-    fieldCount: number;
-    ruleCount: number;
-    endpointId: number | null;
-    value: WorkflowStep[];
-  } | null = null;
-
-  get workflowSteps(): WorkflowStep[] {
-    const service = this.sourceForm.value.service;
-    const table = this.sourceForm.value.table;
-    const outputShape = this.sourceForm.value.outputShape;
-    const fieldCount = this.selectedFields.size;
-    const ruleCount = this.filterRules.length;
-    const endpointId = this.selectedEndpointId;
-
-    const cache = this.workflowStepsCache;
-    if (
-      cache &&
-      cache.service === service &&
-      cache.table === table &&
-      cache.outputShape === outputShape &&
-      cache.fieldCount === fieldCount &&
-      cache.ruleCount === ruleCount &&
-      cache.endpointId === endpointId
-    ) {
-      return cache.value;
-    }
-
-    const serviceSelected = !!service;
-    const tableSelected = !!table;
-    const hasFields = fieldCount > 0;
-    const hasRuleData = ruleCount > 0;
-    const hasOutput = !!outputShape;
-    const hasSavedEndpoint = !!endpointId;
-
-    const value: WorkflowStep[] = [
-      {
-        key: 'source',
-        label: 'Data',
-        detail:
-          serviceSelected && tableSelected
-            ? 'Service + table selected'
-            : 'Pick service and table',
-        complete: serviceSelected && tableSelected,
-      },
-      {
-        key: 'shape',
-        label: 'Fields',
-        detail: hasFields ? `${fieldCount} fields selected` : 'Select fields',
-        complete: hasFields,
-      },
-      {
-        key: 'rules',
-        label: 'Filters',
-        detail: hasRuleData ? `${ruleCount} filters` : 'None (optional)',
-        complete: true,
-      },
-      {
-        key: 'output',
-        label: 'Response',
-        detail: hasOutput ? `Shape: ${outputShape}` : 'Set output options',
-        complete: hasOutput,
-      },
-      {
-        key: 'publish',
-        label: 'Save',
-        detail: hasSavedEndpoint ? 'Endpoint saved' : 'Save endpoint',
-        complete: hasSavedEndpoint,
-      },
-    ];
-
-    this.workflowStepsCache = {
-      service,
-      table,
-      outputShape,
-      fieldCount,
-      ruleCount,
-      endpointId,
-      value,
-    };
-    return value;
-  }
-
-  get executionStepsPreview(): StepPreview[] {
-    const key = this.endpointForm.value.executionPlan ?? '';
-    if (this.executionStepsCache?.key === key) {
-      return this.executionStepsCache.value;
-    }
-
-    const plan = this.parseJsonObject(this.endpointForm.value.executionPlan);
-    const steps: unknown[] = Array.isArray(plan?.['steps'])
-      ? (plan?.['steps'] as unknown[])
-      : [];
-
-    const value = steps
-      .filter(
-        (step): step is Record<string, unknown> =>
-          !!step && typeof step === 'object'
-      )
-      .map(step => {
-        const service = String(step['service'] ?? 'service');
-        const method = String(step['method'] ?? 'GET');
-        const resource = String(step['resource'] ?? '');
-        const id = String(step['id'] ?? service);
-
-        return {
-          title: `${id}: ${method} ${service}`,
-          detail: resource ? resource : 'Root resource',
-        };
-      });
-
-    this.executionStepsCache = { key, value };
-    return value;
-  }
-
-  get responseFieldsPreview(): string[] {
-    const key = this.endpointForm.value.responseMapping ?? '';
-    if (this.responseFieldsCache?.key === key) {
-      return this.responseFieldsCache.value;
-    }
-
-    const mapping = this.parseJsonObject(
-      this.endpointForm.value.responseMapping
-    );
-    const value = mapping ? Object.keys(mapping) : [];
-    this.responseFieldsCache = { key, value };
-    return value;
-  }
-
   get executionPlanError(): string {
     return this.jsonValidationError(
       this.endpointForm.controls.executionPlan.errors
@@ -2634,35 +527,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     return this.selectedFieldNamesCache;
   }
 
-  private responseContractFieldsCache: string[] = [];
-
-  get responseContractFields(): string[] {
-    const next = this.selectedFieldNames.map(
-      name => this.aliasFor(name) || name
-    );
-    if (!sameStringArray(next, this.responseContractFieldsCache)) {
-      this.responseContractFieldsCache = next;
-    }
-    return this.responseContractFieldsCache;
-  }
-
-  private selectedRelationshipLabelsCache: string[] = [];
-
-  get selectedRelationshipLabels(): string[] {
-    const next = Array.from(this.selectedRelationships).map(name => {
-      const relationship = this.sourceRelationships.find(
-        item => item.name === name
-      );
-      return (
-        this.aliasFor(name) || relationship?.label || this.titleFromName(name)
-      );
-    });
-    if (!sameStringArray(next, this.selectedRelationshipLabelsCache)) {
-      this.selectedRelationshipLabelsCache = next;
-    }
-    return this.selectedRelationshipLabelsCache;
-  }
-
   // The available-name Set is keyed on sourceRelationships (replaced wholesale
   // on schema load, never mutated), so it is rebuilt only on schema change.
   private availableRelationshipNamesCache: {
@@ -2686,35 +550,15 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     const availableNames = available.value;
     const next = Array.from(this.selectedRelationships)
       .filter(name => !availableNames.has(name))
-      .map(
-        name =>
-          `"${name}" is no longer available in the selected dataset schema.`
-      );
+      .map(name => `"${name}" is no longer in the schema of this table.`);
     if (!sameStringArray(next, this.relationshipContractWarningsCache)) {
       this.relationshipContractWarningsCache = next;
     }
     return this.relationshipContractWarningsCache;
   }
 
-  relationshipTypeLabel(type?: string): string {
-    switch (type) {
-      case 'belongs_to':
-        return 'Many to one';
-      case 'has_one':
-        return 'One to one';
-      case 'has_many':
-        return 'One to many';
-      case 'many_many':
-        return 'Many to many';
-      default:
-        return 'Related data';
-    }
-  }
-
   relationshipContractLabel(type?: string): string {
-    return type === 'belongs_to' || type === 'has_one'
-      ? 'object or null'
-      : 'array';
+    return type === 'belongs_to' || type === 'has_one' ? 'one' : 'many';
   }
 
   private displayedSourceFieldsCache: {
@@ -2761,27 +605,10 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
 
   get generatedRouteLabel(): string {
     if (!this.canGenerateFromSource) {
-      return 'Choose a source API and table';
+      return 'Choose a source and a table';
     }
 
     return `${this.endpointForm.value.method ?? 'GET'} ${this.endpointForm.value.path ?? ''}`;
-  }
-
-  get sourceSummary(): string {
-    const service = this.sourceForm.value.service;
-    const table = this.sourceForm.value.table;
-    if (!service || !table) {
-      return 'API Builder will inspect the source API and generate this endpoint.';
-    }
-
-    const action = this.sourceForm.value.includeId
-      ? 'one record from'
-      : 'records from';
-    const filters =
-      this.filterRules.length === 0
-        ? ''
-        : ` with ${this.filterRules.length} filter${this.filterRules.length === 1 ? '' : 's'}`;
-    return `Returns ${this.selectedFields.size} selected fields for ${action} ${service}.${table}${filters}.`;
   }
 
   ngOnInit(): void {
@@ -2800,58 +627,28 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         this.markPreviewStale();
       });
     this.loadSourceServices();
+    this.creating = this.route.snapshot.routeConfig?.path === ROUTES.CREATE;
+    this.openId = Number(this.route.snapshot.paramMap.get('id')) || null;
+    this.editorOpen = this.creating || !!this.openId;
     this.loadAll();
   }
 
-  @HostListener('document:keydown', ['$event'])
-  onGlobalShortcut(event: KeyboardEvent): void {
-    if (!this.editorOpen || this.saving) {
-      return;
-    }
-
-    const target = event.target as HTMLElement | null;
-    const tag = target?.tagName?.toLowerCase() ?? '';
-    const isTypingContext = !!target?.closest(
-      'input, textarea, [contenteditable="true"], mat-select'
+  hasUnsavedChanges(): boolean {
+    return [this.apiForm, this.endpointForm, this.sourceForm].some(
+      form => form.dirty
     );
-    if (isTypingContext || ['input', 'textarea', 'select'].includes(tag)) {
-      return;
-    }
-
-    const key = event.key.toLowerCase();
-    if (key === 'n') {
-      event.preventDefault();
-      this.newEndpoint();
-      return;
-    }
-
-    if (key === 'd') {
-      event.preventDefault();
-      this.duplicateSelectedEndpoint();
-      return;
-    }
-
-    if (key === 's') {
-      event.preventDefault();
-      this.saveEndpoint(false);
-    }
   }
 
-  introspectionBadge(service: SourceService): string {
-    const t = (service.type || '').toLowerCase();
-    if (
-      ['pgsql', 'mysql', 'sqlite', 'sqlsrv', 'oracle', 'ibmdb2'].includes(t)
-    ) {
-      return 'schema';
-    }
-    if (['rest', 'soap', 'http'].includes(t)) {
-      return 'api_docs';
-    }
-    return 'no metadata';
+  private endpointSaved(): void {
+    this.endpointForm.markAsPristine();
+    this.sourceForm.markAsPristine();
   }
 
-  selectRecentSource(serviceName: string): void {
-    this.chooseSourceService(serviceName);
+  /** The control just used is replaced or gone; go on from this one. */
+  private focus(selector: string): void {
+    setTimeout(() =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus()
+    );
   }
 
   // Autocomplete selection handlers. The "Source API" / "Table" fields are
@@ -2862,6 +659,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       return;
     }
     this.sourceForm.patchValue({ service: serviceName });
+    this.sourceForm.markAsDirty();
     this.sourceServiceSearch = this.serviceDisplay(serviceName);
     this.loadTables(serviceName);
   }
@@ -2871,6 +669,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       return;
     }
     this.sourceForm.patchValue({ table: tableName });
+    this.sourceForm.markAsDirty();
     this.sourceTableSearch = this.tableDisplay(tableName);
     this.loadFields(tableName);
   }
@@ -2941,10 +740,10 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
 
   loadAll(): void {
     this.loading = true;
+    this.loadError = null;
     this.http
       .get<GenericListResponse<ApiDefinition>>(`${BASE_URL}/api_builder/apis`, {
         params: { limit: 500 },
-        // toast-off: the error callback below is the single toast surface.
         context: toastOff(),
       })
       .pipe(finalize(() => (this.loading = false)))
@@ -2952,8 +751,9 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         next: response => {
           this.apis = response.resource ?? [];
           this.loadEndpoints();
+          if (this.openId) this.openApi(this.openId);
         },
-        error: () => this.toast('Could not load API Builder definitions.'),
+        error: err => (this.loadError = normalizeError(err)),
       });
   }
 
@@ -2973,18 +773,33 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
 
   loadSourceServices(): void {
     this.sourceServicesLoading = true;
-    this.http
-      .get<GenericListResponse<SourceService & { is_active?: boolean }>>(
-        `${BASE_URL}/system/service`,
-        {
-          params: { fields: 'id,name,label,type,is_active', limit: 500 },
-          context: toastOff(),
-        }
-      )
+    forkJoin([
+      this.http.get<
+        GenericListResponse<SourceService & { is_active?: boolean }>
+      >(`${BASE_URL}/system/service`, {
+        params: { fields: 'id,name,label,type,is_active', limit: 500 },
+        context: toastOff(),
+      }),
+      this.http
+        .get<
+          GenericListResponse<{ name: string; label: string }>
+        >(`${BASE_URL}/system/service_type`, { params: { fields: 'name,label' }, context: silent() })
+        .pipe(
+          map(
+            types =>
+              new Map(types.resource.map(type => [type.name, type.label]))
+          ),
+          catchError(() => of(new Map<string, string>()))
+        ),
+    ])
       .pipe(finalize(() => (this.sourceServicesLoading = false)))
       .subscribe({
-        next: response => {
-          const services = response.resource ?? [];
+        next: ([response, labels]) => {
+          const services = (response.resource ?? []).map(service => ({
+            ...service,
+            typeLabel: labels.get(service.type) ?? service.type,
+          }));
+          this.allServices = services;
           this.sourceServices = services.filter(
             service =>
               service.name !== 'api_builder' &&
@@ -3013,7 +828,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     this.sourceFields = [];
     this.sourceRelationships = [];
     this.sourceOpenApiPaths = [];
-    this.sourceIntrospectionHint = '';
+    this.sourceProblem = '';
     this.sourceTableSearch = '';
     this.selectedFields.clear();
     this.selectedRelationships.clear();
@@ -3040,8 +855,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
               source: 'schema' as const,
             }));
             if (tables.length) {
-              this.sourceIntrospectionHint =
-                'Schema metadata loaded from native service schema.';
               this.setSourceTables(tables);
               return;
             }
@@ -3074,8 +887,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
             this.sourceOpenApiPaths
           );
           if (tablesFromOpenApi.length) {
-            this.sourceIntrospectionHint =
-              'Using api_docs fallback for resource discovery (native schema unavailable).';
             this.setSourceTables(tablesFromOpenApi);
             return;
           }
@@ -3100,11 +911,8 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     ].includes(String(serviceType));
 
     if (!isDatabaseService) {
-      this.sourceIntrospectionHint =
-        'No metadata available for this source type. Choose a source with schema or api_docs support.';
-      this.toast(
-        'This source API does not expose table schema metadata for field selection.'
-      );
+      this.sourceProblem =
+        'This source has no tables to choose from. Describe the call under Advanced JSON.';
       return;
     }
 
@@ -3113,7 +921,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         `${BASE_URL}/${serviceName}/_table`,
         {
           params: { limit: 500 },
-          // toast-off: the error callback below is the single toast surface.
           context: toastOff(),
         }
       )
@@ -3221,7 +1028,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
                 this.selectedFields.add(field.name)
               );
             }
-            this.generateEndpointFromSource();
+            this.generateEndpointFromSource(false);
           } catch (error) {
             console.error('Failed to process source fields response', {
               serviceName,
@@ -3242,20 +1049,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
 
   aliasFor(sourceName: string): string {
     return this.fieldAliases[sourceName] ?? '';
-  }
-
-  isRenaming(sourceName: string): boolean {
-    return this.renamingFields.has(sourceName) || !!this.aliasFor(sourceName);
-  }
-
-  startRenaming(sourceName: string): void {
-    this.renamingFields.add(sourceName);
-  }
-
-  finishRenaming(sourceName: string): void {
-    if (!this.aliasFor(sourceName)) {
-      this.renamingFields.delete(sourceName);
-    }
   }
 
   setAlias(sourceName: string, alias: string): void {
@@ -3317,6 +1110,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       ...this.filterRules,
       { field: field.name, operator: '=', value: '' },
     ];
+    this.endpointForm.markAsDirty();
     this.markPreviewStale();
   }
 
@@ -3356,25 +1150,14 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     return index;
   }
 
-  // trackBy functions keep *ngFor from tearing down and rebuilding every child
-  // view on each change-detection pass. The editor binds several getters that
-  // allocate a new array on every call; without trackBy, Angular destroys and
-  // recreates the animated Material rows each cycle, which reschedules animation
-  // tasks and spins change detection forever (tab freeze on "Create API").
-  trackByStepKey(_index: number, step: { key: string }): string {
-    return step.key;
-  }
-
+  // The editor binds getters that build arrays; without trackBy every pass
+  // recreates the Material rows and their animations never settle.
   trackByName(_index: number, item: { name: string }): string {
     return item.name;
   }
 
   trackById(_index: number, item: { id: number | string }): number | string {
     return item.id;
-  }
-
-  trackByTitle(_index: number, item: { title: string }): string {
-    return item.title;
   }
 
   trackByOptionValue(_index: number, option: { value: unknown }): unknown {
@@ -3398,7 +1181,8 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     return this.textOperators;
   }
 
-  generateEndpointFromSource(): void {
+  generateEndpointFromSource(byUser = true): void {
+    if (byUser) this.endpointForm.markAsDirty();
     const service = this.sourceForm.value.service;
     const table = this.sourceForm.value.table;
     const includeId = !!this.sourceForm.value.includeId;
@@ -3520,13 +1304,12 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         this.endpointForm.value.responseMapping ?? '{}'
       );
     } catch {
-      this.toast(
-        'Generated endpoint details must be valid JSON before previewing.'
-      );
+      this.toast('Fix the JSON under Advanced JSON, then run the preview.');
       return;
     }
 
     this.previewing = true;
+    this.previewedCall = this.call;
     this.http
       .post(
         `${BASE_URL}/api_builder/test`,
@@ -3553,7 +1336,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
           query: {},
           dry_run: false,
           trace: true,
-          // toast-off: failures render in the preview console, not a toast.
         },
         { context: toastOff() }
       )
@@ -3561,28 +1343,33 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       .subscribe({
         next: (result: any) => {
           this.previewTrace = result?.trace ?? [];
-          this.previewOk = result?.ok ?? null;
           this.previewResult = JSON.stringify(
             result?.result ?? result,
             null,
             2
           );
-          this.previewStale = false;
+          this.markPreviewStale();
         },
         error: error => {
           const raw = normalizeError(error).raw as any;
           this.previewTrace = raw?.trace ?? [];
-          this.previewOk = false;
           this.previewResult = JSON.stringify(raw?.error ?? raw, null, 2);
-          this.previewStale = false;
+          this.markPreviewStale();
         },
       });
   }
 
+  /** What the shown result was made from. */
+  private previewedCall = '';
+
+  private get call(): string {
+    const { executionPlan, responseMapping } = this.endpointForm.value;
+    return `${executionPlan}${responseMapping}`;
+  }
+
   markPreviewStale(): void {
-    if (this.previewResult) {
-      this.previewStale = true;
-    }
+    this.previewStale =
+      !!this.previewResult && this.call !== this.previewedCall;
   }
 
   openApiDocs(): void {
@@ -3603,27 +1390,33 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       return;
     }
 
-    this.http
-      .get(`${BASE_URL}/api_docs/${serviceName}`, {
-        // toast-off: the error callback below is the single toast surface.
-        context: toastOff(),
-      })
-      .subscribe({
-        next: () => {
-          window.location.assign(
-            `${window.location.origin}/dreamfactory/dist/#/api-connections/api-docs/${serviceName}`
-          );
-        },
-        error: (error: any) => {
-          this.toast(
-            `Could not load generated OpenAPI spec for ${serviceName}. ${this.describeHttpError(error)}`
-          );
-        },
-      });
+    void this.router.navigate([
+      '/',
+      ROUTES.API_CONNECTIONS,
+      ROUTES.API_DOCS,
+      serviceName,
+    ]);
   }
 
-  saveApi(successMessage = 'API saved.'): void {
+  /** A path from the name, until someone writes their own. */
+  suggestBasePath(): void {
+    const path = this.apiForm.controls.basePath;
+    if (!this.selectedApiId && path.pristine) {
+      path.setValue(
+        (this.apiForm.value.label ?? '')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+      );
+    }
+  }
+
+  saveApi(successMessage = 'API saved', previousStatus?: string): void {
+    if (this.saving) return;
     if (this.apiForm.invalid) {
+      this.apiForm.markAllAsTouched();
+      this.apiDetailsOpen = true;
       return;
     }
 
@@ -3637,12 +1430,12 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
               'custom_api'
           ),
         basePath: this.apiForm.value.basePath ?? '',
-        label: this.apiForm.value.label ?? '',
+        // The server needs a label; the path is what the form insists on.
+        label: this.apiForm.value.label || this.apiForm.value.basePath || '',
         description: this.apiForm.value.description ?? '',
         status: this.apiForm.value.status ?? 'draft',
       })
     );
-    // toast-off: the error callbacks below are the single toast surface.
     const request: any = this.selectedApiId
       ? this.http.put<ApiDefinition>(
           `${BASE_URL}/api_builder/apis/${this.selectedApiId}`,
@@ -3668,15 +1461,26 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         }
 
         const api = { ...payload, ...saved } as ApiDefinition;
-        this.toast(successMessage);
+        this.toast(this.creating ? 'API created' : successMessage, 'success');
+        if (this.creating) {
+          this.apiForm.markAsPristine();
+          void this.router.navigate([this.builderPath, api.id]);
+          return;
+        }
         this.apis = [
           api,
           ...this.apis.filter(existing => existing.id !== api.id),
         ];
-        this.selectApi(api.id);
+        this.closeDetails();
+        if (previousStatus === undefined) this.focus('.edit-details');
       },
-      error: (error: any) =>
-        this.toast(`Could not save API. ${this.describeHttpError(error)}`),
+      error: (error: any) => {
+        if (previousStatus !== undefined) {
+          this.apiForm.patchValue({ status: previousStatus });
+          this.focus('.api-status');
+        }
+        this.fail('Could not save the API.', error);
+      },
     });
   }
 
@@ -3684,19 +1488,32 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     if (!this.selectedApiId || this.saving) {
       return;
     }
+    const previous = this.apiForm.value.status ?? 'draft';
     this.apiForm.patchValue({ status });
+    this.focus('.api-status');
     this.saveApi(
-      status === 'published' ? 'API published.' : 'API moved to draft.'
+      status === 'published' ? 'API published' : 'API moved to draft',
+      previous
     );
   }
 
   saveEndpoint(createAnother = false): void {
+    if (this.saving) return;
     if (!this.selectedApiId) {
       this.toast('Save the API first, then create endpoints inside it.');
       return;
     }
 
     if (this.endpointForm.invalid) {
+      this.endpointForm.markAllAsTouched();
+      this.jsonOpen ||= this.hasJsonErrors;
+      // "Save and add another" does not submit the form.
+      setTimeout(() => focusFirstInvalid(this.host.nativeElement));
+      this.toast(
+        this.hasJsonErrors
+          ? 'Fix the JSON under Advanced JSON, then save.'
+          : 'Choose a table or enter a path, then save.'
+      );
       return;
     }
 
@@ -3761,7 +1578,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       targetEndpointId = duplicate.id;
     }
 
-    // toast-off: the error callbacks below are the single toast surface.
     const request: any = targetEndpointId
       ? this.http.put<EndpointDefinition>(
           `${BASE_URL}/api_builder/endpoints/${targetEndpointId}`,
@@ -3787,11 +1603,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         }
 
         const endpoint = { ...payload, ...saved } as EndpointDefinition;
-        this.toast(
-          createAnother
-            ? 'Endpoint saved. Ready for next endpoint.'
-            : 'Endpoint saved.'
-        );
+        this.toast('Endpoint saved', 'success');
         this.endpoints = [
           endpoint,
           ...this.endpoints.filter(existing => existing.id !== endpoint.id),
@@ -3799,20 +1611,19 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         this.rebuildEndpointCounts();
 
         if (createAnother) {
-          this.resetEndpointEditor();
-          this.addingEndpoint = true;
+          this.addEndpoint();
           return;
         }
 
         this.selectEndpoint(endpoint.id);
+        this.focus('.endpoint-open[aria-expanded="true"]');
       },
-      error: (error: any) =>
-        this.toast(`Could not save endpoint. ${this.describeHttpError(error)}`),
+      error: (error: any) => this.fail('Could not save the endpoint.', error),
     });
   }
 
   testEndpoint(): void {
-    if (this.testForm.invalid) {
+    if (this.testForm.invalid || this.saving) {
       return;
     }
 
@@ -3849,26 +1660,44 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       });
   }
 
-  selectApi(id: number): void {
-    this.editorOpen = true;
-    this.apiDetailsOpen = false;
-    this.selectedApiId = id;
-    this.loadWorkspaceServices(id);
-    const api = this.apis.find(item => item.id === id);
-    if (api) {
-      this.apiForm.patchValue({
-        name: api.name,
-        basePath: api.basePath ?? api.base_path ?? '',
-        label: api.label ?? '',
-        description: api.description ?? '',
-        status: api.status ?? 'draft',
-      });
+  /** The API this page's address names. */
+  private openApi(id: number): void {
+    if (!this.apis.some(api => api.id === id)) {
+      this.toast('This API does not exist.');
+      this.backToList();
+      return;
     }
+    this.selectedApiId = id;
+    this.closeDetails();
     this.endpointForm.patchValue({ apiId: id });
-    // Start with all endpoints collapsed (Swagger-style) — the user clicks an
-    // endpoint row to expand and edit it.
-    this.selectedEndpointId = null;
-    this.addingEndpoint = false;
+  }
+
+  /** Puts the saved values back, under the name they were saved with. */
+  closeDetails(): void {
+    this.apiDetailsOpen = false;
+    const api = this.apis.find(item => item.id === this.selectedApiId);
+    if (!api) return;
+    this.apiForm.reset({
+      name: api.name,
+      basePath: api.basePath ?? api.base_path ?? '',
+      label: api.label ?? '',
+      description: api.description ?? '',
+      status: api.status ?? 'draft',
+    });
+    this.snackbar.setPageLabel(this.router.url, api.label || api.name);
+  }
+
+  cancelDetails(): void {
+    this.closeDetails();
+    this.focus('.edit-details');
+  }
+
+  openCreate(): void {
+    void this.router.navigate([this.builderPath, ROUTES.CREATE]);
+  }
+
+  private backToList(): void {
+    void this.router.navigateByUrl(this.builderPath);
   }
 
   selectEndpoint(id: number): void {
@@ -3963,7 +1792,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
           this.sourceServiceSearch = this.serviceDisplay(service);
           this.sourceTableSearch = this.tableDisplay(table);
           this.filterRules = this.parseFilters(String(params['filter'] ?? ''));
-          this.sourceIntrospectionHint = '';
+          this.sourceProblem = '';
           // Re-introspect the saved endpoint's source so the Fields and
           // Relationships sections render with the saved selections checked.
           // (pendingSelectedFieldNames + selectedRelationships were set above.)
@@ -3984,30 +1813,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       }
     }
     this.testForm.patchValue({ endpointId: id });
-  }
-
-  newApi(): void {
-    this.editorOpen = true;
-    this.apiDetailsOpen = true;
-    this.selectedApiId = null;
-    this.workspaceServiceIds = null;
-    this.apiForm.reset({
-      name: '',
-      basePath: '',
-      label: '',
-      description: '',
-      status: 'draft',
-    });
-    this.resetEndpointEditor();
-  }
-
-  closeEditor(): void {
-    this.editorOpen = false;
-    this.apiDetailsOpen = false;
-    this.selectedApiId = null;
-    this.selectedEndpointId = null;
-    this.addingEndpoint = false;
-    this.testResult = '';
+    this.endpointSaved();
   }
 
   private rebuildEndpointCounts(): void {
@@ -4040,11 +1846,13 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     }
     this.resetEndpointEditor();
     this.addingEndpoint = true;
+    this.focus('.endpoint-source');
   }
 
   cancelAddEndpoint(): void {
     this.addingEndpoint = false;
     this.resetEndpointEditor();
+    this.focus('.add-endpoint');
   }
 
   toggleEndpoint(endpoint: EndpointDefinition): void {
@@ -4075,13 +1883,11 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     this.testResult = '';
     this.previewResult = '';
     this.previewTrace = [];
-    this.previewOk = null;
     this.previewStale = false;
 
     this.selectedFields.clear();
     this.selectedRelationships.clear();
     this.fieldAliases = {};
-    this.renamingFields.clear();
     this.filterRules = [];
     this.sourceTables = [];
     this.sourceFields = [];
@@ -4100,6 +1906,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       limit: 25,
       outputShape: 'resource',
     });
+    this.endpointSaved();
   }
 
   duplicateSelectedEndpoint(): void {
@@ -4129,23 +1936,15 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       : 'Copied endpoint';
 
     this.selectedEndpointId = null;
+    this.addingEndpoint = true;
     this.endpointForm.patchValue({
       apiId: this.selectedApiId,
       path: duplicatePath,
       label: duplicateLabel,
     });
+    this.endpointForm.markAsDirty();
     this.testForm.patchValue({ endpointId: null });
-    this.toast('Endpoint duplicated into a new draft. Save to create it.');
-  }
-
-  focusWorkflowStep(step: WorkflowStepKey): void {
-    const targetId = `workflow-${step}`;
-    const element = document.getElementById(targetId);
-    if (!element) {
-      return;
-    }
-
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    this.toast('Copied. Save to create it.', 'success');
   }
 
   deleteEndpoint(id: number, event?: Event): void {
@@ -4154,14 +1953,28 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     const label = endpoint
       ? `${endpoint.method} ${endpoint.path}`
       : `endpoint ${id}`;
-    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) {
-      return;
-    }
+    this.confirmDelete(label, 'This cannot be undone.', () =>
+      this.removeEndpoint(id)
+    );
+  }
 
+  private confirmDelete(item: string, message: string, then: () => void): void {
+    this.dialog
+      .open(DfConfirmDialogComponent, {
+        data: { title: 'confirmDeleteItem', message, item, confirm: 'delete' },
+      })
+      .afterClosed()
+      .subscribe(yes => {
+        if (yes) {
+          then();
+        }
+      });
+  }
+
+  private removeEndpoint(id: number): void {
     this.saving = true;
     this.http
       .delete(`${BASE_URL}/api_builder/endpoints/${id}`, {
-        // toast-off: the error callback below is the single toast surface.
         context: toastOff(),
       })
       .pipe(finalize(() => (this.saving = false)))
@@ -4169,15 +1982,14 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         next: () => {
           this.endpoints = this.endpoints.filter(item => item.id !== id);
           this.rebuildEndpointCounts();
-          this.toast('Endpoint deleted.');
+          this.toast('Endpoint deleted', 'success');
           if (this.selectedEndpointId === id) {
             this.newEndpoint();
           }
+          this.focus('.add-endpoint');
         },
         error: (error: any) =>
-          this.toast(
-            `Could not delete endpoint. ${this.describeHttpError(error)}`
-          ),
+          this.fail('Could not delete the endpoint.', error),
       });
   }
 
@@ -4185,18 +1997,17 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     event?.stopPropagation();
     const api = this.apis.find(item => item.id === id);
     const label = api ? api.label || api.name : `API ${id}`;
-    if (
-      !window.confirm(
-        `Delete "${label}" and all of its endpoints? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
+    this.confirmDelete(
+      label,
+      'Its endpoints are deleted too. This cannot be undone.',
+      () => this.removeApi(id)
+    );
+  }
 
+  private removeApi(id: number): void {
     this.loading = true;
     this.http
       .delete(`${BASE_URL}/api_builder/apis/${id}`, {
-        // toast-off: the error callback below is the single toast surface.
         context: toastOff(),
       })
       .pipe(finalize(() => (this.loading = false)))
@@ -4207,13 +2018,14 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
             endpoint => (endpoint.apiId ?? endpoint.api_id) !== id
           );
           this.rebuildEndpointCounts();
-          this.toast('API deleted.');
+          this.toast('API deleted', 'success');
           if (this.selectedApiId === id) {
-            this.closeEditor();
+            this.apiForm.markAsPristine();
+            this.endpointSaved();
+            this.backToList();
           }
         },
-        error: (error: any) =>
-          this.toast(`Could not delete API. ${this.describeHttpError(error)}`),
+        error: (error: any) => this.fail('Could not delete the API.', error),
       });
   }
 
@@ -4249,7 +2061,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       try {
         const parsed = JSON.parse(value);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          nextErrors['jsonInvalid'] = `${label} must be a JSON object.`;
+          nextErrors['jsonInvalid'] = `${label} must be a JSON object`;
         }
       } catch (error: any) {
         nextErrors['jsonInvalid'] =
@@ -4270,7 +2082,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       return errors['jsonInvalid'];
     }
     if (errors['required']) {
-      return 'JSON is required.';
+      return 'Enter the JSON';
     }
     return '';
   }
@@ -4284,21 +2096,6 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
           !['label', 'description'].includes(key) || value !== ''
       )
     ) as T;
-  }
-
-  private parseJsonObject(value: unknown): Record<string, unknown> | null {
-    if (typeof value !== 'string') {
-      return null;
-    }
-
-    try {
-      const parsed = JSON.parse(value);
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? parsed
-        : null;
-    } catch {
-      return null;
-    }
   }
 
   private tablesFromOpenApi(paths: string[]): SourceTable[] {
@@ -4357,7 +2154,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
               this.selectedFields.add(field.name)
             );
           }
-          this.generateEndpointFromSource();
+          this.generateEndpointFromSource(false);
         },
         error: () => this.toast('Could not load table fields.'),
       });
@@ -4619,25 +2416,8 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     return schema;
   }
 
-  // Interpolated per field row inside *ngFor, so it runs rows-per-CD; field
-  // objects are rebuilt on schema load and never mutated, so a WeakMap keyed
-  // on the object is exact and self-evicting.
-  private fieldTypeLabelCache = new WeakMap<SourceField, string>();
-
   fieldTypeLabel(field: SourceField): string {
-    const cached = this.fieldTypeLabelCache.get(field);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const pieces = [field.type, field.dbType ?? field.db_type].filter(Boolean);
-    const size =
-      field.length ??
-      (field.precision
-        ? `${field.precision}${field.scale ? `,${field.scale}` : ''}`
-        : null);
-    const label = `${pieces.join(' / ')}${size ? ` (${size})` : ''}`;
-    this.fieldTypeLabelCache.set(field, label);
-    return label;
+    return field.dbType || field.db_type || field.type || '';
   }
 
   isPrimaryKey(field: SourceField): boolean {
@@ -4718,8 +2498,12 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     return title;
   }
 
-  private toast(message: string): void {
-    this.snackBar.open(message, 'Dismiss', { duration: 4000 });
+  private fail(what: string, error: unknown): void {
+    this.toast(`${what} ${this.describeHttpError(error)}`);
+  }
+
+  private toast(message: string, type: 'success' | 'error' = 'error'): void {
+    this.snackbar.openSnackBar(message, type);
   }
 }
 

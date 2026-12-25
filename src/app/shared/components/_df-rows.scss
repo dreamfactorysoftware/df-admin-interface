@@ -1,0 +1,102 @@
+// A plain table whose rows hold form fields, or read like a record: hairlines
+// between rows, no box around them. Text, fields and buttons share a baseline.
+@mixin df-rows($class: 'rows') {
+  .#{$class} {
+    width: 100%;
+    border-collapse: collapse;
+
+    th {
+      padding: 0 16px 8px 0;
+      text-align: left;
+      font: 400 var(--df-font-size-2xs) / 1.4 var(--df-font-mono);
+      letter-spacing: var(--df-tracking-eyebrow);
+      text-transform: uppercase;
+      color: var(--df-text-2);
+    }
+    td {
+      padding: 8px 16px 8px 0;
+      vertical-align: baseline;
+    }
+    th:last-child,
+    td:last-child {
+      padding-right: 0;
+    }
+    tbody tr {
+      border-top: 1px solid var(--df-border);
+    }
+    tbody {
+      border-bottom: 1px solid var(--df-border);
+    }
+    .fit {
+      width: 1px;
+      white-space: nowrap;
+    }
+    .mat-mdc-icon-button {
+      vertical-align: middle;
+    }
+  }
+  .none {
+    margin: 0;
+    padding: 16px 0;
+    border-top: 1px solid var(--df-border);
+    color: var(--df-text-2);
+  }
+  .add {
+    margin-top: 16px;
+  }
+}
+
+// The same rows where the columns do not fit: one wrapping block per row.
+// Fields name themselves there, because the header is gone.
+@mixin df-rows-stacked($class: 'rows') {
+  .#{$class} {
+    &,
+    tbody {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 0;
+    }
+    td {
+      flex: 1 1 220px;
+      padding: 0;
+    }
+    .fit {
+      flex: none;
+      width: auto;
+    }
+    .fit:last-child {
+      margin-left: auto;
+    }
+  }
+}
+
+// Records grouped by their first cell: one line above each group, none inside.
+@mixin df-rows-grouped($class: 'rows') {
+  .#{$class} tbody {
+    border-top: 1px solid var(--df-border);
+    border-bottom: 0;
+
+    &:last-child {
+      border-bottom: 1px solid var(--df-border);
+    }
+    tr {
+      border-top: 0;
+    }
+    th {
+      padding: 8px 16px 8px 0;
+      vertical-align: baseline;
+      font: inherit;
+      letter-spacing: normal;
+      text-transform: none;
+      color: var(--df-text);
+    }
+  }
+}

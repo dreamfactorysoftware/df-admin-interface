@@ -1,0 +1,91 @@
+/* Material's structural CSS, compiled once with an ink palette.
+   Never @use this file from a component: it emits CSS, so every import
+   ships another full copy. Colours come from the tokens in _tokens.scss,
+   wired up in _material-tokens.scss. */
+@use 'sass:map';
+@use '@angular/material' as mat;
+
+$font: "'Figtree', system-ui, sans-serif";
+
+$typography: mat.define-typography-config(
+  $font-family: $font,
+  $headline-1: mat.define-typography-level(56px, 60px, 400, $font, -0.03em),
+  $headline-2: mat.define-typography-level(44px, 48px, 400, $font, -0.03em),
+  $headline-3: mat.define-typography-level(36px, 40px, 400, $font, -0.025em),
+  $headline-4: mat.define-typography-level(32px, 36px, 400, $font, -0.025em),
+  $headline-5: mat.define-typography-level(22px, 28px, 400, $font, -0.02em),
+  $headline-6: mat.define-typography-level(18px, 24px, 400, $font, -0.01em),
+  $subtitle-1: mat.define-typography-level(18px, 24px, 400, $font, -0.01em),
+  $subtitle-2: mat.define-typography-level(14px, 20px, 500, $font, normal),
+  $body-1: mat.define-typography-level(14px, 20px, 400, $font, normal),
+  $body-2: mat.define-typography-level(14px, 20px, 400, $font, normal),
+  $caption: mat.define-typography-level(12px, 16px, 400, $font, normal),
+  $button: mat.define-typography-level(12px, 16px, 500, $font, normal),
+);
+
+$ink: (
+  50: #f0f0ef,
+  100: #e4e4e0,
+  200: #d4d4d0,
+  300: #bdbdb8,
+  400: #8f8f8a,
+  500: #5c5c59,
+  600: #34342f,
+  700: #1e1e1c,
+  800: #141414,
+  900: #141414,
+  contrast: (
+    50: #141414,
+    100: #141414,
+    200: #141414,
+    300: #141414,
+    400: #141414,
+    500: #ffffff,
+    600: #ffffff,
+    700: #ffffff,
+    800: #ffffff,
+    900: #ffffff,
+  ),
+);
+
+$theme: mat.define-light-theme(
+  (
+    color: (
+      primary: mat.define-palette($ink, 900),
+      accent: mat.define-palette($ink, 900),
+      warn: mat.define-palette(mat.$red-palette),
+    ),
+    typography: $typography,
+    density: -2,
+  )
+);
+
+@include mat.core();
+@include mat.core-theme($theme);
+@include mat.autocomplete-theme($theme);
+@include mat.button-theme($theme);
+@include mat.icon-button-theme($theme);
+@include mat.button-toggle-theme($theme);
+@include mat.card-theme($theme);
+@include mat.checkbox-theme($theme);
+@include mat.chips-theme($theme);
+@include mat.dialog-theme($theme);
+@include mat.divider-theme($theme);
+@include mat.form-field-theme($theme);
+@include mat.icon-theme($theme);
+@include mat.input-theme($theme);
+@include mat.menu-theme($theme);
+@include mat.paginator-theme($theme);
+@include mat.progress-bar-theme($theme);
+@include mat.progress-spinner-theme($theme);
+@include mat.radio-theme($theme);
+@include mat.select-theme($theme);
+@include mat.sidenav-theme($theme);
+@include mat.slide-toggle-theme($theme);
+@include mat.snack-bar-theme($theme);
+@include mat.sort-theme($theme);
+@include mat.table-theme($theme);
+@include mat.tabs-theme($theme);
+@include mat.toolbar-theme($theme);
+@include mat.tooltip-theme($theme);
+@include mat.typography-hierarchy($typography);

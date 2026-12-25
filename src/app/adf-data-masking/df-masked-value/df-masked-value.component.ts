@@ -5,9 +5,9 @@ import {
   OnChanges,
   inject,
 } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 import { TranslocoService } from '@ngneat/transloco';
-import { MaskFormat, Tier } from '../data-masking.catalog';
+import { MaskFormat } from '../data-masking.catalog';
 import {
   MASK_GLYPH,
   MaskSegment,
@@ -49,10 +49,10 @@ function capSpan(value: string): string {
 
 /**
  * df-masked-value: a masked value drawn like a redacted document. Runs of
- * the mask glyph become solid tier-tinted bars; kept characters stay plain;
+ * the mask glyph become solid bars; kept characters stay plain;
  * typed tokens render as a mono chip, and a null (the null format, or a
  * numeric value under any other format, which the API returns as null) as a
- * tinted `null` chip. A missing value with no format (a review column with
+ * `null` chip. A missing value with no format (a review column with
  * no class, which the server redacts) draws a bar. The visible marks are
  * aria-hidden and the host carries one spoken label ("Masked, ends in 4821").
  */
@@ -60,13 +60,9 @@ function capSpan(value: string): string {
   selector: 'df-masked-value',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIf, NgFor, NgClass],
+  imports: [NgIf, NgFor],
   template: `
-    <span
-      class="mv"
-      [ngClass]="'dm-tier-' + (tier || 'clear')"
-      role="img"
-      [attr.aria-label]="label">
+    <span class="mv" role="img" [attr.aria-label]="label">
       <ng-container *ngIf="isNull; else notNull">
         <span class="mv-null" aria-hidden="true">null</span>
       </ng-container>
@@ -99,7 +95,6 @@ export class DfMaskedValueComponent implements OnChanges {
   private transloco = inject(TranslocoService);
 
   @Input() value: string | null | undefined = null;
-  @Input() tier: Tier | null = null;
   @Input() format: MaskFormat | null | undefined = null;
 
   segments: MaskSegment[] = [];

@@ -41,6 +41,7 @@ export class DfManageUsersTableComponent extends DfManageTableComponent<UserRow>
     this.enableAccessUsage('user', { header: 'accessUsage.lastActive' });
   }
   override columns = USER_COLUMNS;
+  protected override compactColumns = ['lastUsed'];
 
   mapDataToTable(data: Array<UserProfile>): UserRow[] {
     return data.map((user: UserProfile) => {
@@ -66,7 +67,11 @@ export class DfManageUsersTableComponent extends DfManageTableComponent<UserRow>
       });
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
     this.fetchTable(this.userService, { limit, offset, filter });
   }
 

@@ -1,22 +1,26 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { NgIf } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { IconProp } from '@fortawesome/fontawesome-svg-core';
-import {
-  faCheckCircle,
-  faExclamationCircle,
-  faInfoCircle,
-  faXmark,
-  faXmarkCircle,
-} from '@fortawesome/free-solid-svg-icons';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslocoPipe } from '@ngneat/transloco';
 
+export type AlertType = 'success' | 'error' | 'warning' | 'info';
+
+/** The state light for each kind of message; see `.port` in _base.scss. */
+export const ALERT_LIGHT: Record<AlertType, string> = {
+  success: 'ok',
+  error: 'open',
+  warning: 'warn',
+  info: 'idle',
+};
+
+/** A message in the page, next to what it is about. */
 @Component({
   selector: 'df-alert',
   templateUrl: './df-alert.component.html',
   styleUrls: ['./df-alert.component.scss'],
   standalone: true,
-  imports: [NgIf, MatButtonModule, FontAwesomeModule],
+  imports: [NgIf, MatButtonModule, MatIconModule, TranslocoPipe],
 })
 export class DfAlertComponent {
   @Input() alertType: AlertType = 'success';
@@ -24,26 +28,18 @@ export class DfAlertComponent {
   @Input() dismissible = true;
   @Output() alertClosed = new EventEmitter<void>();
 
-  faXmark = faXmark;
+  get light(): string {
+    return ALERT_LIGHT[this.alertType] ?? 'idle';
+  }
+
+  /** Only problems interrupt a screen reader. */
+  get role(): string {
+    return this.alertType === 'error' || this.alertType === 'warning'
+      ? 'alert'
+      : 'status';
+  }
 
   dismissAlert(): void {
     this.alertClosed.emit();
   }
-
-  get icon(): IconProp {
-    switch (this.alertType) {
-      case 'success':
-        return faCheckCircle;
-      case 'error':
-        return faXmarkCircle;
-      case 'warning':
-        return faExclamationCircle;
-      case 'info':
-        return faInfoCircle;
-      default:
-        return faInfoCircle;
-    }
-  }
 }
-
-export type AlertType = 'success' | 'error' | 'warning' | 'info';

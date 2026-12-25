@@ -101,7 +101,7 @@ export function tokenizeCurl(input: string): string[] {
     if (char === "'") {
       const end = input.indexOf("'", i + 1);
       if (end === -1) {
-        throw new CurlParseError('Unterminated single quote in command.');
+        throw new CurlParseError('A single quote is not closed');
       }
       current += input.slice(i + 1, end);
       hasCurrent = true;
@@ -129,7 +129,7 @@ export function tokenizeCurl(input: string): string[] {
         i++;
       }
       if (!closed) {
-        throw new CurlParseError('Unterminated double quote in command.');
+        throw new CurlParseError('A double quote is not closed');
       }
       hasCurrent = true;
       continue;
@@ -254,15 +254,15 @@ function safeDecode(value: string): string {
 export function parseCurl(input: string): ParsedCurl {
   const trimmed = (input ?? '').trim();
   if (!trimmed) {
-    throw new CurlParseError('Enter a cURL command.');
+    throw new CurlParseError('Enter a curl command');
   }
 
   const tokens = tokenizeCurl(trimmed);
   if (!tokens.length) {
-    throw new CurlParseError('Enter a cURL command.');
+    throw new CurlParseError('Enter a curl command');
   }
   if (tokens[0].toLowerCase() !== 'curl') {
-    throw new CurlParseError('Command must start with "curl".');
+    throw new CurlParseError('The command must start with "curl"');
   }
 
   const headers: CurlKeyValue[] = [];
@@ -283,7 +283,7 @@ export function parseCurl(input: string): ParsedCurl {
     }
     index++;
     if (index >= tokens.length) {
-      throw new CurlParseError(`Missing value for ${flag}.`);
+      throw new CurlParseError(`Missing value for ${flag}`);
     }
     return tokens[index];
   };
@@ -432,7 +432,7 @@ export function parseCurl(input: string): ParsedCurl {
   }
 
   if (!urls.length) {
-    throw new CurlParseError('No URL found in the command.');
+    throw new CurlParseError('No URL found in the command');
   }
   if (urls.length > 1) {
     warnings.push(
@@ -442,7 +442,7 @@ export function parseCurl(input: string): ParsedCurl {
 
   const { baseUrl, parameters } = splitUrl(urls[0]);
   if (!baseUrl) {
-    throw new CurlParseError('No URL found in the command.');
+    throw new CurlParseError('No URL found in the command');
   }
 
   // Warn when the URL carries a scheme other than http/https. curl accepts

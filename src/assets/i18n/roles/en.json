@@ -2,47 +2,74 @@
   "label": "Roles",
   "role": "Role",
   "app": "App",
-  "appRoleAssigned": "{{assigned}}/{{total}} app roles assigned",
-  "noRoles": "No roles assigned.",
-  "createSuccess": "Role created. Assign it to an API key or user to put it to work.",
-
+  "appRoleAssigned": "{{assigned}} of {{total}} apps",
+  "noRoles": "No roles. This user can reach nothing with an app.",
+  "createSuccess": "Role created",
   "rolesOverview": {
-    "heading": "Roles Overview",
-    "description": "Roles provide a way to grant or deny API access to specific services or apps.",
-    "nameHint": "Name the role for what it grants, like read-only or billing-admin. You will attach it to API keys and users.",
     "error": {
-      "name": "The name field is required."
+      "name": "Enter a name"
     }
   },
   "accessOverview": {
-    "heading": "Access Overview",
-    "description": "This section allows you set up rules for a role restricting what services and components users assigned to the role will have access to. Advanced Filters are for implementing additional server side filter logic on database transactions.",
-    "tableLabel": "Service Access",
-    "tableDescription": "Access rules for DreamFactory services. Use caution when allowing system access.",
+    "heading": "Access",
     "tableHeadings": {
       "service": "Service",
-      "component": "Component",
-      "access": "Access",
-      "requester": "Requester",
-      "advancedFilters": "Advanced Filters"
+      "component": "Path",
+      "access": "Verbs",
+      "requester": "Called by",
+      "advancedFilters": "Rows"
     },
-    "noAccessRules": "No Access Rules"
-  },
-  "lookupKeys": {
-    "heading": "Lookup Keys Overview",
-    "description": "The DreamFactory administrator can create any number of 'key, value' pairs attached to a role. The key values are automatically substituted on the server. For example, key names can be used in the username and password fields required to hook up a SQL or NoSQL database. They can also be used in Email Templates or as parameters for external REST services. Any Lookup Key can be marked as private, and in this case the key value is securely ncrypted on the server and is no longer accessible through the platform interface. Lookup keys for service configuration and credentials must be made private."
+    "noAccessRules": "No access yet. This role can reach nothing.",
+    "add": "Add access",
+    "remove": "Remove access row {{row}}",
+    "allServices": "All services",
+    "chooseService": "Choose a service",
+    "choosePath": "Choose a path",
+    "chooseVerb": "Choose a verb",
+    "chooseRequester": "Choose a caller",
+    "rootPath": "Service root only",
+    "everything": "everything",
+    "loadingPaths": "Loading paths",
+    "pathsFailed": "The paths of this service could not be loaded.",
+    "api": "API",
+    "script": "Script",
+    "filter": "All rows",
+    "filterCount": "Filters: {{count}}",
+    "addFilter": "Add filter",
+    "removeFilter": "Remove filter {{row}}",
+    "where": "Where",
+    "join": "Join filters with",
+    "and": "and",
+    "or": "or",
+    "field": "Field",
+    "operator": "Operator",
+    "value": "Value",
+    "fieldRequired": "Enter a field",
+    "valueRequired": "Enter a value"
   },
   "roleScope": {
-    "loading": "Loading role access…",
-    "heading": "Access scope for role \"{{name}}\"",
-    "allowedHeading": "Allowed",
-    "deniedHeading": "Denied ({{count}})",
+    "loading": "Loading access",
+    "heading": "What {{name}} can reach",
+    "deniedHeading": "No access",
     "noAccess": "This role grants no service access.",
     "noVerbs": "no verbs",
-    "noAccessLabel": "no access",
-    "footer": "This role can ONLY access the services and components listed under \"Allowed\" above. All other data is invisible to anything operating under this role, including AI.",
-    "back": "Back to role",
+    "back": "Edit role",
     "action": "View scope",
-    "errorRecovery": "Back to roles list"
-  }
+    "errorRecovery": "All roles",
+    "wildcard": "This role reaches every service, including ones added later.",
+    "deniedCount": "{{count}} services"
+  },
+  "create": "Create role",
+  "updateSuccess": "Role saved",
+  "nextStep": "An app needs an API key to use this role.",
+  "createKey": "Create key",
+  "addAppRole": "Add role",
+  "removeAppRole": "Remove role row {{row}}",
+  "chooseApp": "Choose an app",
+  "chooseRole": "Choose a role",
+  "deleteSuccess": "Role deleted",
+  "outdated": "Someone changed this role since you opened it",
+  "reload": "Reload",
+  "saveAnyway": "Save anyway",
+  "nameTaken": "Another role has this name"
 }

@@ -35,6 +35,19 @@ describe('DfBadgeComponent', () => {
     expect(host.querySelector('.df-badge__dot')).toBeTruthy();
   });
 
+  it('lights up for a state and stays off for a plain label', () => {
+    fixture.componentRef.setInput('variant', 'danger');
+    fixture.detectChanges();
+    const light = () =>
+      fixture.nativeElement
+        .querySelector('.df-badge__dot')
+        .getAttribute('data-st');
+    expect(light()).toBe('open');
+    fixture.componentRef.setInput('variant', 'ai');
+    fixture.detectChanges();
+    expect(light()).toBe('idle');
+  });
+
   it('hides the dot when dot is false', () => {
     component.dot = false;
     fixture.detectChanges();

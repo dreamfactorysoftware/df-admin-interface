@@ -1,125 +1,98 @@
-<div class="mcp-picker" data-testid="mcp-picker-dialog">
-  <div class="mcp-picker-head">
-    <h2>Expose services</h2>
-    <button mat-icon-button type="button" aria-label="Close" (click)="cancel()">
-      ✕
-    </button>
+<div data-testid="mcp-picker-dialog">
+  <h2 mat-dialog-title>Expose services</h2>
+  <div mat-dialog-content>
+    <div class="mcp-dialog-tools">
+      <mat-form-field
+        *ngIf="candidates().length >= 8"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-label>Search services</mat-label>
+        <input
+          matInput
+          type="search"
+          data-testid="mcp-picker-search"
+          [(ngModel)]="q" />
+      </mat-form-field>
+      <mat-button-toggle-group
+        aria-label="Access to these services"
+        [(value)]="access"
+        (change)="markAccessTouched()">
+        <mat-button-toggle value="ro" data-testid="mcp-picker-access-ro"
+          >Read-only</mat-button-toggle
+        >
+        <mat-button-toggle value="rw" data-testid="mcp-picker-access-rw"
+          >Read and write</mat-button-toggle
+        >
+      </mat-button-toggle-group>
+    </div>
+
+    <div
+      class="df-list"
+      *ngIf="dbCandidates().length || fileCandidates().length">
+      <ng-container
+        *ngTemplateOutlet="
+          group;
+          context: { title: 'Databases', list: dbCandidates() }
+        "></ng-container>
+      <ng-container
+        *ngTemplateOutlet="
+          group;
+          context: { title: 'File storage', list: fileCandidates() }
+        "></ng-container>
+    </div>
+    <p class="mcp-count" *ngIf="emptySearch()">
+      No service matches '{{ q.trim() }}'.
+    </p>
+    <p class="mcp-count" *ngIf="candidates().length === 0">
+      Every service on this instance is already exposed.
+    </p>
   </div>
 
-  <input
-    class="mcp-picker-search"
-    type="search"
-    data-testid="mcp-picker-search"
-    [(ngModel)]="q"
-    placeholder="Search {{ candidates().length }} available services…"
-    aria-label="Search available services" />
-
-  <div class="mcp-picker-access">
-    <span class="mcp-picker-access-label">Access for these services:</span>
-    <mat-radio-group [(ngModel)]="access" (change)="markAccessTouched()">
-      <mat-radio-button value="ro" data-testid="mcp-picker-access-ro">
-        Read-only — recommended
-      </mat-radio-button>
-      <mat-radio-button value="rw">Read &amp; write</mat-radio-button>
-    </mat-radio-group>
-  </div>
-
-  <div class="mcp-picker-body">
-    <ng-container *ngIf="!emptySearch(); else noMatch">
-      <ng-container *ngIf="dbCandidates() as dbs">
-        <div class="mcp-picker-group" *ngIf="dbs.length > 0">
-          <div class="mcp-picker-group-head">
-            <span>Databases ({{ dbs.length }})</span>
-            <mat-checkbox
-              [checked]="groupAllSelected(dbs)"
-              [indeterminate]="groupSomeSelected(dbs)"
-              (change)="toggleGroup(dbs)">
-              Select all databases
-            </mat-checkbox>
-          </div>
-          <div
-            class="mcp-picker-row"
-            *ngFor="let svc of dbs; trackBy: trackBySvcName"
-            (click)="toggle(svc.name)">
-            <mat-checkbox
-              [checked]="isSelected(svc.name)"
-              (click)="$event.stopPropagation()"
-              (change)="toggle(svc.name)"></mat-checkbox>
-            <span class="mcp-picker-label">{{ svc.label }}</span>
-            <span class="mcp-chip">{{ svc.name }}</span>
-            <span class="mcp-picker-delta">{{ toolDelta(svc) }}</span>
-            <span class="mcp-chip warn" *ngIf="dormantCount(svc) > 0">
-              saved curation: {{ dormantCount(svc) }} tools off
-            </span>
-            <span class="mcp-chip warn" *ngIf="!svc.active">inactive</span>
-          </div>
-        </div>
-      </ng-container>
-
-      <ng-container *ngIf="fileCandidates() as files">
-        <div class="mcp-picker-group" *ngIf="files.length > 0">
-          <div class="mcp-picker-group-head">
-            <span>File storage ({{ files.length }})</span>
-            <mat-checkbox
-              [checked]="groupAllSelected(files)"
-              [indeterminate]="groupSomeSelected(files)"
-              (change)="toggleGroup(files)">
-              Select all files
-            </mat-checkbox>
-          </div>
-          <div
-            class="mcp-picker-row"
-            *ngFor="let svc of files; trackBy: trackBySvcName"
-            (click)="toggle(svc.name)">
-            <mat-checkbox
-              [checked]="isSelected(svc.name)"
-              (click)="$event.stopPropagation()"
-              (change)="toggle(svc.name)"></mat-checkbox>
-            <span class="mcp-picker-label">{{ svc.label }}</span>
-            <span class="mcp-chip">{{ svc.name }}</span>
-            <span class="mcp-picker-delta">{{ toolDelta(svc) }}</span>
-            <span class="mcp-chip warn" *ngIf="dormantCount(svc) > 0">
-              saved curation: {{ dormantCount(svc) }} tools off
-            </span>
-            <span class="mcp-chip warn" *ngIf="!svc.active">inactive</span>
-          </div>
-        </div>
-      </ng-container>
-
-      <p
-        class="mcp-picker-empty"
-        *ngIf="
-          dbCandidates().length === 0 &&
-          fileCandidates().length === 0 &&
-          !q.trim()
-        ">
-        Every service on this instance is already exposed.
-      </p>
-    </ng-container>
-    <ng-template #noMatch>
-      <p class="mcp-picker-empty">
-        No service matches “{{ q.trim() }}”. Create one under API Generation
-        &amp; Connections.
-      </p>
-    </ng-template>
-  </div>
-
-  <div class="mcp-picker-foot">
-    <span class="mcp-picker-consequence" data-testid="mcp-picker-consequence">
+  <div mat-dialog-actions align="end">
+    <span class="mcp-foot-note" data-testid="mcp-picker-consequence">
       {{ consequenceText() }}
     </span>
-    <span class="mcp-picker-foot-btns">
-      <button mat-button type="button" (click)="cancel()">Cancel</button>
-      <button
-        mat-flat-button
-        color="primary"
-        type="button"
-        data-testid="mcp-picker-confirm"
-        [disabled]="selected.size === 0"
-        (click)="confirm()">
-        Expose {{ selected.size }}
-        {{ selected.size === 1 ? 'service' : 'services' }}
-      </button>
-    </span>
+    <button mat-button type="button" (click)="cancel()">Cancel</button>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="mcp-picker-confirm"
+      [disabled]="selected.size === 0"
+      (click)="confirm()">
+      Expose {{ selected.size }}
+      {{ selected.size === 1 ? 'service' : 'services' }}
+    </button>
   </div>
 </div>
+
+<ng-template #group let-title="title" let-list="list">
+  <div class="mcp-row mcp-picker-group" *ngIf="list.length > 0">
+    <mat-checkbox
+      [checked]="groupAllSelected(list)"
+      [indeterminate]="groupSomeSelected(list)"
+      (change)="toggleGroup(list)">
+      {{ title }} ({{ list.length }})
+    </mat-checkbox>
+  </div>
+  <!-- The checkbox is the control; the row only enlarges the target. -->
+  <div
+    role="presentation"
+    class="mcp-row mcp-picker-row"
+    *ngFor="let svc of list; trackBy: trackBySvcName"
+    (click)="toggle(svc.name)">
+    <mat-checkbox
+      [checked]="isSelected(svc.name)"
+      (click)="$event.stopPropagation()"
+      (change)="toggle(svc.name)"
+      >{{ svc.label }}</mat-checkbox
+    >
+    <span class="mcp-row-end">
+      <span *ngIf="dormantCount(svc) > 0 && !accessTouched"
+        >{{ dormantCount(svc) }} tools stay off as before ·
+      </span>
+      <span class="mcp-warn" *ngIf="!svc.active">inactive · </span>
+      <code class="mcp-chip">{{ svc.name }}</code>
+    </span>
+  </div>
+</ng-template>

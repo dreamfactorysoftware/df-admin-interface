@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 /**
  * Scripted services and the engines the instance runs (system/script_type,
  * which leaves out engines turned off with DF_SCRIPTING_DISABLE): creating
@@ -10,6 +11,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { RouterTestingModule } from '@angular/router/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { DfServiceHealthService } from 'src/app/adf-services/df-manage-services/df-service-health.service';
@@ -26,6 +28,7 @@ import { DfScopeService } from 'src/app/shared/services/df-scope.service';
 import { DfScriptEnginesService } from 'src/app/shared/services/df-script-engines.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
+import { DfSetupService } from 'src/app/shared/setup/df-setup.service';
 import { ServiceType } from 'src/app/shared/types/service';
 import { mapSnakeToCamel } from 'src/app/shared/utilities/case';
 import { DfServiceDetailsComponent } from './df-service-details.component';
@@ -56,6 +59,10 @@ jest.mock(
       standalone: true,
       template: '',
       providers: [
+        {
+          provide: DfSetupService,
+          useValue: { state: signal(null), hidden: signal(false) },
+        },
         {
           provide: forms.NG_VALUE_ACCESSOR,
           useExisting: DfArrayFieldComponent,
@@ -116,7 +123,7 @@ jest.mock(
     [
       'isScript',
       'cache',
-      'hideScmActions',
+      'cacheScope',
       'scmRepository',
       'scmReference',
       'type',
@@ -132,31 +139,6 @@ jest.mock(
     return { DfScriptEditorComponent };
   }
 );
-jest.mock(
-  'src/app/shared/components/df-link-service/df-link-service.component',
-  () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const core = require('@angular/core');
-    class DfLinkServiceComponent {}
-    [
-      'cache',
-      'cacheScope',
-      'storageServiceId',
-      'storagePath',
-      'content',
-      'storageServiceIdControl',
-      'scmRepositoryControl',
-      'scmReferenceControl',
-    ].forEach(name => core.Input()(DfLinkServiceComponent.prototype, name));
-    core.Component({
-      selector: 'df-link-service',
-      standalone: true,
-      template: '',
-    })(DfLinkServiceComponent);
-    return { DfLinkServiceComponent };
-  }
-);
-
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const servicesEn = require('src/assets/i18n/services/en.json');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -244,13 +226,7 @@ describe('DfServiceDetailsComponent script engines', () => {
     update: jest.Mock;
     create: jest.Mock;
   };
-  let log: jest.SpyInstance;
 
-  beforeAll(() => {
-    // The form logs on every render.
-    log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-  });
-  afterAll(() => log.mockRestore());
   afterEach(() => TestBed.resetTestingModule());
 
   function setup(edit: boolean, engines: string[] | null): void {
@@ -266,6 +242,7 @@ describe('DfServiceDetailsComponent script engines', () => {
         HttpClientTestingModule,
         NoopAnimationsModule,
         MatSnackBarModule,
+        RouterTestingModule,
         TranslocoTestingModule.forRoot({
           langs: {
             en: rootEn,
@@ -296,13 +273,6 @@ describe('DfServiceDetailsComponent script engines', () => {
             }),
           },
         },
-        {
-          provide: Router,
-          useValue: {
-            url: '/api-connections/api-types/scripting/10',
-            navigate: jest.fn(),
-          },
-        },
         { provide: DfScriptEnginesService, useValue: { available } },
         {
           provide: DfScopeService,
@@ -319,7 +289,6 @@ describe('DfServiceDetailsComponent script engines', () => {
         {
           provide: DfAnalyticsService,
           useValue: {
-            getDashboardStats: () => of({ services: { total: 3 } }),
             clearCache: jest.fn(),
           },
         },
@@ -335,7 +304,10 @@ describe('DfServiceDetailsComponent script engines', () => {
           provide: DfServiceHealthService,
           useValue: { getContext: () => NEVER },
         },
-        { provide: DfServiceProbeService, useValue: { probe: () => NEVER } },
+        {
+          provide: DfServiceProbeService,
+          useValue: { probe: () => NEVER, refresh: jest.fn() },
+        },
         {
           provide: DfArtifactResolverService,
           useValue: {
@@ -345,6 +317,7 @@ describe('DfServiceDetailsComponent script engines', () => {
         },
       ],
     });
+    jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(DfServiceDetailsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -426,7 +399,7 @@ describe('DfServiceDetailsComponent script engines', () => {
       );
       available.mockReturnValue(of(['nodejs']));
       component.serviceForm.patchValue({ type: 'php', name: 'marker' });
-      component.save(false, false);
+      component.save();
       fixture.detectChanges();
       expect(component.serviceTypes.map(t => t.name)).toEqual(['nodejs']);
       expect(text('service-save-refused')).toContain(
@@ -442,7 +415,7 @@ describe('DfServiceDetailsComponent script engines', () => {
         )
       );
       component.serviceForm.patchValue({ type: 'php', name: 'marker' });
-      component.save(false, false);
+      component.save();
       fixture.detectChanges();
       expect(text('service-save-refused')).toContain(
         'Not saved: the PHP script engine is turned off on this instance (DF_SCRIPTING_DISABLE).'
@@ -476,7 +449,7 @@ describe('DfServiceDetailsComponent script engines', () => {
 
     it('saves the service switched off without its script settings', () => {
       component.serviceForm.patchValue({ isActive: false });
-      component.save(false, false);
+      component.save();
       expect(services.update).toHaveBeenCalledTimes(1);
       const payload = services.update.mock.calls[0][1];
       expect(payload).toEqual(
@@ -500,7 +473,7 @@ describe('DfServiceDetailsComponent script engines', () => {
     });
 
     it('saves the script settings', () => {
-      component.save(false, false);
+      component.save();
       const payload = services.update.mock.calls[0][1];
       expect(payload.config).toEqual(
         expect.objectContaining({ content: "echo 'marker';" })
@@ -514,7 +487,7 @@ describe('DfServiceDetailsComponent script engines', () => {
         )
       );
       available.mockReturnValue(of(['nodejs']));
-      component.save(false, false);
+      component.save();
       fixture.detectChanges();
       expect(text('service-save-refused')).toContain(
         'Not saved: the PHP script engine is turned off on this instance (DF_SCRIPTING_DISABLE).'

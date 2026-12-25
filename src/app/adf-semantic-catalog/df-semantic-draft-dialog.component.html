@@ -5,7 +5,6 @@
 <mat-dialog-content class="draft" data-testid="semantic-draft">
   <mat-progress-bar
     *ngIf="!connections"
-    class="draft__loading"
     mode="indeterminate"
     [attr.aria-label]="
       'semanticCatalog.draft.connection' | transloco
@@ -39,7 +38,7 @@
     <p>{{ 'semanticCatalog.draft.noAi' | transloco }}</p>
     <a
       mat-flat-button
-      class="save-btn"
+      color="primary"
       routerLink="/ai/connections/create"
       data-testid="semantic-draft-create-ai"
       (click)="close()">
@@ -72,7 +71,7 @@
           {{ 'semanticCatalog.draft.tables' | transloco }}
         </h3>
         <span
-          class="draft__count"
+          class="count"
           aria-live="polite"
           data-testid="semantic-draft-tables-picked"
           [class.draft__count--over]="tooManyTables"
@@ -106,7 +105,7 @@
     </section>
 
     <mat-checkbox
-      class="draft__samples"
+      class="check"
       name="includeSamples"
       data-testid="semantic-draft-include-samples"
       [(ngModel)]="includeSamples">
@@ -123,7 +122,8 @@
       aria-controls="semantic-draft-options"
       [attr.aria-expanded]="moreOptions"
       (click)="moreOptions = !moreOptions">
-      <mat-icon>{{ moreOptions ? 'expand_less' : 'expand_more' }}</mat-icon>
+      <mat-icon
+        [svgIcon]="moreOptions ? 'expand_less' : 'expand_more'"></mat-icon>
       {{ 'semanticCatalog.draft.options' | transloco }}
     </button>
     <div class="draft__options" id="semantic-draft-options">
@@ -164,25 +164,20 @@
     </div>
   </div>
 
-  <div
-    class="draft__result"
-    data-testid="semantic-draft-result"
-    *ngIf="report as r">
-    <p
-      class="draft__empty"
-      *ngIf="!r.entries.length && !r.rejected.length && !r.failed?.length">
+  <div class="result" data-testid="semantic-draft-result" *ngIf="report as r">
+    <p *ngIf="!r.entries.length && !r.rejected.length && !r.failed?.length">
       {{ 'semanticCatalog.draft.none' | transloco }}
     </p>
 
     <section *ngIf="r.entries.length">
       <h3>
         {{ 'semanticCatalog.draft.saved' | transloco }}
-        <span class="draft__count">{{ r.entries.length }}</span>
+        <span class="count">{{ r.entries.length }}</span>
       </h3>
       <ul>
         <li *ngFor="let e of r.entries">
-          <span class="draft__name">{{ e.name }}</span>
-          <span class="draft__kind">{{
+          {{ e.name }}
+          <span class="quiet">{{
             'semanticCatalog.kinds.' + e.kind + '.one' | transloco
           }}</span>
         </li>
@@ -201,24 +196,22 @@
         [attr.data-testid]="'semantic-draft-' + group.label">
         <h3>
           {{ 'semanticCatalog.draft.' + group.label | transloco }}
-          <span class="draft__count">{{ group.rows.length }}</span>
+          <span class="count">{{ group.rows.length }}</span>
         </h3>
         <ul>
           <li *ngFor="let row of group.rows">
-            <span class="draft__name">{{
-              row.name || ('semanticCatalog.unnamed' | transloco)
-            }}</span>
-            <p class="draft__reason">{{ row.reason }}</p>
+            {{ row.name || ('semanticCatalog.unnamed' | transloco) }}
+            <p class="quiet">{{ row.reason }}</p>
           </li>
         </ul>
       </section>
     </ng-container>
 
-    <p class="draft__note" data-testid="semantic-draft-note" *ngIf="r.note">
+    <p class="quiet" data-testid="semantic-draft-note" *ngIf="r.note">
       {{ r.note }}
     </p>
     <p
-      class="draft__tokens"
+      class="quiet"
       *ngIf="r.input_tokens !== null && r.output_tokens !== null">
       {{
         'semanticCatalog.draft.tokens'
@@ -244,7 +237,7 @@
 <mat-dialog-actions align="end">
   <mat-progress-bar
     *ngIf="running"
-    class="draft__progress"
+    class="progress"
     aria-hidden="true"
     mode="indeterminate"></mat-progress-bar>
   <span
@@ -256,9 +249,8 @@
   </span>
   <button
     #cancelButton
-    mat-flat-button
+    mat-button
     type="button"
-    class="cancel-btn"
     data-testid="semantic-draft-cancel"
     (click)="cancel()">
     {{
@@ -272,8 +264,8 @@
     *ngIf="!report && !running && connections?.length"
     #runButton
     mat-flat-button
+    color="primary"
     type="button"
-    class="save-btn"
     data-testid="semantic-draft-run"
     [disabled]="!canRun"
     (click)="run()">

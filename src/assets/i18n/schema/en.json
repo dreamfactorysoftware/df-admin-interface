@@ -1,139 +1,95 @@
 {
-  "fieldDetailsForm": {
-    "updateSuccess": "Database field updated",
-    "createSuccess": "Database field created",
-    "controls": {
-      "name": { "label": "Name", "tooltip": "The field name used by the API." },
-      "alias": {
-        "label": "Alias",
-        "tooltip": "If set, the alias is used in table access instead of the name."
-      },
-      "label": {
-        "label": "Label",
-        "tooltip": "A displayable name used by clients."
-      },
-      "isVirtual": "Is Virtual?",
-      "isAggregate": "Is Aggregate?",
-      "type": {
-        "label": "Type",
-        "tooltip": "This is a simplified DreamFactory type."
-      },
-      "databaseType": {
-        "label": "Database Type",
-        "tooltip": "If necessary, enter a type acceptable to the underlying database."
-      },
-      "length": "Length",
-      "precision": "Precision",
-      "scale": "Scale",
-      "fixedLength": "Fixed Length",
-      "supportsMultibyte": "Supports Multibyte",
-      "allowNull": "Allow Null",
-      "autoIncrement": "Auto Increment",
-      "defaultValue": "Default Value",
-      "isIndex": "Indexed",
-      "isUnique": "Unique",
-      "isPrimaryKey": "Primary Key",
-      "isForeignKey": "Foreign Key",
-      "refTable": "Reference Table",
-      "refField": "Reference Field",
-      "validation": {
-        "label": "Validation",
-        "tooltip": "A JSON object detailing required validations, if any. See here for more info."
-      },
-      "picklist": "Picklist",
-      "dbFunctionTitle": "DB Function Use",
-      "dfFunctionTooltip": "Enter valid syntax for a database function supported by this database vendor, like upper(fieldname), max(fieldname) or concat(field1, '.', field2), to apply to this field for various operations. See here for more info.",
-      "dbFunctionUseDescription": "Assign Database Function To Uses Of This Field",
-      "noDbFunctions": "No DB Function Uses"
-    },
-    "errors": {
-      "name": "Name is a required field",
-      "json": "Enter valid JSON here",
-      "csv": "Enter valid CSV here"
-    }
-  },
   "name": "Name",
   "alias": "Alias",
+  "label": "Label",
+  "plural": "Plural label",
+  "description": "Description",
   "type": "Type",
   "virtual": "Virtual",
   "aggregate": "Aggregate",
   "required": "Required",
-  "constraints": "Constraints",
-  "tableName": "Table Name",
-  "label": "Label",
-  "plural": "Plural Label",
-  "description": "Description",
-  "enter": {
-    "tableName": "Enter {tableName}",
-    "alias": "Enter {alias} label",
-    "label": "Enter table label",
-    "plural": "Enter table plural label",
-    "description": "Enter table description"
-  },
+  "constraints": "Key",
+  "primaryKey": "Primary",
+  "foreignKey": "Foreign",
+  "table": "Table",
   "fields": "Fields",
-  "addField": "Add Field",
-  "addRelationship": "Add Virtual Relationship",
+  "createTable": "Create table",
+  "addField": "Create field",
+  "addRelationship": "Create relationship",
+  "noDatabases": "Connect a database API to see its schema here.",
+  "noTables": "This database has no tables.",
+  "noFields": "This table has no fields.",
+  "noRelationships": "This table has no relationships.",
+  "idField": "The table starts with an auto-increment id field.",
+  "aliasHint": "Replaces the name in API calls",
+  "notJson": "This is not valid JSON.",
   "alerts": {
-    "tableNameError": "Table name is required",
     "createSuccess": "Table created",
-    "updateSuccess": "Table updated",
+    "updateSuccess": "Table saved",
     "deleteSuccess": "Table deleted"
   },
-  "primaryKey": "Primary Key",
-  "foreignKey": "Foreign Key",
-  "table": "Table",
+  "field": {
+    "updateSuccess": "Field saved",
+    "createSuccess": "Field created",
+    "manualType": "Other database type",
+    "databaseType": "Database type",
+    "databaseTypeHint": "As the database spells it, such as varchar(40)",
+    "length": "Length",
+    "precision": "Precision",
+    "scale": "Scale",
+    "defaultValue": "Default value",
+    "allowNull": "Allow null",
+    "isUnique": "Unique",
+    "isIndex": "Indexed",
+    "autoIncrement": "Auto increment",
+    "isPrimaryKey": "Primary key",
+    "isForeignKey": "Foreign key",
+    "refTable": "Reference table",
+    "refField": "Reference field",
+    "api": "API names and rules",
+    "advanced": "Advanced",
+    "picklist": "Allowed values",
+    "picklistHint": "Comma separated",
+    "picklistError": "Letters, digits and _ only, separated by commas.",
+    "validation": "Validation rules",
+    "validationHint": "JSON object, such as {\"not_null\": true}",
+    "validationError": "Enter a JSON object",
+    "isVirtual": "Virtual, not stored in the database",
+    "isAggregate": "Aggregate",
+    "fixedLength": "Fixed length",
+    "supportsMultibyte": "Multibyte characters",
+    "functions": "Database functions",
+    "noFunctions": "No functions.",
+    "functionsHint": "Applied to this field in the database, such as upper(name).",
+    "addFunction": "Add function",
+    "deleteSuccess": "Field deleted"
+  },
   "relationships": {
     "heading": "Relationships",
-    "name": {
-      "tooltip": "The auto-generated relation name used by the API."
-    },
-    "alias": {
-      "tooltip": "If set, the alias is used in relation access instead of the name."
-    },
-    "label": {
-      "tooltip": "A displayable name used by clients."
-    },
-    "description": {
-      "tooltip": "A displayable description used by clients."
-    },
-    "fetch": "Always Fetch",
     "type": "Type",
-    "virtualRelationship": "Virtual Relationship",
-    "field": {
-      "label": "Field",
-      "default": "Select Field"
+    "types": {
+      "belongs_to": "Belongs to",
+      "has_many": "Has many",
+      "has_one": "Has one",
+      "many_many": "Many to many"
     },
-    "referenceService": {
-      "label": "Reference Service",
-      "default": "Select Reference Service"
-    },
-    "referenceTable": {
-      "label": "Reference Table",
-      "default": "Select Reference Table"
-    },
-    "referenceField": {
-      "label": "Reference Field",
-      "default": "Select Reference Field"
-    },
-    "junctionService": {
-      "label": "Junction Service",
-      "default": "Select Junction Service"
-    },
-    "junctionTable": {
-      "label": "Junction Table",
-      "default": "Select Junction Table"
-    },
-    "junctionField": {
-      "label": "Junction Field",
-      "default": "Select Junction Field"
-    },
-    "junctionReferenceField": {
-      "label": "Junction Reference Field",
-      "default": "Select Junction Reference Field"
-    },
+    "field": "Field",
+    "refServiceId": "Reference service",
+    "refTable": "Reference table",
+    "refField": "Reference field",
+    "junction": "Junction table",
+    "junctionServiceId": "Junction service",
+    "junctionTable": "Junction table",
+    "junctionField": "Junction field",
+    "junctionRefField": "Junction reference field",
+    "fetch": "Always include the related records",
+    "isVirtual": "Virtual: known to DreamFactory only.",
+    "isReal": "Comes from a foreign key in the database.",
     "alerts": {
       "createSuccess": "Relationship created",
-      "updateSuccess": "Relationship updated"
-    }
+      "updateSuccess": "Relationship saved",
+      "deleteSuccess": "Relationship deleted"
+    },
+    "api": "API names"
   }
 }

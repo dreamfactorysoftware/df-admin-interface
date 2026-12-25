@@ -1,454 +1,300 @@
-import { Component, Inject, OnInit, Input } from '@angular/core';
 import {
-  FormArray,
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-  FormBuilder,
-  FormsModule,
-} from '@angular/forms';
-import { MatTableDataSource, MatTableModule } from '@angular/material/table';
-import { faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
-import { ActivatedRoute } from '@angular/router';
-import { ServiceResponseObj } from '../../shared/types/roles';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
-import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule, MAT_SELECT_CONFIG } from '@angular/material/select';
-import { MatInputModule } from '@angular/material/input';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+  NgFor,
+  NgIf,
+  NgSwitch,
+  NgSwitchCase,
+  NgSwitchDefault,
+} from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  Inject,
+  Input,
+  OnInit,
+  inject,
+} from '@angular/core';
+import { FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { BehaviorSubject } from 'rxjs';
-import { AsyncPipe } from '@angular/common';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule, MAT_SELECT_CONFIG } from '@angular/material/select';
+import { ActivatedRoute } from '@angular/router';
+import { TranslocoPipe } from '@ngneat/transloco';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
+import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import {
-  animate,
-  state,
-  style,
-  transition,
-  trigger,
-} from '@angular/animations';
-import { CommonModule } from '@angular/common';
-import {
+  componentTypes,
   DfSearchPipe,
   DfSelectSearchComponent,
-  componentTypes,
   SelectSearchType,
 } from 'src/app/shared/components/df-select-search/df-select-search.component';
+import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { ServiceResponseObj } from '../../shared/types/roles';
+import { accessGroup, filterGroup, FilterOp, needsValue } from './access-row';
+import { PathSearchPipe } from './path-search.pipe';
 
-@UntilDestroy({ checkProperties: true })
+interface ComponentOption {
+  serviceId: number;
+  components: string[];
+}
+
+type ServiceOption = Pick<ServiceResponseObj, 'id' | 'name'>;
+
+/** What one table row shows. The option lists hold only the chosen value until
+ *  the row is used: a role with fifty rows on an instance with three hundred
+ *  services would otherwise build fifteen thousand options. */
+interface AccessRow {
+  form: FormGroup;
+  services: ServiceOption[];
+  paths: string[];
+  types: SelectSearchType[];
+  filtersOpen: boolean;
+}
+
+@UntilDestroy()
 @Component({
   selector: 'df-roles-access',
-  // panelWidth null lets each select panel size to its content instead of
-  // the trigger width (the endpoint and verb lists are long). This replaces
-  // an unscoped ::ng-deep .cdk-overlay-pane rule that leaked onto every
-  // overlay in the app for the rest of the session once this screen had
-  // rendered.
+  // Panels size to their options, not to the trigger: paths are long.
   providers: [{ provide: MAT_SELECT_CONFIG, useValue: { panelWidth: null } }],
   templateUrl: './df-roles-access.component.html',
   styleUrls: ['./df-roles-access.component.scss'],
   standalone: true,
   imports: [
-    TranslocoPipe,
-    MatTableModule,
+    NgFor,
+    NgIf,
+    NgSwitch,
+    NgSwitchCase,
+    NgSwitchDefault,
     ReactiveFormsModule,
-    MatFormFieldModule,
-    MatSelectModule,
-    MatInputModule,
-    MatExpansionModule,
-    FontAwesomeModule,
+    TranslocoPipe,
     MatButtonModule,
-    AsyncPipe,
-    CommonModule,
     MatButtonToggleModule,
-    FormsModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
     DfSelectSearchComponent,
     DfSearchPipe,
-  ],
-  animations: [
-    trigger('detailExpand', [
-      state('collapsed,void', style({ height: '*', minHeight: '0' })),
-      state('expanded', style({ height: '*' })),
-      transition(
-        'expanded <=> collapsed',
-        animate('225ms cubic-bezier(0.4, 0.0, 0.2, 1)')
-      ),
-    ]),
+    PathSearchPipe,
   ],
 })
 export class DfRolesAccessComponent implements OnInit {
   @Input() formArray: FormArray;
   @Input() roleForm: FormGroup;
+  /** One flag per control. A saved row that is removed stays in the form,
+   *  hidden and disabled, because the save has to name it. */
   @Input() visible: boolean[];
-  rootForm: FormGroup;
-  serviceAccess: FormArray;
-  dataSource: MatTableDataSource<any>;
-  displayedColumns = [
-    'service',
-    'component',
-    'access',
-    'requester',
-    'advancedFilters',
-    'actions',
-  ];
-  expandField: FormControl = new FormControl('');
-  faTrashCan = faTrashCan;
-  faPlus = faPlus;
-  serviceOptions = [{ id: 0, name: '' }];
 
-  trackById = (_: number, item: { id: number }): number => item.id;
-  expandOperator: FormControl = new FormControl('');
-  expandValue: FormControl = new FormControl('');
-
+  rows: AccessRow[] = [];
+  serviceOptions: ServiceOption[] = [];
+  /** Paths per service, asked for once. */
   componentOptions: ComponentOption[] = [{ serviceId: 0, components: ['*'] }];
+  loading = new Set<number>();
+  failed = new Set<number>();
 
-  accessOptions = [
-    { value: 1, label: 'GET (read)' },
-    { value: 2, label: 'POST (create)' },
-    { value: 4, label: 'PUT (replace)' },
-    { value: 8, label: 'PATCH (update)' },
-    { value: 16, label: 'DELETE (remove)' },
+  readonly verbs = [
+    { value: 1, label: 'GET', name: 'verbs.get' },
+    { value: 2, label: 'POST', name: 'verbs.post' },
+    { value: 4, label: 'PUT', name: 'verbs.put' },
+    { value: 8, label: 'PATCH', name: 'verbs.patch' },
+    { value: 16, label: 'DELETE', name: 'verbs.delete' },
   ];
+  readonly requesters = [
+    { value: 1, label: 'roles.accessOverview.api' },
+    { value: 2, label: 'roles.accessOverview.script' },
+  ];
+  readonly operators = [
+    '=',
+    '!=',
+    '>',
+    '<',
+    '>=',
+    '<=',
+    'in',
+    'not in',
+    'start with',
+    'end with',
+    'contains',
+    'is null',
+    'is not null',
+  ];
+  readonly needsValue = needsValue;
 
-  requesterOptions = [
-    { value: 1, label: 'API' },
-    { value: 2, label: 'SCRIPT' },
-  ];
+  trackById = (_: number, item: { id: number }) => item.id;
+  trackByForm = (_: number, row: AccessRow) => row.form;
+  trackByValue = (_: number, item: unknown) => item;
 
-  operatorOptions = [
-    { value: '=', label: '=' },
-    { value: '!=', label: '!=' },
-    { value: '>', label: '>' },
-    { value: '<', label: '<' },
-    { value: '>=', label: '>=' },
-    { value: '<=', label: '<=' },
-    { value: 'in', label: 'in' },
-    { value: 'not in', label: 'not in' },
-    { value: 'start with', label: 'start with' },
-    { value: 'end with', label: 'end with' },
-    { value: 'contains', label: 'contains' },
-    { value: 'is null', label: 'is null' },
-    { value: 'is not null', label: 'is not null' },
-  ];
-  form: FormGroup;
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   constructor(
     private activatedRoute: ActivatedRoute,
     @Inject(BASE_SERVICE_TOKEN)
-    private baseService: DfBaseCrudService,
-    private fb: FormBuilder
-  ) {
-    this.form = this.fb.group({
-      cFormArray: this.fb.array([this.createItem()]),
-    });
-  }
-  createItem(): FormGroup {
-    return this.fb.group({
-      service: [''],
-      component: [''],
-    });
-  }
-  filteredComponentArray: Array<Array<string>> = [];
+    private baseService: DfBaseCrudService
+  ) {}
+
   ngOnInit() {
-    // get services options
-    this.activatedRoute.data.subscribe((data: any) => {
-      // sort service options by name
-      this.serviceOptions =
-        data?.services?.resource.sort(
-          (a: ServiceResponseObj, b: ServiceResponseObj) => {
-            if (a.name < b.name) {
-              return -1;
-            } else if (a.name > b.name) {
-              return 1;
-            } else {
-              return 0;
-            }
-          }
-        ) || [];
-
-      // if service ID exists, GET service components
-      if (
-        data.type === 'edit' &&
-        data.data.roleServiceAccessByRoleId.length > 0
-      ) {
-        data.data.roleServiceAccessByRoleId.forEach((item: any) => {
-          const serviceId = item.serviceId;
-          const serviceName =
-            this.serviceOptions.find(service => service.id === serviceId)
-              ?.name || '';
-
-          // "GET requests without a resource are not currently supported by the 'email' service."
-          if (serviceName === 'email') {
-            this.componentOptions.push({ serviceId, components: ['*'] });
-            return;
-          }
-
-          // GET Components for service
-          this.baseService
-            .get(serviceName, {
-              additionalParams: [{ key: 'as_access_list', value: true }],
-            })
-            .subscribe((response: any) => {
-              const components = response.resource;
-              this.componentOptions.push({ serviceId, components });
-            });
-        });
-      }
+    this.activatedRoute.data.pipe(untilDestroyed(this)).subscribe(data => {
+      this.serviceOptions = [
+        ...((data?.['services']?.resource ?? []) as ServiceOption[]),
+      ].sort((a, b) => a.name.localeCompare(b.name));
+      this.formArray.controls.forEach((control, i) => {
+        if (this.visible[i]) this.show(control as FormGroup);
+      });
     });
-    this.initializeFilteredComponents();
-
-    this.updateDataSource();
-    // this.add();
-  }
-  get cFormArray(): FormArray {
-    return this.form.get('formArray') as FormArray;
   }
 
-  initializeFilteredComponents() {
-    this.filteredComponentArray = this.formArray.controls.map((_, i) =>
-      this.getComponentArray(i)
-    );
-  }
-  getComponentArray(index: number): Array<string> {
-    const serviceId = this.formArray.at(index).get('service')?.value;
-    const components = this.componentOptions.find(
-      option => option.serviceId === serviceId
-    )?.components;
-    return components || [];
+  private show(form: FormGroup): AccessRow {
+    const row: AccessRow = {
+      form,
+      services: [],
+      paths: [],
+      types: [],
+      filtersOpen: false,
+    };
+    const { service, component } = form.getRawValue();
+    row.services = this.serviceOptions.filter(({ id }) => id === service);
+    row.paths = component === null ? [] : [component];
+    this.rows = [...this.rows, row];
+    return row;
   }
 
-  /** Type filters for the component picker, only for types this service has.
-   *  Memoized per component list so the template binding stays stable. */
-  private typeCache = new WeakMap<string[], SelectSearchType[]>();
-  private noTypes: SelectSearchType[] = [];
-  getComponentTypes(index: number): SelectSearchType[] {
-    const components = this.getComponentArray(index);
-    if (!components.length) return this.noTypes;
-    let types = this.typeCache.get(components);
-    if (!types) {
-      types = componentTypes(components);
-      this.typeCache.set(components, types);
+  /** The user reached a row's list: give it its full contents. */
+  listServices(row: AccessRow) {
+    row.services = this.serviceOptions;
+  }
+
+  listPaths(row: AccessRow) {
+    this.getComponents(this.formArray.controls.indexOf(row.form));
+    this.fillPaths(row);
+  }
+
+  /** A specific path belongs to the service it was picked for, so it is
+   *  cleared when the service changes. `*` and the service root stay. */
+  onServiceChange(row: AccessRow) {
+    const path = row.form.get('component');
+    if (path?.value === null) path.setValue('*');
+    else if (path?.value !== '*' && path?.value !== '') path?.setValue(null);
+    this.listPaths(row);
+  }
+
+  /** Loads the paths of a row's service, once per service. */
+  getComponents(index: number) {
+    const serviceId: number | null =
+      this.formArray.controls[index]?.get('service')?.value ?? null;
+    if (
+      serviceId === null ||
+      this.loading.has(serviceId) ||
+      this.componentOptions.some(option => option.serviceId === serviceId)
+    ) {
+      return;
     }
-    return types;
-  }
-
-  getFormArrayIndex(visibleIndex: number): number {
-    let visibleCount = 0;
-    for (let i = 0; i < this.visible.length; i++) {
-      if (this.visible[i]) {
-        if (visibleCount === visibleIndex) {
-          return i;
-        }
-        visibleCount++;
-      }
-    }
-    return -1;
-  }
-
-  filterOptions(event: Event, index: number) {
-    const input = (event.target as HTMLInputElement).value.toLowerCase();
-    const serviceId = this.formArray.at(index).get('service')?.value;
-    const components =
-      this.componentOptions.find(option => option.serviceId === serviceId)
-        ?.components || [];
-    this.filteredComponentArray[index] = components.filter(option =>
-      option.includes(input)
-    );
-  }
-
-  async getComponents(index: number) {
-    const serviceId = this.formArray.controls[index].get('service')?.value;
-    const service =
-      this.serviceOptions.find(service => service.id === serviceId)?.name || '';
-
-    // "GET requests without a resource are not currently supported by the 'email' service."
-    if (service === 'email') {
+    const name = this.serviceOptions.find(({ id }) => id === serviceId)?.name;
+    // The email service answers no GET without a resource.
+    if (!name || name === 'email') {
       this.componentOptions.push({ serviceId, components: ['*'] });
       return;
     }
-
-    if (
-      !this.componentOptions.some(
-        (option: ComponentOption) => option.serviceId === serviceId
-      )
-    ) {
-      this.baseService
-        .get(service, {
-          additionalParams: [{ key: 'as_access_list', value: true }],
-        })
-        .subscribe((data: any) => {
-          this.componentOptions.push({
-            serviceId,
-            components: data.resource,
-          });
-        });
-    }
+    this.loading.add(serviceId);
+    this.failed.delete(serviceId);
+    this.baseService
+      .get<{ resource: string[] }>(name, {
+        additionalParams: [{ key: 'as_access_list', value: true }],
+        showSpinner: false,
+        errorHandling: 'toast-off',
+      })
+      .pipe(untilDestroyed(this))
+      .subscribe({
+        next: ({ resource }) => {
+          this.loading.delete(serviceId);
+          this.componentOptions.push({ serviceId, components: resource });
+          this.rows
+            .filter(row => row.form.get('service')?.value === serviceId)
+            .forEach(row => this.fillPaths(row));
+        },
+        error: () => {
+          this.loading.delete(serviceId);
+          this.failed.add(serviceId);
+        },
+      });
   }
 
-  getExtendOperator(index: number) {
-    const serviceId = this.serviceAccess
-      .at(index)
-      .get('extend-operator')?.value;
-    const operators = this.componentOptions.find(
-      option => option.serviceId === serviceId
-    )?.components;
-    return operators || [];
+  private fillPaths(row: AccessRow) {
+    const { service, component } = row.form.getRawValue();
+    const known = this.componentOptions.find(
+      option => option.serviceId === service
+    )?.components ?? ['*'];
+    // A path written through the API may be missing from the service's list.
+    row.paths =
+      component === null || known.includes(component)
+        ? known
+        : [component, ...known];
+    row.types = componentTypes(row.paths);
   }
 
-  expandedElement$ = new BehaviorSubject<number | 1>(1);
-  expandedElement: number | null = null;
-  toggleRow(element: any, index: number) {
-    this.expandedElement = this.expandedElement === element ? null : element;
-    if (this.expandedElement) {
-      if (this.getAdvancedFilters(index).length === 0) {
-        this.addAdvancedFilter(index);
-      }
-    }
-  }
-
-  accessChange(index: number, value: number[]) {
-    const access = this.formArray.at(index).get('access');
-  }
-
-  updateDataSource() {
-    const visibleControls = this.formArray.controls.filter(
-      (control, index) => this.visible[index]
-    );
-    this.dataSource = new MatTableDataSource(visibleControls);
-  }
-
-  get hasServiceAccess() {
-    return this.rootForm.controls['serviceAccess'].value.length > 0;
-  }
-
+  /** A new row starts at the service above it: most roles list several paths
+   *  of one service. */
   add(): void {
-    const advancedFilters = new FormArray([]);
-
-    this.formArray.push(
-      new FormGroup({
-        service: new FormControl(0, Validators.required),
-        component: new FormControl('', Validators.required),
-        access: new FormControl([], Validators.required),
-        requester: new FormControl([1], Validators.required),
-        advancedFilters: advancedFilters,
-        id: new FormControl(null),
-        serviceAccess: new FormControl(''),
-      })
-    );
+    const last = this.rows[this.rows.length - 1]?.form.get('service')?.value;
+    const form = accessGroup({ serviceId: last ?? undefined });
+    this.formArray.push(form);
     this.visible.push(true);
-    this.updateDataSource();
+    this.show(form);
+    this.roleForm.markAsDirty();
   }
 
-  getAdvancedFilters(index: number): FormArray {
-    return this.formArray.controls[index].get('advancedFilters') as FormArray;
-  }
-
-  addAdvancedFilter(index: number) {
-    const advancedFilters = this.getAdvancedFilters(index);
-    advancedFilters.push(
-      new FormGroup({
-        expandField: new FormControl('', Validators.required),
-        expandOperator: new FormControl('', Validators.required),
-        expandValue: new FormControl('', Validators.required),
-        filterOp: new FormControl('AND'),
-      })
-    );
-    this.updateDataSource();
-  }
-
-  removeAdvancedFilter(serviceAccessIdx: number, filterIdx: number) {
-    this.getAdvancedFilters(serviceAccessIdx).removeAt(filterIdx);
-    if (this.getAdvancedFilters(serviceAccessIdx).length === 0) {
-      this.expandedElement = null;
-    }
-    this.updateDataSource();
-  }
-
-  remove(index: number) {
-    if (index >= 0 && index < this.formArray.length) {
-      // Find the actual form array index for the nth visible item BEFORE updating visible array
-      let visibleCount = 0;
-      let actualIndex = -1;
-      for (let i = 0; i < this.visible.length; i++) {
-        if (this.visible[i]) {
-          if (visibleCount === index) {
-            actualIndex = i;
-            break;
-          }
-          visibleCount++;
-        }
-      }
-
-      this.visible = this.updateNthTrueToFalse(this.visible, index);
-
-      // Clear validators for the hidden item
-      if (actualIndex !== -1 && actualIndex < this.formArray.length) {
-        const formGroup = this.formArray.at(actualIndex);
-        formGroup.get('service')?.clearValidators();
-        formGroup.get('component')?.clearValidators();
-        formGroup.get('access')?.clearValidators();
-        formGroup.get('requester')?.clearValidators();
-        formGroup.get('service')?.updateValueAndValidity();
-        formGroup.get('component')?.updateValueAndValidity();
-        formGroup.get('access')?.updateValueAndValidity();
-        formGroup.get('requester')?.updateValueAndValidity();
-      }
-    }
-    this.updateDataSource();
-  }
-
-  updateNthTrueToFalse(arr: boolean[], index: number) {
-    let trueCount = 0;
-
-    for (let i = 0; i < arr.length; i++) {
-      if (arr[i]) {
-        if (trueCount === index) {
-          arr[i] = false;
-          break;
-        }
-        trueCount++;
-      }
-    }
-
-    return arr;
-  }
-
-  addFilter(index: number) {
-    const filters = this.serviceAccess
-      .at(index)
-      .get('advancedFilters') as FormArray;
-    if (filters instanceof FormArray) {
-      filters.push(
-        new FormGroup({
-          expandField: new FormControl('', Validators.required),
-          expandOperator: new FormControl('', Validators.required),
-          expandValue: new FormControl('', Validators.required),
-          filterOp: new FormControl(''),
-        })
-      );
+  remove(row: AccessRow) {
+    const at = this.rows.indexOf(row);
+    const index = this.formArray.controls.indexOf(row.form);
+    if (row.form.get('id')?.value) {
+      this.visible[index] = false;
+      row.form.disable();
     } else {
-      console.error('advancedFilters is not a FormArray');
+      this.visible.splice(index, 1);
+      this.formArray.removeAt(index);
     }
+    this.rows = this.rows.filter(other => other !== row);
+    this.roleForm.markAsDirty();
+    this.focusAfterRemove(at);
   }
 
-  removeFilter(serviceIndex: number, filterIndex: number) {
-    const filters = this.serviceAccess
-      .at(serviceIndex)
-      .get('advancedFilters') as FormArray;
-    filters.removeAt(filterIndex);
-  }
-
-  filterOpChange(event: any, i: number) {
-    this.getAdvancedFilters(i).controls.forEach(filters => {
-      filters.get('filterOp')?.setValue(event.value);
+  /** The button that had the focus is gone with its row. */
+  private focusAfterRemove(at: number): void {
+    setTimeout(() => {
+      const host = this.host.nativeElement;
+      const buttons = host.querySelectorAll<HTMLElement>('td.remove button');
+      (
+        buttons[Math.max(0, at - 1)] ??
+        host.querySelector<HTMLElement>('button.add')
+      )?.focus();
     });
   }
-}
 
-interface ComponentOption {
-  serviceId: number;
-  components: string[];
+  filters(row: AccessRow): FormArray {
+    return row.form.get('advancedFilters') as FormArray;
+  }
+
+  toggleFilters(row: AccessRow) {
+    row.filtersOpen = !row.filtersOpen;
+    if (row.filtersOpen && !this.filters(row).length) this.addFilter(row);
+  }
+
+  addFilter(row: AccessRow) {
+    const filters = this.filters(row);
+    filters.push(filterGroup({}, filters.at(0)?.value.filterOp));
+  }
+
+  removeFilter(row: AccessRow, index: number) {
+    this.filters(row).removeAt(index);
+    this.roleForm.markAsDirty();
+    if (!this.filters(row).length) row.filtersOpen = false;
+  }
+
+  /** The filters of a row are joined one way. */
+  joinFilters(row: AccessRow, op: FilterOp) {
+    this.filters(row).controls.forEach(filter =>
+      filter.get('filterOp')?.setValue(op)
+    );
+  }
 }

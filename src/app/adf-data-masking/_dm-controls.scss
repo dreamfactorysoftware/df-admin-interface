@@ -1,74 +1,73 @@
 // Compact standalone mat-select (no form-field chrome) for dense rows.
 @mixin dm-select {
   .dm-select {
-    background: var(--df-surface);
+    background: var(--df-field);
     box-sizing: border-box;
-    border: 1px solid var(--df-border);
+    border: 1px solid var(--df-border-strong);
     border-radius: var(--df-radius-sm);
     font-size: var(--df-font-size-sm);
-    height: 30px;
-    line-height: 28px;
+    height: var(--df-control-height);
+    line-height: calc(var(--df-control-height) - 2px);
     padding: 0 var(--df-space-2) 0 var(--df-space-3);
     width: 176px;
 
     &:hover:not(.mat-mdc-select-disabled) {
-      border-color: var(--df-text-faint);
+      border-color: var(--df-text);
     }
 
     &.mat-focused {
-      border-color: var(--df-accent);
-      box-shadow: 0 0 0 1px var(--df-accent);
+      border-color: var(--df-text);
+      box-shadow: 0 0 0 1px var(--df-text);
     }
 
     &.mat-mdc-select-disabled {
-      opacity: 0.6;
+      border-color: var(--df-border);
     }
 
     ::ng-deep .mat-mdc-select-trigger {
-      height: 28px;
-    }
-
-    ::ng-deep .mat-mdc-select-value,
-    ::ng-deep .mat-mdc-select-value-text {
-      color: var(--df-text);
-    }
-
-    &.mat-mdc-select-disabled ::ng-deep .mat-mdc-select-value,
-    &.mat-mdc-select-disabled ::ng-deep .mat-mdc-select-value-text {
-      color: var(--df-text-muted);
-    }
-
-    ::ng-deep .mat-mdc-select-placeholder {
-      color: var(--df-text-faint);
+      height: calc(var(--df-control-height) - 2px);
     }
   }
 }
 
-// Compact mat-button-toggle segmented control.
-@mixin dm-segmented {
-  .dm-seg {
-    --mat-standard-button-toggle-height: 30px;
-    font-size: var(--df-font-size-sm);
+// A button that fits inside a table row, in the lettering of the big ones.
+@mixin dm-row-button($class) {
+  .#{$class} {
+    background: var(--df-field);
+    border: 1px solid var(--df-border-strong);
+    border-radius: var(--df-radius-sm);
+    color: var(--df-text);
+    cursor: pointer;
+    flex: none;
+    font: 500 var(--df-font-size-2xs) / 1 var(--df-font-mono);
+    height: 26px;
+    letter-spacing: 0.03em;
+    padding: 0 var(--df-space-2);
+    text-transform: uppercase;
+    white-space: nowrap;
 
-    ::ng-deep .mat-button-toggle-label-content {
-      line-height: 28px !important;
-      padding: 0 var(--df-space-3) !important;
+    &:hover:not(:disabled) {
+      border-color: var(--df-text);
     }
 
-    ::ng-deep .mat-button-toggle-checked {
-      font-weight: var(--df-font-weight-medium);
+    &:disabled {
+      border-color: var(--df-border);
+      color: var(--df-text-faint);
+      cursor: default;
     }
 
-    // Keyboard focus: an inset ring on the segment, which the group's
-    // rounded clip cannot cut (the button's own outer ring would be).
-    ::ng-deep .mat-button-toggle.cdk-keyboard-focused {
-      box-shadow: inset 0 0 0 2px var(--df-accent);
-    }
-
-    ::ng-deep .mat-button-toggle-button:focus-visible {
-      box-shadow: none;
+    @media (pointer: coarse), (max-width: 599px) {
+      height: 44px;
     }
   }
+}
+
+// Column headers of the grids, as in the Material tables.
+@mixin dm-head {
+  color: var(--df-text-2);
+  font: 400 var(--df-font-size-2xs) / 1.4 var(--df-font-mono);
+  letter-spacing: var(--df-tracking-eyebrow);
+  text-transform: uppercase;
 }
 
 // The one-line lock note ("Only the super admin can …"): same look on the
@@ -76,21 +75,69 @@
 @mixin dm-lock {
   .lock {
     align-items: center;
-    background: var(--df-surface-2);
-    border-bottom: 1px solid var(--df-border-2);
     color: var(--df-text-2);
     display: flex;
-    font-size: var(--df-font-size-sm);
     gap: var(--df-space-2);
     margin: 0;
-    padding: var(--df-space-2) var(--df-space-3);
 
     mat-icon {
-      color: var(--df-text-muted);
       flex: none;
-      font-size: 16px;
       height: 16px;
       width: 16px;
+    }
+  }
+}
+
+// A one-line text field in a toolbar, as tall as the buttons beside it.
+@mixin dm-field($class) {
+  .#{$class} {
+    align-items: center;
+    background: var(--df-field);
+    border: 1px solid var(--df-border-strong);
+    border-radius: var(--df-radius-sm);
+    box-sizing: border-box;
+    color: var(--df-text-2);
+    display: flex;
+    gap: var(--df-space-2);
+    height: var(--df-control-height);
+    padding: 0 var(--df-space-2);
+
+    &:hover {
+      border-color: var(--df-text);
+    }
+
+    // One focus ring, on the field; the input's own is switched off.
+    &:focus-within {
+      border-color: var(--df-text);
+      box-shadow: 0 0 0 1px var(--df-text);
+    }
+
+    mat-icon {
+      flex: none;
+      height: 16px;
+      width: 16px;
+    }
+
+    input {
+      background: transparent;
+      border: 0;
+      color: var(--df-text);
+      flex: 1;
+      font: inherit;
+      min-width: 0;
+      outline: none;
+
+      &::placeholder {
+        color: var(--df-text-faint);
+      }
+
+      &::-webkit-search-cancel-button {
+        display: none;
+      }
+    }
+
+    @media (pointer: coarse), (max-width: 599px) {
+      height: 44px;
     }
   }
 }

@@ -1,20 +1,14 @@
-// Departure language pass: dialog title on the shared type scale,
-// tokened actions row. Field chrome comes from the global Material
-// overrides in styles.scss.
+@use '../df-dialog-surface' as *;
 
-h1[mat-dialog-title] {
-  font-size: 1.8rem;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  color: var(--df-text);
+@include df-dialog-surface;
+
+mat-dialog-content {
+  width: min(480px, 80vw);
+  box-sizing: border-box;
 }
-
-[mat-dialog-content] {
-  min-width: min(480px, 80vw);
+p {
+  margin: 0;
 }
-
-[mat-dialog-actions] {
-  gap: 8px;
-  padding: 8px 24px 16px;
-  justify-content: flex-end;
+.failed {
+  color: var(--df-danger);
 }

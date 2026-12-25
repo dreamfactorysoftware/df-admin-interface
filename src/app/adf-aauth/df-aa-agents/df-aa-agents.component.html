@@ -1,6 +1,5 @@
 <df-empty-state
   *ngIf="store.failed.has('agents') && !store.agents; else loadingOrBody"
-  icon="cloud_off"
   [title]="'aauth.empty.sliceFailed' | transloco"
   [actionLabel]="'aauth.retry' | transloco"
   (action)="store.loadAgents()"></df-empty-state>
@@ -14,9 +13,8 @@
 <ng-template #body>
   <df-empty-state
     *ngIf="!store.agents?.length; else table"
-    icon="smart_toy"
     [title]="'aauth.agents.empty' | transloco"
-    [actionLabel]="'aauth.tabs.try' | transloco"
+    [actionLabel]="store.canTry ? ('aauth.tabs.try' | transloco) : undefined"
     (action)="openTab('try')"
     data-testid="aa-agents-empty"></df-empty-state>
 </ng-template>
@@ -42,11 +40,10 @@
       [class.blocked]="a.status === 'blocked'"
       [attr.data-testid]="'aa-agent-' + a.id">
       <span role="cell" class="cell who" [title]="a.name || a.agentId">
+        <span class="who-name">{{ a.name || a.agentId }}</span>
         <df-aa-agent-mark
           [agentId]="a.agentId"
-          [name]="a.name"
           [issuer]="issuer"></df-aa-agent-mark>
-        <span class="who-name">{{ a.name || a.agentId }}</span>
       </span>
       <span role="cell" class="cell mono agent-id" [title]="a.agentId">{{
         localId(a)
@@ -77,7 +74,6 @@
       <span role="cell" class="end allow">
         <mat-slide-toggle
           color="primary"
-          class="allow-toggle"
           [checked]="a.status !== 'blocked'"
           (change)="store.setAgentBlocked(a.id, !$event.checked)"
           [aria-label]="

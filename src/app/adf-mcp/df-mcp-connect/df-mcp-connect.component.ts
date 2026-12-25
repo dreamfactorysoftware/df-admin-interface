@@ -1,7 +1,6 @@
 /**
- * Connect tab: post-create checklist, endpoint card with reachability probe,
- * auth cards (OAuth 2.1 + API key state), auth-aware per-client setup
- * snippets, reconnect banner. The shell owns Save; this tab only mutates the
+ * Connect tab: the endpoint with a reachability probe, ready-to-paste setup
+ * per client, then the credentials. The shell owns Save; this tab only mutates the
  * draft via the store (secret regeneration, redirect-URI append) and lets the
  * dirty bar pick it up.
  */
@@ -18,7 +17,9 @@ import {
 } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIconModule } from '@angular/material/icon';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfPresentationService } from 'src/app/shared/services/df-presentation.service';
 import { maskSecretsIn } from 'src/app/shared/utilities/mask';
@@ -36,9 +37,15 @@ export type McpClientId =
 /**
  * 'auth'    → an HTTP 401/403: reachable AND the sign-in challenge is live.
  * 'open'    → any other HTTP response: reachable, but NO auth claim is made.
- * 'unknown' → network failure: the neutral "—" chip.
+ * 'unknown' → network failure.
  */
 type ProbeState = 'pending' | 'auth' | 'open' | 'unknown';
+const PROBE_TEXT: Record<ProbeState, string> = {
+  pending: 'Checking the endpoint…',
+  auth: 'Reachable — auth enforced',
+  open: 'Reachable, but it did not ask for sign-in',
+  unknown: 'This browser cannot reach the endpoint',
+};
 type AuthVariant = 'oauth' | 'apikey';
 
 export const CLAUDE_CALLBACK_URI = 'https://claude.ai/api/mcp/auth_callback';
@@ -70,7 +77,14 @@ function randomHex64(): string {
   standalone: true,
   templateUrl: './df-mcp-connect.component.html',
   styleUrls: ['./df-mcp-connect.component.scss'],
-  imports: [CommonModule, RouterModule, MatButtonModule, MatTooltipModule],
+  imports: [
+    CommonModule,
+    RouterModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatIconModule,
+    DfAlertComponent,
+  ],
 })
 export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
   @Input({ required: true }) store!: McpEditorStore;
@@ -87,6 +101,7 @@ export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
     { id: 'json', label: 'Generic JSON' },
   ];
 
+  readonly PROBE_TEXT = PROBE_TEXT;
   probe: ProbeState = 'pending';
   secretRevealed = false;
   selectedClient: McpClientId = 'claude';
@@ -130,9 +145,7 @@ export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
     // Raw fetch on purpose: DF's HTTP interceptors would attach a session
     // token; the probe must see what an unauthenticated client sees. Only a
     // 401/403 challenge proves auth is enforced — any other HTTP response
-    // (200/400/405/…) is merely "reachable" with no auth claim, and a
-    // network failure leaves the neutral "—" chip. Truthful indicators:
-    // never claim "auth enforced" when the server answered without one.
+    // (200/400/405/…) is merely "reachable" with no auth claim.
     const url = this.mcpUrl;
     fetch(url, { method: 'GET' })
       .then(res => {
@@ -152,10 +165,7 @@ export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
   /** §7: the zero-effective-tools warning renders on Connect AND Tools —
    *  gated on the catalog load so it never flashes while counts are a guess. */
   get zeroTools(): boolean {
-    return (
-      (this.store.isSystemMcp || this.store.backendLoaded) &&
-      this.store.totalTools() === 0
-    );
+    return this.store.countKnown && this.store.totalTools() === 0;
   }
 
   /* ------------------------------ checklist ------------------------------ */
@@ -239,9 +249,9 @@ export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
   /* -------------------------------- OAuth -------------------------------- */
   get secretDisplay(): string {
     if (this.secretRevealed && !this.presentation.on) {
-      return this.store.cfg.oauthClientSecret || '—';
+      return this.store.cfg.oauthClientSecret || 'none yet';
     }
-    return this.store.cfg.oauthClientSecret ? '••••••••••••••••' : '—';
+    return this.store.cfg.oauthClientSecret ? '••••••••••••••••' : 'none yet';
   }
 
   toggleSecret(): void {
@@ -256,7 +266,7 @@ export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
     this.store.cfg.oauthClientSecret = randomHex64();
     this.store.touch(); // dirty bar picks it up — the shell owns Save
     this.snackbarService.openSnackBar(
-      'New client secret generated — save to apply.',
+      'New client secret generated. Save to apply.',
       'success'
     );
   }
@@ -326,13 +336,17 @@ export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
     return this.store.cfg.redirectUris.includes(CLAUDE_CALLBACK_URI);
   }
 
-  /** Jump prompt on the OAuth card: the chosen client needs a callback and
-   *  none is configured yet (Claude and ChatGPT both require one). */
+  /** ChatGPT needs a callback and none is configured. Claude's has its own step. */
   get needsRedirectPrompt(): boolean {
     return (
-      (this.selectedClient === 'claude' || this.selectedClient === 'chatgpt') &&
+      this.selectedClient === 'chatgpt' &&
       this.store.cfg.redirectUris.length === 0
     );
+  }
+
+  /** Clients set up from a file or terminal sign in through a browser window. */
+  get signsInWithOAuth(): boolean {
+    return KEY_CAPABLE_CLIENTS.has(this.selectedClient) && !this.keyMode;
   }
 
   addClaudeCallback(): void {
@@ -340,7 +354,7 @@ export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
     this.store.cfg.redirectUris.push(CLAUDE_CALLBACK_URI);
     this.store.touch(); // saved with the form via the dirty bar
     this.snackbarService.openSnackBar(
-      "Added Claude's callback to redirect URIs — save to apply.",
+      "Added Claude's callback. Save to apply.",
       'success'
     );
   }
@@ -381,12 +395,11 @@ export class DfMcpConnectComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   get genericSnippet(): string {
-    const json = JSON.stringify(
+    return JSON.stringify(
       { mcpServers: { [this.serviceName]: this.serverEntry(true) } },
       null,
       2
     );
-    return `${json}\n// Legacy alias (same server): ${this.legacyAlias}`;
   }
 
   get genericCurl(): string {

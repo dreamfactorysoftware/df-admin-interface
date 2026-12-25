@@ -1,0 +1,22 @@
+/* A plain input or select in dense rows, where a Material field is too tall. */
+@mixin native-field($height: var(--df-control-height)) {
+  box-sizing: border-box;
+  min-width: 0;
+  height: $height;
+  padding: 0 10px;
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  background: var(--df-field);
+  color: var(--df-text);
+
+  &::placeholder {
+    color: var(--df-text-faint);
+  }
+  &:hover {
+    border-color: var(--df-text);
+  }
+  &:focus-visible {
+    outline: 1px solid var(--df-text);
+    border-color: var(--df-text);
+  }
+}

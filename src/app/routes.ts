@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { ROUTES } from './shared/types/routes';
 import { loggedInGuard } from './shared/guards/logged-in.guard';
+import { unsavedChangesGuard } from './shared/guards/unsaved-changes.guard';
 import { notLoggedInGuard } from './shared/guards/not-logged-in.guard';
 import { appsResolver } from './adf-apps/resolvers/manage-apps.resolver';
 import {
@@ -66,6 +67,14 @@ import {
   serverSettingsGuard,
 } from './shared/guards/admin.guard';
 import { SERVICE_GROUPS } from './shared/constants/serviceGroups';
+import { textsGuard } from './shared/guards/texts.guard';
+import { NOT_FOUND_PATH } from './shared/utilities/route';
+
+/** The translation scopes of a page, loaded before it opens. */
+const withTexts = (...scopes: string[]) => ({
+  providers: scopes.map(scope => provideTranslocoScope(scope)),
+  canActivate: [textsGuard(...scopes)],
+});
 
 export const routes: Routes = [
   {
@@ -84,14 +93,13 @@ export const routes: Routes = [
   {
     path: ROUTES.AUTH,
     children: AuthRoutes,
-    canActivate: [trialGuard, notLoggedInGuard],
+    canActivate: [trialGuard, notLoggedInGuard, textsGuard('userManagement')],
     providers: [provideTranslocoScope('userManagement')],
   },
   {
     path: ROUTES.HOME,
     children: HomeRoutes,
     canActivate: [trialGuard, loggedInGuard, licenseGuard, globalLicenseGuard],
-    providers: [provideTranslocoScope('home')],
   },
   {
     path: ROUTES.LICENSE_EXPIRED,
@@ -127,12 +135,14 @@ export const routes: Routes = [
     path: ROUTES.ALERTS,
     loadComponent: () =>
       import('./adf-alerts/df-alerts.component').then(m => m.DfAlertsComponent),
+    data: { section: ROUTES.SYSTEM_SETTINGS },
     canActivate: [loggedInGuard],
   },
   {
     path: ROUTES.AGENTS,
     loadComponent: () =>
       import('./adf-agents/df-agents.component').then(m => m.DfAgentsComponent),
+    data: { section: ROUTES.AI },
     canActivate: [loggedInGuard],
   },
   {
@@ -201,10 +211,7 @@ export const routes: Routes = [
             },
           },
         ],
-        providers: [
-          provideTranslocoScope('services'),
-          provideTranslocoScope('scripts'),
-        ],
+        ...withTexts('services', 'scripts'),
       },
       {
         path: ROUTES.ROLE_BASED_ACCESS,
@@ -223,6 +230,7 @@ export const routes: Routes = [
               import('./adf-roles/df-role-details/df-role-details.component').then(
                 m => m.DfRoleDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: { services: servicesResolver(0) },
             data: { type: 'create' },
           },
@@ -232,6 +240,7 @@ export const routes: Routes = [
               import('./adf-roles/df-role-details/df-role-details.component').then(
                 m => m.DfRoleDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: { data: roleResolver, services: servicesResolver(0) },
             data: { type: 'edit' },
           },
@@ -243,7 +252,7 @@ export const routes: Routes = [
               ),
           },
         ],
-        providers: [provideTranslocoScope('roles')],
+        ...withTexts('roles'),
       },
       {
         path: ROUTES.API_KEYS,
@@ -264,6 +273,7 @@ export const routes: Routes = [
               import('./adf-apps/df-app-details/df-app-details.component').then(
                 m => m.DfAppDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               roles: rolesResolver(0),
             },
@@ -274,13 +284,14 @@ export const routes: Routes = [
               import('./adf-apps/df-app-details/df-app-details.component').then(
                 m => m.DfAppDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               roles: rolesResolver(0),
               appData: editAppResolver,
             },
           },
         ],
-        providers: [provideTranslocoScope('apps')],
+        ...withTexts('apps'),
       },
       {
         path: ROUTES.EVENT_SCRIPTS,
@@ -301,6 +312,7 @@ export const routes: Routes = [
               import('./adf-event-scripts/df-script-details/df-script-details.component').then(
                 m => m.DfScriptDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               data: eventsResolver,
             },
@@ -313,6 +325,7 @@ export const routes: Routes = [
               import('./adf-event-scripts/df-script-details/df-script-details.component').then(
                 m => m.DfScriptDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               data: eventScriptResolver,
             },
@@ -320,7 +333,7 @@ export const routes: Routes = [
             canActivate: [paywallGuard(['script_Type', 'event_script'])],
           },
         ],
-        providers: [provideTranslocoScope('scripts')],
+        ...withTexts('scripts'),
       },
       {
         path: ROUTES.API_DOCS,
@@ -352,7 +365,7 @@ export const routes: Routes = [
             runGuardsAndResolvers: 'paramsChange',
           },
         ],
-        providers: [provideTranslocoScope('apiDocs')],
+        ...withTexts('apiDocs'),
       },
       {
         path: ROUTES.DATA_EXPLORER,
@@ -360,7 +373,7 @@ export const routes: Routes = [
           import('./adf-data-explorer/df-data-explorer.component').then(
             m => m.DfDataExplorerComponent
           ),
-        providers: [provideTranslocoScope('dataExplorer')],
+        ...withTexts('dataExplorer'),
       },
     ],
     canActivate: [trialGuard, loggedInGuard, licenseGuard, globalLicenseGuard],
@@ -381,7 +394,7 @@ export const routes: Routes = [
         data: {
           groups: SERVICE_GROUPS[ROUTES.AUTHENTICATION],
         },
-        providers: [provideTranslocoScope('services')],
+        ...withTexts('services'),
       },
       {
         // Agent authorization (AAuth, df-aauth, GOLD). The standard
@@ -392,7 +405,7 @@ export const routes: Routes = [
             m => m.DfAauthComponent
           ),
         resolve: { data: aauthResolver },
-        providers: [provideTranslocoScope('aauth')],
+        ...withTexts('aauth'),
       },
       {
         path: ROUTES.RATE_LIMITING,
@@ -411,6 +424,7 @@ export const routes: Routes = [
               import('./adf-limits/df-limit-details/df-limit-details.component').then(
                 m => m.DfLimitDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               data: limitsResolver(),
               users: usersResolver(0),
@@ -426,6 +440,7 @@ export const routes: Routes = [
               import('./adf-limits/df-limit-details/df-limit-details.component').then(
                 m => m.DfLimitDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               data: limitsResolver(),
               users: usersResolver(0),
@@ -436,7 +451,7 @@ export const routes: Routes = [
             canActivate: [paywallGuard('limit')],
           },
         ],
-        providers: [provideTranslocoScope('limits')],
+        ...withTexts('limits'),
       },
       {
         path: ROUTES.DATA_MASKING,
@@ -445,7 +460,7 @@ export const routes: Routes = [
             m => m.DfDataMaskingComponent
           ),
         resolve: { data: dataMaskingResolver },
-        providers: [provideTranslocoScope('dataMasking')],
+        ...withTexts('dataMasking'),
       },
       {
         path: ROUTES.COMPLIANCE,
@@ -454,7 +469,7 @@ export const routes: Routes = [
             m => m.DfComplianceComponent
           ),
         resolve: { data: complianceResolver },
-        providers: [provideTranslocoScope('compliance')],
+        ...withTexts('compliance'),
       },
       {
         path: ROUTES.ROLE_BASED_ACCESS,
@@ -490,13 +505,19 @@ export const routes: Routes = [
       {
         path: ROUTES.CONFIG,
         children: [
+          // Only groups its pages, which the System page lists.
+          {
+            path: '',
+            redirectTo: `/${ROUTES.SYSTEM_SETTINGS}`,
+            pathMatch: 'full',
+          },
           {
             path: ROUTES.SYSTEM_INFO,
             loadComponent: () =>
               import('./adf-config/df-system-info/df-system-info.component').then(
                 m => m.DfSystemInfoComponent
               ),
-            providers: [provideTranslocoScope('systemInfo')],
+            ...withTexts('systemInfo'),
             resolve: {
               data: checkStatusResolver,
             },
@@ -508,7 +529,7 @@ export const routes: Routes = [
                 m => m.DfServerSettingsComponent
               ),
             providers: [provideTranslocoScope('serverSettings')],
-            canActivate: [serverSettingsGuard],
+            canActivate: [serverSettingsGuard, textsGuard('serverSettings')],
           },
           {
             path: ROUTES.CORS,
@@ -529,6 +550,7 @@ export const routes: Routes = [
                   import('./adf-config/df-cors/df-cors-config-details.component').then(
                     m => m.DfCorsConfigDetailsComponent
                   ),
+                canDeactivate: [unsavedChangesGuard],
                 data: { type: 'create' },
               },
               {
@@ -537,13 +559,14 @@ export const routes: Routes = [
                   import('./adf-config/df-cors/df-cors-config-details.component').then(
                     m => m.DfCorsConfigDetailsComponent
                   ),
+                canDeactivate: [unsavedChangesGuard],
                 resolve: {
                   data: corsConfigResolver,
                 },
                 data: { type: 'edit' },
               },
             ],
-            providers: [provideTranslocoScope('cors')],
+            ...withTexts('cors'),
           },
           {
             path: ROUTES.CACHE,
@@ -554,7 +577,7 @@ export const routes: Routes = [
             resolve: {
               data: DfCacheResolver,
             },
-            providers: [provideTranslocoScope('cache')],
+            ...withTexts('cache'),
           },
           {
             path: ROUTES.CONFIG_PACKAGE,
@@ -582,6 +605,7 @@ export const routes: Routes = [
                   import('./adf-config/df-email-template-details/df-email-template-details.component').then(
                     m => m.DfEmailTemplateDetailsComponent
                   ),
+                canDeactivate: [unsavedChangesGuard],
                 data: { type: 'create' },
               },
               {
@@ -590,11 +614,12 @@ export const routes: Routes = [
                   import('./adf-config/df-email-template-details/df-email-template-details.component').then(
                     m => m.DfEmailTemplateDetailsComponent
                   ),
+                canDeactivate: [unsavedChangesGuard],
                 resolve: { data: DfEmailTemplateDetailsResolver },
                 data: { type: 'edit' },
               },
             ],
-            providers: [provideTranslocoScope('emailTemplates')],
+            ...withTexts('emailTemplates'),
           },
           {
             path: ROUTES.GLOBAL_LOOKUP_KEYS,
@@ -602,6 +627,7 @@ export const routes: Routes = [
               import('./adf-config/df-global-lookup-keys/df-global-lookup-keys.component').then(
                 m => m.DfGlobalLookupKeysComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               data: DfGlobalLookupKeysResolver,
             },
@@ -634,6 +660,7 @@ export const routes: Routes = [
               import('./adf-scheduler/df-scheduler-details/df-scheduler-details.component').then(
                 m => m.DfSchedulerDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               data: servicesResolver(0),
             },
@@ -645,6 +672,7 @@ export const routes: Routes = [
               import('./adf-scheduler/df-scheduler-details/df-scheduler-details.component').then(
                 m => m.DfSchedulerDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               data: servicesResolver(0),
               schedulerObject: schedulerResolver,
@@ -652,7 +680,7 @@ export const routes: Routes = [
             canActivate: [paywallGuard('scheduler')],
           },
         ],
-        providers: [provideTranslocoScope('scheduler')],
+        ...withTexts('scheduler'),
       },
       {
         path: ROUTES.FILE_LOGS,
@@ -672,7 +700,7 @@ export const routes: Routes = [
         resolve: {
           systemEvents: systemEventsResolver,
         },
-        providers: [provideTranslocoScope('services')],
+        ...withTexts('services'),
       },
       {
         path: ROUTES.REPORTING,
@@ -688,7 +716,7 @@ export const routes: Routes = [
         data: {
           system: true,
         },
-        providers: [provideTranslocoScope('services')],
+        ...withTexts('services'),
       },
     ],
     canActivate: [trialGuard, loggedInGuard, licenseGuard, globalLicenseGuard],
@@ -721,6 +749,7 @@ export const routes: Routes = [
               import('./adf-admins/df-admin-details/df-admin-details.component').then(
                 m => m.DfAdminDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             data: { type: 'create' },
           },
           {
@@ -730,6 +759,7 @@ export const routes: Routes = [
               import('./adf-admins/df-admin-details/df-admin-details.component').then(
                 m => m.DfAdminDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: { data: adminsResolver() },
             data: { type: 'edit' },
           },
@@ -738,7 +768,7 @@ export const routes: Routes = [
           provideTranslocoScope('admins'),
           provideTranslocoScope('userManagement'),
         ],
-        canActivate: [adminsListGuard],
+        canActivate: [adminsListGuard, textsGuard('admins', 'userManagement')],
       },
       {
         path: ROUTES.SCHEMA,
@@ -775,6 +805,7 @@ export const routes: Routes = [
                       import('./adf-schema/df-table-details/df-table-details.component').then(
                         m => m.DfTableDetailsComponent
                       ),
+                    canDeactivate: [unsavedChangesGuard],
                     data: { type: 'create' },
                   },
                   {
@@ -783,6 +814,7 @@ export const routes: Routes = [
                       import('./adf-schema/df-field-details/df-field-details.component').then(
                         m => m.DfFieldDetailsComponent
                       ),
+                    canDeactivate: [unsavedChangesGuard],
                     data: { type: 'edit' },
                   },
                 ],
@@ -796,6 +828,7 @@ export const routes: Routes = [
                       import('./adf-schema/df-table-details/df-table-details.component').then(
                         m => m.DfTableDetailsComponent
                       ),
+                    canDeactivate: [unsavedChangesGuard],
                     resolve: { data: DfTableDetailsResolver },
                     data: { type: 'edit' },
                   },
@@ -813,6 +846,7 @@ export const routes: Routes = [
                           import('./adf-schema/df-field-details/df-field-details.component').then(
                             m => m.DfFieldDetailsComponent
                           ),
+                        canDeactivate: [unsavedChangesGuard],
                         data: { type: 'create' },
                       },
                       {
@@ -821,6 +855,7 @@ export const routes: Routes = [
                           import('./adf-schema/df-field-details/df-field-details.component').then(
                             m => m.DfFieldDetailsComponent
                           ),
+                        canDeactivate: [unsavedChangesGuard],
                         data: { type: 'edit' },
                       },
                     ],
@@ -839,6 +874,7 @@ export const routes: Routes = [
                           import('./adf-schema/df-relationship-details/df-relationship-details.component').then(
                             m => m.DfRelationshipDetailsComponent
                           ),
+                        canDeactivate: [unsavedChangesGuard],
                         resolve: {
                           fields: DfTableFieldResolver,
                           services: servicesResolver(0),
@@ -851,6 +887,7 @@ export const routes: Routes = [
                           import('./adf-schema/df-relationship-details/df-relationship-details.component').then(
                             m => m.DfRelationshipDetailsComponent
                           ),
+                        canDeactivate: [unsavedChangesGuard],
                         resolve: {
                           data: DfTableRelationshipsEditResolver,
                           fields: DfTableFieldResolver,
@@ -865,7 +902,7 @@ export const routes: Routes = [
             ],
           },
         ],
-        providers: [provideTranslocoScope('schema')],
+        ...withTexts('schema'),
         data: {
           groups: ['Database'],
           system: false,
@@ -881,6 +918,7 @@ export const routes: Routes = [
           groups: ['Database'],
           system: false,
         },
+        canActivate: [textsGuard('schemaContracts')],
       },
       {
         path: ROUTES.USERS,
@@ -899,6 +937,7 @@ export const routes: Routes = [
               import('./adf-users/df-user-details/df-user-details.component').then(
                 m => m.DfUserDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             data: { type: 'create' },
             resolve: {
               apps: appsResolver(0),
@@ -911,6 +950,7 @@ export const routes: Routes = [
               import('./adf-users/df-user-details/df-user-details.component').then(
                 m => m.DfUserDetailsComponent
               ),
+            canDeactivate: [unsavedChangesGuard],
             resolve: {
               data: userResolver,
               apps: appsResolver(0),
@@ -919,11 +959,7 @@ export const routes: Routes = [
             data: { type: 'edit' },
           },
         ],
-        providers: [
-          provideTranslocoScope('users'),
-          provideTranslocoScope('roles'),
-          provideTranslocoScope('userManagement'),
-        ],
+        ...withTexts('users', 'roles', 'userManagement'),
       },
       {
         path: ROUTES.FILES,
@@ -947,11 +983,11 @@ export const routes: Routes = [
             resolve: { data: entityResolver },
           },
         ],
-        providers: [provideTranslocoScope('files')],
+        ...withTexts('files'),
       },
       {
         path: ROUTES.LOGS,
-        data: { type: 'logs' },
+        data: { type: 'logs', section: ROUTES.SYSTEM_SETTINGS },
         children: [
           {
             path: '',
@@ -963,12 +999,22 @@ export const routes: Routes = [
             resolve: { data: entitiesResolver },
           },
           {
-            path: `${ROUTES.VIEW}/:entity`,
-            loadComponent: () =>
-              import('./adf-files/df-log-viewer/df-log-viewer.component').then(
-                m => m.DfLogViewerComponent
-              ),
-            resolve: { data: fileResolver },
+            path: ROUTES.VIEW,
+            children: [
+              {
+                path: '',
+                redirectTo: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.LOGS}`,
+                pathMatch: 'full',
+              },
+              {
+                path: ':entity',
+                loadComponent: () =>
+                  import('./adf-files/df-log-viewer/df-log-viewer.component').then(
+                    m => m.DfLogViewerComponent
+                  ),
+                resolve: { data: fileResolver },
+              },
+            ],
           },
           {
             path: ':entity',
@@ -979,7 +1025,7 @@ export const routes: Routes = [
             resolve: { data: entityResolver },
           },
         ],
-        providers: [provideTranslocoScope('files')],
+        ...withTexts('files'),
       },
     ],
     canActivate: [trialGuard, loggedInGuard, licenseGuard, globalLicenseGuard],
@@ -1065,7 +1111,7 @@ export const routes: Routes = [
               ),
           },
         ],
-        providers: [provideTranslocoScope('semanticCatalog')],
+        ...withTexts('semanticCatalog'),
       },
       {
         path: ROUTES.AI_MCP,
@@ -1084,7 +1130,13 @@ export const routes: Routes = [
         },
       },
     ],
-    canActivate: [trialGuard, loggedInGuard, licenseGuard, globalLicenseGuard],
+    canActivate: [
+      trialGuard,
+      loggedInGuard,
+      licenseGuard,
+      globalLicenseGuard,
+      textsGuard('services'),
+    ],
     providers: [provideTranslocoScope('services')],
   },
   {
@@ -1093,12 +1145,27 @@ export const routes: Routes = [
       import('./adf-profile/df-profile/df-profile.component').then(
         m => m.DfProfileComponent
       ),
+    canDeactivate: [unsavedChangesGuard],
     resolve: { data: profileResolver },
-    canActivate: [trialGuard, loggedInGuard, licenseGuard, globalLicenseGuard],
+    canActivate: [
+      trialGuard,
+      loggedInGuard,
+      licenseGuard,
+      globalLicenseGuard,
+      textsGuard('userManagement'),
+    ],
     providers: [
       DfProfileService,
       DfPasswordService,
       provideTranslocoScope('userManagement'),
     ],
+  },
+  {
+    path: NOT_FOUND_PATH,
+    loadComponent: () =>
+      import('./shared/components/df-not-found/df-not-found.component').then(
+        m => m.DfNotFoundComponent
+      ),
+    canActivate: [trialGuard, loggedInGuard, licenseGuard, globalLicenseGuard],
   },
 ];

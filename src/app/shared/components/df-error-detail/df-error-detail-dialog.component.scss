@@ -1,2 +1,7 @@
 @use '../df-dialog-surface' as *;
 @include df-dialog-surface;
+
+.message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

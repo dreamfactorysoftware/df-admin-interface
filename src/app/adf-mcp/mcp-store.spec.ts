@@ -388,4 +388,12 @@ describe('memoization (version-keyed derivations)', () => {
     expect(after).not.toBe(before);
     expect(after.dbServices).toBe(1);
   });
+
+  it('knows its tool count once the services are read', () => {
+    const store = makeStore({ exposed_services: ['crm'] });
+    store.backendLoaded = false;
+    expect(store.countKnown).toBe(false);
+    store.backendLoaded = true;
+    expect(store.countKnown).toBe(true);
+  });
 });

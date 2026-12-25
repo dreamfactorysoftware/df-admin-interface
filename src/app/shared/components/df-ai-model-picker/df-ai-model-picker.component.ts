@@ -1,19 +1,20 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, Input, OnInit, inject } from '@angular/core';
-import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Component, Input, ViewChild, inject } from '@angular/core';
+import { FormGroup } from '@angular/forms';
+import {
+  MatAutocompleteModule,
+  MatAutocompleteTrigger,
+} from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { toastOff } from 'src/app/shared/utilities/http-contexts';
+
 import {
-  faArrowsRotate,
-  faCircleCheck,
-  faCircleXmark,
-  faKeyboard,
-} from '@fortawesome/free-solid-svg-icons';
+  ProviderFailure,
+  explainProviderFailure,
+} from '../df-ai-test-connection/provider-failure';
 
 interface ProviderModel {
   id?: string;
@@ -39,207 +40,77 @@ interface NormalizedModel {
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
+    MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatProgressSpinnerModule,
-    MatSelectModule,
-    FontAwesomeModule,
   ],
   template: `
-    <div class="model-picker">
-      <div class="model-picker__header">
-        <span class="model-picker__title">Default Model</span>
-        <button
-          *ngIf="!customMode"
-          type="button"
-          mat-stroked-button
-          class="model-picker__refresh"
-          [disabled]="loading"
-          (click)="fetch()">
-          <mat-spinner *ngIf="loading" diameter="14"></mat-spinner>
-          <fa-icon *ngIf="!loading" [icon]="faArrowsRotate"></fa-icon>
-          <span>{{
-            models.length ? 'Refresh' : 'Fetch available models'
-          }}</span>
-        </button>
-        <button
-          type="button"
-          mat-button
-          class="model-picker__custom-toggle"
-          (click)="toggleCustom()">
-          <fa-icon [icon]="faKeyboard"></fa-icon>
-          <span>{{ customMode ? 'Use list' : 'Type custom' }}</span>
-        </button>
-      </div>
-
-      <div *ngIf="error" class="model-picker__error">
-        <fa-icon [icon]="faCircleXmark"></fa-icon>
-        <span>{{ error }}</span>
-      </div>
-
-      <ng-container *ngIf="!customMode">
-        <mat-form-field
-          *ngIf="models.length > 0"
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="model-picker__select">
-          <mat-label>Model</mat-label>
-          <mat-select
-            [value]="currentValue"
-            (selectionChange)="select($event.value)">
-            <mat-option
-              *ngFor="let m of models; trackBy: trackModel"
-              [value]="m.id">
-              <span class="model-picker__option">
-                <span class="model-picker__option-label">{{ m.label }}</span>
-                <span *ngIf="m.context" class="model-picker__option-meta"
-                  >{{ m.context | number }} ctx</span
-                >
-              </span>
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <p
-          *ngIf="!loading && models.length === 0 && !error && !lastFetched"
-          class="model-picker__hint">
-          {{ fetchHint }}
-        </p>
-
-        <p
-          *ngIf="!loading && models.length === 0 && lastFetched"
-          class="model-picker__hint">
-          No models reported by the provider. Switch to "Type custom" if you
-          know the model id.
-        </p>
-
-        <p *ngIf="currentValue" class="model-picker__current">
-          <fa-icon
-            [icon]="faCircleCheck"
-            class="model-picker__current-ok"></fa-icon>
-          Selected:
-          <code>{{ currentValue }}</code>
-        </p>
-      </ng-container>
-
-      <mat-form-field
-        *ngIf="customMode"
-        appearance="outline"
-        subscriptSizing="dynamic"
-        class="model-picker__custom">
-        <mat-label>Model id</mat-label>
-        <input
-          matInput
-          [value]="currentValue || ''"
-          (input)="onCustomInput($event)"
-          placeholder="e.g. claude-sonnet-4-5-20250929" />
-      </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Default model</mat-label>
+      <input
+        matInput
+        [value]="currentValue"
+        [matAutocomplete]="list"
+        (input)="onInput($event)" />
+      <mat-autocomplete #list (optionSelected)="select($event.option.value)">
+        <mat-option
+          *ngFor="let m of matches; trackBy: trackModel"
+          [value]="m.id">
+          {{ m.label }}
+          <small *ngIf="m.context">{{ m.context | number }} tokens</small>
+        </mat-option>
+      </mat-autocomplete>
+      <mat-hint *ngIf="!error">{{ hint }}</mat-hint>
+    </mat-form-field>
+    <button
+      type="button"
+      mat-stroked-button
+      [disabled]="loading"
+      (click)="fetch()">
+      {{ loading ? 'Loading…' : 'Load models' }}
+    </button>
+    <div class="ai-note bad" role="alert" *ngIf="error as e">
+      {{ e.text }}
+      <details *ngIf="e.detail">
+        <summary>Details</summary>
+        <code>{{ e.detail }}</code>
+      </details>
     </div>
   `,
   styles: [
     `
-      /* Departure treatment: token-only chrome (light/dark/phosphor come
-         free), flat bordered panel on the shared corner scale, exemplar
-         type hierarchy. */
-      .model-picker {
+      @use '../df-ai-section';
+
+      :host {
         display: flex;
-        flex-direction: column;
-        gap: 0.875rem;
-        padding: 1.25rem 1.5rem;
-        margin: 1rem 0;
-        background: var(--df-surface-2);
-        border: 1px solid var(--df-border-2);
-        border-radius: var(--df-radius);
-        font-size: 1.4rem;
-        color: var(--df-text);
-
-        &__header {
-          display: flex;
-          align-items: center;
-          gap: 0.875rem;
-          flex-wrap: wrap;
-        }
-        &__title {
-          font-weight: 600;
-          font-size: 1.5rem;
-          letter-spacing: -0.01em;
-          margin-right: auto;
-        }
-        &__refresh,
-        &__custom-toggle {
-          display: inline-flex !important;
-          align-items: center;
-          gap: 0.4rem;
-          font-size: 1.3rem !important;
-          padding: 0 0.875rem !important;
-          min-height: 38px !important;
-        }
-        &__select,
-        &__custom {
-          width: 100%;
-        }
-
-        &__option {
-          display: flex;
-          align-items: baseline;
-          gap: 0.75rem;
-          width: 100%;
-        }
-        &__option-label {
-          flex: 1;
-        }
-        &__option-meta {
-          font-size: 1.2rem;
-          color: var(--df-text-muted);
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-        }
-
-        &__hint {
-          margin: 0;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-          font-style: italic;
-          line-height: 1.5;
-        }
-        &__error {
-          display: flex;
-          align-items: flex-start;
-          gap: 0.5rem;
-          padding: 0.625rem 0.875rem;
-          border-radius: var(--df-radius-sm);
-          background: var(--df-danger-soft);
-          border: 1px solid var(--df-danger-border);
-          color: var(--df-danger);
-          font-size: 1.3rem;
-        }
-        &__current {
-          margin: 0;
-          font-size: 1.3rem;
-          color: var(--df-text);
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-
-          code {
-            font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-            font-size: 1.2rem;
-            background: var(--df-surface-2);
-            border: 1px solid var(--df-border-2);
-            padding: 0.2rem 0.5rem;
-            border-radius: var(--df-radius-sm);
-          }
-        }
-        &__current-ok {
-          color: var(--df-success);
-        }
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 8px 12px;
+        max-width: 720px;
+      }
+      mat-form-field {
+        flex: 1 1 260px;
+        width: auto;
+      }
+      button {
+        margin-top: 3px;
+      }
+      .ai-note {
+        flex: 1 0 100%;
+        overflow-wrap: anywhere;
+      }
+      summary {
+        width: fit-content;
+        cursor: pointer;
+      }
+      small {
+        color: var(--df-text-2);
       }
     `,
   ],
 })
-export class DfAiModelPickerComponent implements OnInit {
+export class DfAiModelPickerComponent {
   /** Service form. Reads config.{provider, api_key, base_url, ...}, writes config.defaultModel. */
   @Input({ required: true }) form!: FormGroup;
 
@@ -250,58 +121,48 @@ export class DfAiModelPickerComponent implements OnInit {
 
   private http = inject(HttpClient);
 
+  @ViewChild(MatAutocompleteTrigger) private trigger?: MatAutocompleteTrigger;
+
   loading = false;
   models: NormalizedModel[] = [];
-  error: string | null = null;
-  customMode = false;
+  /** The models that match what is typed. */
+  matches: NormalizedModel[] = [];
+  error: ProviderFailure | null = null;
   lastFetched = false;
-
-  faArrowsRotate = faArrowsRotate;
-  faCircleCheck = faCircleCheck;
-  faCircleXmark = faCircleXmark;
-  faKeyboard = faKeyboard;
-
-  ngOnInit(): void {
-    // If the form already has a model that's not in the (empty) list, start
-    // in custom mode so the value is editable rather than appearing missing.
-    if (this.currentValue) {
-      this.customMode = true;
-    }
-  }
 
   get currentValue(): string {
     return this.form.get('config.defaultModel')?.value ?? '';
   }
 
-  get fetchHint(): string {
-    const provider = this.form.get('config.provider')?.value;
-    if (!provider) {
-      return 'Pick a provider above first, then click "Fetch available models".';
+  get hint(): string {
+    if (this.models.length) {
+      return `${this.models.length} available. Any other model id works too.`;
     }
-    if (provider === 'openai_compatible' || provider === 'ollama') {
-      return 'Fill in Base URL (and API Key if your endpoint requires one), then click "Fetch available models".';
-    }
-    return 'Fill in API Key above, then click "Fetch available models".';
+    if (this.lastFetched) return 'The provider lists no models. Type the id.';
+    return 'Type the id, or load the list.';
   }
 
   select(id: string): void {
     this.form.get('config.defaultModel')?.setValue(id);
+    this.form.markAsDirty();
+    this.matches = this.models;
   }
 
-  onCustomInput(event: Event): void {
+  onInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.form.get('config.defaultModel')?.setValue(value);
-  }
-
-  toggleCustom(): void {
-    this.customMode = !this.customMode;
+    this.form.markAsDirty();
+    const typed = value.trim().toLowerCase();
+    this.matches = this.models.filter(m =>
+      `${m.id} ${m.label}`.toLowerCase().includes(typed)
+    );
   }
 
   fetch(): void {
     const config = this.form.get('config')?.value ?? {};
     const provider = config.provider;
     if (!provider) {
-      this.error = 'Pick a provider above first.';
+      this.error = explainProviderFailure('Pick a provider first.');
       return;
     }
 
@@ -326,28 +187,32 @@ export class DfAiModelPickerComponent implements OnInit {
     }
 
     this.http
-      .post<TestConnectionResponse>('/_internal/ai/test-connection', body)
+      .post<TestConnectionResponse>('/_internal/ai/test-connection', body, {
+        // The error is shown here, next to the field.
+        context: toastOff(),
+      })
       .subscribe({
         next: res => {
           this.loading = false;
           this.lastFetched = true;
           if (!res.success) {
-            this.error = res.error?.message ?? 'Provider rejected the request.';
+            this.error = explainProviderFailure(res.error?.message);
             return;
           }
+          // The model already in the form stays, listed or not.
           this.models = (res.resource ?? []).map(this.normalize);
-          // If the form's current model isn't in the returned list and we
-          // have models, leave the value alone — admin may have a custom
-          // model id intentionally.
+          this.matches = this.models;
+          if (this.models.length) setTimeout(() => this.trigger?.openPanel());
         },
         error: err => {
           this.loading = false;
           this.lastFetched = true;
-          this.error =
+          this.error = explainProviderFailure(
             err?.error?.error?.message ??
-            err?.error?.message ??
-            err?.message ??
-            'Network error fetching models.';
+              err?.error?.message ??
+              err?.message ??
+              'The server did not answer.'
+          );
         },
       });
   }

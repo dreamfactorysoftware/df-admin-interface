@@ -1,5 +1,5 @@
 /**
- * Access section of the Tools rail: which roles can use this MCP server
+ * Access section of the Tools tab: which roles can use this MCP server
  * (granted flag, requests, denied and last seen from mcp-access, joined
  * with the real role rows and any API key bound to the role), a one-click
  * Grant for roles seen without one, and the access editor dialog to create
@@ -10,17 +10,11 @@ import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
-import {
-  AccessEditorMode,
-  cfgFlag,
-  serverGrantRows,
-  specsFor,
-} from '../mcp-access';
+import { AccessEditorMode, serverGrantRows, specsFor } from '../mcp-access';
 import {
   DfMcpAccessApiService,
   McpAccess,
@@ -94,13 +88,7 @@ export function buildAccessRows(
 @Component({
   selector: 'df-mcp-access',
   standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule,
-    MatDialogModule,
-    MatTooltipModule,
-    RouterLink,
-  ],
+  imports: [CommonModule, MatButtonModule, MatDialogModule, RouterLink],
   templateUrl: './df-mcp-access.component.html',
   styleUrls: ['./df-mcp-access.component.scss'],
 })
@@ -153,19 +141,11 @@ export class DfMcpAccessComponent implements OnChanges {
 
   /** Whether the daemon gates connections on a role grant. */
   get requireRoleAccess(): boolean {
-    return (
-      this.access?.require_role_access ??
-      cfgFlag(
-        this.store.cfg.rest,
-        'require_role_access',
-        'requireRoleAccess',
-        false
-      )
-    );
+    return this.access?.require_role_access ?? this.store.cfg.requireRoleAccess;
   }
 
   get allowWrites(): boolean {
-    return cfgFlag(this.store.cfg.rest, 'allow_writes', 'allowWrites', true);
+    return this.store.cfg.allowWrites;
   }
 
   /** Exposed services the role can be granted (need a service id). */

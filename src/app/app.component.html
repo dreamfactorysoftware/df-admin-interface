@@ -1,3 +1,6 @@
+<button type="button" class="skip" *ngIf="user$ | async" (click)="skip()">
+  {{ 'shell.skip' | transloco }}
+</button>
 <df-trial-banner></df-trial-banner>
 <df-engagement-banner></df-engagement-banner>
 <ng-container
@@ -12,7 +15,8 @@
     <router-outlet />
   </df-side-nav>
 </ng-template>
-<div *ngIf="activeSpinner$ | async" class="spinner-container">
-  <div class="backdrop"></div>
-  <img class="spinner" src="assets/img/df-cog.svg" alt="spinner" width="200" />
-</div>
+<div
+  *ngIf="activeSpinner$ | async"
+  class="spinner-container"
+  role="progressbar"
+  [attr.aria-label]="'shell.loading' | transloco"></div>

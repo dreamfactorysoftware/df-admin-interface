@@ -1,11 +1,3 @@
-.email-template-details-container {
-  .email-template-body {
-    min-height: 300px;
-  }
-
-  &.x-small {
-    .email-template-body {
-      min-height: 200px;
-    }
-  }
+mat-form-field textarea.body {
+  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
 }

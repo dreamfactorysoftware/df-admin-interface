@@ -135,7 +135,7 @@ test.describe('curation round-trip on the fixture MCP server', () => {
 
     // Access chip: partial write-off is Custom (procedures stay on).
     await expect(page.getByTestId(`mcp-svc-access-${fx.db}`)).toHaveText(
-      /Custom ◐ 13 of 16/
+      'Custom'
     );
     await expect(page.getByTestId(`mcp-svc-fraction-${fx.db}`)).toHaveText(
       '13 of 16'
@@ -209,8 +209,8 @@ test.describe('picker exposure round-trip on the fixture MCP server', () => {
 
     // Read-only is the pre-selected default.
     await expect(
-      page.getByTestId('mcp-picker-access-ro').locator('input')
-    ).toBeChecked();
+      page.getByTestId('mcp-picker-access-ro').getByRole('button')
+    ).toHaveAttribute('aria-pressed', 'true');
 
     // Select db2; the consequence line simulates the real result.
     await dialog
@@ -293,10 +293,8 @@ test.describe('create flow', () => {
       `/mcp/${NAME}`
     );
     await expect(
-      page
-        .getByTestId('mcp-create-access-ro')
-        .and(page.locator('[aria-checked="true"]'))
-    ).toBeVisible();
+      page.getByTestId('mcp-create-access-ro').getByRole('button')
+    ).toHaveAttribute('aria-pressed', 'true');
     await page.getByTestId(`mcp-create-svc-${fx.db}`).click();
 
     // Consequence line: a real simulated number (merged style, db read-only).

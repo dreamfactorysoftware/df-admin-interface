@@ -36,7 +36,7 @@ import { TranslocoPipe } from '@ngneat/transloco';
       "
       (click)="copy($event)"
       [attr.data-testid]="testId">
-      <mat-icon>{{ copied ? 'check' : 'content_copy' }}</mat-icon>
+      <mat-icon [svgIcon]="copied ? 'check' : 'content_copy'"></mat-icon>
     </button>
   `,
   styles: [
@@ -45,26 +45,7 @@ import { TranslocoPipe } from '@ngneat/transloco';
         display: inline-flex;
       }
       .copy {
-        --mdc-icon-button-state-layer-size: 28px;
-        --mdc-icon-button-icon-size: 16px;
         color: inherit;
-        height: 28px;
-        opacity: 0.75;
-        padding: 6px;
-        width: 28px;
-      }
-      .copy:hover,
-      .copy:focus-visible,
-      .copy.done {
-        opacity: 1;
-      }
-      .copy.done {
-        color: var(--df-success);
-      }
-      mat-icon {
-        font-size: 16px;
-        height: 16px;
-        width: 16px;
       }
     `,
   ],

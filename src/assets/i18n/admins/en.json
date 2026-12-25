@@ -1,15 +1,12 @@
 {
-  "accessByTabs": "Access by Tabs",
+  "accessByTabs": "Areas",
   "alerts": {
-    "new": "For new Admins you can send an email invite so they can set their own password, or set a password for them now.",
-    "restrictedAdmin": "Restricted admin",
-    "autoRole": "An auto-generated role will be created for this admin.",
-    "roleId": "Role id: {{roleId}}",
+    "autoRole": "Saving creates a role for this admin with these areas.",
+    "roleId": "Role {{roleId}}",
     "createdSuccess": "Admin created",
-    "updateSuccess": "Admin updated",
+    "updateSuccess": "Admin saved",
     "deleteSuccess": "Admin deleted",
-    "importSuccess": "Admin imported",
-    "exportSuccess": "Admin exported"
+    "importSuccess": "Admins imported"
   },
   "tabs": {
     "apps": "Apps",
@@ -28,8 +25,10 @@
     "title": "Who can see this list",
     "rootOnly": "Only the root admin",
     "allAdmins": "All admins (view only)",
-    "hint": "Either way, only the root admin can create, change or delete admins.",
     "readOnly": "You can view admins. Only the root admin can create, change or delete them.",
-    "saved": "Admin list visibility updated"
-  }
+    "saved": "Admin list visibility saved"
+  },
+  "create": "Create admin",
+  "allAreas": "All areas",
+  "someAreas": "{{count}} of {{total}}"
 }

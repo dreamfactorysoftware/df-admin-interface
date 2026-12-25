@@ -1,3 +1,4 @@
+import { NgIf } from '@angular/common';
 import { Component, Inject } from '@angular/core';
 import {
   FormBuilder,
@@ -17,22 +18,28 @@ import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { FILE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { fieldError, showSaveErrors } from '../../adf-config/form-errors';
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-folder-dialog-component',
   templateUrl: 'df-folder-dialog.component.html',
+  styleUrls: ['./df-folder-dialog.component.scss'],
   standalone: true,
   imports: [
     MatDialogModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    NgIf,
     TranslocoPipe,
     ReactiveFormsModule,
   ],
 })
 export class DfFolderDialogComponent {
   dialogForm: FormGroup;
+  alertMsg = '';
+
+  errorOf = (name: string) => fieldError(this.dialogForm.controls[name]);
 
   constructor(
     @Inject(FILE_SERVICE_TOKEN)
@@ -48,8 +55,10 @@ export class DfFolderDialogComponent {
 
   save(): void {
     if (!this.dialogForm.valid) {
+      this.dialogForm.markAllAsTouched();
       return;
     }
+    this.alertMsg = '';
     this.crudService
       .create(
         { resource: [] },
@@ -60,12 +69,14 @@ export class DfFolderDialogComponent {
               value: this.dialogForm.value.name,
             },
           ],
+          errorHandling: 'toast-off',
           snackbarSuccess: 'files.alerts.createFolderSuccess',
         },
         this.data.route
       )
-      .subscribe(() => {
-        this.dialogRef.close({ refreshData: true });
+      .subscribe({
+        next: () => this.dialogRef.close({ refreshData: true }),
+        error: err => (this.alertMsg = showSaveErrors(this.dialogForm, err)),
       });
   }
 }

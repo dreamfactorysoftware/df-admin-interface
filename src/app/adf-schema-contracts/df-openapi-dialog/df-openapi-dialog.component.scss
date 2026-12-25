@@ -1,0 +1,9 @@
+@import '../../shared/components/df-dialog-surface';
+@include df-dialog-surface;
+
+p {
+  margin: 0 0 16px;
+}
+.df-code {
+  max-height: 55vh;
+}

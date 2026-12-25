@@ -75,7 +75,7 @@ const SUGGESTIONS = 8;
 const PREVIEW_IDS = 5;
 
 /**
- * Add rule, as a sentence: "Column name is emp_ssn or social_sec", "Column
+ * Create rule, as a sentence: "Column name is emp_ssn or social_sec", "Column
  * values look like AB123456", mask as a class. The dialog writes the regex
  * (matches regex is one of the choices) and the live preview counts the
  * columns it would catch.
@@ -133,6 +133,8 @@ export class DfDmRuleDialogComponent implements OnInit, OnDestroy {
   partial = false;
   previewing = false;
   saving = false;
+  /** Save was pressed with something missing: name it. */
+  tried = false;
   /** The server's reason for refusing the rule, shown in place. */
   saveError: string | null = null;
   /** The server's reason the preview pattern does not compile. */
@@ -201,8 +203,19 @@ export class DfDmRuleDialogComponent implements OnInit, OnDestroy {
   get problem(): string | null {
     if (this.saveError) return this.saveError;
     if (this.testError) return this.testError;
-    if (!this.invalid) return null;
-    return this.t(this.op === 'regex' ? 'invalid' : 'tooMany');
+    if (this.invalid) {
+      return this.t(this.op === 'regex' ? 'invalid' : 'tooMany');
+    }
+    if (this.missingTerm) return this.t('missingTerm');
+    return this.missingClass ? this.t('missingClass') : null;
+  }
+
+  get missingTerm(): boolean {
+    return this.tried && !this.pattern.trim();
+  }
+
+  get missingClass(): boolean {
+    return this.tried && !this.cls;
   }
 
   get canSave(): boolean {
@@ -468,6 +481,7 @@ export class DfDmRuleDialogComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
+    this.tried = true;
     if (!this.canSave) return;
     if (this.op !== 'regex') this.commit();
     if (!this.data?.save) {

@@ -926,7 +926,7 @@ describe('DataMaskingStore', () => {
         expect(store.rules?.map(r => r.id)).toEqual([7]);
         expect('scanStarted' in store.rules![0]).toBe(false);
         expect(snack.openSnackBar).toHaveBeenCalledWith(
-          'Rule added. Scanning to apply it.',
+          'Rule created. Scanning to apply it.',
           'success'
         );
         // Shown as scanning at once; nothing to reload until it finishes.
@@ -989,7 +989,7 @@ describe('DataMaskingStore', () => {
         discardPeriodicTasks();
       }));
 
-      it('a rule with no scan says Rule added and reloads at once', fakeAsync(() => {
+      it('a rule with no scan says Rule created and reloads at once', fakeAsync(() => {
         store.overview = overview();
         store.rules = [];
         api['addRule'].mockReturnValue(
@@ -999,7 +999,7 @@ describe('DataMaskingStore', () => {
           .addRule({ match: 'name', pattern: '^b$', class: 'email' })
           .subscribe();
         expect(snack.openSnackBar).toHaveBeenCalledWith(
-          'Rule added and applied.',
+          'Rule created and applied',
           'success'
         );
         expect(api['overview']).toHaveBeenCalledTimes(1);

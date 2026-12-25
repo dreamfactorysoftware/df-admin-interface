@@ -12,7 +12,7 @@ export const DfEmailTemplatesResolver: ResolveFn<
   const crudService = inject(EMAIL_TEMPLATES_SERVICE_TOKEN);
   return crudService
     .getAll<GenericListResponse<EmailTemplate>>({
-      // include_count: true,
+      errorHandling: 'toast-off',
     })
     .pipe(catchError(err => of(emptyListWithError(err))));
 };

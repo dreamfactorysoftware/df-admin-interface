@@ -231,7 +231,7 @@ describe('side nav: Semantic Catalog entry', () => {
     const link = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-testid="nav-ai-semantic-catalog"]'
     );
-    expect(link?.textContent?.trim()).toBe('Semantic Catalog');
+    expect(link?.textContent?.trim()).toBe('Semantic catalog');
   });
 
   it.each([

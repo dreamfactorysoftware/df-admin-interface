@@ -809,14 +809,6 @@ export function healthLevel(h: McpHealth): HealthLevel {
   return 'error';
 }
 
-/** First non-ok check's message — the APP_URL warning when that is the one. */
-export function healthMessage(h: McpHealth): string {
-  const bad = (h.checks ?? []).find(
-    c => (c.status || '').toLowerCase() !== 'ok' && c.message
-  );
-  return bad?.message ?? '';
-}
-
 /** APP_URL origin from the app_url check (no trailing slash), or null. */
 export function appUrlOrigin(h: McpHealth | null): string | null {
   const url = h?.checks?.find(c => c.id === 'app_url')?.details?.['app_url'];

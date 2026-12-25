@@ -3,7 +3,6 @@ import { Component, Inject, OnDestroy, OnInit, inject } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
 import {
@@ -34,7 +33,6 @@ const COPIED_MS = 2000;
     NgIf,
     MatButtonModule,
     MatDialogModule,
-    MatIconModule,
     TranslocoPipe,
     DfSkeletonComponent,
   ],

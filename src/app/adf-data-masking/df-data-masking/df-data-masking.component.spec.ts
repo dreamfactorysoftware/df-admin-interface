@@ -215,7 +215,8 @@ describe('DfDataMaskingComponent (mode)', () => {
   it('header counts are disjoint: masked, then to review', () => {
     const el: HTMLElement = fixture.nativeElement;
     const masked = el.querySelector('[data-testid="dm-count-masked"]')!;
-    expect(masked.textContent).toContain('167');
+    // Preview changes no response: say so, not "masked".
+    expect(masked.textContent).toContain('167 would be masked');
     expect(
       el.querySelector('[data-testid="dm-count-review"]')!.textContent
     ).toContain('20');
@@ -337,13 +338,17 @@ describe('DfDataMaskingComponent (mode)', () => {
 });
 
 describe('DfDataMaskingComponent (?filter= deep link)', () => {
-  function create(loading: boolean) {
+  function create(
+    loading: boolean,
+    params: Record<string, string> = { filter: 'review' }
+  ) {
     // loadFailed keeps the tab body out: this is about the shell only.
     const store = {
       ...fakeStore(),
       loading,
       loadFailed: true,
       filter: null as string | null,
+      focusService: null as string | null,
     };
     TestBed.configureTestingModule({
       imports: [
@@ -358,7 +363,7 @@ describe('DfDataMaskingComponent (?filter= deep link)', () => {
           provide: ActivatedRoute,
           useValue: {
             data: of({ data: 'ok' }),
-            queryParamMap: of(convertToParamMap({ filter: 'review' })),
+            queryParamMap: of(convertToParamMap(params)),
           },
         },
       ],
@@ -375,11 +380,23 @@ describe('DfDataMaskingComponent (?filter= deep link)', () => {
 
   it('opens Columns on the filter once loaded, then drops it from the URL', () => {
     const { store, nav } = create(false);
-    expect(store.showColumns).toHaveBeenCalledWith('review');
+    expect(store.showColumns).toHaveBeenCalledWith('review', null, null);
     expect(nav).toHaveBeenCalledWith(
       [],
-      expect.objectContaining({ queryParams: { filter: null } })
+      expect.objectContaining({ queryParams: { filter: null, service: null } })
     );
+  });
+
+  it('opens Columns on the database named in ?service=', () => {
+    expect(
+      create(false, { service: 'crm' }).store.showColumns
+    ).toHaveBeenCalledWith(null, null, 'crm');
+  });
+
+  it('hands the database to the first Columns view while loading', () => {
+    const { store } = create(true, { service: 'crm' });
+    expect(store.focusService).toBe('crm');
+    expect(store.showColumns).not.toHaveBeenCalled();
   });
 
   it('hands the filter to the first Columns view while loading', () => {

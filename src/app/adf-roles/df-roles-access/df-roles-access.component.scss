@@ -1,42 +1,62 @@
-mat-expansion-panel {
-  overflow-x: auto !important;
-}
-.mat-mdc-cell {
-  padding: 8px;
-}
-table {
-  width: 100%;
+@use '../../shared/components/df-rows' as *;
+
+:host {
+  display: block;
 }
 
-tr.detail-row {
-  height: 0;
-}
+@include df-rows('access');
 
-tr.element-row:not(.example-expanded-row):hover {
-  background: whitesmoke;
-}
+/* Each access row is a tbody of its own, so its filters stay with it. */
+.access tbody {
+  tr.detail {
+    border-top: 0;
 
-tr.element-row:not(.example-expanded-row):active {
-  background: #efefef;
-}
-
-.element-row td {
-  border-bottom-width: 0;
-}
-
-.element-detail {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 8px;
-  .expandedItems {
-    display: flex;
-    flex-direction: row;
-    gap: 5px;
+    td {
+      padding: 0 0 12px;
+    }
   }
 }
 
-.detail-input {
-  margin-right: 20px;
+.service {
+  width: 20%;
+}
+.path mat-select {
+  font-family: var(--df-font-mono);
+}
+
+.filter {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 880px;
+  margin-bottom: 8px;
+
+  .join {
+    flex: 0 0 96px;
+    color: var(--df-text-2);
+  }
+  .operator {
+    flex: 0 0 136px;
+  }
+}
+
+mat-error {
+  margin-top: 4px;
+  font-size: var(--df-font-size-xs);
+}
+
+@media (max-width: 1100px) {
+  @include df-rows-stacked('access');
+
+  .access tbody tr.detail {
+    display: block;
+    padding: 0;
+  }
+  .filter {
+    flex-wrap: wrap;
+
+    mat-form-field {
+      flex: 1 1 140px;
+    }
+  }
 }

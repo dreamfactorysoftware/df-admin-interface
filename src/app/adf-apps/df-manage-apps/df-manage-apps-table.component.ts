@@ -1,4 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, Inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -17,16 +18,16 @@ import { MatDialog } from '@angular/material/dialog';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { generateApiKey } from 'src/app/shared/utilities/hash';
-import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { AdditonalAction } from 'src/app/shared/types/table';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfDuplicateDialogComponent } from 'src/app/shared/components/df-duplicate-dialog/df-duplicate-dialog.component';
-import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
+import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { faCopy } from '@fortawesome/free-solid-svg-icons';
-import { catchError, forkJoin, of, throwError } from 'rxjs';
+import { faCopy } from 'src/app/shared/icons';
+import { catchError, filter, forkJoin, of, switchMap, throwError } from 'rxjs';
 import { UsageService, n } from 'src/app/adf-ai-usage/services/usage.service';
 import { LimitType } from 'src/app/shared/types/limit';
+import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
 import { DfSecretComponent } from 'src/app/shared/components/df-secret/df-secret.component';
 
 /** Threshold state for a key's rate-limit meter. */
@@ -73,7 +74,6 @@ interface VirtualKeyRow {
   standalone: true,
   imports: [
     ...DfManageTableModules,
-    DfEmptyStateComponent,
     DfSecretComponent,
     DecimalPipe,
     CurrencyPipe,
@@ -94,13 +94,13 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     @Inject(LIMIT_SERVICE_TOKEN)
     private limitService: DfBaseCrudService,
     private usageService: UsageService,
-    override systemConfigDataService: DfSystemConfigDataService,
     router: Router,
     activatedRoute: ActivatedRoute,
     liveAnnouncer: LiveAnnouncer,
     translateService: TranslocoService,
     dialog: MatDialog,
-    private snackbarService: DfSnackbarService
+    private snackbarService: DfSnackbarService,
+    private clipboard: Clipboard
   ) {
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
     this.snackbarService.setSnackbarLastEle('', false);
@@ -110,34 +110,15 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
         function: (row: VirtualKeyRow) => {
           window.open(row.launchUrl, '_blank');
         },
-        ariaLabel: {
-          key: 'apps.launchApp',
-        },
         disabled: (row: VirtualKeyRow) => !row.launchUrl,
       },
       {
-        label: 'apps.createApp.apiKey.copy',
-        function: (row: VirtualKeyRow) => {
-          navigator.clipboard.writeText(row.apiKey);
-        },
-        ariaLabel: {
-          key: 'apps.createApp.apiKey.copy',
-        },
+        label: 'apps.key.copy',
+        function: (row: VirtualKeyRow) => this.copyKey(row),
       },
       {
-        label: 'apps.createApp.apiKey.refresh',
-        function: async (row: VirtualKeyRow) => {
-          const newKey = await generateApiKey(
-            this.systemConfigDataService.environment.server.host,
-            row.name
-          );
-          this.appsService
-            .update(row.id, { api_key: newKey })
-            .subscribe(() => this.refreshTable());
-        },
-        ariaLabel: {
-          key: 'apps.createApp.apiKey.refresh',
-        },
+        label: 'apps.key.replace',
+        function: (row: VirtualKeyRow) => this.replaceKey(row),
         disabled: row => row.createdById === null,
       },
     ];
@@ -146,10 +127,6 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     const duplicateAction = {
       label: 'duplicate',
       function: (row: VirtualKeyRow) => this.duplicateApp(row),
-      ariaLabel: {
-        key: 'duplicateApp',
-        param: 'name',
-      },
       icon: faCopy,
     };
 
@@ -227,7 +204,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     return {
       id: app.id,
       name: app.name,
-      role: app.roleByRoleId?.description || '',
+      role: app.roleByRoleId?.name || '',
       roleId: app.roleId ?? null,
       apiKey: app.apiKey,
       description: app.description,
@@ -264,6 +241,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
         .getAll<GenericListResponse<LimitType>>({
           limit: 0,
           related: 'limit_cache_by_limit_id',
+          errorHandling: 'silent',
         })
         .pipe(catchError(() => of(null))),
     }).subscribe(({ usage, limits }) => {
@@ -336,16 +314,62 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     this.dataSource.data = this.dataSource.data.map(row => this.enrich(row));
   }
 
+  protected override compactColumns = ['role'];
+
   filterQuery = getFilterQuery('apps');
 
-  override deleteRow(row: VirtualKeyRow): void {
-    this.appsService.delete(row.id).subscribe(() => {
-      this.refreshTable();
-    });
+  protected override deleteNote = () => 'deleteNote.app';
+
+  copyKey(row: VirtualKeyRow): void {
+    if (this.clipboard.copy(row.apiKey)) {
+      this.snackbarService.openSnackBar('apps.key.copied', 'success');
+    }
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
-    this.fetchTable(this.appsService, { limit, offset, filter });
+  private replaceKey(row: VirtualKeyRow): void {
+    this.dialog
+      .open(DfConfirmDialogComponent, {
+        data: {
+          title: 'apps.key.replaceTitle',
+          message: 'apps.key.replaceMessage',
+          confirm: 'apps.key.replace',
+          destructive: true,
+        },
+        restoreFocus: dialogOpener(),
+      })
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() =>
+          this.appsService.update(
+            row.id,
+            { api_key: generateApiKey() },
+            { snackbarSuccess: 'apps.key.replaced' }
+          )
+        )
+      )
+      .subscribe(() => this.refreshTable());
+  }
+
+  override deleteRow(row: VirtualKeyRow): void {
+    this.appsService
+      .delete(row.id, { snackbarSuccess: 'apps.deleteSuccess' })
+      .subscribe(() => this.refreshTable());
+  }
+
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
+    this.fetchTable(this.appsService, {
+      limit,
+      offset,
+      filter,
+      related: 'role_by_role_id',
+      fields: '*',
+      sort: 'name',
+    });
   }
 
   duplicateApp(row: VirtualKeyRow): void {

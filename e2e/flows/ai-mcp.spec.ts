@@ -52,17 +52,18 @@ test('MCP server: create with a service found by search, edit in Settings, deact
   const submit = page.getByTestId('mcp-create-submit');
 
   await test.step('validation: no name, then a name that is taken', async () => {
-    await expect(submit, 'nothing to create without a name').toBeDisabled();
-    await nameInput.focus();
-    await nameInput.blur();
+    await submit.click();
     await expect(page.getByTestId('mcp-create-page')).toContainText(
-      'Name is required.'
+      'Enter a name'
     );
+    await expect(nameInput).toBeFocused();
     await nameInput.fill('gate_mcp_01');
     await expect(page.getByTestId('mcp-create-page')).toContainText(
-      'A service named gate_mcp_01 already exists.'
+      'A service named gate_mcp_01 already exists'
     );
-    await expect(submit).toBeDisabled();
+    await submit.click();
+    await expect(nameInput).toBeFocused();
+    expect(routeOf(new URL(page.url()))).toBe(`${LIST}/create`);
     expect(watch.writesTo(/\/api\/v2\/system\/service/)).toEqual([]);
   });
 
@@ -71,14 +72,16 @@ test('MCP server: create with a service found by search, edit in Settings, deact
     await expect(page.getByTestId('mcp-create-url-preview')).toContainText(
       `/mcp/${name}`
     );
+    await page
+      .getByTestId('mcp-create-advanced')
+      .getByRole('button', { name: 'Advanced' })
+      .click();
     await page.locator('#mcp-create-label-input').fill(label);
-    await page.getByRole('button', { name: '+ Add description' }).click();
     await page.locator('#mcp-create-desc-input').fill(description);
     await expect(submit).toBeEnabled();
   });
 
   await test.step('choose services: the search finds a database far down the list', async () => {
-    await page.getByRole('button', { name: 'Choose services' }).click();
     const search = page.getByTestId('mcp-create-search');
     await search.fill('zz-no-such-service');
     await expect(page.getByTestId('mcp-create-page')).toContainText(
@@ -96,10 +99,9 @@ test('MCP server: create with a service found by search, edit in Settings, deact
     const consequence = page.getByTestId('mcp-create-consequence');
     await expect(consequence).toContainText(/Agents will get \d+ tools/);
     expectRealText(await consequence.innerText(), 'create consequence line');
-    await expect(page.getByTestId('mcp-create-access-ro')).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
+    await expect(
+      page.getByTestId('mcp-create-access-ro').getByRole('button')
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   let id = 0;

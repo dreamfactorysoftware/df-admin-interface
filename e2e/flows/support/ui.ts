@@ -114,9 +114,16 @@ export class ListPage {
     );
   }
 
-  /** Wait until the table has left its loading state. */
+  /** What an empty list shows in place of the table. */
+  get emptyState(): Locator {
+    return content(this.page).locator('df-empty-state').first();
+  }
+
+  /** Wait until the list (or its empty state) has left the loading state. */
   async ready(): Promise<void> {
-    await expect(this.table).toBeVisible({ timeout: 60_000 });
+    await expect(this.table.or(this.emptyState)).toBeVisible({
+      timeout: 60_000,
+    });
     await expect(content(this.page).locator('.table-loading-bar')).toHaveCount(
       0,
       { timeout: 60_000 }
@@ -156,21 +163,15 @@ export class ListPage {
 
   /**
    * Run a row action. A list with one action shows it as an icon button; a
-   * list with several puts them behind the row's "Actions" menu.
+   * list with several puts them behind the row's "Actions for ..." menu.
    */
   async rowAction(text: string | RegExp, action: RegExp): Promise<void> {
     const row = this.row(text);
     await expect(row, `one row must match ${text}`).toHaveCount(1);
-    const menu = row.getByRole('button', { name: 'Actions', exact: true });
+    const menu = row.getByRole('button', { name: /^Actions for / });
     if (await menu.count()) {
       await menu.click();
-      // The items carry an aria-label ("Delete row 5"), so match the text
-      // a person reads, not the accessible name.
-      await this.page
-        .getByRole('menuitem')
-        .filter({ hasText: action })
-        .first()
-        .click();
+      await this.page.getByRole('menuitem', { name: action }).first().click();
     } else {
       await row.locator('td.df-row-actions button').first().click();
     }

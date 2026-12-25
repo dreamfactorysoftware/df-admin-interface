@@ -1,93 +1,96 @@
-<div>
-  <mat-tab-group
-    dynamicHeight
-    mat-stretch-tabs="false"
-    mat-align-tabs="start"
-    animationDuration="0ms">
-    <mat-tab label="{{ 'schema.table' | transloco }}">
-      <form
-        [formGroup]="tableDetailsForm"
-        (ngSubmit)="save()"
-        class="details-section"
-        [class.x-small]="breakpointService.isXSmallScreen | async">
-        <mat-form-field appearance="outline" class="dynamic-width">
-          <mat-label>
-            {{ 'schema.tableName' | transloco }}
-          </mat-label>
+<mat-tab-group
+  mat-stretch-tabs="false"
+  mat-align-tabs="start"
+  animationDuration="0ms">
+  <mat-tab [label]="'schema.table' | transloco">
+    <form [formGroup]="tableDetailsForm" (ngSubmit)="save()">
+      <div class="df-form">
+        <mat-form-field
+          *ngIf="type === 'create'"
+          appearance="outline"
+          subscriptSizing="dynamic">
+          <mat-label>{{ 'schema.name' | transloco }}</mat-label>
           <input matInput formControlName="name" required />
-          <mat-error
-            *ngIf="tableDetailsForm.controls['name'].hasError('required')">
-            {{ 'schema.alerts.tableNameError' | transloco }}
-          </mat-error>
+          <mat-hint>{{ 'schema.idField' | transloco }}</mat-hint>
+          <mat-error>{{ errorOf('name') | transloco }}</mat-error>
         </mat-form-field>
-
-        <mat-form-field appearance="outline" class="dynamic-width">
-          <mat-label>
-            {{ 'schema.alias' | transloco }}
-          </mat-label>
-          <input matInput formControlName="alias" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="dynamic-width">
-          <mat-label>
-            {{ 'schema.label' | transloco }}
-          </mat-label>
-          <input matInput formControlName="label" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="dynamic-width">
-          <mat-label> {{ 'schema.plural' | transloco }} </mat-label>
-          <input matInput formControlName="plural" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label> {{ 'schema.description' | transloco }} </mat-label>
-          <input matInput formControlName="description" />
-        </mat-form-field>
-
-        <div class="full-width" *ngIf="type === 'edit'">
-          <h2>{{ 'schema.fields' | transloco }}</h2>
-          <df-fields-table [tableData]="tableFields"></df-fields-table>
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'schema.label' | transloco }}</mat-label>
+            <input matInput formControlName="label" />
+            <mat-error>{{ errorOf('label') | transloco }}</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'schema.plural' | transloco }}</mat-label>
+            <input matInput formControlName="plural" />
+            <mat-error>{{ errorOf('plural') | transloco }}</mat-error>
+          </mat-form-field>
         </div>
-
-        <div *ngIf="type === 'edit'" class="full-width margin-2-0">
-          <h2>{{ 'schema.relationships.heading' | transloco }}</h2>
-          <df-relationships-table
-            [tableData]="tableRelated"></df-relationships-table>
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'schema.alias' | transloco }}</mat-label>
+            <input matInput formControlName="alias" />
+            <mat-hint>{{ 'schema.aliasHint' | transloco }}</mat-hint>
+            <mat-error>{{ errorOf('alias') | transloco }}</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'schema.description' | transloco }}</mat-label>
+            <input matInput formControlName="description" />
+            <mat-error>{{ errorOf('description') | transloco }}</mat-error>
+          </mat-form-field>
         </div>
-
-        <div class="full-width action-bar">
-          <button
-            class="cancel-btn"
-            mat-flat-button
-            type="button"
-            (click)="goBack()">
-            {{ 'cancel' | transloco }}
-          </button>
-          <button class="save-btn" mat-flat-button>
-            <span *ngIf="type === 'edit'">{{ 'update' | transloco }}</span>
-            <span *ngIf="type === 'create'">{{ 'save' | transloco }}</span>
-          </button>
-        </div>
-      </form>
-    </mat-tab>
-    <mat-tab label="JSON">
-      <df-ace-editor
-        [mode]="AceEditorMode.JSON"
-        [formControl]="jsonData"></df-ace-editor>
-      <div class="full-width action-bar">
-        <button
-          class="cancel-btn"
-          mat-flat-button
-          type="button"
-          (click)="goBack()">
+      </div>
+      <div class="df-actions">
+        <df-alert
+          *ngIf="alertMsg"
+          [showAlert]="true"
+          alertType="error"
+          (alertClosed)="alertMsg = ''"
+          >{{ alertMsg | transloco }}</df-alert
+        >
+        <button class="save-btn" mat-flat-button color="primary">
+          {{ (type === 'edit' ? 'save' : 'schema.createTable') | transloco }}
+        </button>
+        <button class="cancel-btn" mat-button type="button" (click)="goBack()">
           {{ 'cancel' | transloco }}
         </button>
-        <button
-          class="save-btn"
-          mat-flat-button
-          (click)="save(jsonData.getRawValue())">
-          <span *ngIf="type === 'edit'">{{ 'update' | transloco }}</span>
-          <span *ngIf="type === 'create'">{{ 'save' | transloco }}</span>
-        </button>
       </div>
-    </mat-tab>
-  </mat-tab-group>
-</div>
+    </form>
+    <ng-container *ngIf="type === 'edit'">
+      <section class="df-section">
+        <h2>{{ 'schema.fields' | transloco }}</h2>
+        <df-fields-table [tableData]="tableFields"></df-fields-table>
+      </section>
+      <section class="df-section">
+        <h2>{{ 'schema.relationships.heading' | transloco }}</h2>
+        <df-relationships-table
+          [tableData]="tableRelated"></df-relationships-table>
+      </section>
+    </ng-container>
+  </mat-tab>
+  <mat-tab label="JSON">
+    <df-ace-editor
+      [mode]="AceEditorMode.JSON"
+      [formControl]="jsonData"></df-ace-editor>
+    <div class="df-actions">
+      <df-alert
+        *ngIf="alertMsg"
+        [showAlert]="true"
+        alertType="error"
+        (alertClosed)="alertMsg = ''"
+        >{{ alertMsg | transloco }}</df-alert
+      >
+      <button
+        class="save-btn"
+        mat-flat-button
+        color="primary"
+        type="button"
+        (click)="saveJson()">
+        {{ (type === 'edit' ? 'save' : 'schema.createTable') | transloco }}
+      </button>
+      <button class="cancel-btn" mat-button type="button" (click)="goBack()">
+        {{ 'cancel' | transloco }}
+      </button>
+    </div>
+  </mat-tab>
+</mat-tab-group>

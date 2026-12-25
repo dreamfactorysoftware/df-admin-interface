@@ -3,7 +3,6 @@
        until one with tables is added. -->
   <df-empty-state
     *ngIf="store.noTables; else results"
-    icon="storage"
     [title]="'dataMasking.empty.noTables' | transloco"
     [actionLabel]="'dataMasking.empty.addDatabase' | transloco"
     [secondaryLabel]="
@@ -17,7 +16,7 @@
 <ng-template #results>
   <div class="toolbar">
     <label class="search">
-      <mat-icon aria-hidden="true">search</mat-icon>
+      <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
       <input
         type="search"
         [(ngModel)]="search"
@@ -32,12 +31,12 @@
         class="search-clear"
         [attr.aria-label]="'dataMasking.columns.clearSearch' | transloco"
         (click)="clearSearch()">
-        <mat-icon aria-hidden="true">close</mat-icon>
+        <mat-icon aria-hidden="true" svgIcon="close"></mat-icon>
       </button>
     </label>
 
     <div
-      class="filters"
+      class="filters df-segments"
       role="group"
       [attr.aria-label]="'dataMasking.columns.filter' | transloco">
       <span
@@ -49,7 +48,7 @@
           type="button"
           [attr.aria-label]="'dataMasking.columns.clearFilter' | transloco"
           (click)="clearIdFilter()">
-          <mat-icon aria-hidden="true">close</mat-icon>
+          <mat-icon aria-hidden="true" svgIcon="close"></mat-icon>
         </button>
       </span>
       <ng-container *ngIf="!store.idFilter">
@@ -58,7 +57,6 @@
           type="button"
           class="filter"
           [class.is-on]="filter === f"
-          [class.is-review]="f === 'review' && count('review') > 0"
           [attr.aria-pressed]="filter === f"
           [attr.data-testid]="'dm-filter-' + f"
           (click)="setFilter(f)">
@@ -84,7 +82,7 @@
       "
       (click)="scan()"
       data-testid="dm-scan">
-      <mat-icon aria-hidden="true">refresh</mat-icon>
+      <mat-icon aria-hidden="true" svgIcon="refresh"></mat-icon>
       <span class="scan-label df-numeric">{{
         store.scanning
           ? scanningLabel
@@ -93,7 +91,7 @@
     </button>
   </div>
 
-  <ng-container *ngIf="rail.length; else emptyView">
+  <ng-container *ngIf="rail.length || place; else emptyView">
     <!-- Narrow screens: the rail collapses to a table picker. -->
     <mat-form-field
       class="table-select"
@@ -134,7 +132,6 @@
         [disabled]="store.scanning"
         [matTooltip]="store.scanErrorOf(s) ?? ''"
         (click)="scan(s.service)">
-        <mat-icon aria-hidden="true">error_outline</mat-icon>
         {{ 'dataMasking.columns.retryService' | transloco: { name: s.label } }}
       </button>
       <button
@@ -143,7 +140,6 @@
         class="rail-scan"
         [disabled]="store.scanning"
         (click)="scan(s.service)">
-        <mat-icon aria-hidden="true">radar</mat-icon>
         {{ 'dataMasking.columns.scanService' | transloco: { name: s.label } }}
       </button>
     </div>
@@ -153,7 +149,7 @@
         class="rail"
         [attr.aria-label]="'dataMasking.columns.tables' | transloco">
         <section *ngFor="let g of rail; trackBy: trackGroup" class="rail-group">
-          <h3 class="rail-service">{{ g.label }}</h3>
+          <h2 class="rail-service">{{ g.label }}</h2>
           <!-- One tab stop for the whole rail: arrows move between tables. -->
           <button
             #railEl
@@ -173,7 +169,7 @@
             <span class="rail-badge">
               <span
                 *ngIf="r.summary?.columns?.review as n; else railDone"
-                class="badge df-numeric"
+                class="badge"
                 >{{ n }}</span
               >
               <ng-template #railDone>
@@ -181,8 +177,7 @@
                   *ngIf="filter === 'review'"
                   class="rail-check"
                   [attr.aria-label]="'dataMasking.columns.reviewed' | transloco"
-                  >check</mat-icon
-                >
+                  svgIcon="check"></mat-icon>
               </ng-template>
             </span>
           </button>
@@ -191,156 +186,180 @@
         <ng-container *ngTemplateOutlet="railFoot"></ng-container>
       </nav>
 
-      <section class="list" [attr.aria-label]="selectedTable">
-        <header class="list-head">
-          <h2 class="list-title">{{ selectedTable }}</h2>
-          <ng-container *ngIf="selectedDone">
-            <button
-              *ngIf="nextReviewTable; else allDone"
-              mat-flat-button
-              color="primary"
-              type="button"
-              class="next"
-              (click)="goNext()"
-              data-testid="dm-next-table">
-              {{ 'dataMasking.columns.next' | transloco }}
-            </button>
-            <ng-template #allDone>
-              <span class="all-done" role="status">
-                <mat-icon aria-hidden="true">check_circle</mat-icon>
-                {{ 'dataMasking.columns.allReviewed' | transloco }}
-              </span>
-            </ng-template>
-          </ng-container>
-        </header>
-
-        <div class="grid" role="table" [attr.aria-label]="selectedTable">
-          <div class="row head" role="row">
-            <span role="columnheader">{{
-              'dataMasking.columns.column' | transloco
-            }}</span>
-            <span role="columnheader">{{
-              'dataMasking.columns.class' | transloco
-            }}</span>
-            <span role="columnheader">{{
-              'dataMasking.columns.maskedAs' | transloco
-            }}</span>
-            <span role="columnheader" class="sr-only">{{
-              'dataMasking.columns.decision' | transloco
-            }}</span>
-            <span role="columnheader" class="sr-only">{{
-              'dataMasking.columns.evidence' | transloco
-            }}</span>
-          </div>
-
-          <!-- One tab stop for the grid: the active row (and its controls)
-               is tabbable; arrows and j/k move between rows. -->
-          <ng-container
-            *ngFor="let c of shownRows; let i = index; trackBy: trackRow">
-            <div
-              #rowEl
-              class="row"
-              role="row"
-              [attr.tabindex]="i === activeRow ? 0 : -1"
-              aria-keyshortcuts="j k m n Enter"
-              [class.is-review]="c.verdict === 'review'"
-              [class.is-clear]="c.verdict === 'clear'"
-              [class.is-open]="expanded.has(c.id)"
-              [class.is-settled]="settled.has(c.id)"
-              [class.is-context]="context.has(c.id)"
-              [class.is-context-start]="i === firstContext && i > 0"
-              (focusin)="activeRow = i"
-              (keydown)="onRowKey($event, c, i)"
-              data-testid="dm-row">
-              <span role="cell" class="c-name">
-                <code [attr.title]="c.column">{{ c.column }}</code>
-              </span>
-              <span role="cell" class="c-class">
-                <df-class-picker
-                  [cls]="c.class"
-                  [verdict]="c.verdict"
-                  [tabIndex]="i === activeRow ? 0 : -1"
-                  (pick)="decide(c, $event)"></df-class-picker>
-              </span>
-              <span role="cell" class="c-value">
-                <ng-container *ngIf="c.verdict !== 'clear'; else dash">
-                  <!-- No class yet (e.g. a computed field whose expression
-                       can't be checked): the server redacts it. -->
-                  <span
-                    *ngIf="!c.class; else maskedValue"
-                    class="c-format"
-                    data-testid="dm-masked-as-redact"
-                    >{{ 'dataMasking.formats.redact' | transloco }}</span
-                  >
-                  <ng-template #maskedValue>
-                    <df-masked-value
-                      [value]="c.example"
-                      [format]="c.format"
-                      [tier]="c.tier"></df-masked-value>
-                  </ng-template>
-                </ng-container>
-                <ng-template #dash
-                  ><span class="dash" aria-hidden="true">—</span></ng-template
-                >
-              </span>
-              <span role="cell" class="c-act">
-                <ng-container *ngIf="c.verdict === 'review'; else decidedIcon">
-                  <button
-                    *ngIf="canKeep(c)"
-                    type="button"
-                    class="act act-keep"
-                    [attr.tabindex]="i === activeRow ? 0 : -1"
-                    (click)="keep(c, rowEl)"
-                    data-testid="dm-keep">
-                    {{ 'dataMasking.columns.keep' | transloco }}
-                  </button>
-                  <button
-                    type="button"
-                    class="act"
-                    [attr.tabindex]="i === activeRow ? 0 : -1"
-                    (click)="decide(c, null, rowEl)"
-                    data-testid="dm-clear">
-                    {{ 'dataMasking.notSensitive' | transloco }}
-                  </button>
-                </ng-container>
-                <ng-template #decidedIcon>
-                  <mat-icon
-                    *ngIf="c.source === 'admin'"
-                    class="decided"
-                    [attr.tabindex]="i === activeRow ? 0 : -1"
-                    [matTooltip]="decidedTip(c)"
-                    [attr.aria-label]="decidedTip(c)"
-                    data-testid="dm-decided"
-                    >person</mat-icon
-                  >
-                </ng-template>
-              </span>
-              <span role="cell" class="c-exp">
-                <button
-                  type="button"
-                  class="exp"
-                  [attr.tabindex]="i === activeRow ? 0 : -1"
-                  [attr.aria-expanded]="expanded.has(c.id)"
-                  [attr.aria-label]="
-                    'dataMasking.columns.evidenceFor'
-                      | transloco: { column: c.column }
-                  "
-                  (click)="toggle(c)"
-                  data-testid="dm-expand">
-                  <mat-icon aria-hidden="true">expand_more</mat-icon>
-                </button>
-              </span>
-            </div>
-            <div *ngIf="expanded.has(c.id)" class="ledger-row" role="row">
-              <div role="cell" class="ledger-cell">
-                <df-evidence-ledger [column]="c"></df-evidence-ledger>
-              </div>
-            </div>
-          </ng-container>
-        </div>
+      <section
+        *ngIf="place as at; else tablePane"
+        class="list"
+        data-testid="dm-place">
+        <h2 class="place-title">{{ at.label }}</h2>
+        <p class="place-text">
+          {{ at.key ? ('dataMasking.' + at.key | transloco) : at.text }}
+        </p>
+        <button
+          *ngIf="at.action"
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="store.scanning"
+          (click)="scan(at.service)">
+          {{
+            store.scanning
+              ? scanningLabel
+              : ('dataMasking.' + at.action | transloco)
+          }}
+        </button>
       </section>
     </div>
   </ng-container>
+
+  <ng-template #tablePane>
+    <section class="list" [attr.aria-label]="selectedTable">
+      <header class="list-head">
+        <h2 class="list-title">{{ selectedTable }}</h2>
+        <ng-container *ngIf="selectedDone">
+          <button
+            *ngIf="nextReviewTable; else allDone"
+            mat-flat-button
+            color="primary"
+            type="button"
+            class="next"
+            (click)="goNext()"
+            data-testid="dm-next-table">
+            {{ 'dataMasking.columns.next' | transloco }}
+          </button>
+          <ng-template #allDone>
+            <span class="all-done" role="status">
+              <span class="port" data-st="ok" aria-hidden="true"
+                ><i class="lk"></i><i class="ac"></i
+              ></span>
+              {{ 'dataMasking.columns.allReviewed' | transloco }}
+            </span>
+          </ng-template>
+        </ng-container>
+      </header>
+
+      <div class="grid" role="table" [attr.aria-label]="selectedTable">
+        <div class="row head" role="row">
+          <span role="columnheader">{{
+            'dataMasking.columns.column' | transloco
+          }}</span>
+          <span role="columnheader">{{
+            'dataMasking.columns.class' | transloco
+          }}</span>
+          <span role="columnheader">{{
+            'dataMasking.columns.maskedAs' | transloco
+          }}</span>
+          <span role="columnheader" class="sr-only">{{
+            'dataMasking.columns.decision' | transloco
+          }}</span>
+          <span role="columnheader" class="sr-only">{{
+            'dataMasking.columns.evidence' | transloco
+          }}</span>
+        </div>
+
+        <!-- One tab stop for the grid: the active row (and its controls)
+               is tabbable; arrows and j/k move between rows. -->
+        <ng-container
+          *ngFor="let c of shownRows; let i = index; trackBy: trackRow">
+          <div
+            #rowEl
+            class="row"
+            role="row"
+            [attr.tabindex]="i === activeRow ? 0 : -1"
+            aria-keyshortcuts="j k m n Enter"
+            [class.is-review]="c.verdict === 'review'"
+            [class.is-clear]="c.verdict === 'clear'"
+            [class.is-open]="expanded.has(c.id)"
+            [class.is-context]="context.has(c.id)"
+            [class.is-context-start]="i === firstContext && i > 0"
+            (focusin)="activeRow = i"
+            (keydown)="onRowKey($event, c, i)"
+            data-testid="dm-row">
+            <span role="cell" class="c-name">
+              <code [attr.title]="c.column">{{ c.column }}</code>
+            </span>
+            <span role="cell" class="c-class">
+              <df-class-picker
+                [cls]="c.class"
+                [verdict]="c.verdict"
+                [tabIndex]="i === activeRow ? 0 : -1"
+                (pick)="decide(c, $event)"></df-class-picker>
+            </span>
+            <span role="cell" class="c-value">
+              <ng-container *ngIf="c.verdict !== 'clear'; else dash">
+                <!-- No class yet (e.g. a computed field whose expression
+                       can't be checked): the server redacts it. -->
+                <span
+                  *ngIf="!c.class; else maskedValue"
+                  class="c-format"
+                  data-testid="dm-masked-as-redact"
+                  >{{ 'dataMasking.formats.redact' | transloco }}</span
+                >
+                <ng-template #maskedValue>
+                  <df-masked-value
+                    [value]="c.example"
+                    [format]="c.format"></df-masked-value>
+                </ng-template>
+              </ng-container>
+              <ng-template #dash
+                ><span class="dash" aria-hidden="true">–</span></ng-template
+              >
+            </span>
+            <span role="cell" class="c-act">
+              <ng-container *ngIf="c.verdict === 'review'; else decidedIcon">
+                <button
+                  *ngIf="canKeep(c)"
+                  type="button"
+                  class="act"
+                  [attr.tabindex]="i === activeRow ? 0 : -1"
+                  (click)="keep(c, rowEl)"
+                  data-testid="dm-keep">
+                  {{ 'dataMasking.columns.keep' | transloco }}
+                </button>
+                <button
+                  type="button"
+                  class="act"
+                  [attr.tabindex]="i === activeRow ? 0 : -1"
+                  (click)="decide(c, null, rowEl)"
+                  data-testid="dm-clear">
+                  {{ 'dataMasking.notSensitive' | transloco }}
+                </button>
+              </ng-container>
+              <ng-template #decidedIcon>
+                <mat-icon
+                  *ngIf="c.source === 'admin'"
+                  class="decided"
+                  [attr.tabindex]="i === activeRow ? 0 : -1"
+                  [matTooltip]="decidedTip(c)"
+                  [attr.aria-label]="decidedTip(c)"
+                  data-testid="dm-decided"
+                  svgIcon="person"></mat-icon>
+              </ng-template>
+            </span>
+            <span role="cell" class="c-exp">
+              <button
+                type="button"
+                class="exp"
+                [attr.tabindex]="i === activeRow ? 0 : -1"
+                [attr.aria-expanded]="expanded.has(c.id)"
+                [attr.aria-label]="
+                  'dataMasking.columns.evidenceFor'
+                    | transloco: { column: c.column }
+                "
+                (click)="toggle(c)"
+                data-testid="dm-expand">
+                <mat-icon aria-hidden="true" svgIcon="expand_more"></mat-icon>
+              </button>
+            </span>
+          </div>
+          <div *ngIf="expanded.has(c.id)" class="ledger-row" role="row">
+            <div role="cell" class="ledger-cell">
+              <df-evidence-ledger [column]="c"></df-evidence-ledger>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+    </section>
+  </ng-template>
 </ng-template>
 
 <!-- Rail foot: databases the rail does not list as tables. Couldn't scan
@@ -352,9 +371,9 @@
     class="rail-group is-failed"
     aria-labelledby="dm-failed-head"
     data-testid="dm-rail-failed">
-    <h3 class="rail-service" id="dm-failed-head">
+    <h2 class="rail-service" id="dm-failed-head">
       {{ 'dataMasking.columns.failed' | transloco }}
-    </h3>
+    </h2>
     <div
       *ngFor="let s of failedServices; trackBy: trackService"
       class="rail-row is-pending"
@@ -396,9 +415,9 @@
       class="rail-group is-pending"
       aria-labelledby="dm-pending-head"
       data-testid="dm-rail-unscanned">
-      <h3 class="rail-service" id="dm-pending-head">
+      <h2 class="rail-service" id="dm-pending-head">
         {{ 'dataMasking.columns.notScanned' | transloco }}
-      </h3>
+      </h2>
       <div
         *ngFor="let s of pendingServices; trackBy: trackService"
         class="rail-row is-pending"
@@ -453,9 +472,9 @@
     class="rail-group is-uncovered"
     aria-labelledby="dm-uncovered-head"
     data-testid="dm-rail-uncovered">
-    <h3 class="rail-service" id="dm-uncovered-head">
+    <h2 class="rail-service" id="dm-uncovered-head">
       {{ 'dataMasking.columns.uncovered' | transloco }}
-    </h3>
+    </h2>
     <ul class="rail-list">
       <li
         *ngFor="let u of uncovered; trackBy: trackService"
@@ -477,19 +496,16 @@
 <ng-template #emptyView>
   <df-empty-state
     *ngIf="search.trim(); else noFilterHits"
-    icon="search_off"
     [title]="
       'dataMasking.empty.search' | transloco: { q: search.trim() }
     "></df-empty-state>
   <ng-template #noFilterHits>
     <df-empty-state
       *ngIf="filter === 'review'; else otherEmpty"
-      icon="task_alt"
       [title]="'dataMasking.empty.reviewed' | transloco"
       data-testid="dm-all-reviewed"></df-empty-state>
     <ng-template #otherEmpty>
       <df-empty-state
-        icon="filter_alt_off"
         [title]="
           'dataMasking.empty.filter.' + filter | transloco
         "></df-empty-state>
@@ -512,10 +528,7 @@
     *ngIf="store.scanning || store.settling; else firstRunCta"
     class="first-scan"
     data-testid="dm-first-scan">
-    <span class="first-scan-icon" aria-hidden="true"
-      ><mat-icon>radar</mat-icon></span
-    >
-    <h3 class="first-scan-title df-numeric">{{ scanningLabel }}</h3>
+    <h2 class="first-scan-title df-numeric">{{ scanningLabel }}</h2>
     <div
       class="first-scan-bar"
       role="progressbar"
@@ -533,14 +546,12 @@
            is unknown, so no never-scanned copy and no first-scan action. -->
       <df-empty-state
         *ngIf="store.scanUnknown; else known"
-        icon="history"
         [title]="'dataMasking.columns.scanUnknown' | transloco"
         data-testid="dm-scan-unknown"></df-empty-state>
       <ng-template #known>
         <!-- Nothing to scan yet: point at adding a SQL database instead. -->
         <df-empty-state
           *ngIf="noDatabases || store.nothingToScan; else scanCta"
-          icon="storage"
           [title]="
             (noDatabases
               ? 'dataMasking.empty.noDatabases'
@@ -552,7 +563,6 @@
           data-testid="dm-no-databases"></df-empty-state>
         <ng-template #scanCta>
           <df-empty-state
-            icon="radar"
             [title]="'dataMasking.empty.noScan' | transloco"
             [actionLabel]="'dataMasking.empty.scanAction' | transloco"
             (action)="scan()"
@@ -564,7 +574,9 @@
         class="first-run-failed"
         role="status"
         data-testid="dm-first-scan-failed">
-        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span class="port" data-st="open" aria-hidden="true"
+          ><i class="lk"></i><i class="ac"></i
+        ></span>
         {{ 'dataMasking.toast.scanFailed' | transloco: { label: names } }}
       </p>
       <nav
@@ -577,11 +589,10 @@
         <ul class="baselines-list">
           <li *ngFor="let b of baselines; trackBy: trackBaseline">
             <button
+              mat-stroked-button
               type="button"
-              class="baseline"
               (click)="openBaseline(b)"
               [attr.data-testid]="'dm-baseline-' + b.id">
-              <mat-icon aria-hidden="true">{{ b.icon }}</mat-icon>
               {{ b.name }}
             </button>
           </li>

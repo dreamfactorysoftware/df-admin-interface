@@ -1,42 +1,58 @@
 {
-  "scriptName": "Script Name",
-  "scriptMethod": "Script Method",
-  "scriptType": "Script Type",
-  "scriptLocation": "Script Location",
-  "tableName": "Table Name",
-  "active": "Active",
-  "importScriptFile": "Import a script file",
-  "fromDesktop": "From Desktop",
-  "fromGitHub": "From GitHub",
-  "selectFile": "Select File",
-  "linkToService": "Link to a service",
-  "service": "Service",
+  "scriptMethod": "Runs on",
+  "scriptType": "Endpoint",
   "repository": "Repository",
-  "branch": "Branch/Tag",
+  "branch": "Branch or tag",
   "path": "Path",
-  "viewLatest": "View Latest",
-  "deleteCache": "Delete Cache",
+  "viewLatest": "Load file",
+  "deleteCache": "Clear cache",
   "deleteSuccessMsg": "Script deleted",
   "createSuccessMsg": "Script created",
-  "updateSuccessMsg": "Script updated",
-  "getScriptSuccessMsg": "Script file loaded",
-  "fetchCacheSuccessMsg": "Latest script pulled from source",
-  "deleteCacheSuccessMsg": "Script cleared from cache",
-  "scriptTypes": {
-    "javascript": "JavaScript",
-    "php": "PHP",
-    "python": "Python",
-    "python3": "Python3",
-    "nodejs": "Node.js"
-  },
-  "errors": {
-    "githubImport": "Error: Invalid file format. Only js, php, py, txt file format(s) allowed"
-  },
+  "updateSuccessMsg": "Script saved",
+  "deleteCacheSuccessMsg": "Cache cleared",
   "engineOff": {
     "option": "turned off",
     "one": "The {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE). While this script is active, API calls that trigger it answer 503. Save it with Active switched off, move it to an available script type, or delete it.",
     "all": "Scripting is turned off on this instance (DF_SCRIPTING_DISABLE). While an event script is active, API calls that trigger it answer 503. Existing scripts can be saved with Active switched off, or deleted.",
     "refused": "Not saved: the {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE). Switch Active off to save this script, or choose an available script type.",
     "refusedAll": "Not saved: scripting is turned off on this instance (DF_SCRIPTING_DISABLE). Switch Active off to save this script."
-  }
+  },
+  "name": {
+    "table": "Table",
+    "procedure": "Procedure",
+    "function": "Function",
+    "all": "All",
+    "use": "Use “{{name}}”",
+    "none": "None found. Type a name to use one."
+  },
+  "linked": {
+    "toggle": "Run from a file",
+    "copy": "Loaded {{date}}. Calls run the file as it is now.",
+    "chooseService": "Choose a file service",
+    "serviceMissing": "The linked file service no longer exists. Choose another.",
+    "enterPath": "Enter the path of the file"
+  },
+  "repo": {
+    "title": "File in a repository",
+    "loading": "Loading repositories…",
+    "count": "{{n}} repositories",
+    "truncated": "First {{n}} repositories",
+    "none": "No repositories",
+    "loadingFiles": "Loading files…",
+    "empty": "This folder is empty."
+  },
+  "webhook": {
+    "title": "Reload on push",
+    "help": "Add the URL to the GitHub repository as a webhook: content type application/json, push events only. Each push clears the cached script.",
+    "key": "API key",
+    "generate": "Use shared key",
+    "url": "Payload URL",
+    "copy": "Copy URL"
+  },
+  "missing": {
+    "endpoint": "Choose an endpoint",
+    "call": "Choose when it runs"
+  },
+  "noEvents": "This service has no events",
+  "loadingEvents": "Loading endpoints…"
 }

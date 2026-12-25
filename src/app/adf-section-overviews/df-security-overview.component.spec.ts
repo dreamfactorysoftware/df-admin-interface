@@ -1,9 +1,10 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Translation, TranslocoTestingModule } from '@ngneat/transloco';
 import { of, throwError } from 'rxjs';
 import { DfSecurityOverviewComponent } from './df-security-overview.component';
-import { SERVICE_TYPE_SERVICE_TOKEN } from '../shared/constants/tokens';
+import { DfSetupService } from '../shared/setup/df-setup.service';
 import { DfPaywallService } from '../shared/services/df-paywall.service';
 import { DfSystemConfigDataService } from '../shared/services/df-system-config-data.service';
 import { DfDataMaskingApiService } from '../adf-data-masking/data-masking-api.service';
@@ -30,8 +31,8 @@ describe('DfSecurityOverviewComponent masking status', () => {
       providers: [
         provideRouter([]),
         {
-          provide: SERVICE_TYPE_SERVICE_TOKEN,
-          useValue: { getAll: () => of({ resource: [] }) },
+          provide: DfSetupService,
+          useValue: { state: signal(null), hidden: signal(false) },
         },
         {
           provide: DfSystemConfigDataService,
@@ -53,14 +54,14 @@ describe('DfSecurityOverviewComponent masking status', () => {
   }
 
   const maskingCard = () =>
-    fixture.componentInstance.groups[0].cards.find(c =>
-      c.route.endsWith('/data-masking')
-    )!;
+    fixture.componentInstance
+      .groups()[0]
+      .cards.find(c => c.route.endsWith('/data-masking'))!;
   const metaText = () =>
     Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('a.section-card')
     )
-      .find(a => a.getAttribute('aria-label') === 'Data Masking')
+      .find(a => a.getAttribute('aria-label') === 'Data masking')
       ?.querySelector('.section-card__meta')
       ?.textContent?.trim();
 
@@ -126,9 +127,9 @@ describe('DfSecurityOverviewComponent masking status', () => {
     expect(maskingCard().meta).toBeUndefined();
   });
 
-  it('lists AAuth after Authentication, in nav order, four to a row', () => {
+  it('lists AAuth after Authentication, in nav order', () => {
     create('GOLD');
-    const cards = fixture.componentInstance.groups[0].cards;
+    const cards = fixture.componentInstance.groups()[0].cards;
     expect(cards.map(c => c.route)).toEqual([
       '/api-security/authentication',
       '/api-security/aauth',
@@ -139,18 +140,11 @@ describe('DfSecurityOverviewComponent masking status', () => {
       '/api-connections/api-keys',
     ]);
     const link = (fixture.nativeElement as HTMLElement).querySelector(
-      'a.section-card[aria-label="AAuth"]'
+      'a.section-card[aria-label="Agent sign-in (AAuth)"]'
     );
     expect(link?.getAttribute('href')).toBe('/api-security/aauth');
-    expect(link?.textContent).toContain('Manage AAuth');
     // No status line and no request of its own.
     expect(cards[1].meta).toBeUndefined();
     expect(activatePaywall).not.toHaveBeenCalledWith('aauth');
-    const grid = (fixture.nativeElement as HTMLElement).querySelector(
-      '.section-landing__cards--fixed'
-    ) as HTMLElement | null;
-    expect(grid?.style.getPropertyValue('--section-landing-card-cols')).toBe(
-      '4'
-    );
   });
 });

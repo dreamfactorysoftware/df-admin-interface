@@ -1,6 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatTooltip } from '@angular/material/tooltip';
-import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
@@ -122,15 +120,15 @@ describe('DfMcpConnectComponent', () => {
     it('shows the off-state hint when allowApiKeyAuth is off', () => {
       create(makeStore({ allowKey: false }));
       const card = byTestId('mcp-apikey-card');
-      expect(card!.textContent).toContain('API-key auth is off — enable it in');
-      expect(card!.textContent).toContain('Settings → Authentication');
+      expect(card!.textContent).toContain('Off');
+      expect(card!.textContent).toContain('Turn on in Settings');
     });
 
     it('shows the hygiene copy when allowApiKeyAuth is on', () => {
       create(makeStore({ allowKey: true }));
       const card = byTestId('mcp-apikey-card');
-      expect(card!.textContent).toContain(
-        'The URL plus any valid key grants access — treat the pair like a password.'
+      expect((card!.textContent ?? '').replace(/\s+/g, ' ')).toContain(
+        'The URL plus any valid key grants access. Treat the pair like a password.'
       );
     });
   });
@@ -239,15 +237,21 @@ describe('DfMcpConnectComponent', () => {
     });
   });
 
-  describe('probe chip (truthful indicator)', () => {
+  describe('probe (truthful indicator)', () => {
+    const light = () =>
+      byTestId('mcp-probe-chip')!
+        .querySelector('.port')!
+        .getAttribute('data-st');
+
     it('claims auth enforced only on a 401 challenge', async () => {
       (global as any).fetch = jest.fn(() => Promise.resolve({ status: 401 }));
       create(makeStore());
       await fixture.whenStable();
       fixture.detectChanges();
       expect(byTestId('mcp-probe-chip')!.textContent).toContain(
-        '✓ Reachable — auth enforced'
+        'Reachable — auth enforced'
       );
+      expect(light()).toBe('ok');
     });
 
     it('treats 403 as an auth challenge too', async () => {
@@ -256,35 +260,31 @@ describe('DfMcpConnectComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
       expect(byTestId('mcp-probe-chip')!.textContent).toContain(
-        '✓ Reachable — auth enforced'
+        'Reachable — auth enforced'
       );
     });
 
-    it('renders plain "Reachable" with NO auth claim on any other HTTP response', async () => {
+    it('makes no auth claim on any other HTTP response', async () => {
       for (const status of [200, 400, 405]) {
         (global as any).fetch = jest.fn(() => Promise.resolve({ status }));
         create(makeStore());
         await fixture.whenStable();
         fixture.detectChanges();
-        const chip = byTestId('mcp-probe-chip')!;
-        expect(chip.textContent!.trim()).toBe('Reachable');
-        expect(chip.textContent).not.toContain('auth enforced');
-        expect(chip.classList.contains('good')).toBe(false);
-        const tooltip = fixture.debugElement
-          .query(By.css('[data-testid="mcp-probe-chip"]'))
-          .injector.get(MatTooltip);
-        expect(tooltip.message).toBe(
-          'The endpoint answered, but not with the expected sign-in challenge.'
+        expect(byTestId('mcp-probe-chip')!.textContent!.trim()).toBe(
+          'Reachable, but it did not ask for sign-in'
         );
+        expect(light()).toBe('warn');
       }
     });
 
-    it('stays neutral ("—") on network failure', async () => {
+    it('says so on network failure', async () => {
       (global as any).fetch = jest.fn(() => Promise.reject(new Error('down')));
       create(makeStore());
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(byTestId('mcp-probe-chip')!.textContent!.trim()).toBe('—');
+      expect(byTestId('mcp-probe-chip')!.textContent!.trim()).toBe(
+        'This browser cannot reach the endpoint'
+      );
     });
   });
 
@@ -302,7 +302,7 @@ describe('DfMcpConnectComponent', () => {
       const banner = byTestId('mcp-connect-zero-banner');
       expect(banner).toBeTruthy();
       expect(banner!.textContent).toContain(
-        '⚠ This server serves no tools. Agents can connect but can call nothing.'
+        'This server serves no tools. Agents can connect but can call nothing.'
       );
       expect(banner!.textContent).toContain('Expose services in Tools.');
     });
@@ -321,26 +321,24 @@ describe('DfMcpConnectComponent', () => {
     });
   });
 
-  describe('checklist step circles', () => {
-    function marks(): string[] {
-      return Array.from(el().querySelectorAll('.mcp-step-mark')).map(m =>
-        (m.textContent ?? '').trim()
-      );
+  describe('checklist steps', () => {
+    function states(): Array<string | null> {
+      return Array.from(
+        el().querySelectorAll('.mcp-checklist-steps .port')
+      ).map(m => m.getAttribute('aria-label'));
     }
 
-    it('uses one numbered-circle grammar for all three steps', () => {
+    it('starts with everything to do', () => {
       create(makeStore({ exposed: [] }));
-      expect(marks()).toEqual(['1', '2', '3']);
+      expect(states()).toEqual(['To do', 'To do', 'To do']);
     });
 
-    it('a completed step swaps its number for a check — including the pre-checked step 3', () => {
-      const store = makeStore({ exposed: ['billing'] });
-      create(store);
-      expect(marks()).toEqual(['1', '2', '✓']);
+    it('marks a step done, including step 3 of a server created with services', () => {
+      create(makeStore({ exposed: ['billing'] }));
+      expect(states()).toEqual(['To do', 'To do', 'Done']);
       (byTestId('mcp-endpoint-copy') as HTMLButtonElement).click();
       fixture.detectChanges();
-      expect(marks()).toEqual(['✓', '2', '✓']);
-      // The completed li carries the .done class that turns its circle green.
+      expect(states()).toEqual(['Done', 'To do', 'Done']);
       const items = el().querySelectorAll('.mcp-checklist-steps li');
       expect(items[0].classList.contains('done')).toBe(true);
       expect(items[1].classList.contains('done')).toBe(false);
@@ -348,25 +346,12 @@ describe('DfMcpConnectComponent', () => {
     });
   });
 
-  describe('OAuth card redirect jump prompt', () => {
-    const PROMPT =
-      "This client needs a redirect URI — add Claude's callback below or in Settings.";
-
-    it('shows for Claude when redirectUris is empty and clears once the callback is added', () => {
+  describe('redirect URI prompt', () => {
+    it('shows for ChatGPT only; Claude has a step for its callback', () => {
       const cmp = create(makeStore());
       expect(cmp.selectedClient).toBe('claude');
-      const prompt = byTestId('mcp-redirect-jump-prompt');
-      expect(prompt).toBeTruthy();
-      expect((prompt!.textContent ?? '').replace(/\s+/g, ' ')).toContain(
-        PROMPT
-      );
-      cmp.addClaudeCallback();
-      fixture.detectChanges();
       expect(byTestId('mcp-redirect-jump-prompt')).toBeNull();
-    });
-
-    it('shows for ChatGPT, but not for clients without a callback requirement', () => {
-      const cmp = create(makeStore());
+      expect(byTestId('mcp-add-redirect')).toBeTruthy();
       cmp.selectClient('chatgpt');
       fixture.detectChanges();
       expect(byTestId('mcp-redirect-jump-prompt')).toBeTruthy();
@@ -374,6 +359,18 @@ describe('DfMcpConnectComponent', () => {
       fixture.detectChanges();
       expect(byTestId('mcp-redirect-jump-prompt')).toBeNull();
     });
+  });
+
+  it('the generic JSON is valid JSON; the legacy alias stands beside it', () => {
+    const cmp = create(makeStore());
+    cmp.selectClient('json');
+    fixture.detectChanges();
+    expect(JSON.parse(cmp.genericSnippet)).toEqual({
+      mcpServers: { warehouse: { type: 'http', url: MCP_URL } },
+    });
+    expect(byTestId('mcp-client-panel')!.textContent).toContain(
+      'Legacy alias (same server): https://df.test/api/v2/warehouse/_mcp'
+    );
   });
 
   describe('checklist copy tracking', () => {

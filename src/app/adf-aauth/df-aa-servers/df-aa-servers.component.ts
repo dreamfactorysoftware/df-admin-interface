@@ -1,4 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,10 +16,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
+import { keepRowFocus } from 'src/app/shared/utilities/keep-row-focus';
 import { AauthStore } from '../aauth.store';
 import { PersonServer } from '../aauth.types';
 import { DfAaConfirmDialogComponent } from '../df-aauth/df-aa-confirm-dialog.component';
-import { DfAaAgentMarkComponent } from '../df-aa-agent-mark/df-aa-agent-mark.component';
 
 /**
  * Person Servers the resource trusts: this DreamFactory (always first)
@@ -39,7 +45,6 @@ export const ALL_SCOPES = '__all__';
     TranslocoPipe,
     DfEmptyStateComponent,
     DfSkeletonComponent,
-    DfAaAgentMarkComponent,
   ],
   templateUrl: './df-aa-servers.component.html',
   styleUrls: ['./df-aa-servers.component.scss'],
@@ -47,6 +52,8 @@ export const ALL_SCOPES = '__all__';
 export class DfAaServersComponent implements OnInit {
   readonly store = inject(AauthStore);
   private dialog = inject(MatDialog);
+
+  @ViewChild('issuerInput') private issuerInput?: ElementRef<HTMLInputElement>;
 
   issuer = '';
   /** Scope selection being edited in an open select, by server id. */
@@ -61,13 +68,18 @@ export class DfAaServersComponent implements OnInit {
     return [...list.filter(s => s.isLocal), ...list.filter(s => !s.isLocal)];
   }
 
+  /** Add was pressed with something that is no URL. */
+  refused = false;
+
   get canAdd(): boolean {
     return /^https?:\/\/[^\s/]+/i.test(this.issuer.trim());
   }
 
   add(): void {
-    if (!this.canAdd) return;
-    this.store.addServer(this.issuer, () => (this.issuer = ''));
+    this.refused = !this.canAdd;
+    const back = () => this.issuerInput?.nativeElement.focus();
+    if (this.refused) back();
+    else this.store.addServer(this.issuer, () => (this.issuer = ''), back);
   }
 
   readonly ALL = ALL_SCOPES;
@@ -146,7 +158,12 @@ export class DfAaServersComponent implements OnInit {
       })
       .afterClosed()
       .subscribe(ok => {
-        if (ok) this.store.deleteServer(s.id);
+        if (!ok) return;
+        keepRowFocus(
+          '[data-testid="aa-server-remove"]',
+          '[data-testid="aa-server-add"]'
+        );
+        this.store.deleteServer(s.id);
       });
   }
 

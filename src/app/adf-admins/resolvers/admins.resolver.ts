@@ -26,6 +26,7 @@ export const adminsResolver =
         .getAll<GenericListResponse<UserProfile>>({
           limit,
           sort: 'name',
+          errorHandling: 'toast-off',
         })
         .pipe(catchError(err => of(emptyListWithError(err))));
     }

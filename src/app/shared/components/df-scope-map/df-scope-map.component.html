@@ -1,103 +1,41 @@
-<ng-container *transloco="let t; read: 'scopeMap'">
-  <section class="scope-map" data-testid="df-scope-map">
-    <!-- No identity wired -->
-    <df-empty-state
-      *ngIf="!resolved"
-      icon="link_off"
-      [title]="t('unresolvedTitle')"
-      [description]="t('unresolvedHint')">
-    </df-empty-state>
+<section
+  class="scope-map"
+  data-testid="df-scope-map"
+  *transloco="let t; read: 'scopeMap'"
+  [attr.aria-busy]="loading">
+  <p class="none" *ngIf="!resolved">{{ t('unresolvedTitle') }}</p>
+  <df-skeleton *ngIf="loading" variant="block" [count]="3"></df-skeleton>
+  <p class="none" *ngIf="resolved && !loading && !groups.length">
+    {{ t('emptyTitle') }}
+  </p>
 
-    <!-- Loading -->
-    <div *ngIf="resolved && loading" class="scope-map__loading">
-      <df-skeleton variant="block" [count]="3"></df-skeleton>
-    </div>
-
-    <!-- No reach: role grants nothing -->
-    <df-empty-state
-      *ngIf="resolved && !loading && groups.length === 0"
-      icon="shield"
-      [title]="t('emptyTitle')"
-      [description]="t('emptyHint')">
-    </df-empty-state>
-
-    <!-- Resolved reach: one panel per service -->
-    <mat-accordion
-      *ngIf="resolved && !loading && groups.length > 0"
-      class="scope-map__accordion"
-      multi>
-      <mat-expansion-panel
-        *ngFor="let g of groups; trackBy: trackByGroup"
-        class="scope-map__panel">
-        <mat-expansion-panel-header>
-          <mat-panel-title class="scope-map__title">
-            <df-badge
-              [variant]="g.allow ? 'success' : 'danger'"
-              [label]="g.allow ? t('allow') : t('deny')">
-            </df-badge>
-            <span
-              class="scope-map__service"
-              [title]="
-                g.serviceLabel && g.serviceLabel !== g.serviceName
-                  ? g.serviceLabel
-                  : ''
-              "
-              >{{ g.serviceName }}</span
-            >
-          </mat-panel-title>
-          <mat-panel-description class="scope-map__desc">
-            <df-badge
-              [variant]="g.allInherited ? 'neutral' : 'accent'"
-              [dot]="false"
-              [label]="g.allInherited ? t('inherited') : t('explicit')">
-            </df-badge>
-            <span class="scope-map__count">{{
-              t('grantCount', { count: g.entries.length })
-            }}</span>
-          </mat-panel-description>
-        </mat-expansion-panel-header>
-
-        <ul class="scope-map__entries">
-          <li
-            *ngFor="let e of g.entries; trackBy: trackByEntry"
-            class="scope-map__entry">
-            <span
-              class="scope-map__state"
-              [class.scope-map__state--allow]="e.allow"
-              [class.scope-map__state--deny]="!e.allow"
-              [attr.aria-label]="e.allow ? t('allow') : t('deny')">
-              <span class="scope-map__dot" aria-hidden="true"></span>
-            </span>
-            <span class="scope-map__target" [title]="e.component">{{
-              e.target
-            }}</span>
-            <span class="scope-map__verbs">
-              <span
-                *ngFor="let v of e.verbs"
-                class="scope-map__verb"
-                [class.scope-map__verb--filtered]="e.scope === 'filtered'"
-                >{{ v }}</span
-              >
-              <span *ngIf="e.verbs.length === 0" class="scope-map__verb-none">{{
-                t('noVerbs')
-              }}</span>
-            </span>
-            <span
-              *ngIf="e.scope === 'filtered'"
-              class="scope-map__scope-tag"
-              [title]="t('filteredHint')"
-              >{{ t('filtered') }}</span
-            >
-            <df-badge
-              [variant]="e.source === 'inherited' ? 'neutral' : 'accent'"
-              [dot]="false"
-              [label]="
-                e.source === 'inherited' ? t('inherited') : t('explicit')
-              ">
-            </df-badge>
-          </li>
-        </ul>
-      </mat-expansion-panel>
-    </mat-accordion>
-  </section>
-</ng-container>
+  <div class="scroll" *ngIf="!loading && groups.length" tabindex="0">
+    <table class="rows">
+      <thead>
+        <tr>
+          <th>{{ t('service') }}</th>
+          <th>{{ t('path') }}</th>
+          <th>{{ t('verbs') }}</th>
+        </tr>
+      </thead>
+      <tbody *ngFor="let g of groups; trackBy: trackByGroup">
+        <tr
+          *ngFor="let e of g.entries; let first = first; trackBy: trackByEntry">
+          <th *ngIf="first" scope="rowgroup" [attr.rowspan]="g.entries.length">
+            {{ g.serviceName }}
+          </th>
+          <td>
+            <code *ngIf="e.component; else root">{{ e.component }}</code>
+            <ng-template #root>{{ t('root') }}</ng-template>
+          </td>
+          <td>
+            <code *ngIf="e.verbs.length; else noVerbs">{{
+              e.verbs.join(' ')
+            }}</code>
+            <ng-template #noVerbs>{{ t('noVerbs') }}</ng-template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

@@ -1,3 +1,4 @@
+import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
@@ -43,6 +44,32 @@ describe('DfTryItComponent', () => {
     expect(component.requestUrl).toBe(
       'http://localhost/api/v2/mysql/_table/employees?limit=5'
     );
+  });
+
+  it('sends documented rows only once they have a value', () => {
+    component.path = '/_table/users';
+    component.method = 'GET';
+    component.parameters = ['limit', 'offset', 'filter'].map(name => ({
+      name,
+      location: 'query',
+      type: 'string',
+      required: false,
+      description: '',
+    }));
+    component.ngOnChanges({
+      parameters: new SimpleChange([], component.parameters, false),
+    });
+    expect(component.requestUrl).toMatch(/users\?limit=10$/);
+    component.params[2].value = '(a = 1)';
+    expect(component.requestUrl).toContain('filter=(a%20%3D%201)');
+  });
+
+  it('does not send a path that still has placeholders', () => {
+    component.path = '/_table/{table_name}';
+    component.send();
+    expect(component.loading).toBe(false);
+    expect(component.errorKey).toBe('missing');
+    expect(component.missing).toBe('table name');
   });
 
   it('injects the API-key header for a key identity', () => {

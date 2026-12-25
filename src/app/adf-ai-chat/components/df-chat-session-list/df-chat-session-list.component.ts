@@ -7,8 +7,7 @@ import {
   Output,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import { MatIconModule } from '@angular/material/icon';
 import { ChatSession } from '../../types/chat';
 
 /** A date-bucketed run of sessions for one sidebar group heading. */
@@ -24,191 +23,119 @@ interface SessionGroup {
   // OnPush is safe: the parent always reassigns `sessions` (never mutates
   // the array or its rows in place) and the other inputs are primitives.
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MatButtonModule, FontAwesomeModule],
+  imports: [CommonModule, MatButtonModule, MatIconModule],
   template: `
-    <aside class="session-list">
-      <button
-        type="button"
-        mat-flat-button
-        color="primary"
-        class="session-list__new"
-        (click)="newSession.emit()">
-        <fa-icon [icon]="faPlus"></fa-icon>
-        <span>New chat</span>
-      </button>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      (click)="newSession.emit()">
+      New chat
+    </button>
 
-      <div *ngIf="loading" class="session-list__empty">Loading…</div>
+    <p *ngIf="loading">Loading…</p>
+    <p *ngIf="!loading && sessions.length === 0">No chats yet.</p>
 
-      <div
-        *ngIf="!loading && sessions.length === 0"
-        class="session-list__empty">
-        No sessions yet.
-      </div>
-
-      <div *ngIf="!loading && sessions.length > 0" class="session-list__scroll">
-        <section
-          *ngFor="let g of groups; trackBy: trackGroup"
-          class="session-list__group">
-          <h3 class="session-list__group-label df-eyebrow">{{ g.label }}</h3>
-          <ul class="session-list__items">
-            <li
-              *ngFor="let s of g.sessions; trackBy: trackById"
-              class="session-list__item"
-              [class.session-list__item--active]="s.id === activeId">
-              <button
-                type="button"
-                class="session-list__item-button"
-                (click)="select.emit(s)">
-                <span class="session-list__title">{{ titleFor(s) }}</span>
-                <span class="session-list__meta df-numeric">
-                  <span>{{ relativeTime(s.updated_at) }}</span>
-                  <ng-container *ngIf="tokenCount(s) as tok">
-                    <span class="session-list__dot">·</span>
-                    <span>{{ tok }} tokens</span>
-                  </ng-container>
-                </span>
-              </button>
-              <button
-                type="button"
-                class="session-list__delete"
-                (click)="delete.emit(s)"
-                title="Delete session">
-                <fa-icon [icon]="faTrashCan"></fa-icon>
-              </button>
-            </li>
-          </ul>
-        </section>
-      </div>
-    </aside>
+    <nav *ngIf="!loading && sessions.length > 0" aria-label="Chats">
+      <ng-container *ngFor="let g of groups; trackBy: trackGroup">
+        <h2>{{ g.label }}</h2>
+        <ul>
+          <li
+            *ngFor="let s of g.sessions; trackBy: trackById"
+            [class.active]="s.id === activeId">
+            <button
+              type="button"
+              class="open"
+              [attr.aria-current]="s.id === activeId ? 'true' : null"
+              (click)="select.emit(s)">
+              <span class="title">{{ titleFor(s) }}</span>
+              <span class="meta">
+                {{ relativeTime(s.updated_at)
+                }}<ng-container *ngIf="tokenCount(s) as tok">
+                  · {{ tok }} tokens</ng-container
+                >
+              </span>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              (click)="delete.emit(s)"
+              [attr.aria-label]="'Delete ' + titleFor(s)">
+              <mat-icon svgIcon="delete"></mat-icon>
+            </button>
+          </li>
+        </ul>
+      </ng-container>
+    </nav>
   `,
   styles: [
     `
-      .session-list {
+      :host {
         display: flex;
         flex-direction: column;
-        height: 100%;
-        background: var(--chat-surface);
-        border-right: 1px solid var(--chat-border-2);
+        align-items: flex-start;
+        gap: 12px;
+        min-height: 0;
+      }
+      p {
+        margin: 0;
+        color: var(--df-text-2);
+      }
+      nav {
+        flex: 1;
+        align-self: stretch;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      h2 {
+        margin: 12px 0 4px;
+        color: var(--df-text-2);
+        font-size: var(--df-font-size-xs);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        min-height: var(--df-row-height);
+        border-top: 1px solid var(--df-border-2);
+      }
+      li:hover {
+        background: var(--df-hover);
+      }
+      li.active {
+        background: var(--df-accent-soft);
+      }
+      li > .mat-mdc-icon-button {
+        flex: none;
+        color: var(--df-text-2);
+      }
+      .open {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 6px 8px;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .title,
+      .meta {
         overflow: hidden;
-
-        &__new {
-          margin: 0.875rem;
-          flex-shrink: 0;
-          display: inline-flex !important;
-          align-items: center;
-          gap: 0.5rem;
-          border-radius: var(--df-radius-sm) !important;
-        }
-
-        &__empty {
-          padding: 1rem 1rem 0;
-          color: var(--chat-text-muted);
-          font-style: italic;
-          font-size: 1.3rem;
-        }
-
-        &__scroll {
-          flex: 1;
-          overflow-y: auto;
-        }
-
-        &__group {
-          &:not(:first-child) {
-            margin-top: 0.5rem;
-          }
-        }
-
-        &__group-label {
-          position: sticky;
-          top: 0;
-          z-index: 1;
-          margin: 0;
-          padding: 0.5rem 0.875rem 0.375rem;
-          background: var(--chat-surface);
-          color: var(--chat-text-muted);
-        }
-
-        &__items {
-          list-style: none;
-          padding: 0;
-          margin: 0;
-        }
-
-        // Sidebar density language: 44px rows, hairline separators,
-        // active state on the accent wash + inset accent bar.
-        &__item {
-          display: flex;
-          align-items: stretch;
-          min-height: 44px;
-          border-bottom: 1px solid var(--chat-border-2);
-
-          &--active {
-            background: var(--df-accent-soft);
-            box-shadow: inset 2px 0 0 var(--df-accent);
-          }
-
-          &:hover:not(.session-list__item--active) {
-            background: var(--chat-hover);
-          }
-        }
-
-        &__item-button {
-          flex: 1;
-          // min-width: 0 lets the button shrink below its content so long
-          // titles ellipsize instead of clipping at the panel edge (flex
-          // children default to min-width: auto, which blocks text-overflow).
-          min-width: 0;
-          background: none;
-          border: none;
-          color: inherit;
-          text-align: left;
-          padding: 6px 12px;
-          cursor: pointer;
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-          gap: 2px;
-          font-family: inherit;
-          font-size: inherit;
-        }
-
-        // Punch item 4: long titles clip to a single ellipsized line.
-        &__title {
-          font-weight: 500;
-          font-size: 1.3rem;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          max-width: 100%;
-        }
-
-        &__meta {
-          display: flex;
-          align-items: center;
-          gap: 0.375rem;
-          font-size: 1.1rem;
-          color: var(--chat-text-muted);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-
-        &__dot {
-          color: var(--chat-text-faint);
-        }
-
-        &__delete {
-          background: none;
-          border: none;
-          color: var(--chat-text-faint);
-          cursor: pointer;
-          padding: 0.5rem 0.875rem;
-          font-size: 1.3rem;
-
-          &:hover {
-            color: var(--df-danger);
-          }
-        }
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .meta {
+        color: var(--df-text-2);
+        font-size: var(--df-font-size-xs);
+        font-variant-numeric: tabular-nums;
       }
     `,
   ],
@@ -221,9 +148,6 @@ export class DfChatSessionListComponent {
   @Output() select = new EventEmitter<ChatSession>();
   @Output() newSession = new EventEmitter<void>();
   @Output() delete = new EventEmitter<ChatSession>();
-
-  faPlus = faPlus;
-  faTrashCan = faTrashCan;
 
   trackById(_: number, s: ChatSession): number {
     return s.id;

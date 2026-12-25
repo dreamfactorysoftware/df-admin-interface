@@ -5,6 +5,8 @@ import { BehaviorSubject, Observable, forkJoin, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs';
 import { BASE_URL } from '../constants/urls';
 import { ROUTES } from '../types/routes';
+import { silent } from '../utilities/http-contexts';
+import { TranslocoService } from '@ngneat/transloco';
 import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
 
 /**
@@ -22,7 +24,7 @@ export interface PaletteItem {
   kind: PaletteKind;
   /** Primary line (object name or verb). Already human, not a key. */
   label: string;
-  /** Muted second line: service type, description, or the target route. */
+  /** Second line: service type, description or section. */
   sublabel?: string;
   /** Router path the item navigates to on Enter. */
   path: string;
@@ -31,6 +33,9 @@ export interface PaletteItem {
   /** Satisfies CDK ListKeyManagerOption; never set (no item is disabled). */
   disabled?: boolean;
 }
+
+/** Named when shown: `labelKey`, or the sidebar name of its page. */
+type StaticItem = Omit<PaletteItem, 'label'> & { labelKey?: string };
 
 export interface PaletteGroup {
   /** i18n key for the group micro-header. */
@@ -56,6 +61,9 @@ interface AppRow {
   description?: string;
 }
 
+/** The log files; the sidebar lists them under System. */
+const LOGS_PATH = `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.LOGS}`;
+
 const RECENTS_KEY = 'df.commandPalette.recents';
 const RECENTS_MAX = 6;
 
@@ -71,6 +79,8 @@ const GROUP_ORDER: PaletteKind[] = [
   'mcp',
   'doc',
 ];
+
+const OBJECT_KINDS: PaletteKind[] = ['service', 'role', 'key', 'mcp'];
 
 const SEMANTIC_CATALOG_JUMP = 'jump.semantic-catalog';
 
@@ -91,7 +101,8 @@ const GROUP_LABEL: Record<PaletteKind, string> = {
 @Injectable({ providedIn: 'root' })
 export class ActionRegistryService {
   private http = inject(HttpClient);
-  /** The Semantic Catalog jump shows only where its nav entry does. */
+  private transloco = inject(TranslocoService);
+  /** The semantic catalog jump shows only where its nav entry does. */
   private semanticAvailable = toSignal(
     inject(SemanticAvailabilityService).available$,
     { initialValue: false }
@@ -107,62 +118,56 @@ export class ActionRegistryService {
    * existing search service and nav already navigate, so no link can dangle.
    * `keywords` carries synonyms an operator might type instead of the label.
    */
-  private readonly verbs: PaletteItem[] = [
+  private readonly verbs: StaticItem[] = [
     {
       id: 'verb.new-service',
       kind: 'action',
-      label: 'New service',
-      sublabel: 'Connect a datasource',
+      labelKey: 'setup.createApi',
       path: `/${ROUTES.API_CONNECTIONS}/${ROUTES.API_TYPES}/${ROUTES.DATABASE}/${ROUTES.CREATE}`,
-      keywords: 'create add api database connection datasource generate',
+      keywords:
+        'create add new service database connection datasource generate connect',
     },
     {
       id: 'verb.new-role',
       kind: 'action',
-      label: 'New role',
-      sublabel: 'Scope access for a caller',
+      labelKey: 'setup.action.role',
       path: `/${ROUTES.API_CONNECTIONS}/${ROUTES.ROLE_BASED_ACCESS}/${ROUTES.CREATE}`,
-      keywords: 'create add rbac permission scope access',
+      keywords: 'create add new rbac permission scope access',
     },
     {
       id: 'verb.new-key',
       kind: 'action',
-      label: 'New API key',
-      sublabel: 'Mint a caller credential',
+      labelKey: 'setup.action.key',
       path: `/${ROUTES.API_CONNECTIONS}/${ROUTES.API_KEYS}/${ROUTES.CREATE}`,
-      keywords: 'create add app token credential apikey',
+      keywords: 'create add new api app token credential apikey',
     },
     {
       id: 'verb.expose-mcp',
       kind: 'action',
-      label: 'Expose as MCP',
-      sublabel: 'Serve a service to agents',
-      path: `/${ROUTES.AI}/${ROUTES.AI_MCP}`,
-      keywords: 'mcp tool agent model context protocol ai',
+      labelKey: 'setup.action.mcp',
+      path: `/${ROUTES.AI}/${ROUTES.AI_MCP}/${ROUTES.CREATE}`,
+      keywords: 'add new expose tool agent model context protocol ai',
     },
     {
       id: 'verb.view-logs',
       kind: 'action',
-      label: 'View logs',
-      sublabel: 'System log stream',
-      path: `/${ROUTES.SYSTEM_SETTINGS}/${ROUTES.LOGS}`,
+      labelKey: 'commandPalette.commands.viewLogs',
+      path: LOGS_PATH,
       keywords: 'log debug trace error output',
     },
     {
       id: 'verb.new-limit',
       kind: 'action',
-      label: 'New rate limit',
-      sublabel: 'Cap requests on a path',
+      labelKey: 'setup.action.limit',
       path: `/${ROUTES.API_SECURITY}/${ROUTES.RATE_LIMITING}/${ROUTES.CREATE}`,
-      keywords: 'create add throttle 429 limit quota',
+      keywords: 'create add new throttle 429 limit quota',
     },
     {
       id: 'verb.new-script',
       kind: 'action',
-      label: 'New event script',
-      sublabel: 'Hook a request lifecycle event',
+      labelKey: 'setup.action.script',
       path: `/${ROUTES.API_CONNECTIONS}/${ROUTES.EVENT_SCRIPTS}/${ROUTES.CREATE}`,
-      keywords: 'create add hook lifecycle php python nodejs',
+      keywords: 'create add new event hook lifecycle php python nodejs',
     },
   ];
 
@@ -170,53 +175,46 @@ export class ActionRegistryService {
    * Route jumps ("go to area"). Home deletes its nav-mirror cards precisely
    * because this belongs in Cmd-K (spec 3.1).
    */
-  private readonly jumps: PaletteItem[] = [
+  private readonly jumps: StaticItem[] = [
     {
       id: 'jump.home',
       kind: 'doc',
-      label: 'Home',
       path: `/${ROUTES.HOME}`,
       keywords: 'dashboard start overview',
     },
     {
       id: 'jump.api-connections',
       kind: 'doc',
-      label: 'API Connections',
       path: `/${ROUTES.API_CONNECTIONS}`,
       keywords: 'services build database',
     },
     {
       id: 'jump.api-docs',
       kind: 'doc',
-      label: 'API Docs',
       path: `/${ROUTES.API_CONNECTIONS}/${ROUTES.API_DOCS}`,
       keywords: 'swagger openapi try reference',
     },
     {
       id: 'jump.roles',
       kind: 'doc',
-      label: 'Roles',
       path: `/${ROUTES.API_CONNECTIONS}/${ROUTES.ROLE_BASED_ACCESS}`,
       keywords: 'rbac access permission scope',
     },
     {
       id: 'jump.keys',
       kind: 'doc',
-      label: 'API Keys',
       path: `/${ROUTES.API_CONNECTIONS}/${ROUTES.API_KEYS}`,
       keywords: 'apps tokens credentials',
     },
     {
       id: 'jump.rate-limiting',
       kind: 'doc',
-      label: 'Rate Limiting',
       path: `/${ROUTES.API_SECURITY}/${ROUTES.RATE_LIMITING}`,
       keywords: 'throttle quota 429 security',
     },
     {
       id: 'jump.aauth',
       kind: 'doc',
-      label: 'AAuth',
       path: `/${ROUTES.API_SECURITY}/${ROUTES.AAUTH}`,
       keywords:
         'agent agents ai auth authorization oauth delegation consent grants scopes signature http message signatures jwt jwks ed25519 mcp person server',
@@ -224,7 +222,6 @@ export class ActionRegistryService {
     {
       id: 'jump.data-masking',
       kind: 'doc',
-      label: 'Data Masking',
       path: `/${ROUTES.API_SECURITY}/${ROUTES.DATA_MASKING}`,
       // Hidden match terms (never shown): what admins type for this,
       // including the regulated-data acronyms the UI copy avoids.
@@ -234,7 +231,6 @@ export class ActionRegistryService {
     {
       id: 'jump.compliance',
       kind: 'doc',
-      label: 'Compliance',
       path: `/${ROUTES.API_SECURITY}/${ROUTES.COMPLIANCE}`,
       keywords:
         'baseline hipaa phi pci dss gdpr soc 2 soc2 iso 27001 glba cjis audit evidence pii',
@@ -242,21 +238,18 @@ export class ActionRegistryService {
     {
       id: 'jump.ai',
       kind: 'doc',
-      label: 'AI Gateway',
       path: `/${ROUTES.AI}`,
       keywords: 'llm model agent chat',
     },
     {
       id: 'jump.ai-usage',
       kind: 'doc',
-      label: 'AI Usage',
       path: `/${ROUTES.AI}/${ROUTES.AI_USAGE}`,
       keywords: 'cost spend tokens metering',
     },
     {
       id: SEMANTIC_CATALOG_JUMP,
       kind: 'doc',
-      label: 'Semantic Catalog',
       path: `/${ROUTES.AI}/${ROUTES.AI_SEMANTIC_CATALOG}`,
       keywords:
         'glossary dictionary meaning definition definitions term terms metric metrics kpi synonyms vocabulary verified query queries notes ai agent agents mcp',
@@ -264,35 +257,31 @@ export class ActionRegistryService {
     {
       id: 'jump.event-scripts',
       kind: 'doc',
-      label: 'Event Scripts',
       path: `/${ROUTES.API_CONNECTIONS}/${ROUTES.EVENT_SCRIPTS}`,
       keywords: 'hooks lifecycle scripting',
     },
     {
       id: 'jump.scheduler',
       kind: 'doc',
-      label: 'Scheduler',
       path: `/${ROUTES.SYSTEM_SETTINGS}/${ROUTES.SCHEDULER}`,
       keywords: 'cron task job schedule',
     },
     {
       id: 'jump.logs',
       kind: 'doc',
-      label: 'Logs',
-      path: `/${ROUTES.SYSTEM_SETTINGS}/${ROUTES.LOGS}`,
+      labelKey: `nav.${ROUTES.SYSTEM_SETTINGS}.${ROUTES.FILE_LOGS}.nav`,
+      path: LOGS_PATH,
       keywords: 'debug trace output',
     },
     {
       id: 'jump.admins',
       kind: 'doc',
-      label: 'Admins',
       path: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}`,
       keywords: 'administrators team users',
     },
     {
       id: 'jump.users',
       kind: 'doc',
-      label: 'Users',
       path: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.USERS}`,
       keywords: 'accounts people',
     },
@@ -305,16 +294,19 @@ export class ActionRegistryService {
       services: this.http
         .get<{ resource: ServiceRow[] }>(`${BASE_URL}/system/service`, {
           params: { fields: 'id,name,label,type', sort: 'name', limit: '500' },
+          context: silent(),
         })
         .pipe(catchError(() => of({ resource: [] as ServiceRow[] }))),
       roles: this.http
         .get<{ resource: RoleRow[] }>(`${BASE_URL}/system/role`, {
           params: { fields: 'id,name,description', sort: 'name', limit: '500' },
+          context: silent(),
         })
         .pipe(catchError(() => of({ resource: [] as RoleRow[] }))),
       apps: this.http
         .get<{ resource: AppRow[] }>(`${BASE_URL}/system/app`, {
           params: { fields: 'id,name,description', sort: 'name', limit: '500' },
+          context: silent(),
         })
         .pipe(catchError(() => of({ resource: [] as AppRow[] }))),
     }).pipe(
@@ -367,7 +359,17 @@ export class ActionRegistryService {
     const jumps = this.semanticAvailable()
       ? this.jumps
       : this.jumps.filter(j => j.id !== SEMANTIC_CATALOG_JUMP);
-    return [...this.verbs, ...this.objects$.value, ...jumps];
+    return [
+      ...this.verbs.map(verb => this.named(verb)),
+      ...this.objects$.value,
+      ...jumps.map(jump => this.named(jump)),
+    ];
+  }
+
+  /** A page carries the sidebar's name. */
+  private named({ labelKey, ...item }: StaticItem): PaletteItem {
+    const key = labelKey ?? `nav${item.path.replace(/\//g, '.')}.nav`;
+    return { ...item, label: this.transloco.translate(key) };
   }
 
   /**
@@ -437,7 +439,7 @@ export class ActionRegistryService {
   private suggestFor(url: string): PaletteItem[] {
     const verb = (id: string) => this.verbs.find(v => v.id === id);
     const jump = (id: string) => this.jumps.find(j => j.id === id);
-    let ids: Array<PaletteItem | undefined>;
+    let ids: Array<StaticItem | undefined>;
     if (url.includes(ROUTES.API_KEYS)) {
       ids = [verb('verb.new-key'), jump('jump.roles'), verb('verb.new-role')];
     } else if (url.includes(ROUTES.ROLE_BASED_ACCESS)) {
@@ -459,14 +461,16 @@ export class ActionRegistryService {
     } else {
       ids = [verb('verb.new-service'), verb('verb.new-key'), jump('jump.ai')];
     }
-    return ids.filter((i): i is PaletteItem => !!i);
+    return ids
+      .filter((i): i is StaticItem => !!i)
+      .map(item => this.named(item));
   }
 
   /**
    * How well an item matches: the tier first (label hit, then a whole-word
    * keyword hit such as "pii", then a fuzzy subsequence), the score within
-   * it. An exact keyword is what an admin types for a page ("pii" for Data
-   * Masking), so it outranks letters that merely appear in order.
+   * it. An exact keyword is what an admin types for a page ("pii" for data
+   * masking), so it outranks letters that merely appear in order.
    */
   private rank(q: string, item: PaletteItem): { tier: number; score: number } {
     const label = item.label.toLowerCase();
@@ -539,7 +543,19 @@ export class ActionRegistryService {
         return [];
       }
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as PaletteItem[]) : [];
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+      // By id: names change, and a deleted record has no page any more.
+      const known = new Map(this.all().map(item => [item.id, item]));
+      return (parsed as PaletteItem[])
+        .map(item => known.get(item.id) ?? item)
+        .filter(
+          item =>
+            known.has(item.id) ||
+            !this.loaded ||
+            !OBJECT_KINDS.includes(item.kind)
+        );
     } catch {
       return [];
     }

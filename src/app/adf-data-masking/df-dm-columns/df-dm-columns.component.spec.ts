@@ -127,7 +127,6 @@ describe('DfDmColumnsComponent (review flow)', () => {
     fixture.detectChanges();
     expect(api.decide).toHaveBeenCalledWith('crm.a.dob', 'date_of_birth');
     expect(rows().length).toBe(3);
-    expect(rows()[0].classList).toContain('is-settled');
     expect(rows()[0].querySelector('[data-testid="dm-decided"]')).toBeTruthy();
     expect(store.counts.review).toBe(1);
     expect(store.counts.masked).toBe(2);

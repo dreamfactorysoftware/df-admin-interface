@@ -6,7 +6,6 @@
 import {
   accessRowsForChanges,
   buildAccessChanges,
-  cfgFlag,
   classifyServiceGrant,
   levelFromMask,
   maskForLevel,
@@ -385,23 +384,5 @@ describe('mcp-access: editor changes and summary', () => {
         { id: 9, serviceId: 54, component: '*', verbMask: 1 },
       ])
     ).toEqual([]);
-  });
-
-  it('reads config flags in either case with a default', () => {
-    expect(cfgFlag({}, 'allow_writes', 'allowWrites', true)).toBe(true);
-    expect(
-      cfgFlag({ allow_writes: false }, 'allow_writes', 'allowWrites', true)
-    ).toBe(false);
-    expect(
-      cfgFlag({ allowWrites: 0 }, 'allow_writes', 'allowWrites', true)
-    ).toBe(false);
-    expect(
-      cfgFlag(
-        { requireRoleAccess: true },
-        'require_role_access',
-        'requireRoleAccess',
-        false
-      )
-    ).toBe(true);
   });
 });

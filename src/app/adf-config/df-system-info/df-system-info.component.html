@@ -1,174 +1,47 @@
-<div class="system-info-container">
-  <p>
-    {{ 'systemInfo.subheading' | transloco }}
-  </p>
-  <h2>DreamFactory {{ 'systemInfo.instance.instance' | transloco }}</h2>
-  <div
-    class="system-info-instance"
-    [class.x-small]="breakpointService.isXSmallScreen | async">
-    <div class="system-info-platform">
-      <ul>
-        <li data-testid="system-info-license-level">
-          {{ 'systemInfo.instance.licenseLevel' | transloco }}:
-          <ng-container *ngIf="trial; else rawLicense">{{
-            'systemInfo.instance.licenseLevelTrial' | transloco
-          }}</ng-container>
-          <ng-template #rawLicense>{{
-            environment.platform?.license
-          }}</ng-template>
-        </li>
-        <li *ngIf="environment.platform?.licenseKey">
-          {{ 'systemInfo.instance.licenseKey' | transloco }}:
-          {{ environment.platform?.licenseKey }}
-        </li>
-        <ng-container *ngIf="status">
-          <li>
-            {{ 'systemInfo.instance.subscriptionStatus' | transloco }}:
-            {{ status.msg }}
-          </li>
-
-          <li>
-            {{ 'systemInfo.instance.subscriptionExpirationDate' | transloco }}:
-            {{ status.renewalDate }}
-          </li>
-        </ng-container>
-        <li>
-          DreamFactory
-          {{ 'version' | transloco }}:
-          {{ environment.platform?.version }}
-        </li>
-        <li *ngIf="environment.platform?.dbDriver">
-          {{ 'systemInfo.instance.systemDatabase' | transloco }}:
-          {{ environment.platform?.dbDriver }}
-        </li>
-        <li *ngIf="environment.platform?.installPath">
-          {{ 'systemInfo.instance.installPath' | transloco }}:
-          {{ environment.platform?.installPath }}
-        </li>
-        <li *ngIf="environment.platform?.logPath">
-          {{ 'systemInfo.instance.logPath' | transloco }}:
-          {{ environment.platform?.logPath }}
-        </li>
-        <li *ngIf="environment.platform?.logMode">
-          {{ 'systemInfo.instance.logMode' | transloco }}:
-          {{ environment.platform?.logMode }}
-        </li>
-        <li *ngIf="environment.platform?.logLevel">
-          {{ 'systemInfo.instance.logLevel' | transloco }}:
-          {{ environment.platform?.logLevel }}
-          <a
-            *ngIf="canEditServerSettings$ | async"
-            [routerLink]="serverSettingsLink"
-            data-testid="system-info-log-level-change"
-            >{{ 'systemInfo.instance.logLevelChange' | transloco }}</a
-          >
-        </li>
-        <li *ngIf="environment.platform?.cacheDriver">
-          {{ 'systemInfo.instance.cacheDriver' | transloco }}:
-          {{ environment.platform?.cacheDriver }}
-        </li>
-        <li *ngIf="environment.platform?.isTrial">
-          {{ 'systemInfo.instance.demo' | transloco }}:
-          {{ environment.platform?.isTrial }}
-        </li>
-        <li
-          *ngIf="environment.platform?.installType"
-          data-testid="system-info-install-type">
-          {{ 'systemInfo.instance.installType' | transloco }}:
-          {{ environment.platform?.installType }}
-        </li>
-        <ng-container *ngIf="trial as t">
-          <li data-testid="system-info-trial-status">
-            {{ 'systemInfo.instance.trialStatus' | transloco }}:
-            {{ 'systemInfo.instance.trialStatusValue.' + t.status | transloco }}
-          </li>
-          <li *ngIf="t.startedAt" data-testid="system-info-trial-started">
-            {{ 'systemInfo.instance.trialStarted' | transloco }}:
-            {{ t.startedAt | date: 'medium' }}
-          </li>
-          <li *ngIf="t.expiresAt" data-testid="system-info-trial-expires">
-            {{ 'systemInfo.instance.trialExpires' | transloco }}:
-            {{ t.expiresAt | date: 'medium' }}
-          </li>
-          <li data-testid="system-info-trial-days-remaining">
-            {{ 'systemInfo.instance.trialDaysRemaining' | transloco }}:
-            {{ t.daysRemaining }}
-          </li>
-          <li *ngIf="t.trialId" data-testid="system-info-trial-id">
-            {{ 'systemInfo.instance.trialId' | transloco }}:
-            {{ t.trialId }}
-          </li>
-        </ng-container>
-        <li *ngIf="environment.platform?.dfInstanceId">
-          DreamFactory
-          {{ 'systemInfo.instance.instanceId' | transloco }}:
-          {{ environment.platform?.dfInstanceId }}
-        </li>
-      </ul>
-    </div>
-    <div class="system-info-packages" *ngIf="environment.platform?.packages">
-      <h3>{{ 'systemInfo.packages' | transloco }}</h3>
-      <div class="package-header">
-        <span>{{ 'name' | transloco }}</span
-        ><span>{{ 'version' | transloco }}</span>
-      </div>
-      <div class="overflow-scroll">
-        <ul>
-          <li *ngFor="let package of environment.platform?.packages">
-            <span>{{ package.name }}</span>
-            <span>{{ package.version }}</span>
-          </li>
-        </ul>
-      </div>
-    </div>
-  </div>
-  <h2>{{ 'systemInfo.server.heading' | transloco }}</h2>
-  <div class="system-info-server">
-    <ul>
-      <li>
-        {{ 'systemInfo.server.os' | transloco }}:
-        {{ environment.server.serverOs }}
-      </li>
-      <li>
-        {{ 'systemInfo.server.release' | transloco }}:
-        {{ environment.server.release }}
-      </li>
-      <li>{{ 'version' | transloco }}: {{ environment.server.version }}</li>
-      <li>
-        {{ 'systemInfo.server.host' | transloco }}:
-        {{ environment.server.host }}
-      </li>
-      <li>
-        {{ 'systemInfo.server.machine' | transloco }}:
-        {{ environment.server.machine }}
-      </li>
-      <ng-container *ngIf="environment.php">
-        <li>
-          PHP {{ 'version' | transloco }}:
-          {{ environment.php.core.phpVersion }}
-        </li>
-        <li>
-          PHP {{ 'systemInfo.server.serverApi' | transloco }}:
-          {{ environment.php.general.serverApi }}
-        </li>
-      </ng-container>
-    </ul>
-  </div>
-  <h2>{{ 'systemInfo.client.heading' | transloco }}</h2>
-  <div class="system-info-client">
-    <ul>
-      <li>
-        {{ 'systemInfo.client.userAgent' | transloco }}:
-        {{ environment.client?.userAgent }}
-      </li>
-      <li>
-        {{ 'systemInfo.client.ipAddress' | transloco }}:
-        {{ environment.client?.ipAddress }}
-      </li>
-      <li>
-        {{ 'systemInfo.client.Locale' | transloco }}:
-        {{ environment.client?.locale }}
-      </li>
-    </ul>
-  </div>
-</div>
+<button
+  mat-stroked-button
+  class="copy-all"
+  type="button"
+  data-testid="system-info-copy"
+  (click)="copyAll()">
+  <mat-icon svgIcon="content_copy"></mat-icon>
+  <span aria-live="polite">{{
+    (copied ? 'systemInfo.copied' : 'systemInfo.copyAll') | transloco
+  }}</span>
+</button>
+<section
+  *ngFor="let section of sections; trackBy: trackByHeading"
+  class="df-section">
+  <h2>{{ section.heading | transloco }}</h2>
+  <ul class="facts" [ngClass]="section.listClass">
+    <li
+      *ngFor="let fact of section.facts; trackBy: trackByLabel"
+      [attr.data-testid]="fact.testId">
+      <span class="label"
+        >{{ fact.label | transloco
+        }}<span class="cdk-visually-hidden">: </span></span
+      >
+      <span class="value">
+        <df-secret *ngIf="fact.secret; else plain" [value]="fact.value" />
+        <ng-template #plain>{{
+          fact.isKey ? (fact.value | transloco) : fact.value
+        }}</ng-template>
+        <a
+          *ngIf="fact.changeLink && (canEditServerSettings$ | async)"
+          [routerLink]="fact.changeLink"
+          data-testid="system-info-log-level-change"
+          >{{ 'systemInfo.instance.logLevelChange' | transloco }}</a
+        >
+      </span>
+    </li>
+  </ul>
+</section>
+<section *ngIf="packages.length" class="df-section system-info-packages">
+  <h2>{{ 'systemInfo.packages' | transloco }}</h2>
+  <ul class="packages">
+    <li *ngFor="let package of packages; trackBy: trackByName">
+      <span>{{ package.name }}</span>
+      <span>{{ package.version }}</span>
+    </li>
+  </ul>
+</section>

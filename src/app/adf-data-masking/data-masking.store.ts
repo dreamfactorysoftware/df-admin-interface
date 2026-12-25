@@ -31,6 +31,7 @@ import {
 } from 'rxjs';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { isAppError, normalizeError } from 'src/app/shared/utilities/app-error';
+import { toastOff } from 'src/app/shared/utilities/http-contexts';
 import { DfDataMaskingApiService } from './data-masking-api.service';
 import { MaskFormat, classDef } from './data-masking.catalog';
 import {
@@ -200,6 +201,8 @@ export class DataMaskingStore implements OnDestroy {
   loadFailed = false;
   /** The server's reason when the page could not load (e.g. not set up). */
   loadError: string | null = null;
+  /** The page could not load because this admin may not open it. */
+  noAccess = false;
   /** Slices whose last load failed; their tab shows a retry state. */
   readonly failed = new Set<DmSlice>();
   /** A mode PATCH is in flight; the toggle waits for it. */
@@ -208,6 +211,8 @@ export class DataMaskingStore implements OnDestroy {
   /** Columns-tab view state, kept here so other tabs can steer it. */
   filter: ColumnFilter | null = null;
   idFilter: IdFilter | null = null;
+  /** Database the Columns tab opens on next, by service name. */
+  focusService: string | null = null;
   /** Emits whenever a tab should re-snapshot its view (filter jump). */
   readonly viewReset$ = new Subject<void>();
   /** Bumped on every column change so views can memoize cheaply. */
@@ -426,8 +431,8 @@ export class DataMaskingStore implements OnDestroy {
     this.loadError = null;
     const epoch = this.modeEpoch;
     forkJoin({
-      overview: this.api.overview(),
-      services: this.api.tables(),
+      overview: this.api.overview(false, toastOff()),
+      services: this.api.tables(toastOff()),
     }).subscribe({
       next: ({ overview, services }) => {
         this.applyOverview(overview, epoch);
@@ -447,6 +452,7 @@ export class DataMaskingStore implements OnDestroy {
         // "Not set up yet: run …" is worth showing in place; generic
         // failures keep the plain message.
         this.loadError = err.status === 503 ? err.message : null;
+        this.noAccess = err.status === 403;
       },
     });
   }
@@ -1077,7 +1083,9 @@ export class DataMaskingStore implements OnDestroy {
     if (!this.builtin) {
       this.api.builtInRules().subscribe({
         next: b => (this.builtin = b),
-        error: () => undefined,
+        error: e => {
+          if (!this.failed.has('rules')) this.fail(e);
+        },
       });
     }
   }
@@ -1318,10 +1326,10 @@ export class DataMaskingStore implements OnDestroy {
           this.activity = merged.events;
           this.activityHasMore = merged.hasMore;
         },
-        error: () => {
-          if (key === this.activityKey && !this.activity) {
-            this.failed.add('activity');
-          }
+        error: e => {
+          if (key !== this.activityKey) return;
+          if (this.activity) this.fail(e);
+          else this.failed.add('activity');
         },
       });
   }
@@ -1370,10 +1378,15 @@ export class DataMaskingStore implements OnDestroy {
 
   // ---------------------------------------------------------- navigation
 
-  /** Steer the Columns tab (from header counts or a rule's Matches). */
-  showColumns(filter: ColumnFilter, idFilter: IdFilter | null = null): void {
+  /** Steer the Columns tab (header counts, a rule's Matches, a link). */
+  showColumns(
+    filter: ColumnFilter | null,
+    idFilter: IdFilter | null = null,
+    service: string | null = null
+  ): void {
     this.filter = filter;
     this.idFilter = idFilter;
+    this.focusService = service;
     this.viewReset$.next();
   }
 

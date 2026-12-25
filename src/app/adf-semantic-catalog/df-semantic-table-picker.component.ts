@@ -16,7 +16,6 @@ import {
 } from '@angular/material/autocomplete';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
@@ -43,7 +42,6 @@ import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
     FormsModule,
     MatAutocompleteModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     TranslocoPipe,
   ],
@@ -72,14 +70,12 @@ import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
         (keydown.enter)="commit()"
         [matAutocomplete]="auto"
         [matAutocompleteDisabled]="!tables.length" />
-      <mat-icon
+      <span
         *ngIf="tables.length"
         matSuffix
         class="sem-table-picker__arrow"
         aria-hidden="true"
-        (click)="list?.openPanel()"
-        >arrow_drop_down</mat-icon
-      >
+        (click)="list?.openPanel()"></span>
       <mat-autocomplete
         #auto="matAutocomplete"
         [displayWith]="shown"
@@ -121,9 +117,18 @@ import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
       .sem-table-picker {
         width: 100%;
       }
+      /* The same triangle as in a mat-select. */
       .sem-table-picker__arrow {
-        padding: 0 8px 0 0;
-        color: var(--df-text);
+        display: block;
+        padding: 16px 16px 16px 8px;
+      }
+      .sem-table-picker__arrow::before {
+        display: block;
+        width: 10px;
+        height: 5px;
+        background: var(--mat-select-enabled-arrow-color);
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+        content: '';
       }
       .sem-table-picker__name:not(:placeholder-shown) {
         font-family: var(--df-font-mono);
@@ -131,7 +136,7 @@ import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
       .sem-table-picker__about {
         display: -webkit-box;
         overflow: hidden;
-        color: var(--df-text-muted);
+        color: var(--df-text-2);
         font-size: var(--df-font-size-xs);
         line-height: var(--df-lh-base);
         overflow-wrap: anywhere;

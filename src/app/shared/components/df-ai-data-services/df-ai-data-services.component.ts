@@ -2,8 +2,6 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, Input, OnInit, inject } from '@angular/core';
 import { FormGroup } from '@angular/forms';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faDatabase } from '@fortawesome/free-solid-svg-icons';
 import { Observable, forkJoin } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { BASE_URL } from 'src/app/shared/constants/urls';
@@ -29,110 +27,46 @@ interface ServiceTypeRow {
 const DATA_GROUPS = new Set(['Database', 'Big Data', 'File', 'Excel']);
 
 const toItem = (s: ServiceRow): PickerItem => ({
-  // The API name is unique and is what the form stores; the display label
-  // is free text, so it only rides along as tooltip and search keyword.
+  // The form stores the API name; labels are free text and need not be unique.
   id: s.name,
-  label: s.name,
-  hint: s.label && s.label !== s.name ? s.label : undefined,
-  keywords: s.label,
+  label: s.label || s.name,
+  code: s.label && s.label !== s.name ? s.name : undefined,
 });
 
 @Component({
   selector: 'df-ai-data-services',
   standalone: true,
-  imports: [CommonModule, FontAwesomeModule, DfPickerListComponent],
+  imports: [CommonModule, DfPickerListComponent],
   template: `
-    <div class="data-services">
-      <div class="data-services__header">
-        <fa-icon [icon]="faDatabase" class="data-services__icon"></fa-icon>
-        <span class="data-services__title">Data Services</span>
-        <span class="data-services__count">
-          {{ selected.length }} selected · {{ services.length }} available
-        </span>
-      </div>
-
-      <p class="data-services__hint">
-        Pick the databases the AI may query. The AI sees the intersection of
-        these and what the caller's role can read. Leave all unselected to allow
-        every data service the role grants.
-      </p>
-
-      <div *ngIf="loading" class="data-services__loading">
-        Loading data services…
-      </div>
-
-      <df-picker-list
-        *ngIf="!loading && services.length > 0"
-        noun="data services"
-        testId="data-services"
-        [items]="items"
-        [selected]="selected"
-        [truncated]="truncated"
-        [remoteSearch]="searchServices"
-        (toggle)="toggle($event)"></df-picker-list>
-
-      <p *ngIf="!loading && services.length === 0" class="data-services__empty">
-        No database services exist yet. Create one under API Generation &amp;
-        Connections and come back.
-      </p>
+    <div class="ai-head">
+      <h2>Data</h2>
+      <span *ngIf="services.length">
+        {{ selected.length || 'All' }} of {{ services.length }}
+      </span>
     </div>
+    <p class="ai-note" *ngIf="loading">Loading data services…</p>
+    <p class="ai-note bad" *ngIf="failed">Data services could not be loaded.</p>
+    <p class="ai-note" *ngIf="!loading && !failed && !services.length">
+      No database or file API yet.
+    </p>
+    <p class="ai-note" *ngIf="services.length > 0">
+      {{
+        selected.length
+          ? "Only these, and only what the caller's role can read."
+          : "None picked: everything the caller's role can read."
+      }}
+    </p>
+    <df-picker-list
+      *ngIf="!loading && services.length > 0"
+      noun="data services"
+      testId="data-services"
+      [items]="items"
+      [selected]="selected"
+      [truncated]="truncated"
+      [remoteSearch]="searchServices"
+      (toggle)="toggle($event)"></df-picker-list>
   `,
-  styles: [
-    `
-      /* Departure treatment: token-only chrome (light/dark/phosphor come
-         free); selection chips ride the shared accent + corner scale so
-         all the df-ai-* pickers read as one product. */
-      .data-services {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        padding: 1.5rem 1.75rem;
-        margin: 1rem 0;
-        background: var(--df-surface-2);
-        border: 1px solid var(--df-border-2);
-        border-radius: var(--df-radius);
-        font-size: 1.4rem;
-        color: var(--df-text);
-
-        &__header {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-          flex-wrap: wrap;
-        }
-
-        &__icon {
-          color: var(--df-accent);
-          font-size: 1.8rem;
-        }
-
-        &__title {
-          font-weight: 600;
-          font-size: 1.5rem;
-          letter-spacing: -0.01em;
-        }
-
-        &__count {
-          font-size: 1.3rem;
-          color: var(--df-text-muted);
-        }
-
-        &__hint {
-          margin: 0;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-          line-height: 1.55;
-        }
-
-        &__loading,
-        &__empty {
-          color: var(--df-text-muted);
-          font-style: italic;
-          font-size: 1.3rem;
-        }
-      }
-    `,
-  ],
+  styles: ["@use '../df-ai-section';"],
 })
 export class DfAiDataServicesComponent implements OnInit {
   /** Service form. Reads/writes config.defaultDataServices as a JSON array of
@@ -142,13 +76,12 @@ export class DfAiDataServicesComponent implements OnInit {
   private http = inject(HttpClient);
 
   loading = true;
+  failed = false;
   services: ServiceRow[] = [];
   items: PickerItem[] = [];
   /** True when the server capped the service load; the picker then searches server-side. */
   truncated = false;
   private dataTypes = new Set<string>();
-
-  faDatabase = faDatabase;
 
   ngOnInit(): void {
     // Join service types (for their group) with the service catalog so we only
@@ -182,6 +115,7 @@ export class DfAiDataServicesComponent implements OnInit {
         this.loading = false;
       },
       error: () => {
+        this.failed = true;
         this.loading = false;
       },
     });
@@ -212,10 +146,6 @@ export class DfAiDataServicesComponent implements OnInit {
     return this.parse(this.form.get('config.defaultDataServices')?.value);
   }
 
-  isSelected(name: string): boolean {
-    return this.selected.includes(name);
-  }
-
   toggle(id: PickerId): void {
     const name = String(id);
     const cur = this.selected;
@@ -223,6 +153,7 @@ export class DfAiDataServicesComponent implements OnInit {
       ? cur.filter(x => x !== name)
       : [...cur, name];
     this.form.get('config.defaultDataServices')?.setValue(next);
+    this.form.markAsDirty();
   }
 
   private parse(raw: unknown): string[] {
@@ -240,9 +171,5 @@ export class DfAiDataServicesComponent implements OnInit {
       }
     }
     return [];
-  }
-
-  trackByName(_: number, s: ServiceRow): string {
-    return s.name;
   }
 }

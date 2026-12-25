@@ -7,11 +7,10 @@
       >{{ alertMsg | transloco }}</df-alert
     >
     <mat-card-header>
-      <mat-card-title>
+      <mat-card-title role="heading" aria-level="1">
         {{ 'userManagement.register' | transloco }}
       </mat-card-title>
     </mat-card-header>
-    <mat-divider></mat-divider>
     <mat-card-content>
       <form
         name="self-register-form"
@@ -26,11 +25,10 @@
   </mat-card>
   <mat-card class="user-management-card" *ngIf="complete">
     <mat-card-header>
-      <mat-card-title>
+      <mat-card-title role="heading" aria-level="1">
         {{ 'userManagement.registerSuccess.header' | transloco }}
       </mat-card-title>
     </mat-card-header>
-    <mat-divider></mat-divider>
     <mat-card-content>
       <h2>{{ 'userManagement.registerSuccess.title' | transloco }}</h2>
       <p>{{ 'userManagement.registerSuccess.message' | transloco }}</p>

@@ -26,7 +26,7 @@ import {
   MaskingOverview,
 } from 'src/app/adf-data-masking/data-masking.types';
 import { DfComplianceApiService } from './compliance-api.service';
-import { VERTICALS, verticalOrder } from './compliance.catalog';
+import { verticalOrder } from './compliance.catalog';
 import {
   BaselineChange,
   BaselineControl,
@@ -37,7 +37,6 @@ import {
 
 export interface VerticalGroup {
   vertical: string;
-  icon: string;
   baselines: BaselineSummary[];
 }
 
@@ -181,8 +180,6 @@ export class ComplianceStore implements OnDestroy {
       if (!g) {
         g = {
           vertical: b.vertical,
-          icon:
-            VERTICALS.find(v => v.id === b.vertical)?.icon ?? 'verified_user',
           baselines: [],
         };
         out.set(b.vertical, g);

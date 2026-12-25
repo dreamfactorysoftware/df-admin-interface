@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@ngneat/transloco';
 
 @Component({
@@ -6,6 +7,6 @@ import { TranslocoPipe } from '@ngneat/transloco';
   templateUrl: './df-license-expired.component.html',
   styleUrls: ['./df-license-expired.component.scss'],
   standalone: true,
-  imports: [TranslocoPipe],
+  imports: [MatButtonModule, TranslocoPipe],
 })
 export class DfLicenseExpiredComponent {}

@@ -1,20 +1,19 @@
-<h1 mat-dialog-title>{{ 'files.createFolder' | transloco }}</h1>
-<div mat-dialog-content>
-  <form
-    [formGroup]="dialogForm"
-    class="files-dialog-form details-section"
-    (ngSubmit)="save()">
-    <mat-form-field subscriptSizing="dynamic">
+<form [formGroup]="dialogForm" (ngSubmit)="save()">
+  <h2 mat-dialog-title>{{ 'files.createFolder' | transloco }}</h2>
+  <mat-dialog-content>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'files.folderName' | transloco }}</mat-label>
-      <input matInput formControlName="name" />
+      <input matInput formControlName="name" required cdkFocusInitial />
+      <mat-error>{{ errorOf('name') | transloco }}</mat-error>
     </mat-form-field>
-  </form>
-</div>
-<div mat-dialog-actions>
-  <button class="cancel-btn" mat-flat-button type="button" mat-dialog-close>
-    {{ 'cancel' | transloco }}
-  </button>
-  <button class="save-btn" mat-flat-button (click)="save()">
-    {{ 'save' | transloco }}
-  </button>
-</div>
+    <p *ngIf="alertMsg" role="alert">{{ alertMsg | transloco }}</p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>
+      {{ 'cancel' | transloco }}
+    </button>
+    <button class="save-btn" mat-flat-button color="primary">
+      {{ 'files.createFolder' | transloco }}
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -1,5 +1,5 @@
 {
-  "title": "Semantic Catalog",
+  "title": "Semantic catalog",
   "kinds": {
     "metric": {
       "one": "Metric",
@@ -47,7 +47,7 @@
     "stale": "{{count}} out of date",
     "off": "Off",
     "empty": "No databases yet",
-    "create": "Create a database API",
+    "create": "Create database API",
     "noMatch": "No databases match “{{query}}”.",
     "forbidden": "Your role can’t open the semantic catalog"
   },
@@ -65,10 +65,10 @@
       "ai": "Draft with AI",
       "comments": "Use column comments",
       "import": "Import JSON",
-      "metric": "Define a metric",
-      "query": "Save a query",
-      "note": "Write a note",
-      "term": "Define a term"
+      "metric": "Create metric",
+      "query": "Create query",
+      "note": "Create note",
+      "term": "Create term"
     },
     "aiDraft": "Drafted by AI",
     "menu": {
@@ -172,7 +172,7 @@
     "entry": "Run {{name}}",
     "notCalculated": "{{label}} was not calculated. The column may be masked.",
     "maskedFilter": "Conditions on masked columns match no rows: {{columns}}",
-    "maskedFilterAll": "A filter Data Masking could not check matched no rows",
+    "maskedFilterAll": "A filter data masking could not check matched no rows",
     "maskedSort": "Not sorted or grouped by masked columns: {{columns}}",
     "maskedMore": "+{{count}} more"
   },
@@ -184,10 +184,10 @@
   },
   "editor": {
     "newTitle": {
-      "term": "New term",
-      "metric": "New metric",
-      "query": "New query",
-      "note": "New note"
+      "term": "Create term",
+      "metric": "Create metric",
+      "query": "Create query",
+      "note": "Create note"
     },
     "editTitle": {
       "term": "Edit term",
@@ -319,7 +319,7 @@
     "tokens": "{{input}} tokens in, {{output}} out",
     "tablesText": "Table names, separated by commas",
     "picked": "{{count}} of {{max}}",
-    "tooManyTables": "Pick up to {{max}} tables.",
+    "tooManyTables": "Choose up to {{max}} tables",
     "tablesNoun": "tables"
   },
   "import": {
@@ -337,28 +337,28 @@
     "notApproved": "Not approved"
   },
   "validation": {
-    "name": "Enter a name.",
-    "meaning": "Enter what it means.",
-    "mapValueField": "Pick the column that holds the value.",
-    "mapValue": "Enter the value.",
-    "text": "Enter the note.",
-    "targetTable": "Pick a table for row {{n}}, or remove it.",
-    "table": "Pick a table.",
-    "aggregates": "Add a calculation.",
-    "aggFunction": "Pick what calculation {{n}} does.",
-    "aggField": "Pick a column for calculation {{n}}.",
-    "aggStar": "Only Count can use rows; pick a column for calculation {{n}}.",
-    "question": "Enter the question.",
-    "limit": "Rows at most must be 1 to 1000.",
-    "paramName": "“{{name}}” must start with a letter and use only letters, digits and _.",
-    "paramTwice": "“{{name}}” is used twice.",
-    "paramType": "Pick a type for “{{name}}”.",
-    "column": "Pick a column.",
-    "number": "Enter a number.",
-    "integer": "Enter a whole number.",
-    "date": "Enter the date as YYYY-MM-DD.",
-    "notHere": "“{{text}}” can’t be used here.",
-    "reach": "Pick a table, or send to every role."
+    "name": "Enter a name",
+    "meaning": "Enter what it means",
+    "mapValueField": "Choose the column that holds the value",
+    "mapValue": "Enter the value",
+    "text": "Enter the note",
+    "targetTable": "Choose a table for row {{n}}, or remove it",
+    "table": "Choose a table",
+    "aggregates": "Add a calculation",
+    "aggFunction": "Choose what calculation {{n}} does",
+    "aggField": "Choose a column for calculation {{n}}",
+    "aggStar": "Only Count can use rows; choose a column for calculation {{n}}",
+    "question": "Enter the question",
+    "limit": "Rows at most must be 1 to 1000",
+    "paramName": "“{{name}}” must start with a letter and use only letters, digits and _",
+    "paramTwice": "“{{name}}” is used twice",
+    "paramType": "Choose a type for “{{name}}”",
+    "column": "Choose a column",
+    "number": "Enter a number",
+    "integer": "Enter a whole number",
+    "date": "Enter the date as YYYY-MM-DD",
+    "notHere": "“{{text}}” can’t be used here",
+    "reach": "Choose a table, or send to every role"
   },
   "summary": {
     "by": " by {{fields}}",

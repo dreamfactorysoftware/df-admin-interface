@@ -1,106 +1,107 @@
-<section class="config-package">
-  <header class="config-package__header">
-    <div>
-      <p class="config-package__eyebrow">Portable configuration</p>
-      <h2>Config Import / Export</h2>
-      <p>
-        Move DreamFactory services, roles, and app bindings between instances.
-        The package uses stable names instead of database IDs, so binary
-        quickstart work can move into shared test and production environments.
-      </p>
-    </div>
-    <button mat-flat-button color="primary" (click)="exportConfig()">
-      <fa-icon [icon]="faDownload"></fa-icon>
-      Export config
+<section class="df-section">
+  <h2>{{ 'configPackage.export' | transloco }}</h2>
+  <p>{{ 'configPackage.exportDesc' | transloco }}</p>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    data-testid="config-export"
+    [attr.aria-disabled]="loading || null"
+    (click)="exportConfig()">
+    <mat-icon svgIcon="download"></mat-icon>
+    {{ 'configPackage.download' | transloco }}
+  </button>
+  <df-alert
+    *ngIf="exportError"
+    [showAlert]="true"
+    alertType="error"
+    (alertClosed)="exportError = ''"
+    >{{ exportError | transloco }}</df-alert
+  >
+  <df-disclosure
+    *ngIf="exportedJson"
+    [title]="'configPackage.content' | transloco">
+    <pre class="df-code">{{ exportedJson }}</pre>
+    <button
+      mat-stroked-button
+      class="reuse"
+      type="button"
+      (click)="useExportForImport()">
+      {{ 'configPackage.reuse' | transloco }}
     </button>
-  </header>
+  </df-disclosure>
+</section>
 
-  <mat-card class="config-package__notice">
-    <mat-card-content>
-      <fa-icon [icon]="faTriangleExclamation"></fa-icon>
-      <span>
-        Packages include services, roles, role service access, and apps. Service
-        connection settings may include credentials; review exports before
-        sharing them outside your team.
-      </span>
-    </mat-card-content>
-  </mat-card>
-
-  <div class="config-package__grid">
-    <mat-card class="config-package__panel">
-      <mat-card-header>
-        <mat-card-title>Export</mat-card-title>
-        <mat-card-subtitle
-          >Generate a portable JSON manifest.</mat-card-subtitle
-        >
-      </mat-card-header>
-      <mat-card-content>
-        <div class="config-package__actions">
-          <button
-            mat-stroked-button
-            [disabled]="!exportedJson"
-            (click)="downloadExport()">
-            <fa-icon [icon]="faDownload"></fa-icon>
-            Download JSON
-          </button>
-          <button
-            mat-stroked-button
-            [disabled]="!exportedJson"
-            (click)="useExportForImport()">
-            <fa-icon [icon]="faFileImport"></fa-icon>
-            Use for import
-          </button>
-        </div>
-        <mat-form-field appearance="outline" class="config-package__field">
-          <mat-label>Portable JSON manifest</mat-label>
-          <textarea
-            matInput
-            readonly
-            rows="20"
-            [ngModel]="exportedJson"
-            placeholder="Click Export config to generate a manifest."></textarea>
-        </mat-form-field>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="config-package__panel">
-      <mat-card-header>
-        <mat-card-title>Import</mat-card-title>
-        <mat-card-subtitle
-          >Apply a manifest to this instance.</mat-card-subtitle
-        >
-      </mat-card-header>
-      <mat-card-content>
-        <mat-form-field appearance="outline" class="config-package__field">
-          <mat-label>Paste manifest JSON</mat-label>
-          <textarea
-            matInput
-            rows="20"
-            [(ngModel)]="importJson"
-            placeholder='{ "format": "dreamfactory.config/v1", ... }'></textarea>
-        </mat-form-field>
-
-        <mat-checkbox [(ngModel)]="overwrite">
-          Overwrite existing services, roles, and apps with matching names
-        </mat-checkbox>
-      </mat-card-content>
-      <mat-card-actions align="end">
-        <button
-          mat-flat-button
-          color="primary"
-          [disabled]="loading || !importJson.trim()"
-          (click)="importConfig()">
-          <fa-icon [icon]="faFileImport"></fa-icon>
-          Import config
-        </button>
-      </mat-card-actions>
-    </mat-card>
+<section class="df-section">
+  <h2>{{ 'configPackage.import' | transloco }}</h2>
+  <p>{{ 'configPackage.importDesc' | transloco }}</p>
+  <form class="df-form" (ngSubmit)="importConfig()">
+    <div>
+      <button mat-stroked-button type="button" (click)="file.click()">
+        <mat-icon svgIcon="upload_file"></mat-icon>
+        {{ 'configPackage.chooseFile' | transloco }}
+      </button>
+      <input
+        #file
+        type="file"
+        accept=".json,application/json"
+        hidden
+        (change)="readFile(file)" />
+    </div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'configPackage.pasted' | transloco }}</mat-label>
+      <textarea
+        class="manifest"
+        matInput
+        rows="10"
+        name="importJson"
+        spellcheck="false"
+        [(ngModel)]="importJson"></textarea>
+    </mat-form-field>
+    <mat-checkbox color="primary" name="overwrite" [(ngModel)]="overwrite">
+      {{ 'configPackage.overwrite' | transloco }}
+    </mat-checkbox>
+    <df-alert
+      *ngIf="importError"
+      [showAlert]="true"
+      alertType="error"
+      (alertClosed)="importError = ''"
+      >{{ importError | transloco }}</df-alert
+    >
+    <div>
+      <button
+        mat-flat-button
+        color="primary"
+        data-testid="config-import"
+        [attr.aria-disabled]="loading || null">
+        {{ 'configPackage.import' | transloco }}
+      </button>
+    </div>
+  </form>
+  <div *ngIf="result" class="result" role="status" data-testid="config-result">
+    <table class="rows">
+      <thead>
+        <tr>
+          <th></th>
+          <th *ngFor="let kind of kinds">
+            {{ 'configPackage.' + kind | transloco }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let outcome of outcomes">
+          <td>{{ 'configPackage.' + outcome | transloco }}</td>
+          <td *ngFor="let kind of kinds" class="df-numeric">
+            {{ result[outcome][kind] }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <ng-container *ngIf="result.errors.length">
+      <h3>{{ 'configPackage.notImported' | transloco }}</h3>
+      <ul>
+        <li *ngFor="let line of result.errors">{{ line }}</li>
+      </ul>
+    </ng-container>
   </div>
-
-  <div class="config-package__status" *ngIf="loading">
-    <mat-spinner diameter="26"></mat-spinner>
-    <span>Working...</span>
-  </div>
-  <pre class="config-package__message" *ngIf="message">{{ message }}</pre>
-  <div class="config-package__error" *ngIf="error">{{ error }}</div>
 </section>

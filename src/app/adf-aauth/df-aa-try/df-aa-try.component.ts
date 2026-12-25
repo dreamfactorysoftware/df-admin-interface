@@ -7,8 +7,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { EMPTY, map, switchMap } from 'rxjs';
+import { DataExplorerService } from 'src/app/adf-data-explorer/services/data-explorer.service';
 import { DfBadgeComponent } from 'src/app/shared/components/df-badge/df-badge.component';
 import { AauthStore } from '../aauth.store';
 import { HttpMethod, PlaygroundRun, PlaygroundStep } from '../aauth.types';
@@ -38,7 +39,6 @@ import { Lane, StepEntrance, Tone, laneOf, toneOf } from './lanes';
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfBadgeComponent,
     DfAaCopyComponent,
@@ -50,6 +50,7 @@ import { Lane, StepEntrance, Tone, laneOf, toneOf } from './lanes';
 })
 export class DfAaTryComponent implements OnInit, DoCheck, OnDestroy {
   readonly store = inject(AauthStore);
+  private databases = inject(DataExplorerService);
   readonly methods: HttpMethod[] = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'];
   readonly statusVariant = statusVariant;
   readonly lane: (s: PlaygroundStep) => Lane = laneOf;
@@ -67,6 +68,34 @@ export class DfAaTryComponent implements OnInit, DoCheck, OnDestroy {
     this.entrance.update(this.store.run, true);
     // Came back to the tab mid-run: pick the polling up again.
     if (this.store.runActive) this.store.startPolling();
+    if (!this.store.path) this.suggestPath();
+  }
+
+  /** Starts with a table that exists here; what was typed first stays. */
+  private suggestPath(): void {
+    this.databases
+      .getDatabaseServices()
+      .pipe(
+        switchMap(([db]) =>
+          db
+            ? this.databases
+                .getSchema(db.name)
+                .pipe(
+                  map(([table]) =>
+                    table
+                      ? `/api/v2/${db.name}/_table/${encodeURIComponent(
+                          table.name
+                        )}?limit=5`
+                      : `/api/v2/${db.name}/_table`
+                  )
+                )
+            : EMPTY
+        )
+      )
+      .subscribe({
+        next: path => (this.store.path ||= path),
+        error: () => undefined,
+      });
   }
 
   ngDoCheck(): void {

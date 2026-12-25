@@ -1,110 +1,90 @@
-<df-alert
-  [showAlert]="showAlert"
-  [alertType]="alertType"
-  (alertClosed)="showAlert = false">
-  {{ alertMsg | transloco }}
-</df-alert>
-<div class="df-cors-config-container">
-  <h4>{{ 'cors.pageSubtitle' | transloco }}</h4>
-  <form [formGroup]="corsForm" (ngSubmit)="onSubmit()" class="details-section">
-    <mat-form-field
-      appearance="outline"
-      subscriptSizing="dynamic"
-      class="dynamic-width">
-      <mat-label>{{ 'cors.formControls.path' | transloco }}</mat-label>
-      <input matInput type="url" formControlName="path" />
-      <mat-error *ngIf="corsForm.controls['path'].hasError('server')">
-        {{ corsForm.controls['path'].getError('server') | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field
-      appearance="outline"
-      subscriptSizing="dynamic"
-      class="dynamic-width">
-      <mat-label>{{ 'cors.formControls.origins' | transloco }}</mat-label>
-      <input matInput type="text" formControlName="origins" />
-      <mat-error *ngIf="corsForm.controls['origins'].hasError('server')">
-        {{ corsForm.controls['origins'].getError('server') | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field
-      appearance="outline"
-      subscriptSizing="dynamic"
-      class="full-width">
+<form [formGroup]="corsForm" (ngSubmit)="onSubmit()">
+  <div class="df-form">
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'cors.formControls.path' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="path" required />
+        <mat-hint>{{ 'cors.pathHint' | transloco }}</mat-hint>
+        <mat-error>{{ errorOf('path') | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'cors.formControls.origins' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="origins" required />
+        <mat-hint>{{ 'cors.originsHint' | transloco }}</mat-hint>
+        <mat-error>{{ errorOf('origins') | transloco }}</mat-error>
+      </mat-form-field>
+    </div>
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'cors.formControls.headers' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="headers" required />
+        <mat-hint>{{ 'cors.headersHint' | transloco }}</mat-hint>
+        <mat-error>{{ errorOf('headers') | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{
+          'cors.formControls.exposedHeaders' | transloco
+        }}</mat-label>
+        <input matInput type="text" formControlName="exposedHeaders" />
+        <mat-error>{{ errorOf('exposedHeaders') | transloco }}</mat-error>
+      </mat-form-field>
+    </div>
+    <div class="df-form-row">
+      <div>
+        <df-verb-picker
+          formControlName="methods"
+          [schema]="{ label: 'cors.formControls.methods' | transloco }"
+          type="verb_multiple"></df-verb-picker>
+        <p
+          class="methods-error"
+          *ngIf="
+            corsForm.controls['methods'].touched &&
+            corsForm.controls['methods'].invalid
+          ">
+          {{ errorOf('methods') | transloco }}
+        </p>
+      </div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'cors.formControls.maxAge' | transloco }}</mat-label>
+        <input
+          matInput
+          type="number"
+          min="0"
+          formControlName="maxAge"
+          required />
+        <span matTextSuffix>{{ 'cors.seconds' | transloco }}</span>
+        <mat-error>{{ errorOf('maxAge') | transloco }}</mat-error>
+      </mat-form-field>
+    </div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'cors.formControls.description' | transloco }}</mat-label>
       <textarea
         rows="1"
         matInput
-        type="text"
+        cdkTextareaAutosize
         formControlName="description"></textarea>
-      <mat-error *ngIf="corsForm.controls['description'].hasError('server')">
-        {{ corsForm.controls['description'].getError('server') | transloco }}
-      </mat-error>
+      <mat-error>{{ errorOf('description') | transloco }}</mat-error>
     </mat-form-field>
-    <mat-form-field
-      appearance="outline"
-      subscriptSizing="dynamic"
-      class="dynamic-width">
-      <mat-label>{{ 'cors.formControls.headers' | transloco }}</mat-label>
-      <input matInput type="text" formControlName="headers" />
-      <mat-error *ngIf="corsForm.controls['headers'].hasError('server')">
-        {{ corsForm.controls['headers'].getError('server') | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field
-      appearance="outline"
-      subscriptSizing="dynamic"
-      class="dynamic-width">
-      <mat-label>{{
-        'cors.formControls.exposedHeaders' | transloco
-      }}</mat-label>
-      <input matInput type="text" formControlName="exposedHeaders" />
-      <mat-error *ngIf="corsForm.controls['exposedHeaders'].hasError('server')">
-        {{ corsForm.controls['exposedHeaders'].getError('server') | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field
-      appearance="outline"
-      subscriptSizing="dynamic"
-      class="dynamic-width">
-      <mat-label>{{ 'cors.formControls.maxAge' | transloco }}</mat-label>
-      <input matInput type="number" formControlName="maxAge" />
-      <mat-error *ngIf="corsForm.controls['maxAge'].hasError('server')">
-        {{ corsForm.controls['maxAge'].getError('server') | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <df-verb-picker
-      class="dynamic-width"
-      formControlName="methods"
-      [schema]="{
-        label: 'cors.formControls.methods' | transloco,
-      }"
-      type="verb_multiple"></df-verb-picker>
-    <mat-slide-toggle
-      color="primary"
-      formControlName="credentials"
-      class="dynamic-width">
+    <mat-slide-toggle color="primary" formControlName="credentials">
       {{ 'cors.formControls.supportsCredentials' | transloco }}
     </mat-slide-toggle>
-
-    <mat-slide-toggle
-      color="primary"
-      formControlName="enabled"
-      class="dynamic-width">
+    <mat-slide-toggle color="primary" formControlName="enabled">
       {{ 'cors.formControls.enabled' | transloco }}
     </mat-slide-toggle>
-
-    <div class="full-width action-bar">
-      <button
-        class="cancel-btn"
-        type="button"
-        mat-flat-button
-        (click)="onCancel()">
-        {{ 'cancel' | transloco }}
-      </button>
-      <button class="save-btn" mat-flat-button color="primary" type="submit">
-        {{ (type === 'create' ? 'create' : 'update') | transloco }}
-      </button>
-    </div>
-  </form>
-</div>
+  </div>
+  <div class="df-actions">
+    <df-alert
+      *ngIf="alertMsg"
+      [showAlert]="true"
+      alertType="error"
+      (alertClosed)="alertMsg = ''"
+      >{{ alertMsg | transloco }}</df-alert
+    >
+    <button class="save-btn" mat-flat-button color="primary" type="submit">
+      {{ (type === 'edit' ? 'save' : 'emptyState.cors.action') | transloco }}
+    </button>
+    <button class="cancel-btn" type="button" mat-button (click)="onCancel()">
+      {{ 'cancel' | transloco }}
+    </button>
+  </div>
+</form>

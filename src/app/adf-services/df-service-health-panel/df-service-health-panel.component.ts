@@ -7,27 +7,16 @@ import {
   OnInit,
   SimpleChanges,
 } from '@angular/core';
-import {
-  NgFor,
-  NgIf,
-  NgSwitch,
-  NgSwitchCase,
-  NgSwitchDefault,
-} from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faArrowRight,
-  faCircleCheck,
-  faShieldHalved,
-} from '@fortawesome/free-solid-svg-icons';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import { DfBadgeComponent } from 'src/app/shared/components/df-badge/df-badge.component';
+import { Subscription } from 'rxjs';
 import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
 import {
   ServiceHealth,
   ServiceHealthLevel,
+  ServiceHealthRule,
 } from 'src/app/shared/types/service';
 import { AppError } from 'src/app/shared/utilities/app-error';
 import {
@@ -37,23 +26,10 @@ import {
 import { DfServiceHealthService } from '../df-manage-services/df-service-health.service';
 
 /**
- * df-service-health-panel — what is actually wrong with this service, on the
- * page where you would fix it.
- *
- * Two independent signals, deliberately kept apart:
- *
- *  - Governance, from DfServiceHealthService.derive(): does any role grant a
- *    key access, is it deprecated. Read from the role graph, cached app-wide,
- *    identical to the Services table's Access chip.
- *  - Connection, probed live here: the same request the API Docs page makes
- *    (/_schema for a database, / for file storage, per
- *    healthCheckEndpointsInfo). Nothing else in DF re-checks a connection
- *    after creation - df-core's ServiceHealthChecker only fires on
- *    static::created and persists nothing - so a password that rotted after
- *    setup is invisible until something asks the service. This asks.
- *
- * A type with no mapped probe endpoint (scripting, remote, auth) reports that
- * it was not checked rather than claiming health it cannot prove.
+ * What is wrong with this service, on the page where it can be fixed: does its
+ * connection answer (asked here, since nothing re-checks one after creation),
+ * and can any role reach it. A type that has no connection check, or a service
+ * without findings, takes no room.
  */
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -62,18 +38,7 @@ import { DfServiceHealthService } from '../df-manage-services/df-service-health.
   styleUrls: ['./df-service-health-panel.component.scss'],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    NgIf,
-    NgFor,
-    NgSwitch,
-    NgSwitchCase,
-    NgSwitchDefault,
-    RouterLink,
-    TranslocoPipe,
-    FontAwesomeModule,
-    DfBadgeComponent,
-    DfErrorDetailComponent,
-  ],
+  imports: [NgIf, NgFor, RouterLink, TranslocoPipe, DfErrorDetailComponent],
 })
 export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
   /** Service being edited. No id (create flow) renders nothing. */
@@ -81,8 +46,12 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
   @Input() serviceName = '';
   /** Route group ('Database', 'File', ...); selects the probe endpoint. */
   @Input() serviceGroup?: string | null;
+  /** One that is switched off cannot answer, so it is not asked. */
+  @Input() active = true;
   /** Opt-in flag; only set when the service explicitly carries it. */
   @Input() deprecated?: boolean;
+  /** The page already shows whether a role reaches this service. */
+  @Input() connectionOnly = false;
 
   health?: ServiceHealth;
   /** 'idle' only until an id arrives; every other state comes from the shared
@@ -91,10 +60,6 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
   /** Kept as the normalized AppError, not a string, so df-error-detail can
    * offer the status, the request and the (DSN-scrubbed) raw body. */
   probeError: AppError | null = null;
-
-  readonly faShieldHalved = faShieldHalved;
-  readonly faCircleCheck = faCircleCheck;
-  readonly faArrowRight = faArrowRight;
 
   constructor(
     private healthService: DfServiceHealthService,
@@ -110,12 +75,13 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     // The details page fills serviceData in after its resolver settles, so the
     // inputs can arrive later than the first render.
-    if (changes['serviceId'] || changes['deprecated']) {
+    if (changes['serviceId'] || changes['deprecated'] || changes['active']) {
       this.score();
     }
     if (
       changes['serviceId'] ||
       changes['serviceName'] ||
+      changes['active'] ||
       changes['serviceGroup']
     ) {
       this.runProbe();
@@ -130,9 +96,22 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
     return this.health?.level ?? 'success';
   }
 
-  /** True while there is something to show in the box rather than one line. */
+  get rules(): ServiceHealthRule[] {
+    const rules = this.health?.rules ?? [];
+    return this.connectionOnly ? rules.filter(r => r.id !== 'noAccess') : rules;
+  }
+
+  /** True while there is something to fix rather than one line. */
   get hasFindings(): boolean {
-    return this.probe === 'failed' || !!this.health?.rules.length;
+    return this.probe === 'failed' || !!this.rules.length;
+  }
+
+  trackRule = (_: number, rule: ServiceHealthRule) => rule.id;
+
+  /** Ask again, after the settings changed. */
+  recheck(): void {
+    this.probeService.refresh(this.serviceName);
+    this.runProbe();
   }
 
   private score(): void {
@@ -150,21 +129,29 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
           return;
         }
         this.health = this.healthService.derive(
-          { id, name: this.serviceName, deprecated: this.deprecated } as any,
+          {
+            id,
+            name: this.serviceName,
+            active: this.active,
+            deprecated: this.deprecated,
+          } as any,
           context
         );
         this.cdr.markForCheck();
       });
   }
 
+  private asked?: Subscription;
+
   private runProbe(): void {
-    if (!this.serviceId || !this.serviceName) {
+    this.asked?.unsubscribe();
+    if (!this.serviceId || !this.serviceName || !this.active) {
       this.probe = 'idle';
       return;
     }
     const name = this.serviceName;
     this.probeError = null;
-    this.probeService
+    this.asked = this.probeService
       .probe(name, this.serviceGroup)
       .pipe(untilDestroyed(this))
       .subscribe(result => {

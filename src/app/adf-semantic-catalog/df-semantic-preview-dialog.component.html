@@ -29,9 +29,6 @@
           type="button"
           data-testid="semantic-json-copy"
           (click)="copy('json')">
-          <mat-icon>{{
-            copied === 'json' ? 'check' : 'content_copy'
-          }}</mat-icon>
           <span aria-live="polite">{{
             (copied === 'json'
               ? 'semanticCatalog.json.copied'
@@ -52,7 +49,6 @@
         type="button"
         data-testid="semantic-json-copy-request"
         (click)="copy('url')">
-        <mat-icon>{{ copied === 'url' ? 'check' : 'content_copy' }}</mat-icon>
         <span aria-live="polite">{{
           (copied === 'url'
             ? 'semanticCatalog.json.copied'
@@ -65,7 +61,7 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-flat-button type="button" class="cancel-btn" mat-dialog-close>
+  <button mat-button type="button" mat-dialog-close>
     {{ 'semanticCatalog.actions.close' | transloco }}
   </button>
 </mat-dialog-actions>

@@ -1,49 +1,9 @@
-// Status panel shared by inline alerts and the toast (df-snackbar reuses
-// this stylesheet; styles.scss already blanks the MDC snackbar surface).
-// Departure: opaque token surface, hairline status border, status color on
-// the icon only. The old Material pastel literals (green-100 / red-100 on
-// black text) punched through dark and phosphor.
-.alert-container {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  background-color: var(--df-surface);
-  color: var(--df-text);
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius-sm);
-  font-size: 1.4rem;
+@use '../df-message' as *;
 
-  .alert-message {
-    flex: 1;
-    padding: 8px;
-  }
-  .alert-icon {
-    padding: 0 10px;
-  }
-  &.success {
-    border-color: var(--df-success-border);
-    .alert-icon {
-      color: var(--df-success);
-    }
-  }
-  &.error {
-    border-color: var(--df-danger-border);
-    .alert-icon {
-      color: var(--df-danger);
-    }
-  }
-  &.warning {
-    // --df-warning only exists in phosphor today; danger is the closest
-    // attention token elsewhere, so fall back through it.
-    border-color: var(--df-warning, var(--df-danger-border));
-    .alert-icon {
-      color: var(--df-warning, var(--df-danger));
-    }
-  }
-  &.info {
-    .alert-icon {
-      color: var(--df-accent);
-    }
-  }
+:host {
+  display: block;
+}
+
+.alert-container {
+  @include df-message;
 }

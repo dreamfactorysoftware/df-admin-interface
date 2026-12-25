@@ -15,6 +15,7 @@ import {
   SERVICE_TYPE_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { readOnlyKeys } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
 import {
   DfMcpHousekeepingDialogComponent,
@@ -105,6 +106,8 @@ describe('DfMcpSettingsComponent', () => {
   function create(store: McpEditorStore): DfMcpSettingsComponent {
     fixture = TestBed.createComponent(DfMcpSettingsComponent);
     fixture.componentInstance.store = store;
+    // Most controls under test sit in the Advanced section.
+    fixture.componentInstance.advancedOpen = true;
     fixture.detectChanges();
     return fixture.componentInstance;
   }
@@ -122,6 +125,26 @@ describe('DfMcpSettingsComponent', () => {
     return (elm?.textContent ?? '').replace(/\s+/g, ' ');
   }
 
+  it('says so when writes are allowed but no write tool is on', () => {
+    const store = makeStore();
+    create(store);
+    const hint = () => textOf(byTestId('mcp-allow-writes-hint'));
+    expect(hint()).toContain('Write tools change records');
+    store.cfg.disabledTools = new Set(readOnlyKeys(store.backendServices[0]));
+    store.touch();
+    fixture.detectChanges();
+    expect(hint()).toContain('No write tool is turned on');
+  });
+
+  it('keeps the rare options closed until asked for', () => {
+    create(makeStore());
+    fixture.componentInstance.advancedOpen = false;
+    fixture.detectChanges();
+    expect(byTestId('mcp-lazy-select')).toBeNull();
+    expect(byTestId('mcp-delete-server')).toBeTruthy();
+    expect(byTestId('mcp-apikey-toggle')).toBeTruthy();
+  });
+
   describe('rename warning', () => {
     it('appears when the draft name differs and disappears when it matches again', () => {
       const store = makeStore();
@@ -137,8 +160,8 @@ describe('DfMcpSettingsComponent', () => {
       const warning = byTestId('mcp-rename-warning');
       expect(warning).toBeTruthy();
       expect(textOf(warning)).toContain(
-        'Renaming changes your endpoint URL to …/mcp/warehouse-v2. ' +
-          'Connected clients will break until they update.'
+        'The endpoint becomes …/mcp/warehouse-v2. ' +
+          'Connected clients stop working until you update them.'
       );
 
       input.value = 'warehouse';
@@ -160,7 +183,7 @@ describe('DfMcpSettingsComponent', () => {
       expect(radioInput('mcp-toolstyle-prefixed').checked).toBe(true);
       expect(radioInput('mcp-toolstyle-merged').checked).toBe(false);
       expect(byTestId('mcp-toolstyle-prefixed')!.textContent).toContain(
-        'Server default (per-service names).'
+        '(server default)'
       );
       // Nothing was rewritten on render (migration safety).
       expect(fixture.componentInstance.store.cfg.toolStyle).toBeNull();
@@ -174,7 +197,7 @@ describe('DfMcpSettingsComponent', () => {
       fixture.detectChanges();
       expect(store.cfg.toolStyle).toBe('merged');
       expect(byTestId('mcp-toolstyle-merged')!.textContent).toContain(
-        'Matches the recommended default.'
+        '(recommended)'
       );
 
       radioInput('mcp-toolstyle-prefixed').click();
@@ -183,7 +206,7 @@ describe('DfMcpSettingsComponent', () => {
       expect(store.cfg.toolStyle).not.toBeNull();
       // The explicit value carries no server-default note.
       expect(byTestId('mcp-toolstyle-prefixed')!.textContent).not.toContain(
-        'Server default'
+        'server default'
       );
     });
 
@@ -195,7 +218,7 @@ describe('DfMcpSettingsComponent', () => {
       radioInput('mcp-toolstyle-prefixed').click();
       fixture.detectChanges();
       expect(byTestId('mcp-toolstyle-note')!.textContent).toContain(
-        'Style changes rename emitted tools — preview before saving.'
+        'Tool names change, so clients may need to reconnect.'
       );
 
       store.discard();
@@ -369,7 +392,7 @@ describe('DfMcpSettingsComponent', () => {
       expect(store.cfg.lazyMode).toBe('off');
     });
 
-    it("the select's option values are the contract tokens with the unchanged labels", async () => {
+    it("the select's option values are the contract tokens with plain labels", async () => {
       create(makeStore());
       const trigger = byTestId('mcp-lazy-select') as HTMLElement;
       trigger.click();
@@ -382,9 +405,9 @@ describe('DfMcpSettingsComponent', () => {
         })
       );
       expect(options).toEqual([
-        { value: 'auto', label: 'Auto — recommended' },
-        { value: 'on', label: 'Always on-demand' },
-        { value: 'off', label: 'Never' },
+        { value: 'auto', label: 'Auto' },
+        { value: 'on', label: 'Always on demand' },
+        { value: 'off', label: 'Always in full' },
       ]);
     });
   });
@@ -409,11 +432,9 @@ describe('DfMcpSettingsComponent', () => {
       const cmp = create(store);
       const card = textOf(byTestId('mcp-housekeeping'));
       expect(card).toContain(
-        '2 saved tool settings reference services that no longer exist.'
+        '2 saved tool settings belong to services that no longer exist.'
       );
-      expect(card).toContain(
-        'Nothing is removed automatically — review before deleting.'
-      );
+      expect(cmp.advancedSummary).toBe('2 unused tool settings');
 
       // The dialog returns only the keys left checked. Spy on the
       // component's own MatDialog (MatDialogModule is component-scoped).
@@ -438,7 +459,7 @@ describe('DfMcpSettingsComponent', () => {
       expect(store.cfg.disabledTools.has('billing_delete_records')).toBe(true);
       expect(store.dirty()).toBe(true);
       expect(snackbar.openSnackBar).toHaveBeenCalledWith(
-        'Removed 1 saved tool setting — save to apply.',
+        'Removed 1 saved tool setting. Save to apply.',
         'success'
       );
       expect(cmp.orphanCount).toBe(1);
@@ -546,13 +567,13 @@ describe('DfMcpSettingsComponent', () => {
       ]);
       expect(cmp.newRedirectUri).toBe('');
 
-      // Duplicates are refused with a warning toast.
+      // Duplicates are refused at the field.
       cmp.newRedirectUri = 'https://example.com/cb';
       cmp.addRedirect();
       expect(store.cfg.redirectUris).toHaveLength(2);
-      expect(snackbar.openSnackBar).toHaveBeenCalledWith(
-        'That redirect URI is already listed.',
-        'warning'
+      fixture.detectChanges();
+      expect(el().querySelector('[role="alert"]')!.textContent).toContain(
+        'This URI is already in the list'
       );
 
       cmp.removeRedirect(0);
@@ -612,11 +633,11 @@ describe('DfMcpSettingsComponent', () => {
       fixture.detectChanges();
       expect(store.draftIsActive).toBe(false);
       expect(el().textContent).toContain(
-        'This server is inactive — the endpoint refuses connections.'
+        'This server is inactive and refuses connections.'
       );
     });
 
-    it('both slide-toggles use the primary (DF purple) palette, not the coral accent', () => {
+    it('both slide-toggles use the primary palette', () => {
       create(makeStore());
       expect(byTestId('mcp-set-active')!.getAttribute('color')).toBe('primary');
       expect(byTestId('mcp-apikey-toggle')!.getAttribute('color')).toBe(

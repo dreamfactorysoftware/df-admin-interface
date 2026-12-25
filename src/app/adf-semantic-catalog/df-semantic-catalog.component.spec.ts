@@ -174,6 +174,9 @@ describe('DfSemanticCatalogComponent', () => {
   const text = (el: Element | null) =>
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const heading = (side: HTMLElement) => text(side.querySelector('h2'));
+  /** The state light beside what agents get. */
+  const light = () =>
+    right().querySelector<HTMLElement>('h2 .port')?.dataset['st'];
   const names = (side: HTMLElement) =>
     qa('semantic-row', side).map(r => r.getAttribute('data-name'));
   const row = (id: number) =>
@@ -304,7 +307,7 @@ describe('DfSemanticCatalogComponent', () => {
       expect(heading(right())).toBe('Agents see 1');
       expect(names(right())).toEqual(['term_0001']);
       expect(q('semantic-approve', right())).toBeNull();
-      expect(right().classList).toContain('side--live');
+      expect(light()).toBe('ok');
     });
 
     it('orders the groups, what is out of date first and terms last', () => {
@@ -328,43 +331,43 @@ describe('DfSemanticCatalogComponent', () => {
       ).toEqual(['Out of date', 'Metrics', 'Queries', 'Notes', 'Terms']);
     });
 
-    it.each<[string, Setup, string, boolean]>([
-      ['a server sends it', {}, 'Agents see 1', true],
+    it.each<[string, Setup, string, string | undefined]>([
+      ['a server sends it', {}, 'Agents see 1', 'ok'],
       [
         'the switch is off',
         { servers: [server({ semanticCatalog: false })] },
         'Agents don’t see these 1',
-        false,
+        'idle',
       ],
       [
         'the server that sends it is not running',
         { servers: [server({ isActive: false })] },
         'Agents don’t see these 1',
-        false,
+        'idle',
       ],
       [
         'the server that sends it serves another database',
         { servers: [server({ exposes: ['other'] })] },
         'Agents don’t see these 1',
-        false,
+        'idle',
       ],
       [
         'there is no server',
         { servers: [] },
         'Agents don’t see these 1',
-        false,
+        'idle',
       ],
-      ['servers cannot be listed', { servers: null }, 'Approved 1', false],
-    ])('tells the truth when %s', (_, o, title, live) => {
+      ['servers cannot be listed', { servers: null }, 'Approved 1', undefined],
+    ])('tells the truth when %s', (_, o, title, state) => {
       setup({ entries: [approved(1)], ...o });
       expect(heading(right())).toBe(title);
-      expect(right().classList.contains('side--live')).toBe(live);
+      expect(light()).toBe(state);
     });
 
     it('agents see nothing until something is approved, switch or not', () => {
       setup({ entries: [entry(1)] });
       expect(heading(right())).toBe('Agents see nothing yet');
-      expect(right().classList).not.toContain('side--live');
+      expect(light()).toBeUndefined();
       expect(q('semantic-switch')).not.toBeNull();
     });
 
@@ -397,10 +400,10 @@ describe('DfSemanticCatalogComponent', () => {
       expect(ways(left())).toEqual([
         'Draft with AI',
         'Use column comments',
-        'Define a metric',
-        'Save a query',
-        'Write a note',
-        'Define a term',
+        'Create metric',
+        'Create query',
+        'Create note',
+        'Create term',
         'Import JSON',
       ]);
       expect(text(q('semantic-add-comments'))).toContain('3');

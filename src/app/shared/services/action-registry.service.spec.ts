@@ -1,8 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, of } from 'rxjs';
+import { TranslocoTestingModule } from '@ngneat/transloco';
 import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
 import { ActionRegistryService, PaletteItem } from './action-registry.service';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const en = require('src/assets/i18n/en.json');
+const translations = TranslocoTestingModule.forRoot({
+  langs: { en },
+  translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+  preloadLangs: true,
+});
 
 /** Servers without df-semantic are the default here. */
 const semanticAvailable$ = new BehaviorSubject(false);
@@ -17,6 +26,7 @@ describe('ActionRegistryService palette search', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [translations],
       providers: [{ provide: HttpClient, useValue: {} }, semanticProvider],
     });
     registry = TestBed.inject(ActionRegistryService);
@@ -106,6 +116,7 @@ describe('ActionRegistryService palette search', () => {
     beforeEach(() => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
+        imports: [translations],
         providers: [
           semanticProvider,
           {
@@ -151,7 +162,7 @@ describe('ActionRegistryService palette search', () => {
 
     it('a label hit keeps the usual group order (actions first)', () => {
       expect(registry.query('new').map(g => g.kind)[0]).toBe('action');
-      // "role": the New role verb (label) leads, as before.
+      // "role": the Create role verb (label) leads.
       expect(ids('role')[0]).toBe('verb.new-role');
       expect(registry.query('role').map(g => g.kind)).toEqual([
         'action',
@@ -162,5 +173,26 @@ describe('ActionRegistryService palette search', () => {
       // letters in order follow.
       expect(registry.query('crm')[0].kind).toBe('service');
     });
+
+    it('lists recent picks under their present name, without deleted ones', () => {
+      const recent = (id: string, kind: PaletteItem['kind']) =>
+        registry.pushRecent({ id, kind, label: 'Old name', path: '/x' });
+      recent('role.99', 'role');
+      recent('service.10', 'service');
+      recent('jump.api-docs', 'doc');
+      expect(registry.getRecents().map(i => i.label)).toEqual([
+        'API docs',
+        'CRM',
+      ]);
+      localStorage.clear();
+    });
+  });
+
+  it('opens the log files with View logs', () => {
+    const logs = registry.query('view logs')[0].items[0];
+    expect([logs.label, logs.path]).toEqual([
+      'View logs',
+      '/admin-settings/logs',
+    ]);
   });
 });

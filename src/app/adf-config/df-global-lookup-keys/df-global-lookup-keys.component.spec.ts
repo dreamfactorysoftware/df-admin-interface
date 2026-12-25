@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DfGlobalLookupKeysComponent } from './df-global-lookup-keys.component';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { TranslocoService, provideTransloco } from '@ngneat/transloco';
@@ -16,7 +17,11 @@ describe('DfGlobalLookupKeysComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [DfGlobalLookupKeysComponent, HttpClientTestingModule],
+      imports: [
+        DfGlobalLookupKeysComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+      ],
       providers: [
         provideTransloco({
           config: {
@@ -29,7 +34,7 @@ describe('DfGlobalLookupKeysComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            data: of({}),
+            data: of({ data: { resource: [] } }),
           },
         },
       ],
@@ -113,5 +118,59 @@ describe('DfGlobalLookupKeysComponent', () => {
     component.save();
 
     expect(crudServiceSpy).toHaveBeenCalled();
+  });
+
+  describe('focus', () => {
+    const settle = async () => {
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+    const find = (selector: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        selector
+      )!;
+
+    beforeEach(() => document.body.append(fixture.nativeElement));
+    afterEach(() => fixture.nativeElement.remove());
+
+    it('follows the rows that are added and removed', async () => {
+      find('.add').click();
+      await settle();
+      expect(document.activeElement).toBe(find('tr:nth-child(1) input'));
+      find('.add').click();
+      await settle();
+      expect(document.activeElement).toBe(find('tbody tr:nth-child(2) input'));
+
+      find('tbody tr:nth-child(2) .remove-btn').click();
+      await settle();
+      expect(document.activeElement).toBe(find('.remove-btn'));
+      find('.remove-btn').click();
+      await settle();
+      expect(document.activeElement).toBe(find('.add'));
+    });
+
+    it('stays on Save, which keeps the form from asking again', async () => {
+      jest
+        .spyOn(DfBaseCrudService.prototype, 'create')
+        .mockReturnValueOnce(of({}));
+      jest
+        .spyOn(DfBaseCrudService.prototype, 'getAll')
+        .mockReturnValueOnce(of({ resource: [{ id: 1, name: 'a' }] }));
+      find('.add').click();
+      await settle();
+      const input = find('tbody input') as HTMLInputElement;
+      input.value = 'a';
+      input.dispatchEvent(new Event('input'));
+      expect(component.hasUnsavedChanges()).toBe(true);
+
+      find('form').dispatchEvent(new Event('submit'));
+      await settle();
+      expect(component.hasUnsavedChanges()).toBe(false);
+      const save = find('.save-btn') as HTMLButtonElement;
+      expect(document.activeElement).toBe(save);
+      expect(save.disabled).toBe(false);
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+    });
   });
 });

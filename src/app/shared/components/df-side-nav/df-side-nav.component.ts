@@ -1,30 +1,27 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { MatListModule } from '@angular/material/list';
+import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { Router, RouterModule } from '@angular/router';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import {
+  ActivatedRouteSnapshot,
+  NavigationEnd,
+  Router,
+  RouterModule,
+} from '@angular/router';
 import { DfAuthService } from 'src/app/adf-user-management/services/df-auth.service';
 import { DfBreakpointService } from 'src/app/shared/services/df-breakpoint.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
-import { DfThemeService } from '../../services/df-theme.service';
-
-import {
-  faAngleDown,
-  faBars,
-  faLanguage,
-  faMagnifyingGlass,
-  faUser,
-  faRefresh,
-  faPlus,
-} from '@fortawesome/free-solid-svg-icons';
+import { DfPresentationService } from '../../services/df-presentation.service';
+import { DfSetupMeterComponent } from '../../setup/df-setup-meter.component';
+import { Title } from '@angular/platform-browser';
+import { DfSetupService } from '../../setup/df-setup.service';
 import { routes } from 'src/app/routes';
 import {
   accessibleRoutes,
   Breadcrumb,
+  NOT_FOUND_PATH,
   generateBreadcrumb,
   recordLabelFromRouteData,
   transformRoutes,
@@ -39,24 +36,12 @@ import { AsyncPipe, NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { DfErrorService } from 'src/app/shared/services/df-error.service';
 import { DfLicenseCheckService } from '../../services/df-license-check.service';
 import { DfTrialService } from '../../services/df-trial.service';
-import {
-  combineLatest,
-  debounceTime,
-  distinctUntilChanged,
-  map,
-  of,
-  switchMap,
-} from 'rxjs';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { DfSearchDialogComponent } from '../df-search-dialog/df-search-dialog.component';
+import { combineLatest, filter, map, merge, of, switchMap } from 'rxjs';
 import { DfCommandPaletteService } from '../df-command-palette/df-command-palette.service';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { CommonModule } from '@angular/common';
-import { DfSearchService } from '../../services/df-search.service';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { DfThemeToggleComponent } from '../df-theme-toggle/df-theme-toggle.component';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { DfLogoComponent } from '../df-logo/df-logo.component';
+import { DfAuthPanelComponent } from '../df-auth-panel/df-auth-panel.component';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfPaywallService } from '../../services/df-paywall.service';
 import { DfSystemConfigDataService } from '../../services/df-system-config-data.service';
@@ -66,6 +51,29 @@ import {
   withoutNavRoute,
 } from 'src/app/adf-ai-budgets/ai-budgets-availability.service';
 import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
+const OPEN_SECTIONS_KEY = 'navOpen';
+const SECTION_ICONS: Partial<Record<ROUTES, string>> = {
+  [ROUTES.HOME]: 'home',
+  [ROUTES.API_CONNECTIONS]: 'api',
+  [ROUTES.API_SECURITY]: 'security',
+  [ROUTES.AI]: 'smart_toy',
+  [ROUTES.SYSTEM_SETTINGS]: 'settings',
+  [ROUTES.ADMIN_SETTINGS]: 'supervisor_account',
+  [ROUTES.API_BUILDER]: 'extension',
+  [ROUTES.AGENTS]: 'smart_toy',
+  [ROUTES.ALERTS]: 'notifications_active',
+};
+
+function readOpenSections(): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPEN_SECTIONS_KEY) ?? 'null');
+    if (Array.isArray(saved)) return saved;
+  } catch {
+    /* corrupt value: fall through to the default */
+  }
+  return [`/${ROUTES.API_CONNECTIONS}`];
+}
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-side-nav',
@@ -74,11 +82,9 @@ import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semant
   standalone: true,
   imports: [
     MatSidenavModule,
-    MatListModule,
-    FontAwesomeModule,
+    MatIconModule,
     MatToolbarModule,
     MatButtonModule,
-    MatExpansionModule,
     RouterModule,
     MatMenuModule,
     TranslocoPipe,
@@ -86,37 +92,33 @@ import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semant
     NgIf,
     NgFor,
     NgTemplateOutlet,
-    MatDialogModule,
-    CommonModule,
-    MatFormFieldModule,
     DfThemeToggleComponent,
-    ReactiveFormsModule,
-    MatInputModule,
+    DfLogoComponent,
+    DfAuthPanelComponent,
+    DfSetupMeterComponent,
   ],
 })
 export class DfSideNavComponent implements OnInit {
-  isSmallScreen = this.breakpointService.isSmallScreen;
+  small = false;
+  navOpen = false;
   isLoggedIn$ = this.userDataService.isLoggedIn$;
   userData$ = this.userDataService.userData$;
   /** Signed-in non-admin without a role for the admin app: pages cannot load data. */
   noAdminAppRole$ = this.userData$.pipe(map(hasNoAdminAppRole));
-  faAngleDown = faAngleDown;
-  faBars = faBars;
   hasError$ = this.errorService.hasError$;
   nav: Array<Nav> = [];
   navGroups: Array<{ label: string; items: Array<Nav> }> = [];
   licenseCheck$ = this.licenseCheckService.licenseCheck$;
   /** Non-null on Docker trial instances; gates the subscription strip. */
   trial$ = this.trialService.trial$;
-  faMagnifyingGlass = faMagnifyingGlass;
-  faUser = faUser;
-  faLanguage = faLanguage;
-  search = new FormControl();
-  results$ = this.searchService.results$;
-  smallScreen$ = this.breakpointService.isSmallScreen;
-  faPlus = faPlus;
-  faRefresh = faRefresh;
   licenseType = 'OPEN SOURCE';
+  /** Sections the person has open; remembered between visits. */
+  private openSections = new Set<string>(readOpenSections());
+  /** Path of the section that holds the current page. */
+  activeSection?: string;
+  readonly searchKeys = /Mac|iPhone|iPad/.test(navigator.platform)
+    ? '⌘K'
+    : 'Ctrl K';
 
   constructor(
     private breakpointService: DfBreakpointService,
@@ -125,10 +127,7 @@ export class DfSideNavComponent implements OnInit {
     private router: Router,
     private errorService: DfErrorService,
     private licenseCheckService: DfLicenseCheckService,
-    private dialog: MatDialog,
     private transloco: TranslocoService,
-    private themeService: DfThemeService,
-    private searchService: DfSearchService,
     private snackbarService: DfSnackbarService,
     private paywallService: DfPaywallService,
     private systemConfigDataService: DfSystemConfigDataService,
@@ -136,10 +135,20 @@ export class DfSideNavComponent implements OnInit {
     private trialService: DfTrialService,
     private serverSettingsService: DfServerSettingsService,
     private aiBudgetsAvailability: AiBudgetsAvailabilityService,
-    private semanticAvailability: SemanticAvailabilityService
+    private semanticAvailability: SemanticAvailabilityService,
+    readonly presentation: DfPresentationService,
+    readonly setup: DfSetupService,
+    private title: Title
   ) {}
 
   ngOnInit(): void {
+    combineLatest([
+      this.breakpointService.isSmallScreen,
+      this.isLoggedIn$,
+    ]).subscribe(([small, loggedIn]) => {
+      this.small = small;
+      this.navOpen = loggedIn && !small;
+    });
     this.userData$
       .pipe(
         switchMap(userData => {
@@ -217,22 +226,34 @@ export class DfSideNavComponent implements OnInit {
         this.rebuildNav();
       }
     });
-    this.search.valueChanges
-      .pipe(
-        debounceTime(1000),
-        distinctUntilChanged(),
-        switchMap(value => this.searchService.search(value))
-      )
-      .subscribe(() => {
-        this.dialog.open(DfSearchDialogComponent, {
-          position: { top: '60px' },
-        });
-      });
     this.systemConfigDataService.environment$
       .pipe(map(env => env.platform?.license ?? 'OPEN SOURCE'))
       .subscribe(license => (this.licenseType = license));
+    this.router.events
+      .pipe(filter(event => event instanceof NavigationEnd))
+      .subscribe(() => {
+        this.findActiveSection();
+        if (this.activeSection) this.openSections.add(this.activeSection);
+        if (this.small) this.navOpen = false;
+        this.showCurrent();
+      });
+    if (this.activeSection) this.openSections.add(this.activeSection);
+    // The page name in the browser tab: once the route is known, when a page
+    // publishes its record's name, and when the translations arrive.
+    merge(
+      this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
+      this.snackbarService.pageLabel$,
+      this.transloco.selectTranslation()
+    ).subscribe(() => {
+      const key = this.currentCrumb?.translationKey;
+      const page = key
+        ? this.transloco.translate(key)
+        : (this.pageLabelOverride ?? this.currentCrumbLabel);
+      const known = page && page !== key;
+      this.title.setTitle(known ? `${page} | DreamFactory` : 'DreamFactory');
+    });
+    this.setup.start();
   }
-  isDarkMode = this.themeService.darkMode$;
 
   private accessByTabs: Array<string> | null = null;
   private canOpenServerSettings = false;
@@ -257,6 +278,8 @@ export class DfSideNavComponent implements OnInit {
       ? withBudgets
       : withoutNavRoute(withBudgets, ROUTES.AI_SEMANTIC_CATALOG);
     this.navGroups = this.buildNavGroups(this.nav);
+    this.commandPalette.nav = this.nav;
+    this.findActiveSection();
   }
 
   /**
@@ -279,11 +302,11 @@ export class DfSideNavComponent implements OnInit {
       const childIdx = nav.findIndex(item => item.route === rule.child);
       const parent = nav.find(item => item.route === rule.parent);
       if (childIdx !== -1 && parent) {
-        // FB4: only top-level pillar/parent items carry an icon. A demoted
-        // child (API Builder, Agents, Alerts) renders as icon-less text like
-        // every other nested sibling, so strip the icon as we nest it.
-        nav[childIdx].icon = '';
-        parent.subRoutes = [...(parent.subRoutes ?? []), nav[childIdx]];
+        // API Builder already sits under All APIs; its top-level route only
+        // redirects there.
+        if (rule.child !== ROUTES.API_BUILDER) {
+          parent.subRoutes = [...(parent.subRoutes ?? []), nav[childIdx]];
+        }
         nav.splice(childIdx, 1);
       }
     }
@@ -311,21 +334,19 @@ export class DfSideNavComponent implements OnInit {
           claimed.add(item);
           return true;
         });
-    // Labels are transloco keys (nav.pillars.* in en.json); the template
-    // pipes them through | transloco.
     const groups = [
       { label: '', items: pick([ROUTES.HOME]) },
       {
-        label: 'nav.pillars.build',
+        label: 'build',
         items: pick([ROUTES.API_CONNECTIONS]),
       },
-      { label: 'nav.pillars.secureManage', items: pick([ROUTES.API_SECURITY]) },
+      { label: 'security', items: pick([ROUTES.API_SECURITY]) },
       {
-        label: 'nav.pillars.aiGateway',
+        label: 'ai',
         items: pick([ROUTES.AI]),
       },
       {
-        label: 'nav.pillars.system',
+        label: 'system',
         items: pick([ROUTES.SYSTEM_SETTINGS, ROUTES.ADMIN_SETTINGS]),
       },
       { label: '', items: nav.filter(item => !claimed.has(item)) },
@@ -337,6 +358,11 @@ export class DfSideNavComponent implements OnInit {
     index: number,
     group: { label: string; items: Array<Nav> }
   ) => `${index}-${group.label}`;
+
+  /** Home writes its own headline. */
+  get ownsHeading(): boolean {
+    return this.router.url.split('?')[0] === `/${ROUTES.HOME}`;
+  }
 
   /** Last breadcrumb = the current page; rendered as the content H1. */
   get currentCrumb() {
@@ -403,11 +429,18 @@ export class DfSideNavComponent implements OnInit {
   get breadCrumbs() {
     if (this._breadCrumbsUrl !== this.router.url) {
       this._breadCrumbsUrl = this.router.url;
-      this._breadCrumbs = generateBreadcrumb(routes, this.router.url);
-      this.nameLastCrumb(this._breadCrumbs);
+      const route = this.currentRoute();
+      this._breadCrumbs =
+        route.routeConfig?.path === NOT_FOUND_PATH
+          ? [{ label: '', translationKey: 'nav.notFound.header' }]
+          : generateBreadcrumb(routes, this.router.url);
+      this.nameRecordCrumb(this._breadCrumbs, route);
     }
     return this._breadCrumbs;
   }
+
+  /** The crumb before the last one, when it is a record's raw id. */
+  private parentRecordCrumb?: Breadcrumb;
 
   /**
    * A detail route ends in the record's id (/rate-limiting/7, /users/12), so
@@ -416,22 +449,26 @@ export class DfSideNavComponent implements OnInit {
    * When no resolver names the record, the label its page publishes stands in
    * (see currentCrumbLabel), and until then the raw segment.
    */
-  private nameLastCrumb(crumbs: Breadcrumb[]): void {
+  private nameRecordCrumb(
+    crumbs: Breadcrumb[],
+    route: ActivatedRouteSnapshot
+  ): void {
     this.lastCrumbNamed = true;
+    this.parentRecordCrumb = undefined;
     const last = crumbs[crumbs.length - 1];
     // translationKey marks a static segment (its label comes from i18n); only
     // dynamic segments print the raw URL text.
     if (!last || last.translationKey) {
       return;
     }
-    let route = this.router.routerState.snapshot.root;
-    while (route.firstChild) {
-      route = route.firstChild;
-    }
-    // Rename only the crumb that *is* the record identifier. Routes with a
-    // trailing static segment (:id/scope) end on a crumb that names a page,
-    // not a record, and must be left alone.
-    if (!Object.values(route.params ?? {}).includes(last.label)) {
+    const isRecord = (crumb?: Breadcrumb) =>
+      !!crumb &&
+      !crumb.translationKey &&
+      Object.values(route.params ?? {}).includes(crumb.label);
+    // A trailing static segment (:id/scope) names a page of the record before.
+    if (!isRecord(last)) {
+      const parent = crumbs[crumbs.length - 2];
+      this.parentRecordCrumb = isRecord(parent) ? parent : undefined;
       return;
     }
     const label = recordLabelFromRouteData(route.data);
@@ -439,6 +476,24 @@ export class DfSideNavComponent implements OnInit {
       last.label = label;
     }
     this.lastCrumbNamed = !!label;
+  }
+
+  private currentRoute(): ActivatedRouteSnapshot {
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) {
+      route = route.firstChild;
+    }
+    return route;
+  }
+
+  linkCrumbLabel(crumb: Breadcrumb): string {
+    const published = this.snackbarService.pageLabel$.value;
+    return (
+      (crumb === this.parentRecordCrumb &&
+        published?.url === this.router.url &&
+        published.record) ||
+      crumb.label
+    );
   }
 
   /** The current page in the breadcrumb: the published page label when the
@@ -465,6 +520,77 @@ export class DfSideNavComponent implements OnInit {
     }
   }
 
+  @ViewChild('navList') private navList?: ElementRef<HTMLElement>;
+
+  /** Scrolls the entry of the current page into view, once it is rendered.
+   *  Not with scrollIntoView: in Chrome the next Tab would then start there. */
+  showCurrent(): void {
+    setTimeout(() => {
+      const nav = this.navList?.nativeElement;
+      const box = nav?.closest('.mat-drawer-inner-container');
+      const entry = nav?.querySelector('a.active');
+      if (!box || !entry) return;
+      const view = box.getBoundingClientRect();
+      const { top, bottom } = entry.getBoundingClientRect();
+      if (top < view.top) box.scrollTop -= view.top - top;
+      else if (bottom > view.bottom) box.scrollTop += bottom - view.bottom;
+    });
+  }
+
+  isOpen(nav: Nav): boolean {
+    return this.openSections.has(nav.path);
+  }
+
+  /** Closed: open it and go to its overview. Open: go to the overview, or
+   *  close it when already there. */
+  toggleSection(nav: Nav): void {
+    if (this.isOpen(nav) && this.isExactly(nav)) {
+      this.openSections.delete(nav.path);
+    } else {
+      this.openSections.add(nav.path);
+      this.handleNavClick(nav);
+    }
+    localStorage.setItem(
+      OPEN_SECTIONS_KEY,
+      JSON.stringify([...this.openSections])
+    );
+  }
+
+  /** The section whose address this is, unless its page is listed only under
+   *  another one: Logs lives in the Admin address and in the System menu. */
+  private findActiveSection(): void {
+    const sections = this.nav.filter(nav => nav.subRoutes);
+    const holds = (nav: Nav): boolean =>
+      (nav.subRoutes ?? []).some(sub => this.isActive(sub) || holds(sub));
+    const own = sections.find(nav => this.isActive(nav));
+    const section =
+      own && (this.isExactly(own) || holds(own))
+        ? own
+        : (sections.find(holds) ?? own);
+    this.activeSection = section?.path;
+  }
+
+  isExactly(nav: Nav): boolean {
+    return this.router.url.split('?')[0] === this.navLink(nav);
+  }
+
+  /** "Config" only groups its entries; it has no page of its own. */
+  hasOwnPage(nav: Nav): boolean {
+    return nav.route !== ROUTES.CONFIG;
+  }
+
+  sectionIcon(nav: Nav): string {
+    return SECTION_ICONS[nav.route] ?? 'folder';
+  }
+
+  /** Open setup items behind an entry, or anywhere inside a section. */
+  todoCount(nav: Nav): number {
+    const todo = this.setup.navTodo();
+    return nav.subRoutes
+      ? nav.subRoutes.reduce((sum, sub) => sum + this.todoCount(sub), 0)
+      : (todo.get(nav.path) ?? 0);
+  }
+
   /** Stable data-testid for a leaf nav item. */
   navTestId(path: string): string {
     return `nav-${this.normalizePath(path)}`;
@@ -488,12 +614,6 @@ export class DfSideNavComponent implements OnInit {
   handleLanguageChange(language: string) {
     this.transloco.setActiveLang(language);
     localStorage.setItem('language', language);
-  }
-
-  onSubmit() {
-    this.searchService.search(this.search.value).subscribe(() => {
-      this.dialog.open(DfSearchDialogComponent, { position: { top: '60px' } });
-    });
   }
 
   get activeLanguage() {

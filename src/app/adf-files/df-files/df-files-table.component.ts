@@ -1,7 +1,8 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, inject } from '@angular/core';
 import {
   DfManageTableComponent,
   DfManageTableModules,
+  IN_PLACE,
 } from '../../shared/components/df-manage-table/df-manage-table.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
@@ -10,14 +11,20 @@ import { MatDialog } from '@angular/material/dialog';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { FileTableRow, FileType } from '../../shared/types/files';
+import { formatDate } from 'src/app/shared/pipes/df-date.pipe';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
-import { faDownload } from '@fortawesome/free-solid-svg-icons';
-import { NgIf } from '@angular/common';
-import { saveAsFile, saveRawAsFile } from 'src/app/shared/utilities/file';
+import { faDownload } from 'src/app/shared/icons';
+import { saveAsFile } from 'src/app/shared/utilities/file';
+import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
+import { catchError, concatMap, finalize, from, of } from 'rxjs';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { Actions } from 'src/app/shared/types/table';
+
+type FileRow = FileTableRow & { size?: number; modified: number };
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-files-table',
@@ -27,11 +34,12 @@ import { Actions } from 'src/app/shared/types/table';
     '../../shared/components/df-manage-table/df-manage-table.component.scss',
   ],
   standalone: true,
-  imports: [DfManageTableModules, NgIf],
+  imports: DfManageTableModules,
 })
-export class DfFilesTableComponent extends DfManageTableComponent<FileTableRow> {
+export class DfFilesTableComponent extends DfManageTableComponent<FileRow> {
   type: 'files' | 'logs';
   path: string;
+  private snackbar = inject(DfSnackbarService);
 
   constructor(
     @Inject(BASE_SERVICE_TOKEN)
@@ -51,93 +59,93 @@ export class DfFilesTableComponent extends DfManageTableComponent<FileTableRow> 
       params => (this.path = params.get('entity') || '')
     );
   }
-  faDownload = faDownload;
+  override emptyStateMessage = 'files.empty';
   override allowFilter = false;
   override allowCreate = false;
   override columns = [
     {
       columnDef: 'name',
       header: 'name',
-      cell: (row: FileTableRow) => row.name,
+      cell: (row: FileRow) => row.name,
     },
     {
       columnDef: 'type',
       header: 'type',
-      cell: (row: FileTableRow) =>
-        row.type === 'folder' ? 'Folder' : row.contentType,
+      cell: (row: FileRow) =>
+        row.type === 'folder'
+          ? this._translateService.translate('files.folder')
+          : row.contentType,
+    },
+    {
+      columnDef: 'size',
+      header: 'files.size',
+      cell: (row: FileRow) => formatSize(row.size),
+    },
+    {
+      columnDef: 'modified',
+      header: 'files.modified',
+      cell: (row: FileRow) => formatDate(row.modified || null),
     },
     {
       columnDef: 'actions',
     },
   ];
 
-  override actions: Actions<FileTableRow> = {
+  override actions: Actions<FileRow> = {
     default: {
       label: 'view',
-      function: row =>
-        row.type === 'file'
-          ? this.router.navigate([ROUTES.VIEW, row.name], {
-              relativeTo: this._activatedRoute,
-            })
-          : this.router.navigate([ROUTES.ADMIN_SETTINGS, this.type, row.path]),
-      ariaLabel: {
-        key: 'view',
-      },
+      function: row => this.viewRow(row),
       disabled: row => row.type === 'file' && this.type !== 'logs',
     },
     additional: [
       {
         label: 'delete',
         function: row => this.confirmDelete(row),
-        ariaLabel: {
-          key: 'deleteRow',
-          param: 'id',
-        },
         icon: this.faTrashCan,
       },
       {
         label: 'files.download',
         icon: faDownload,
-        function: (row: FileTableRow) => this.download(row),
-        ariaLabel: {
-          key: 'files.download',
-          param: 'label',
-        },
+        function: (row: FileRow) => this.download(row),
       },
     ],
   };
 
+  protected override compactColumns = ['modified'];
+
+  protected override rowLink = (row: FileRow) => [
+    '/',
+    ROUTES.ADMIN_SETTINGS,
+    this.type,
+    ...(row.type === 'file' ? [ROUTES.VIEW] : []),
+    row.path,
+  ];
+
+  protected override deleteNote = (row: FileRow) =>
+    row.type === 'folder' ? 'deleteNote.folder' : undefined;
+
   download(row: FileTableRow) {
-    const additionalParams = [];
     const isFolder = row.type === 'folder';
-    if (isFolder) {
-      additionalParams.push({ key: 'zip', value: 'true' });
-    }
-    const filePath = `${this.type}/${row.path}`;
-    if (row.contentType === 'application/json') {
-      this.crudService.downloadJson(filePath).subscribe(res => {
-        saveRawAsFile(res, row.name, 'json');
+    this.crudService
+      .downloadFile(`${this.type}/${row.path}`, {
+        additionalParams: isFolder ? [{ key: 'zip', value: 'true' }] : [],
+      })
+      .subscribe(res => {
+        if (res) saveAsFile(res, `${row.name}${isFolder ? '.zip' : ''}`);
       });
-    } else {
-      this.crudService
-        .downloadFile(filePath, { additionalParams })
-        .subscribe(res => {
-          if (res) {
-            saveAsFile(res, `${row.name}${isFolder ? '.zip' : ''}`);
-          }
-        });
-    }
   }
 
-  mapDataToTable(data: FileType[]): FileTableRow[] {
-    return data.map(app => {
-      return {
-        name: app.name,
-        path: app.path,
-        type: app.type,
-        contentType: app.contentType,
-      };
-    });
+  mapDataToTable(
+    data: Array<FileType & { contentLength?: number }>
+  ): FileRow[] {
+    return data.map(file => ({
+      name: file.name,
+      path: file.path,
+      type: file.type,
+      contentType: file.contentType,
+      size: file.contentLength,
+      modified: Date.parse(file.lastModified ?? '') || 0,
+    }));
   }
 
   filterQuery = getFilterQuery();
@@ -146,6 +154,10 @@ export class DfFilesTableComponent extends DfManageTableComponent<FileTableRow> 
     this.crudService
       .legacyDelete(`${this.type}/${row.path}`, {
         additionalParams: [{ key: 'force', value: 'true' }],
+        snackbarSuccess:
+          row.type === 'folder'
+            ? 'files.alerts.deleteFolderSuccess'
+            : 'files.alerts.deleteFileSuccess',
       })
       .subscribe(() => {
         this.refreshTable(0);
@@ -153,23 +165,82 @@ export class DfFilesTableComponent extends DfManageTableComponent<FileTableRow> 
   }
 
   uploadFile(files: FileList) {
-    this.crudService
-      .uploadFile(`files/${this.path}`, files, {
-        snackbarSuccess: 'files.alerts.uploadSuccess',
-      })
-      .subscribe(() => {
-        this.refreshTable(0);
-      });
+    const list = Array.from(files);
+    const failed: Array<{ name: string; error: AppError }> = [];
+    // One request per file: the server keeps only the last of several.
+    from(list)
+      .pipe(
+        concatMap((file, i) =>
+          this.crudService
+            .uploadFile(
+              `${this.type}/${this.path}`,
+              [file] as unknown as FileList,
+              {
+                errorHandling: 'toast-off',
+                ...(i === list.length - 1 &&
+                  !failed.length && {
+                    snackbarSuccess: 'files.alerts.uploadSuccess',
+                  }),
+              }
+            )
+            .pipe(
+              catchError(err => {
+                failed.push({ name: file.name, error: normalizeError(err) });
+                return of(null);
+              })
+            )
+        ),
+        finalize(() => this.refreshTable(0))
+      )
+      .subscribe({ complete: () => this.reportFailed(failed, list.length) });
+  }
+
+  /** Names the files that did not arrive, and says how many did. */
+  private reportFailed(
+    failed: Array<{ name: string; error: AppError }>,
+    total: number
+  ): void {
+    if (!failed.length) return;
+    const t = this._translateService;
+    const { error } = failed[0];
+    const message = [
+      total > 1 &&
+        t.translate('files.alerts.uploadPartial', {
+          done: total - failed.length,
+          total,
+        }),
+      t.translate('files.alerts.uploadFailed', {
+        names: failed.map(f => f.name).join(', '),
+        // The words of the server stay under Details.
+        reason: t.translate(
+          error.message.startsWith('errors.')
+            ? error.message
+            : 'files.alerts.refused'
+        ),
+      }),
+    ];
+    this.snackbar.openError({
+      ...error,
+      message: message.filter(Boolean).join('. '),
+    });
   }
 
   refreshTable(limit?: number): void {
     const route = decodeURIComponent(
       this._activatedRoute.snapshot.url.toString()
     );
-    this.crudService
-      .get<GenericListResponse<FileType>>(`${this.type}/${route}`, { limit })
-      .subscribe(data => {
-        this.dataSource.data = this.mapDataToTable(data.resource);
-      });
+    this.read(() =>
+      this.crudService.get<GenericListResponse<FileType>>(
+        `${this.type}/${route}`,
+        { ...IN_PLACE, limit }
+      )
+    );
   }
+}
+
+function formatSize(bytes?: number): string {
+  if (bytes === undefined) return '';
+  const power = Math.min(Math.floor(Math.log2(Math.max(bytes, 1)) / 10), 3);
+  const value = (bytes / 1024 ** power).toFixed(power && 1);
+  return `${value} ${['B', 'KB', 'MB', 'GB'][power]}`;
 }

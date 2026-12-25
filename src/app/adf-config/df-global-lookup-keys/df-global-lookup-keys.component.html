@@ -1,11 +1,18 @@
-<p>{{ 'lookupKeys.fullDesc' | transloco }}</p>
+<p>{{ 'lookupKeys.desc' | transloco }}</p>
 <form [formGroup]="lookupKeysForm" (ngSubmit)="save()">
   <df-lookup-keys
     [showAccordion]="false"
     formArrayName="lookupKeys"
     (lookupDeleted)="onLookupDeleted($event)"></df-lookup-keys>
-
-  <button mat-flat-button class="save-btn" type="submit">
-    {{ 'save' | transloco }}
-  </button>
+  <div class="df-actions">
+    <button
+      #saveButton
+      mat-flat-button
+      color="primary"
+      class="save-btn"
+      type="submit"
+      [attr.aria-disabled]="lookupKeysForm.pristine || null">
+      {{ 'save' | transloco }}
+    </button>
+  </div>
 </form>

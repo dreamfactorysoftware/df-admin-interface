@@ -13,18 +13,10 @@ export const USER_COLUMNS = [
   },
   {
     columnDef: 'displayName',
-    cell: (row: UserRow) => row.displayName,
+    cell: (row: UserRow) =>
+      row.displayName ||
+      [row.firstName, row.lastName].filter(Boolean).join(' '),
     header: 'name',
-  },
-  {
-    columnDef: 'firstName',
-    cell: (row: UserRow) => row.firstName,
-    header: 'firstName',
-  },
-  {
-    columnDef: 'lastName',
-    cell: (row: UserRow) => row.lastName,
-    header: 'lastName',
   },
   {
     columnDef: 'registration',

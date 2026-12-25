@@ -4,7 +4,10 @@ import { UserProfile } from '../../shared/types/user';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { USER_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { catchError, of } from 'rxjs';
-import { emptyListWithError } from 'src/app/shared/utilities/app-error';
+import {
+  emptyListWithError,
+  listErrorHandling,
+} from 'src/app/shared/utilities/app-error';
 
 export const userResolver: ResolveFn<UserProfile | undefined> = (
   route: ActivatedRouteSnapshot
@@ -21,7 +24,7 @@ export const userResolver: ResolveFn<UserProfile | undefined> = (
 
 export const usersResolver =
   (limit?: number): ResolveFn<GenericListResponse<UserProfile>> =>
-  () => {
+  (route: ActivatedRouteSnapshot) => {
     const userService = inject(USER_SERVICE_TOKEN);
     // List resolver: complete navigation on failure so the table shell
     // renders the error state with Retry. userResolver above (detail) keeps
@@ -30,6 +33,7 @@ export const usersResolver =
       .getAll<GenericListResponse<UserProfile>>({
         limit,
         sort: 'name',
+        errorHandling: listErrorHandling(route),
       })
       .pipe(catchError(err => of(emptyListWithError(err))));
   };

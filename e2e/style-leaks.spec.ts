@@ -23,6 +23,8 @@ async function openExplorerTable(page: Page) {
   await page.goto('/dreamfactory/dist/#/api-connections/data-explorer', {
     waitUntil: 'domcontentloaded',
   });
+  // The page opens a table by itself; the list is one step back.
+  await page.locator('.explorer-back').click({ timeout: 20_000 });
   const db = page
     .locator('.db-item', {
       has: page.locator('.db-type', { hasText: /sqlite/i }),
@@ -49,14 +51,13 @@ test.describe('component style leaks', () => {
   }) => {
     await openExplorerTable(page);
 
-    // The explorer still clips its own sidenav content...
-    const inner = page.locator(
-      '.explorer-sidenav-container > .mat-drawer-content'
-    );
-    await expect(inner).toBeVisible();
-    expect(await inner.evaluate(el => getComputedStyle(el).overflowY)).toBe(
-      'hidden'
-    );
+    // The explorer scrolls its own table list...
+    await expect(page.locator('.explorer-content')).toBeVisible();
+    expect(
+      await page
+        .locator('.explorer-list')
+        .evaluate(el => getComputedStyle(el).overflowY)
+    ).toBe('auto');
     // ...but never the shell's scroller, even while it is on screen.
     expect(await shellOverflowY(page)).toBe('auto');
 
@@ -89,7 +90,7 @@ test.describe('component style leaks', () => {
       }
     );
     await page.waitForSelector('df-roles-access', { timeout: 20_000 });
-    await page.getByRole('button', { name: /create a new entry/i }).click();
+    await page.getByTestId('role-access-add').click();
     const select = page.locator('df-roles-access mat-select').first();
     await expect(select).toBeVisible({ timeout: 10_000 });
     await select.click();

@@ -123,6 +123,24 @@ describe('DfRelationshipDetailsComponent - Create View', () => {
     expect(crudServiceSpy).toHaveBeenCalled();
   });
 
+  it('counts typed input as unsaved until it is saved', () => {
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'create')
+      .mockReturnValueOnce(of({}));
+    expect(component.hasUnsavedChanges()).toBe(false);
+    component.relationshipForm.patchValue({
+      type: 'belongs_to',
+      field: 'testField',
+      refServiceId: 1,
+      refTable: 'testTable',
+      refField: 'testField',
+    });
+    component.relationshipForm.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBe(true);
+    component.save();
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
   it('should disable controls when type is set to "belongs_to"', () => {
     component.relationshipForm.controls['type'].setValue('belongs_to');
     expect(

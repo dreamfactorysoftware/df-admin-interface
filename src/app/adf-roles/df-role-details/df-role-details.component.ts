@@ -1,65 +1,69 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { NgIf } from '@angular/common';
+import { TextFieldModule } from '@angular/cdk/text-field';
+import { Component, ElementRef, Inject, OnInit, inject } from '@angular/core';
 import {
   FormArray,
   FormBuilder,
   FormControl,
   FormGroup,
-  FormsModule,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import {
-  AccessForm,
-  RolePayload,
-  RoleServiceAccessType,
-} from '../../shared/types/roles';
-import { AsyncPipe, NgIf } from '@angular/common';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ROLE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
-import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { DfLookupKeysComponent } from 'src/app/shared/components/df-lookup-keys/df-lookup-keys.component';
-import { noWhitespaceValidator } from 'src/app/shared/validators/no-whitespace.validator';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatButtonModule } from '@angular/material/button';
-import { DfRolesAccessComponent } from '../df-roles-access/df-roles-access.component';
-import { UntilDestroy } from '@ngneat/until-destroy';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { EMPTY, catchError, map, of, switchMap, take, throwError } from 'rxjs';
 import {
   AlertType,
   DfAlertComponent,
 } from 'src/app/shared/components/df-alert/df-alert.component';
-import { catchError, filter, throwError } from 'rxjs';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
+import { DfLookupKeysComponent } from 'src/app/shared/components/df-lookup-keys/df-lookup-keys.component';
+import { ROLE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
+import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { DfScopeService } from 'src/app/shared/services/df-scope.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { GenericCreateResponse } from 'src/app/shared/types/generic-http';
 import {
   applyServerErrorsToForm,
   normalizeError,
 } from 'src/app/shared/utilities/app-error';
+import { focusFirstInvalid } from 'src/app/shared/utilities/invalid-fields';
+import { noWhitespaceValidator } from 'src/app/shared/validators/no-whitespace.validator';
+import {
+  AccessForm,
+  RolePayload,
+  RoleServiceAccessType,
+  ServiceResponseObj,
+} from '../../shared/types/roles';
+import { accessGroup } from '../df-roles-access/access-row';
+import { ROLE_WITH_ACCESS } from '../resolvers/role.resolver';
+import { DfRolesAccessComponent } from '../df-roles-access/df-roles-access.component';
 
-@UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-role-details',
   templateUrl: './df-role-details.component.html',
+  styleUrls: ['./df-role-details.component.scss'],
   standalone: true,
   imports: [
+    NgIf,
+    RouterLink,
     TranslocoPipe,
-    AsyncPipe,
-    FormsModule,
+    ReactiveFormsModule,
+    TextFieldModule,
     MatInputModule,
     MatFormFieldModule,
-    ReactiveFormsModule,
-    DfLookupKeysComponent,
     MatSlideToggleModule,
     MatButtonModule,
+    DfLookupKeysComponent,
     DfRolesAccessComponent,
-    NgIf,
     DfAlertComponent,
-    AsyncPipe,
   ],
 })
-export class DfRoleDetailsComponent implements OnInit {
+export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
   roleForm: FormGroup;
   type = '';
   alertMsg = '';
@@ -67,7 +71,13 @@ export class DfRoleDetailsComponent implements OnInit {
   alertType: AlertType = 'error';
   visibilityArray: boolean[] = [];
   originalLookupKeyIds: number[] = [];
-  deletedLookupKeys: any[] = [];
+  /** The role as it was opened; saving replaces all of it. */
+  private opened = '';
+  /** Someone else saved it since. */
+  outdated = false;
+  /** Arrived here from the create form: offer the next step. */
+  created = false;
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor(
     @Inject(ROLE_SERVICE_TOKEN)
@@ -75,26 +85,30 @@ export class DfRoleDetailsComponent implements OnInit {
     private fb: FormBuilder,
     private router: Router,
     private activatedRoute: ActivatedRoute,
-    private themeService: DfThemeService,
-    private snackbarService: DfSnackbarService
+    private snackbarService: DfSnackbarService,
+    private scopeService: DfScopeService,
+    private transloco: TranslocoService
   ) {
     this.roleForm = this.fb.group({
       id: [0],
       name: ['', Validators.required],
       description: [''],
-      active: [false],
+      active: [true],
       serviceAccess: this.fb.array([]),
       lookupKeys: this.fb.array([]),
     });
   }
-  isDarkMode = this.themeService.darkMode$;
-  filterOp = '';
+
   ngOnInit(): void {
-    this.activatedRoute.data.subscribe(({ data, type }) => {
+    const query = this.activatedRoute.snapshot?.queryParamMap;
+    this.activatedRoute.data.subscribe(({ data, type, services }) => {
       this.type = type;
-      // Reset deleted lookup keys array when loading a role
-      this.deletedLookupKeys = [];
+      this.created = type === 'edit' && query?.get('created') === '1';
+      if (type === 'create') {
+        this.preselectService(Number(query?.get('service')), services);
+      }
       if (data) {
+        this.opened = JSON.stringify(data);
         this.snackbarService.setSnackbarLastEle(
           data.label ? data.label : data.name,
           true
@@ -106,47 +120,10 @@ export class DfRoleDetailsComponent implements OnInit {
           active: data.isActive,
         });
 
-        if (data.roleServiceAccessByRoleId.length > 0) {
-          this.filterOp = data.roleServiceAccessByRoleId[0].filterOp;
-          data.roleServiceAccessByRoleId.forEach(
-            (item: RoleServiceAccessType) => {
-              this.visibilityArray.push(true);
-              const advancedFilters = new FormArray(
-                (item.filters || []).map(
-                  (each: any) =>
-                    new FormGroup({
-                      expandField: new FormControl(each.name),
-                      expandOperator: new FormControl(each.operator),
-                      expandValue: new FormControl(each.value),
-                      filterOp: new FormControl(item.filterOp),
-                    })
-                )
-              );
-              (this.roleForm.controls['serviceAccess'] as FormArray).push(
-                new FormGroup({
-                  service: new FormControl(
-                    item.serviceId ? item.serviceId : 0,
-                    [Validators.required]
-                  ),
-                  component: new FormControl(item.component),
-                  access: new FormControl(
-                    this.handleAccessValue(item.verbMask),
-                    [Validators.required]
-                  ),
-                  requester: new FormControl(
-                    this.handleRequesterValue(item.requestorMask)
-                  ),
-                  advancedFilters: advancedFilters,
-                  id: new FormControl(item.id),
-                  extendField: new FormControl(item.extendField),
-                  extendOperator: new FormControl(item.extendOperator),
-                  extendValue: new FormControl(item.extendValue),
-                  filterOp: new FormControl(item.filterOp),
-                })
-              );
-            }
-          );
-        }
+        data.roleServiceAccessByRoleId.forEach((item: RoleServiceAccessType) =>
+          // The server stores "every service" as no service.
+          this.addAccess({ ...item, serviceId: item.serviceId ?? 0 })
+        );
 
         if (data.lookupByRoleId.length > 0) {
           data.lookupByRoleId.forEach((item: any) => {
@@ -171,35 +148,26 @@ export class DfRoleDetailsComponent implements OnInit {
     });
   }
 
-  handleRequesterValue(value: number): number[] {
-    if (value === 3) {
-      return [1, 2];
-    }
-    return [value];
+  /** Setup links open this form for one service: start with read access to
+   *  it. An id that is not a service changes nothing. */
+  private preselectService(
+    id: number,
+    services?: { resource?: ServiceResponseObj[] }
+  ) {
+    const service = services?.resource?.find(option => option.id === id);
+    if (!service) return;
+    this.addAccess({ serviceId: service.id, component: '*' });
+    this.transloco
+      .selectTranslate('roles.suggestedName', {
+        service: service.label || service.name,
+      })
+      .pipe(take(1))
+      .subscribe(name => this.roleForm.patchValue({ name }));
   }
 
-  handleAccessValue(totalValue: number): number[] {
-    const originalArray = [1, 2, 4, 8, 16];
-    const result: number[] = [];
-
-    for (let i = originalArray.length - 1; i >= 0; i--) {
-      const currentValue = originalArray[i];
-
-      if (totalValue >= currentValue) {
-        result.push(currentValue);
-        totalValue -= currentValue;
-      }
-    }
-
-    return result;
-  }
-
-  onLookupDeleted(deletedLookup: any) {
-    // Add deleted lookup to tracking array with role_id set to null for backend deletion
-    this.deletedLookupKeys.push({
-      ...deletedLookup,
-      roleId: null, // Setting roleId to null signals the backend to delete this record
-    });
+  private addAccess(row: Parameters<typeof accessGroup>[0]) {
+    this.serviceAccess.push(accessGroup(row));
+    this.visibilityArray.push(true);
   }
 
   triggerAlert(type: AlertType, msg: string) {
@@ -212,22 +180,8 @@ export class DfRoleDetailsComponent implements OnInit {
     return this.roleForm.get('serviceAccess') as FormArray;
   }
 
-  onSubmit() {
-    // Clear validators for all hidden items before validation
-    const serviceAccess = this.roleForm.get('serviceAccess') as FormArray;
-    serviceAccess.controls.forEach((control, index) => {
-      if (!this.visibilityArray[index]) {
-        control.get('service')?.clearValidators();
-        control.get('component')?.clearValidators();
-        control.get('access')?.clearValidators();
-        control.get('requester')?.clearValidators();
-        control.get('service')?.updateValueAndValidity();
-        control.get('component')?.updateValueAndValidity();
-        control.get('access')?.updateValueAndValidity();
-        control.get('requester')?.updateValueAndValidity();
-      }
-    });
-
+  onSubmit(overwrite = false) {
+    this.outdated = false;
     if (this.roleForm.invalid) {
       // Mark all controls as touched to show validation errors
       this.roleForm.markAllAsTouched();
@@ -237,17 +191,14 @@ export class DfRoleDetailsComponent implements OnInit {
     if (formValue.name === '' || formValue.name === null) {
       return;
     }
+    this.showAlert = false;
     const payload: RolePayload = {
       id: formValue.id,
       name: formValue.name,
       description: formValue.description,
       isActive: formValue.active,
-      roleServiceAccessByRoleId: formValue.serviceAccess
-        .map((val: AccessForm, index: number) => {
-          // A row added and removed before saving never reached the
-          // server, so there is nothing to delete; its empty fields would
-          // also break the mask reduce below.
-          if (!this.visibilityArray[index] && !val.id) return null;
+      roleServiceAccessByRoleId: formValue.serviceAccess.map(
+        (val: AccessForm, index: number) => {
           const filtersArray = val.advancedFilters.map((filter: any) => ({
             name: filter.expandField,
             operator: filter.expandOperator,
@@ -267,28 +218,49 @@ export class DfRoleDetailsComponent implements OnInit {
             filters: filtersArray,
             filterOp: filterOp[0],
           };
-        })
-        .filter(Boolean),
+        }
+      ),
       lookupByRoleId: this.getLookupKeysWithDeletions(formValue),
     };
     const createPayload = {
       resource: [payload],
     };
     if (this.type === 'edit' && payload.id) {
-      this.roleService
-        .update(payload.id, payload)
+      const id = payload.id;
+      const outdated$ = overwrite
+        ? of(false)
+        : this.roleService
+            .get(id, { ...ROLE_WITH_ACCESS, errorHandling: 'silent' })
+            .pipe(
+              map(now => JSON.stringify(now) !== this.opened),
+              // The save itself says what is wrong.
+              catchError(() => of(false))
+            );
+      outdated$
         .pipe(
+          switchMap(outdated => {
+            this.outdated = outdated;
+            return outdated
+              ? EMPTY
+              : this.roleService.update(id, payload, {
+                  errorHandling: 'toast-off',
+                  snackbarSuccess: 'roles.updateSuccess',
+                });
+          }),
           catchError(err => {
             this.showServerErrors(err);
             return throwError(() => normalizeError(err));
           })
         )
         .subscribe(() => {
+          this.roleForm.markAsPristine();
+          this.scopeService.refresh();
           this.goBack();
         });
     } else {
       this.roleService
-        .create(createPayload, {
+        .create<GenericCreateResponse>(createPayload, {
+          errorHandling: 'toast-off',
           snackbarSuccess: 'roles.createSuccess',
           fields: '*',
           related: 'role_service_access_by_role_id,lookup_by_role_id',
@@ -299,8 +271,13 @@ export class DfRoleDetailsComponent implements OnInit {
             return throwError(() => normalizeError(err));
           })
         )
-        .subscribe(() => {
-          this.goBack();
+        .subscribe(response => {
+          this.roleForm.markAsPristine();
+          this.scopeService.refresh();
+          this.router.navigate(['../', response.resource[0].id], {
+            relativeTo: this.activatedRoute,
+            queryParams: { created: 1 },
+          });
         });
     }
   }
@@ -309,6 +286,13 @@ export class DfRoleDetailsComponent implements OnInit {
    * could not be mapped (all messages, not just the first). */
   private showServerErrors(err: unknown) {
     const e = normalizeError(err);
+    if (/role_name_unique/.test(JSON.stringify(e.raw ?? ''))) {
+      const name = this.roleForm.controls['name'];
+      name.setErrors({ taken: true });
+      name.markAsTouched();
+      setTimeout(() => focusFirstInvalid(this.host.nativeElement));
+      return;
+    }
     const leftovers = applyServerErrorsToForm(this.roleForm, e);
     if (leftovers.length || !e.fields.length) {
       this.triggerAlert(
@@ -340,6 +324,14 @@ export class DfRoleDetailsComponent implements OnInit {
     });
 
     return result;
+  }
+
+  reload(): void {
+    window.location.reload();
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.roleForm.dirty;
   }
 
   goBack() {

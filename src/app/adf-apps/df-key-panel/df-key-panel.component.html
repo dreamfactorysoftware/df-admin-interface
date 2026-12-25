@@ -1,0 +1,35 @@
+<div class="key">
+  <df-secret [value]="apiKey"></df-secret>
+  <button
+    mat-stroked-button
+    type="button"
+    class="copy-btn"
+    data-testid="api-key-copy"
+    (click)="copy(apiKey, 'apps.key.copied')">
+    {{ 'apps.key.copy' | transloco }}
+  </button>
+  <button
+    *ngIf="replaceable"
+    mat-button
+    type="button"
+    class="refresh-btn"
+    data-testid="api-key-replace"
+    (click)="replace.emit()">
+    {{ 'apps.key.replace' | transloco }}
+  </button>
+</div>
+
+<div class="sample" *ngIf="command">
+  <pre class="df-code" data-testid="api-key-sample">{{
+    (presentation.on$ | async) ? maskedCommand : command
+  }}</pre>
+  <button
+    mat-icon-button
+    type="button"
+    data-testid="api-key-sample-copy"
+    [attr.aria-label]="'apps.key.copyCommand' | transloco"
+    (click)="copy(command, 'apps.key.commandCopied')">
+    <mat-icon svgIcon="content_copy"></mat-icon>
+  </button>
+</div>
+<p *ngIf="noCommand">{{ 'apps.key.' + noCommand | transloco }}</p>

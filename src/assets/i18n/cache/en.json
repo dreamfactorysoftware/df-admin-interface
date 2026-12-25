@@ -1,11 +1,12 @@
 {
-  "cache": "Cache",
-  "overview": "Cache Overview",
-  "flushService": "Flush {{serviceName}} Cache",
-  "flushCache": "Flush Cache",
-  "description": "Flush system-wide cache or per-service caches. Use the cache clearing buttons below to refresh any changes made to your system configuration values.",
-  "flushSystemCache": "Flush System-Wide Cache",
-  "perServiceCaches": "Per-Service Caches",
-  "serviceCacheFlushed": "Service cache flushed.",
-  "systemCacheFlushed": "System-wide cache flushed."
+  "serviceCacheFlushed": "Service cache cleared",
+  "server": "Server cache",
+  "serverDesc": "Stored settings, schemas and API results. The next requests are slower.",
+  "clearAll": "Clear all",
+  "clearedAt": "Cleared at {{time}}",
+  "browser": "This browser",
+  "browserDesc": "Loads the interface again. You stay signed in.",
+  "clearBrowser": "Clear and reload",
+  "oneService": "Clear one service",
+  "clear": "Clear"
 }

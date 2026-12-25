@@ -37,18 +37,18 @@ const WRITES = /^\/api\/v2\/system\/email_template/;
 
 /** Form label of each stored field, by its API name. */
 const FIELDS: Record<string, string> = {
-  name: 'Template Name',
-  description: 'Template Description',
-  to: 'Recipient',
+  name: 'Name',
+  description: 'Description',
+  to: 'To',
   cc: 'CC',
   bcc: 'BCC',
   subject: 'Subject',
   attachment: 'Attachment',
   body_html: 'Body',
-  from_name: 'Sender Name',
-  from_email: 'Sender Email',
-  reply_to_name: 'Reply To Name',
-  reply_to_email: 'Reply To Email',
+  from_name: 'Sender name',
+  from_email: 'Sender email',
+  reply_to_name: 'Reply-to name',
+  reply_to_email: 'Reply-to email',
 };
 type Template = Record<string, string>;
 
@@ -108,7 +108,7 @@ test('email template edit: every field, reload, API read-back, plain-text body k
     await expectForm(page, seeded.v);
   });
 
-  await test.step('change every field, Update: success message, back on the list', async () => {
+  await test.step('change every field, Save: success message, back on the list', async () => {
     await fillForm(page, edited);
     const res = await clickAndWaitForWrite(
       page,
@@ -117,7 +117,7 @@ test('email template edit: every field, reload, API read-back, plain-text body k
       ['PUT', 'PATCH']
     );
     expect(res.status()).toBeLessThan(300);
-    await expectSnackbar(page, /email template updated/i);
+    await expectSnackbar(page, /email template saved/i);
     await waitForRoute(page, LIST);
     await dismissSnackbar(page);
   });
@@ -142,7 +142,7 @@ test('email template edit: every field, reload, API read-back, plain-text body k
   });
 });
 
-test('email template edit: an empty name blocks Update; Cancel discards', async ({
+test('email template edit: an empty name blocks Save; Cancel discards', async ({
   page,
   api,
   watch,
@@ -165,6 +165,7 @@ test('email template edit: an empty name blocks Update; Cancel discards', async 
   await input(page, 'subject').fill('this edit is thrown away');
   mark = watch.writes.length;
   await cancelButton(page).click();
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await waitForRoute(page, LIST);
   expect(watch.writes.slice(mark).filter(w => WRITES.test(w.path))).toEqual([]);
   expect((await api.get('email_template', seeded.id)).subject).toBe(

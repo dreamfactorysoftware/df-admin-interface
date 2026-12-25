@@ -99,16 +99,7 @@ export interface ApplyDialogResult {
       @use '../../shared/components/df-dialog-surface' as *;
       @include df-dialog-surface;
 
-      .body {
-        color: var(--df-text-2);
-        font-size: var(--df-font-size-sm);
-        max-width: 480px;
-      }
-
       .changes {
-        display: flex;
-        flex-direction: column;
-        gap: var(--df-space-2);
         list-style: none;
         margin: 0 0 var(--df-space-4);
         max-height: 40vh;
@@ -118,21 +109,12 @@ export interface ApplyDialogResult {
 
       .changes li {
         color: var(--df-text);
-        line-height: var(--df-lh-base);
-        padding-left: var(--df-space-4);
-        position: relative;
+        border-top: 1px solid var(--df-border-2);
+        padding: var(--df-space-2) 0;
       }
 
-      // A small accent tick per change: reads as a list of edits.
-      .changes li::before {
-        background: var(--df-accent);
-        border-radius: 50%;
-        content: '';
-        height: 6px;
-        left: 2px;
-        position: absolute;
-        top: 0.6em;
-        width: 6px;
+      .changes li:first-child {
+        border-top: 0;
       }
 
       .none {
@@ -140,7 +122,7 @@ export interface ApplyDialogResult {
       }
 
       .turn-on {
-        margin-left: calc(-1 * var(--df-space-2));
+        margin-left: -7px;
       }
     `,
   ],

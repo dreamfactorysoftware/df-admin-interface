@@ -83,7 +83,9 @@ for (const theme of ['light', 'dark'] as Theme[]) {
     await boot(page, theme);
 
     await page.goto('/dreamfactory/dist/#/api-security');
-    await expect(page.getByText('Manage data masking')).toBeVisible({
+    await expect(
+      page.locator('a.section-card[aria-label="Data masking"]')
+    ).toBeVisible({
       timeout: 30_000,
     });
     await page.waitForLoadState('networkidle');
@@ -370,12 +372,16 @@ test('final set (light)', async ({ page }) => {
   });
   await page.waitForTimeout(1500);
   await page.evaluate(() => (window.location.hash = '#/api-security'));
-  await expect(page.getByText('Manage data masking')).toBeVisible({
+  await expect(
+    page.locator('a.section-card[aria-label="Data masking"]')
+  ).toBeVisible({
     timeout: 60_000,
   });
-  await expect(page.getByText(/provider types available/i)).toBeVisible({
-    timeout: 60_000,
-  });
+  await expect(
+    page.locator(
+      'a.section-card[aria-label="Single sign-on"] .section-card__meta'
+    )
+  ).toHaveText(/passwords only|provider/i, { timeout: 60_000 });
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(1200);
   const overlays = await page.evaluate(() =>
@@ -686,13 +692,17 @@ test.describe('build2', () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await boot(page, theme);
       await page.goto('/dreamfactory/dist/#/api-security');
-      await expect(page.getByText('Manage compliance')).toBeVisible({
+      await expect(
+        page.locator('a.section-card[aria-label="Compliance"]')
+      ).toBeVisible({
         timeout: 60_000,
       });
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(1200);
       await shot2(page, `security-overview-${theme}-1440`);
       await page.context().clearCookies();
+      // A new document, so the next login starts signed out.
+      await page.goto('about:blank');
     }
   });
 

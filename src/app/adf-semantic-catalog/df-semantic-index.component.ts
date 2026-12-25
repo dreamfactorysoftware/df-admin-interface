@@ -10,8 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
@@ -56,8 +55,7 @@ const SEARCH_ABOVE = 8;
     NgFor,
     RouterLink,
     MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
+    MatIconModule,
     TranslocoPipe,
     DfEmptyStateComponent,
     DfSkeletonComponent,

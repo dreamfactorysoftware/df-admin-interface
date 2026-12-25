@@ -15,7 +15,6 @@
         *ngIf="showModeControl"
         #modeGroup="matButtonToggleGroup"
         class="dm-mode"
-        [class.is-on]="store.mode === 'on'"
         [value]="store.mode"
         (change)="requestMode($event.value)"
         [attr.aria-label]="'dataMasking.mode.label' | transloco"
@@ -26,10 +25,6 @@
           [value]="m"
           [disabled]="modeDisabled(m)"
           [attr.data-testid]="'dm-mode-' + m">
-          <span
-            class="dm-mode-dot"
-            *ngIf="m === 'on' && store.mode === 'on'"
-            aria-hidden="true"></span>
           {{ 'dataMasking.mode.' + m | transloco }}
         </mat-button-toggle>
       </mat-button-toggle-group>
@@ -41,26 +36,34 @@
             class="dm-count"
             (click)="showColumns('masked')"
             data-testid="dm-count-masked">
-            <span class="df-numeric">{{ o.counts.masked }}</span>
-            {{ 'dataMasking.counts.masked' | transloco }}
+            <span
+              class="port"
+              [attr.data-st]="store.mode === 'on' ? 'ok' : 'open'"
+              aria-hidden="true"
+              ><i class="lk"></i><i class="ac"></i
+            ></span>
+            {{
+              'dataMasking.counts.' + store.mode
+                | transloco: { count: o.counts.masked }
+            }}
           </button>
-          <ng-container *ngIf="o.counts.review > 0">
-            <span class="dm-sep" aria-hidden="true">·</span>
-            <button
-              type="button"
-              class="dm-count is-review"
-              (click)="showColumns('review')"
-              data-testid="dm-count-review">
-              <span class="df-numeric">{{ o.counts.review }}</span>
-              {{ 'dataMasking.counts.review' | transloco }}
-            </button>
-          </ng-container>
+          <button
+            *ngIf="o.counts.review > 0"
+            type="button"
+            class="dm-count"
+            (click)="showColumns('review')"
+            data-testid="dm-count-review">
+            {{
+              'dataMasking.counts.review'
+                | transloco: { count: o.counts.review }
+            }}
+          </button>
         </ng-container>
       </div>
     </div>
 
     <p class="lock" *ngIf="lowerLocked" data-testid="dm-mode-lock">
-      <mat-icon aria-hidden="true">lock</mat-icon>
+      <mat-icon aria-hidden="true" svgIcon="lock"></mat-icon>
       {{ 'dataMasking.mode.locked' | transloco }}
     </p>
 
@@ -108,10 +111,14 @@
       <ng-template #body>
         <df-empty-state
           *ngIf="store.loadFailed; else tabBody"
-          icon="cloud_off"
-          [title]="'dataMasking.empty.loadFailed' | transloco"
+          [title]="
+            'dataMasking.empty.' + (store.noAccess ? 'noAccess' : 'loadFailed')
+              | transloco
+          "
           [description]="store.loadError ?? undefined"
-          [actionLabel]="'dataMasking.retry' | transloco"
+          [actionLabel]="
+            store.noAccess ? undefined : ('dataMasking.retry' | transloco)
+          "
           (action)="store.load()"></df-empty-state>
       </ng-template>
       <ng-template #tabBody>

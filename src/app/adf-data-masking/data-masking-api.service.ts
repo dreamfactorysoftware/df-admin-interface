@@ -4,12 +4,12 @@
  * snake_cases request bodies, so this file speaks camelCase only. Data
  * (class ids, column names, formats) is never used as an object key.
  *
- * Reads use the default error
- * handling (normalized + toasted by the error interceptor) and callers keep
- * whatever they last had, so a failed call never blanks the page. Writes
- * are toast-off: the store shows one toast and rolls back.
+ * A read that a page or tab waits for is toast-off: that place shows the
+ * failure itself. Re-reads toast, and callers keep whatever they last had, so
+ * a failed call never blanks the page. Writes are toast-off: the store shows
+ * one toast and rolls back.
  */
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { BASE_URL } from 'src/app/shared/constants/urls';
@@ -49,11 +49,11 @@ export class DfDataMaskingApiService {
    * `quiet` skips the error toast, for callers that only peek at the
    * overview (Compliance reads the mode) and degrade on their own.
    */
-  overview(quiet = false): Observable<MaskingOverview> {
-    return this.http.get<MaskingOverview>(
-      DATA_MASKING_URL,
-      quiet ? { context: silent() } : {}
-    );
+  overview(
+    quiet = false,
+    context = quiet ? silent() : undefined
+  ): Observable<MaskingOverview> {
+    return this.http.get<MaskingOverview>(DATA_MASKING_URL, { context });
   }
 
   setMode(mode: MaskingMode): Observable<MaskingOverview> {
@@ -64,9 +64,11 @@ export class DfDataMaskingApiService {
     );
   }
 
-  tables(): Observable<ServiceTables[]> {
+  tables(context?: HttpContext): Observable<ServiceTables[]> {
     return this.http
-      .get<ListResponse<ServiceTables>>(`${DATA_MASKING_URL}/table`)
+      .get<ListResponse<ServiceTables>>(`${DATA_MASKING_URL}/table`, {
+        context,
+      })
       .pipe(map(r => r?.resource ?? []));
   }
 
@@ -125,10 +127,9 @@ export class DfDataMaskingApiService {
 
   /** `quiet` for background re-reads that keep what is on screen. */
   access(quiet = false): Observable<AccessSettings> {
-    return this.http.get<AccessSettings>(
-      `${DATA_MASKING_URL}/access`,
-      quiet ? { context: silent() } : {}
-    );
+    return this.http.get<AccessSettings>(`${DATA_MASKING_URL}/access`, {
+      context: quiet ? silent() : toastOff(),
+    });
   }
 
   updateAccess(patch: AccessPatch): Observable<AccessSettings> {
@@ -141,7 +142,9 @@ export class DfDataMaskingApiService {
 
   masks(): Observable<MaskSetting[]> {
     return this.http
-      .get<ListResponse<MaskSetting>>(`${DATA_MASKING_URL}/mask`)
+      .get<ListResponse<MaskSetting>>(`${DATA_MASKING_URL}/mask`, {
+        context: toastOff(),
+      })
       .pipe(map(r => r?.resource ?? []));
   }
 
@@ -155,14 +158,16 @@ export class DfDataMaskingApiService {
 
   /** `quiet`: a background re-read that keeps what it had on failure. */
   rules(quiet = false): Observable<DetectionRule[]> {
-    const options = quiet ? { context: silent() } : {};
+    const options = { context: quiet ? silent() : toastOff() };
     return this.http
       .get<ListResponse<DetectionRule>>(`${DATA_MASKING_URL}/rule`, options)
       .pipe(map(r => r?.resource ?? []));
   }
 
   builtInRules(): Observable<BuiltInRules> {
-    return this.http.get<BuiltInRules>(`${DATA_MASKING_URL}/rule/builtin`);
+    return this.http.get<BuiltInRules>(`${DATA_MASKING_URL}/rule/builtin`, {
+      context: toastOff(),
+    });
   }
 
   addRule(
@@ -198,6 +203,7 @@ export class DfDataMaskingApiService {
     return this.http
       .get<ListResponse<ActivityEvent>>(`${DATA_MASKING_URL}/activity`, {
         params,
+        context: toastOff(),
       })
       .pipe(map(r => ({ events: r?.resource ?? [], hasMore: !!r?.hasMore })));
   }

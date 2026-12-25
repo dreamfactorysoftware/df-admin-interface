@@ -1,43 +1,44 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DfAlertComponent, AlertType } from './df-alert.component';
+import { AlertType, DfAlertComponent } from './df-alert.component';
+import { createTestBedConfig } from '../../utilities/testbed-config';
 
 describe('DfAlertComponent', () => {
   let component: DfAlertComponent;
   let fixture: ComponentFixture<DfAlertComponent>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [DfAlertComponent],
-    }).compileComponents();
-  });
+  let el: HTMLElement;
 
   beforeEach(() => {
+    TestBed.configureTestingModule(
+      createTestBedConfig(DfAlertComponent, [], {})
+    );
     fixture = TestBed.createComponent(DfAlertComponent);
     component = fixture.componentInstance;
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('should display the correct icon for the alert type', () => {
-    const alertType: AlertType = 'error';
-    component.alertType = alertType;
-    fixture.detectChanges();
-    fixture.whenStable().then(() => {
-      const element = fixture.nativeElement.querySelector('.alert-icon');
-      expect(element.textContent).toContain('error');
-    });
-  });
-
-  it('should emit the alertClosed event when the alert is dismissed', () => {
-    const spy = jest.spyOn(component.alertClosed, 'emit');
     component.showAlert = true;
+    el = fixture.nativeElement;
+  });
+
+  it('shows nothing until showAlert is set', () => {
+    component.showAlert = false;
     fixture.detectChanges();
-    fixture.whenStable().then(() => {
-      const button = fixture.nativeElement.querySelector('.dismiss-alert');
-      button.click();
-      expect(spy).toHaveBeenCalled();
-    });
+    expect(el.querySelector('.alert-container')).toBeNull();
+  });
+
+  it.each<[AlertType, string, string]>([
+    ['success', 'ok', 'status'],
+    ['info', 'idle', 'status'],
+    ['warning', 'warn', 'alert'],
+    ['error', 'open', 'alert'],
+  ])('%s sets the light and the role', (type, light, role) => {
+    component.alertType = type;
+    fixture.detectChanges();
+    expect(el.querySelector('.port')?.getAttribute('data-st')).toBe(light);
+    expect(el.querySelector('.alert-message')?.getAttribute('role')).toBe(role);
+  });
+
+  it('emits alertClosed when dismissed', () => {
+    const spy = jest.spyOn(component.alertClosed, 'emit');
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.dismiss-alert')?.click();
+    expect(spy).toHaveBeenCalled();
   });
 });

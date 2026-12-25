@@ -1,6 +1,85 @@
+// Ace renders its own DOM, so its colours are set from here. The tokens make
+// one set of rules serve every theme.
 .editor {
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  box-sizing: border-box;
   height: 100%;
   min-height: 400px;
   width: 100%;
-  background-color: #f0f0f0;
+}
+.leave {
+  display: none;
+  margin: 4px 0 0;
+  font-size: var(--df-font-size-xs);
+  color: var(--df-text-2);
+}
+.cdk-keyboard-focused + .leave {
+  display: block;
+}
+
+:host ::ng-deep .ace_editor {
+  background: var(--df-field);
+  color: var(--df-text);
+  font-family: var(--df-font-mono);
+  line-height: 1.6;
+
+  &.ace_focus {
+    border-color: var(--df-text);
+  }
+  .ace_gutter {
+    background: var(--df-surface);
+    color: var(--df-text-faint);
+  }
+  .ace_gutter-active-line,
+  .ace_marker-layer .ace_active-line {
+    background: var(--df-hover);
+  }
+  .ace_marker-layer .ace_selection,
+  .ace_marker-layer .ace_selected-word {
+    background: var(--df-accent-soft);
+    border-color: transparent;
+  }
+  .ace_marker-layer .ace_bracket {
+    border-color: var(--df-border-strong);
+  }
+  .ace_cursor {
+    color: var(--df-text);
+  }
+  .ace_print-margin,
+  .ace_indent-guide {
+    background: none;
+  }
+  .ace_fold {
+    background: var(--df-surface-2);
+    border-color: var(--df-border-strong);
+  }
+
+  .ace_comment {
+    color: var(--df-text-faint);
+    font-style: normal;
+  }
+  .ace_keyword,
+  .ace_storage,
+  .ace_operator,
+  .ace_paren,
+  .ace_identifier,
+  .ace_variable,
+  .ace_support {
+    color: var(--df-text);
+  }
+  .ace_keyword,
+  .ace_storage {
+    font-weight: 500;
+  }
+  .ace_string {
+    color: var(--df-tint-ai-fg);
+  }
+  .ace_constant {
+    color: var(--df-tint-system-fg);
+  }
+  .ace_invalid {
+    background: var(--df-danger-soft);
+    color: var(--df-danger);
+  }
 }

@@ -115,17 +115,19 @@ describe('AauthStore', () => {
     beforeEach(() => store.load());
 
     it('rejects invalid and duplicate scope names without a request', () => {
-      expect(store.updateScope(1, { scope: 'Bad Name' })).toBe(false);
-      expect(store.updateScope(1, { scope: 'a' })).toBe(false);
+      expect(store.updateScope(1, { scope: 'Bad Name' })).toContain(
+        'lowercase'
+      );
+      expect(store.updateScope(1, { scope: 'a' })).toContain('already used');
       expect(api.updateScope).not.toHaveBeenCalled();
-      expect(snackbar.openSnackBar).toHaveBeenCalledTimes(2);
+      expect(snackbar.openSnackBar).not.toHaveBeenCalled();
     });
 
     it('applies optimistically and keeps the row order', () => {
       api.updateScope.mockReturnValue(
         of(scope({ roleId: 1, enabled: true, scope: 'z' }))
       );
-      expect(store.updateScope(1, { enabled: true })).toBe(true);
+      expect(store.updateScope(1, { enabled: true })).toBeNull();
       expect(store.scopes!.find(s => s.roleId === 1)!.enabled).toBe(true);
       expect(store.scopeOrder).toEqual([3, 2, 1]);
       // Counts follow: a quiet overview re-read.
@@ -353,6 +355,8 @@ describe('AauthStore', () => {
   });
 
   describe('playground', () => {
+    beforeEach(() => (store.path = '/api/v2/sales/_table/orders'));
+
     const waiting = (): PlaygroundRun =>
       run({
         status: 'waiting',

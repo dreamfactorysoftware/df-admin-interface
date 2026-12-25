@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DfManageAppsTableComponent } from './df-manage-apps-table.component';
@@ -51,6 +52,15 @@ describe('DfManageAppsTableComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('names the role, not its description', () => {
+    const app = { id: 1, name: 'dashboard', roleId: 3 };
+    const rows = component.mapDataToTable([
+      { ...app, roleByRoleId: { name: 'Analyst', description: null } },
+      { ...app, roleId: null, roleByRoleId: null },
+    ] as never);
+    expect(rows.map(row => row.role)).toEqual(['Analyst', '']);
   });
 });
 
@@ -106,6 +116,10 @@ describe('DfManageAppsTableComponent access usage column', () => {
     const fixture = setup({ available: true, rows: new Map(), meta: null });
     const columns = fixture.componentInstance.displayedColumns;
     expect(columns.indexOf('lastUsed')).toBe(columns.indexOf('tokens') - 1);
+    // An empty list has nothing to filter, so say it has rows.
+    fixture.componentInstance.tableState = 'loaded';
+    fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
     expect(
       fixture.nativeElement.querySelector('[data-testid="access-usage-filter"]')
     ).not.toBeNull();

@@ -44,4 +44,8 @@ describe('DfLogViewerComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('breaks long lines', () => {
+    expect(component.editor.wrap).toBe(true);
+  });
 });

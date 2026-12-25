@@ -1,0 +1,639 @@
+<df-page-header title="API builder">
+  <a
+    *ngIf="!editorOpen && apis.length"
+    pageHeaderActions
+    mat-flat-button
+    color="primary"
+    [routerLink]="[builderPath, 'create']"
+    >Create API</a
+  >
+</df-page-header>
+
+<df-skeleton
+  *ngIf="loading && !creating && !apis.length"
+  variant="table-row"
+  [count]="4"></df-skeleton>
+
+<div class="load-error" *ngIf="loadError as e" role="alert">
+  <p>{{ e.message | transloco }}</p>
+  <button mat-stroked-button type="button" (click)="loadAll()">Retry</button>
+  <df-error-detail [error]="e"></df-error-detail>
+</div>
+
+<ng-container *ngIf="!editorOpen">
+  <ul class="df-list" *ngIf="apis.length">
+    <li class="api-row" *ngFor="let api of apis; trackBy: trackById">
+      <a class="api-open" [routerLink]="[builderPath, api.id]">
+        <span>{{ api.label || api.name }}</span>
+        <code>/{{ api.basePath || api.base_path }}</code>
+        <span class="api-count">
+          {{ endpointCounts.get(api.id) ?? 0 }}
+          {{ endpointCounts.get(api.id) === 1 ? 'endpoint' : 'endpoints' }}
+        </span>
+        <df-badge
+          [variant]="api.status === 'published' ? 'success' : 'neutral'"
+          [label]="
+            api.status === 'published' ? 'Published' : 'Draft'
+          "></df-badge>
+      </a>
+      <button
+        mat-icon-button
+        type="button"
+        [attr.aria-label]="'Delete ' + (api.label || api.name)"
+        (click)="deleteApi(api.id, $event)">
+        <mat-icon svgIcon="delete"></mat-icon>
+      </button>
+    </li>
+  </ul>
+
+  <df-empty-state
+    *ngIf="!loading && !loadError && !apis.length"
+    title="No custom APIs yet."
+    actionLabel="Create API"
+    (action)="openCreate()"></df-empty-state>
+</ng-container>
+
+<ng-container *ngIf="editorOpen">
+  <div class="api-head" *ngIf="selectedApiId">
+    <code>/api/v2/{{ apiForm.value.basePath }}</code>
+    <df-badge
+      [variant]="apiForm.value.status === 'published' ? 'success' : 'neutral'"
+      [label]="
+        apiForm.value.status === 'published' ? 'Published' : 'Draft'
+      "></df-badge>
+    <span class="spacer"></span>
+    <button
+      mat-button
+      type="button"
+      class="edit-details"
+      [attr.aria-expanded]="apiDetailsOpen"
+      (click)="apiDetailsOpen ? closeDetails() : (apiDetailsOpen = true)">
+      Edit details
+    </button>
+    <button mat-button type="button" (click)="openApiDocs()">API docs</button>
+    <button
+      mat-button
+      color="warn"
+      type="button"
+      (click)="deleteApi(selectedApiId)">
+      Delete
+    </button>
+    <button
+      *ngIf="apiForm.value.status !== 'published'; else unpublish"
+      mat-flat-button
+      color="primary"
+      type="button"
+      class="api-status"
+      [attr.aria-disabled]="saving || null"
+      (click)="updateApiStatus('published')">
+      Publish
+    </button>
+    <ng-template #unpublish>
+      <button
+        mat-stroked-button
+        type="button"
+        class="api-status"
+        [attr.aria-disabled]="saving || null"
+        (click)="updateApiStatus('draft')">
+        Move to draft
+      </button>
+    </ng-template>
+  </div>
+
+  <form
+    *ngIf="apiDetailsOpen || creating"
+    class="df-form api-form"
+    [formGroup]="apiForm"
+    (ngSubmit)="saveApi()">
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Name</mat-label>
+        <input matInput formControlName="label" (input)="suggestBasePath()" />
+      </mat-form-field>
+      <mat-form-field
+        appearance="outline"
+        floatLabel="always"
+        subscriptSizing="dynamic">
+        <mat-label>Path</mat-label>
+        <span matTextPrefix>/api/v2/</span>
+        <input matInput formControlName="basePath" spellcheck="false" />
+        <mat-error *ngIf="apiForm.controls.basePath.hasError('required')">
+          Enter a path
+        </mat-error>
+        <mat-error *ngIf="apiForm.controls.basePath.hasError('pattern')">
+          Use letters, numbers, dashes or underscores
+        </mat-error>
+      </mat-form-field>
+    </div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Description</mat-label>
+      <textarea matInput rows="2" formControlName="description"></textarea>
+    </mat-form-field>
+    <div class="api-actions">
+      <button
+        mat-flat-button
+        color="primary"
+        type="submit"
+        [attr.aria-disabled]="saving || null">
+        {{ creating ? 'Create API' : 'Save' }}
+      </button>
+      <a *ngIf="creating; else close" mat-button [routerLink]="builderPath"
+        >Cancel</a
+      >
+      <ng-template #close>
+        <button mat-button type="button" (click)="cancelDetails()">
+          Cancel
+        </button>
+      </ng-template>
+    </div>
+  </form>
+
+  <ng-container *ngIf="selectedApiId">
+    <df-api-builder-workspace
+      [apiId]="selectedApiId"
+      [services]="allServices"
+      (sourcesChange)="workspaceServiceIds = $event"></df-api-builder-workspace>
+
+    <section class="df-section">
+      <div class="section-head">
+        <h2>Endpoints</h2>
+        <button
+          mat-stroked-button
+          type="button"
+          class="add-endpoint"
+          [disabled]="addingEndpoint"
+          (click)="addEndpoint()">
+          Add endpoint
+        </button>
+      </div>
+
+      <ul class="df-list">
+        <li *ngIf="addingEndpoint">
+          <div class="endpoint-row">
+            <span class="endpoint-open">
+              <span>{{ endpointForm.value.path || 'New endpoint' }}</span>
+            </span>
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Discard new endpoint"
+              (click)="cancelAddEndpoint()">
+              <mat-icon svgIcon="close"></mat-icon>
+            </button>
+          </div>
+          <ng-container [ngTemplateOutlet]="endpointEditor"></ng-container>
+        </li>
+        <li *ngFor="let endpoint of selectedEndpoints; trackBy: trackById">
+          <div class="endpoint-row">
+            <button
+              type="button"
+              class="endpoint-open"
+              [attr.aria-expanded]="
+                endpoint.id === selectedEndpointId && !addingEndpoint
+              "
+              (click)="toggleEndpoint(endpoint)">
+              <mat-icon
+                [svgIcon]="
+                  endpoint.id === selectedEndpointId && !addingEndpoint
+                    ? 'expand_more'
+                    : 'chevron_right'
+                "></mat-icon>
+              <code class="m-{{ endpoint.method || 'get' | lowercase }}">{{
+                endpoint.method
+              }}</code>
+              <code>{{ endpoint.path }}</code>
+              <span class="endpoint-label">{{ endpoint.label }}</span>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="
+                'Delete ' + endpoint.method + ' ' + endpoint.path
+              "
+              (click)="deleteEndpoint(endpoint.id, $event)">
+              <mat-icon svgIcon="delete"></mat-icon>
+            </button>
+          </div>
+          <ng-container
+            *ngIf="endpoint.id === selectedEndpointId && !addingEndpoint"
+            [ngTemplateOutlet]="endpointEditor"></ng-container>
+        </li>
+        <li
+          class="list-empty"
+          *ngIf="!selectedEndpoints.length && !addingEndpoint">
+          No endpoints yet.
+        </li>
+      </ul>
+    </section>
+  </ng-container>
+</ng-container>
+
+<ng-template #endpointEditor>
+  <form
+    class="endpoint-editor"
+    [formGroup]="endpointForm"
+    (ngSubmit)="saveEndpoint(false)">
+    <div class="endpoint-form">
+      <section [formGroup]="sourceForm">
+        <h3>Data</h3>
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Source</mat-label>
+            <input
+              matInput
+              type="text"
+              class="endpoint-source"
+              [value]="sourceServiceSearch"
+              (input)="sourceServiceSearch = $any($event.target).value"
+              (focus)="onSourceFocus()"
+              (blur)="onSourceBlur()"
+              [matAutocomplete]="svcAuto" />
+            <mat-autocomplete
+              #svcAuto="matAutocomplete"
+              (optionSelected)="chooseSourceService($event.option.value)">
+              <mat-option *ngIf="sourceServicesLoading" disabled>
+                Loading
+              </mat-option>
+              <mat-option
+                *ngFor="
+                  let service of filteredSourceServices;
+                  trackBy: trackByName
+                "
+                [value]="service.name">
+                {{ service.label || service.name }}
+                <small>{{ service.typeLabel }}</small>
+              </mat-option>
+              <mat-option
+                *ngIf="!sourceServicesLoading && !filteredSourceServices.length"
+                disabled>
+                Nothing matches
+              </mat-option>
+            </mat-autocomplete>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Table</mat-label>
+            <input
+              matInput
+              type="text"
+              [value]="sourceTableSearch"
+              (input)="sourceTableSearch = $any($event.target).value"
+              (focus)="onTableFocus()"
+              (blur)="onTableBlur()"
+              [matAutocomplete]="tblAuto"
+              [disabled]="!sourceForm.value.service" />
+            <mat-autocomplete
+              #tblAuto="matAutocomplete"
+              (optionSelected)="chooseSourceTable($event.option.value)">
+              <mat-option
+                *ngFor="let table of filteredSourceTables; trackBy: trackByName"
+                [value]="table.name">
+                {{ table.label || titleFromName(table.name) }}
+              </mat-option>
+              <mat-option *ngIf="!filteredSourceTables.length" disabled>
+                Nothing matches
+              </mat-option>
+            </mat-autocomplete>
+          </mat-form-field>
+        </div>
+        <div
+          class="recent"
+          *ngIf="recentSourceServices.length && !sourceForm.value.service">
+          <button
+            mat-stroked-button
+            type="button"
+            *ngFor="let recent of recentSourceServices; trackBy: trackByName"
+            (click)="chooseSourceService(recent.name)">
+            {{ recent.label || recent.name }}
+          </button>
+        </div>
+        <p class="note" *ngIf="sourceProblem" role="alert">
+          {{ sourceProblem }}
+        </p>
+        <mat-checkbox
+          formControlName="includeId"
+          (change)="generateEndpointFromSource()">
+          Return one record by ID
+        </mat-checkbox>
+      </section>
+
+      <section *ngIf="sourceFields.length">
+        <div class="section-head">
+          <h3>Fields</h3>
+          <span class="note df-numeric"
+            >{{ selectedFieldNames.length }} of {{ sourceFields.length }}</span
+          >
+          <span class="spacer"></span>
+          <input
+            *ngIf="sourceFields.length > 12"
+            class="field-search"
+            type="search"
+            placeholder="Search fields"
+            aria-label="Search fields"
+            [value]="fieldSearch"
+            (input)="fieldSearch = $any($event.target).value" />
+          <button mat-button type="button" (click)="selectAllFields()">
+            All
+          </button>
+          <button mat-button type="button" (click)="clearAllFields()">
+            None
+          </button>
+        </div>
+        <div class="field-list">
+          <div
+            class="field-item"
+            *ngFor="let field of displayedSourceFields; trackBy: trackByName">
+            <mat-checkbox
+              [checked]="isFieldSelected(field.name)"
+              (change)="toggleField(field.name, $event.checked)">
+              {{ field.name }}
+              <small
+                >{{ fieldTypeLabel(field) }}
+                <ng-container *ngIf="isPrimaryKey(field)"
+                  >primary key</ng-container
+                >
+                <ng-container *ngIf="isForeignKey(field)"
+                  >foreign key</ng-container
+                ></small
+              >
+            </mat-checkbox>
+            <input
+              *ngIf="isFieldSelected(field.name)"
+              class="rename-input"
+              [value]="aliasFor(field.name)"
+              [placeholder]="field.name"
+              [attr.aria-label]="'Return ' + field.name + ' as'"
+              (input)="setAlias(field.name, $any($event.target).value)" />
+          </div>
+        </div>
+      </section>
+
+      <section *ngIf="sourceRelationships.length || selectedRelationships.size">
+        <h3>Related data</h3>
+        <p
+          class="note"
+          role="alert"
+          *ngFor="
+            let warning of relationshipContractWarnings;
+            trackBy: trackByValue
+          ">
+          {{ warning }}
+        </p>
+        <div class="field-list">
+          <div
+            class="field-item"
+            *ngFor="
+              let relationship of sourceRelationships;
+              trackBy: trackByName
+            ">
+            <mat-checkbox
+              [checked]="isRelationshipSelected(relationship.name)"
+              (change)="toggleRelationship(relationship.name, $event.checked)">
+              {{ relationship.label || relationship.name }}
+              <small
+                >{{ relationship.refTable || relationship.ref_table }},
+                {{ relationshipContractLabel(relationship.type) }}</small
+              >
+            </mat-checkbox>
+            <input
+              *ngIf="isRelationshipSelected(relationship.name)"
+              class="rename-input"
+              [value]="aliasFor(relationship.name)"
+              [placeholder]="relationship.name"
+              [attr.aria-label]="'Return ' + relationship.name + ' as'"
+              (input)="
+                setAlias(relationship.name, $any($event.target).value)
+              " />
+          </div>
+        </div>
+      </section>
+
+      <section *ngIf="sourceFields.length">
+        <div class="section-head">
+          <h3>Filters</h3>
+          <button mat-button type="button" (click)="addFilter()">
+            <mat-icon svgIcon="add"></mat-icon>
+            Add filter
+          </button>
+        </div>
+        <div
+          class="filter-row"
+          *ngFor="
+            let filter of filterRules;
+            let i = index;
+            trackBy: trackByFilterIndex
+          ">
+          <select
+            aria-label="Field"
+            (change)="updateFilter(i, 'field', $any($event.target).value)">
+            <option
+              *ngFor="let field of sourceFields; trackBy: trackByName"
+              [value]="field.name"
+              [selected]="field.name === filter.field">
+              {{ field.name }}
+            </option>
+          </select>
+          <select
+            aria-label="Condition"
+            (change)="updateFilter(i, 'operator', $any($event.target).value)">
+            <option
+              *ngFor="
+                let option of filterOperatorOptions(filter.field);
+                trackBy: trackByOptionValue
+              "
+              [value]="option.value"
+              [selected]="option.value === filter.operator">
+              {{ option.label }}
+            </option>
+          </select>
+          <input
+            aria-label="Value"
+            placeholder="Value"
+            [value]="filter.value"
+            (input)="updateFilter(i, 'value', $any($event.target).value)" />
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Remove filter"
+            (click)="removeFilter(i)">
+            <mat-icon svgIcon="close"></mat-icon>
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Endpoint</h3>
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Path</mat-label>
+            <input matInput formControlName="path" spellcheck="false" />
+            <mat-error>Enter a path, or choose a table above</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Name</mat-label>
+            <input matInput formControlName="label" />
+          </mat-form-field>
+        </div>
+      </section>
+
+      <df-disclosure title="Sort, limit and wrapper">
+        <div class="df-form-row" [formGroup]="sourceForm">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Sort by</mat-label>
+            <mat-select
+              formControlName="sortField"
+              (selectionChange)="generateEndpointFromSource()">
+              <mat-option value="">No sort</mat-option>
+              <mat-option
+                *ngFor="let field of sourceFields; trackBy: trackByName"
+                [value]="field.name">
+                {{ field.name }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Direction</mat-label>
+            <mat-select
+              formControlName="sortDirection"
+              (selectionChange)="generateEndpointFromSource()">
+              <mat-option value="ASC">Ascending</mat-option>
+              <mat-option value="DESC">Descending</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Limit</mat-label>
+            <input
+              matInput
+              type="number"
+              min="1"
+              max="1000"
+              formControlName="limit"
+              (input)="generateEndpointFromSource()" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Wrap records in</mat-label>
+            <mat-select
+              formControlName="outputShape"
+              (selectionChange)="generateEndpointFromSource()">
+              <mat-option value="resource">resource</mat-option>
+              <mat-option value="data">data</mat-option>
+              <mat-option value="table">The table name</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </df-disclosure>
+
+      <df-disclosure title="Advanced JSON" [(open)]="jsonOpen">
+        <div class="json" [formGroup]="endpointForm">
+          <label>
+            Execution plan
+            <textarea
+              class="df-code"
+              rows="12"
+              spellcheck="false"
+              formControlName="executionPlan"></textarea>
+          </label>
+          <p class="json-error" role="alert" *ngIf="executionPlanError">
+            {{ executionPlanError }}
+          </p>
+          <label>
+            Response mapping
+            <textarea
+              class="df-code"
+              rows="5"
+              spellcheck="false"
+              formControlName="responseMapping"></textarea>
+          </label>
+          <p class="json-error" role="alert" *ngIf="responseMappingError">
+            {{ responseMappingError }}
+          </p>
+
+          <details>
+            <summary>Step types</summary>
+            <p>
+              <code>service_request</code> calls a service.
+              <code>params</code> and <code>body</code> can use
+              <code>&#123;path.*&#125;</code>, <code>&#123;query.*&#125;</code>,
+              <code>&#123;body.*&#125;</code> and
+              <code>&#123;steps.&lt;id&gt;.*&#125;</code>.
+            </p>
+            <p>
+              <code>transform</code> reshapes the result of the step in
+              <code>from</code> with <code>ops</code>, in order:
+              <code>pick</code>, <code>omit</code>, <code>rename</code>,
+              <code>defaults</code>, <code>first</code>, <code>limit</code>,
+              <code>count</code>, <code>wrap</code>, <code>unwrap</code>.
+            </p>
+            <pre class="df-code"><code [dfCodeText]="stepExample"></code></pre>
+          </details>
+        </div>
+      </df-disclosure>
+
+      <df-disclosure *ngIf="selectedEndpointId" title="Test with parameters">
+        <div class="json" [formGroup]="testForm">
+          <label>
+            Path parameters
+            <textarea
+              class="df-code"
+              rows="4"
+              spellcheck="false"
+              formControlName="pathParams"></textarea>
+          </label>
+          <label>
+            Query
+            <textarea
+              class="df-code"
+              rows="3"
+              spellcheck="false"
+              formControlName="query"></textarea>
+          </label>
+          <div>
+            <button
+              mat-stroked-button
+              type="button"
+              [attr.aria-disabled]="saving || null"
+              (click)="testEndpoint()">
+              Run saved endpoint
+            </button>
+          </div>
+          <pre
+            *ngIf="testResult"
+            class="df-code"><code [dfCodeText]="testResult"></code></pre>
+        </div>
+      </df-disclosure>
+
+      <div class="endpoint-actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          [attr.aria-disabled]="saving || null">
+          {{ selectedEndpointId ? 'Save endpoint' : 'Create endpoint' }}
+        </button>
+        <button
+          mat-button
+          type="button"
+          [attr.aria-disabled]="saving || null"
+          (click)="saveEndpoint(true)">
+          Save and add another
+        </button>
+        <span class="spacer"></span>
+        <button
+          *ngIf="selectedEndpointId"
+          mat-button
+          type="button"
+          (click)="duplicateSelectedEndpoint()">
+          Duplicate
+        </button>
+      </div>
+    </div>
+
+    <df-api-builder-preview
+      [routeLabel]="generatedRouteLabel"
+      [previewResult]="previewResult"
+      [previewStale]="previewStale"
+      [previewing]="previewing"
+      [canPreview]="canGenerateFromSource"
+      [trace]="previewTrace"
+      (previewRequested)="runPreview()"></df-api-builder-preview>
+  </form>
+</ng-template>

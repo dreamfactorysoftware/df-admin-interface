@@ -2,10 +2,8 @@
   <button
     mat-stroked-button
     type="button"
-    class="add"
     data-testid="semantic-add"
     [matMenuTriggerFor]="menu">
-    <mat-icon>add</mat-icon>
     {{ 'semanticCatalog.actions.add' | transloco }}
   </button>
   <mat-menu #menu="matMenu" xPosition="before">
@@ -16,8 +14,7 @@
       [disabled]="blocked(w.way)"
       [attr.data-testid]="'semantic-add-' + w.way"
       (click)="add.emit(w.way)">
-      <mat-icon>{{ w.icon }}</mat-icon>
-      <span>{{ 'semanticCatalog.' + w.label | transloco }}</span>
+      {{ 'semanticCatalog.' + w.label | transloco }}
     </button>
   </mat-menu>
 </ng-container>
@@ -32,7 +29,6 @@
         [attr.aria-disabled]="blocked(w.way) || null"
         [attr.data-testid]="'semantic-add-' + w.way"
         (click)="blocked(w.way) || add.emit(w.way)">
-        <mat-icon>{{ w.icon }}</mat-icon>
         <span>{{ 'semanticCatalog.' + w.label | transloco }}</span>
         <span class="way__count" *ngIf="w.way === 'comments' && comments">{{
           comments

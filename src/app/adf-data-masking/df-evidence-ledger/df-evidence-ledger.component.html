@@ -1,7 +1,4 @@
-<div
-  class="ledger"
-  [ngClass]="['is-' + detected, tierClass]"
-  [class.is-undecided]="column.verdict === 'review'">
+<div class="ledger">
   <ol class="receipt">
     <li
       *ngFor="let l of lines"
@@ -45,15 +42,14 @@
       <dt>{{ 'dataMasking.ledger.shapes' | transloco }}</dt>
       <dd class="shapes">
         <span class="shape" *ngFor="let s of column.evidence.shapes"
-          ><code>{{ s[0] }}</code
-          ><span class="shape-pct df-numeric">{{ s[1] }}%</span></span
+          ><code>{{ s[0] }}</code>
+          <span class="shape-pct df-numeric">{{ s[1] }}%</span></span
         >
       </dd>
     </ng-container>
     <ng-container *ngIf="column.source === 'admin'">
       <dt>{{ 'dataMasking.ledger.decision' | transloco }}</dt>
       <dd class="decided">
-        <mat-icon aria-hidden="true">person</mat-icon>
         {{
           (column.decidedBy
             ? 'dataMasking.ledger.setBy'

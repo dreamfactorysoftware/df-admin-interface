@@ -1,58 +1,114 @@
-<div class="data-explorer-container" *transloco="let t; scope: 'dataExplorer'">
-  <mat-sidenav-container class="explorer-sidenav-container">
-    <!-- Left Panel -->
-    <mat-sidenav
-      mode="side"
-      opened
-      class="explorer-sidenav"
-      [fixedInViewport]="false">
-      <div class="sidenav-content">
-        <!-- Database list or Schema tree -->
-        <ng-container *ngIf="!selectedDb">
-          <df-db-selector
-            [databases]="databases"
-            [loading]="loadingDbs"
-            [error]="errorDbs"
-            (databaseSelected)="onDatabaseSelected($event)"
-            (retry)="loadDatabases()">
-          </df-db-selector>
-        </ng-container>
+<ng-container *transloco="let t; scope: 'dataExplorer'">
+  <df-empty-state
+    *ngIf="!service && databases?.length === 0; else explorer"
+    [title]="t('dataExplorer.noDatabases')"
+    [actionLabel]="t('dataExplorer.createDatabase')"
+    (action)="createDatabase()"></df-empty-state>
 
-        <ng-container *ngIf="selectedDb">
-          <df-schema-tree
-            [serviceName]="selectedDb.name"
-            [serviceLabel]="selectedDb.name"
-            [tables]="tables"
-            [loading]="loadingSchema"
-            [error]="errorSchema"
-            [selectedTable]="selectedTable"
-            (tableSelected)="onTableSelected($event)"
-            (backClicked)="onBackToDatabases()"
-            (retry)="loadSchema(selectedDb.name)">
-          </df-schema-tree>
-        </ng-container>
-      </div>
-    </mat-sidenav>
+  <ng-template #explorer>
+    <div class="explorer" [class.explorer--table]="table">
+      <nav
+        class="explorer-nav"
+        [attr.aria-label]="
+          service ? t('dataExplorer.tables') : t('dataExplorer.databases')
+        ">
+        <button
+          *ngIf="service"
+          mat-button
+          type="button"
+          class="explorer-back"
+          (click)="open()">
+          <mat-icon svgIcon="arrow_back"></mat-icon>
+          {{ t('dataExplorer.databases') }}
+        </button>
+        <h2 *ngIf="service" class="explorer-service" [title]="service">
+          {{ serviceLabel }}
+        </h2>
 
-    <!-- Main Content -->
-    <mat-sidenav-content class="explorer-content">
-      <ng-container *ngIf="!selectedTable">
-        <div class="empty-state">
-          <mat-icon class="empty-icon">storage</mat-icon>
-          <h2>{{ t('dataExplorer.title') }}</h2>
-          <p *ngIf="!selectedDb">{{ t('dataExplorer.selectDatabase') }}</p>
-          <p *ngIf="selectedDb">{{ t('dataExplorer.selectTable') }}</p>
+        <label class="explorer-search">
+          <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
+          <input
+            #box
+            type="search"
+            autocomplete="off"
+            [value]="query"
+            [placeholder]="
+              service
+                ? t('dataExplorer.searchTables')
+                : t('dataExplorer.searchDatabases')
+            "
+            [attr.aria-label]="
+              service
+                ? t('dataExplorer.searchTables')
+                : t('dataExplorer.searchDatabases')
+            "
+            (input)="search(box.value)"
+            (keydown.escape)="search('')" />
+        </label>
+
+        <df-skeleton *ngIf="loading" variant="line" [count]="6"></df-skeleton>
+
+        <div class="explorer-error" *ngIf="error && !loading" role="alert">
+          <p>{{ error.message | transloco }}</p>
+          <button mat-stroked-button type="button" (click)="load()">
+            {{ t('dataExplorer.retry') }}
+          </button>
+          <df-error-detail [error]="error"></df-error-detail>
         </div>
-      </ng-container>
 
-      <ng-container *ngIf="selectedTable && selectedDb">
+        <div class="explorer-list" *ngIf="!loading && !error">
+          <ng-container *ngIf="service; else databaseList">
+            <button
+              type="button"
+              *ngFor="let item of shownTables; trackBy: trackByName"
+              class="table-item"
+              [attr.aria-current]="item.name === table ? 'true' : null"
+              (click)="open(service, item.name)">
+              {{ item.name }}
+            </button>
+            <p *ngIf="!shownTables.length">
+              {{
+                query ? t('dataExplorer.noMatches') : t('dataExplorer.noTables')
+              }}
+            </p>
+          </ng-container>
+          <ng-template #databaseList>
+            <button
+              type="button"
+              *ngFor="let db of shownDatabases; trackBy: trackByName"
+              class="db-item"
+              [title]="db.name"
+              (click)="open(db.name)">
+              <span class="db-name">{{ db.label || db.name }}</span>
+              <span class="db-type">{{ db.typeLabel || db.type }}</span>
+            </button>
+            <p *ngIf="!shownDatabases.length">
+              {{ t('dataExplorer.noMatches') }}
+            </p>
+          </ng-template>
+        </div>
+      </nav>
+
+      <div class="explorer-content">
         <df-data-grid
-          [serviceName]="selectedDb.name"
-          [tableName]="selectedTable.name"
-          [initialFilter]="pendingFilter"
-          (tableNavigated)="onTableNavigated($event)">
+          *ngIf="service && table; else choose"
+          [serviceName]="service"
+          [tableName]="table"
+          [initialFilter]="filter"
+          (tableNavigated)="open(service, $event.tableName, $event.filter)"
+          (filterCleared)="open(service, table)"
+          (backClicked)="open(service)">
         </df-data-grid>
-      </ng-container>
-    </mat-sidenav-content>
-  </mat-sidenav-container>
-</div>
+        <ng-template #choose>
+          <p class="explorer-choose" *ngIf="!opening && !loading && !error">
+            {{
+              service
+                ? t('dataExplorer.selectTable')
+                : t('dataExplorer.selectDatabase')
+            }}
+          </p>
+        </ng-template>
+      </div>
+    </div>
+  </ng-template>
+</ng-container>

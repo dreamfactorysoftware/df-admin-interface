@@ -1,117 +1,115 @@
 {
-  "requiredForLogin": "Required for login",
-  "resetPassword": "Reset Password",
-  "passwordReset": "Password Reset",
-  "login": "Login",
-  "forgotPassword": "Forgot Password",
-  "requestPasswordReset": "Request Password Reset",
-  "invitatonConfirmation": "Invitation Confirmation",
-  "registrationConfirmation": "Registration Confirmation",
-  "confirmUser": "Confirm User",
+  "resetPassword": "Set password",
+  "passwordReset": "Reset password",
+  "login": "Log in",
+  "forgotPassword": "Forgot password",
+  "requestPasswordReset": "Send reset link",
+  "invitatonConfirmation": "Accept invitation",
+  "registrationConfirmation": "Confirm registration",
+  "confirmUser": "Confirm",
   "register": "Register",
   "registerSuccess": {
-    "header": "Registration Success",
+    "header": "Check your email",
     "title": "Thanks for registering",
     "message": "A confirmation email is on its way to the address you registered with. Confirm it, then sign in."
   },
-  "oAuth": "OAuth Login",
-  "saml": "SAML 2.0 Login",
+  "saml": "SAML 2.0",
   "controls": {
     "username": {
-      "label": "Choose Username",
-      "altLabel": "Enter Username",
-      "optional": "(Optional, defaults to email address)",
+      "label": "Username",
+      "altLabel": "Username",
+      "optional": "Defaults to the email address",
       "errors": {
-        "required": "Username is required",
-        "minLength": "Username must be at least 6 characters long"
+        "required": "Enter a username",
+        "minLength": "At least 6 characters"
       }
     },
     "email": {
-      "label": "Enter Email",
+      "label": "Email",
       "errors": {
-        "required": "Email is required",
-        "invalid": "Invalid email format"
+        "required": "Enter an email",
+        "invalid": "Enter a full email address, such as name@example.com"
       }
     },
     "firstName": {
-      "label": "Enter First Name",
+      "label": "First name",
       "errors": {
-        "required": "First name is required"
+        "required": "Enter a first name"
       }
     },
     "lastName": {
-      "label": "Enter Last Name",
+      "label": "Last name",
       "errors": {
-        "required": "Last name is required"
+        "required": "Enter a last name"
       }
     },
     "displayName": {
-      "label": "Enter Display Name",
+      "label": "Display name",
       "errors": {
-        "required": "Display name is required"
+        "required": "Enter a display name"
       }
     },
     "oldPassword": {
-      "label": "Enter Old Password",
+      "label": "Current password",
       "errors": {
-        "required": "Old password is required"
+        "required": "Enter your current password"
       }
     },
     "password": {
-      "label": "Enter Password",
-      "altLabel": "Confirm new password",
+      "label": "Password",
+      "altLabel": "New password",
       "errors": {
-        "required": "Password is required",
-        "length": "Password must be at least 16 characters long"
+        "required": "Enter a password",
+        "length": "At least 16 characters"
       }
     },
-    "verifyPassword": {
-      "label": "Verify Password",
-      "altLabel": "Verify new password"
-    },
     "confirmationCode": {
-      "label": "Enter confirmation code",
+      "label": "Confirmation code",
       "errors": {
-        "required": "Confirmation code is required"
+        "required": "Enter the confirmation code"
       }
     },
     "confirmPassword": {
-      "label": "Confirm Password",
+      "label": "Confirm password",
       "altLabel": "Confirm new password",
       "errors": {
-        "required": "Confirm password is required",
+        "required": "Repeat the password",
         "match": "Passwords do not match"
       }
     },
     "services": {
       "label": "Services"
     },
-    "setSecurityQuestion": {
-      "label": "Set Security Question"
-    },
     "setPassword": {
-      "label": "Set Password"
+      "label": "Set it now"
     },
     "securityQuestion": {
-      "label": "Security Question"
+      "label": "Security question"
     },
     "securityAnswer": {
-      "label": "Enter security answer",
+      "label": "Answer",
       "errors": {
-        "required": "Security answer is required"
+        "required": "Enter an answer"
       }
     },
     "phone": {
-      "label": "Enter telephone number"
+      "label": "Phone"
     },
     "currentPassword": {
-      "label": "Enter current password",
+      "label": "Current password",
       "errors": {
-        "required": "Required if Changing Email"
+        "required": "Needed to change the email address"
       }
     },
     "sendInvite": {
-      "label": "Send Email Invite"
+      "label": "Email an invite to set it",
+      "errors": {
+        "required": "Choose how the password is set"
+      }
+    },
+    "newPassword": {
+      "label": "New password",
+      "set": "Set a new password"
     }
   },
   "alerts": {
@@ -120,13 +118,14 @@
   "profile": {
     "tabs": {
       "details": "Details",
-      "securityQuestion": "Security Question",
+      "securityQuestion": "Security question",
       "password": "Password"
     },
     "alerts": {
-      "detailsUpdated": "Profile updated",
-      "securtyQuestionUpdated": "Security question updated",
-      "passwordUpdated": "Password updated"
-    }
+      "detailsUpdated": "Profile saved",
+      "securtyQuestionUpdated": "Security question saved",
+      "passwordUpdated": "Password changed."
+    },
+    "changePassword": "Change password"
   }
 }

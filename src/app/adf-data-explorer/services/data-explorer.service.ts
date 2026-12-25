@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 import { BASE_URL } from '../../shared/constants/urls';
-import { toastOff } from '../../shared/utilities/http-contexts';
+import { VERBATIM_KEYS, toastOff } from '../../shared/utilities/http-contexts';
 import { MaskingNotice, readMaskingNotice } from '../masking-notice';
 
 // toast-off on every request: the data explorer components render their own
@@ -124,7 +124,7 @@ export class DataExplorerService {
         `${BASE_URL}/system/service_type`,
         {
           params: { fields: 'name,label', group },
-          headers: { 'show-loading': '', 'Cache-Control': 'no-cache, private' },
+          headers: { 'Cache-Control': 'no-cache, private' },
           context: toastOff(),
         }
       )
@@ -134,10 +134,7 @@ export class DataExplorerService {
       map(responses => responses.flatMap(r => r.resource || [])),
       switchMap(types => {
         if (types.length === 0) {
-          return new Observable<DatabaseService[]>(sub => {
-            sub.next([]);
-            sub.complete();
-          });
+          return of([]);
         }
         const labelByType = new Map(types.map(t => [t.name, t.label]));
         const typeFilter = `(type in ("${types.map(t => t.name).join('","')}"))`;
@@ -151,10 +148,7 @@ export class DataExplorerService {
               fields: 'id,name,label,description,type,is_active',
               sort: 'name',
             },
-            headers: {
-              'show-loading': '',
-              'Cache-Control': 'no-cache, private',
-            },
+            headers: { 'Cache-Control': 'no-cache, private' },
             context: toastOff(),
           })
           .pipe(
@@ -171,7 +165,6 @@ export class DataExplorerService {
   getSchema(serviceName: string): Observable<TableInfo[]> {
     return this.http
       .get<SchemaResponse>(`${BASE_URL}/${serviceName}/_schema`, {
-        headers: { 'show-loading': '' },
         context: toastOff(),
       })
       .pipe(
@@ -186,12 +179,8 @@ export class DataExplorerService {
     tableName: string
   ): Observable<TableSchemaResponse> {
     return this.http.get<TableSchemaResponse>(
-      `${BASE_URL}/${serviceName}/_schema/${tableName}`,
-      {
-        params: { refresh: 'true' },
-        headers: { 'show-loading': '' },
-        context: toastOff(),
-      }
+      `${BASE_URL}/${serviceName}/_schema/${encodeURIComponent(tableName)}`,
+      { params: { refresh: 'true' }, context: toastOff() }
     );
   }
 
@@ -216,11 +205,11 @@ export class DataExplorerService {
     }
     return this.http
       .get<TableDataResponse>(
-        `${BASE_URL}/${serviceName}/_table/${tableName}`,
+        `${BASE_URL}/${serviceName}/_table/${encodeURIComponent(tableName)}`,
         {
           params,
-          headers: { 'show-loading': '' },
-          context: toastOff(),
+          // The grid shows the column names of the database.
+          context: toastOff().set(VERBATIM_KEYS, true),
           observe: 'response',
         }
       )
@@ -253,8 +242,8 @@ export class DataExplorerService {
           context: toastOff(),
         }
       ),
-      // ponytail: loads every role; fine for typical installs, move to a
-      // server-side filter if role counts reach the thousands.
+      // Every role: fine for typical installs, a server-side filter would be
+      // needed for thousands.
       this.http.get<{ resource: RoleWithAccess[] }>(`${BASE_URL}/system/role`, {
         params: {
           fields: 'id,name,is_active',

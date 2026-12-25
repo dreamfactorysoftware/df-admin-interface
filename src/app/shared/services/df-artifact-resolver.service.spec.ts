@@ -62,8 +62,7 @@ describe('DfArtifactResolverService', () => {
     });
     service = TestBed.inject(DfArtifactResolverService);
     httpMock = TestBed.inject(HttpTestingController);
-    // Every key probe returns 200.
-    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true });
+    globalThis.fetch = jest.fn();
   });
 
   afterEach(() => {
@@ -96,11 +95,71 @@ describe('DfArtifactResolverService', () => {
     const res = await result;
     expect(httpMock.match(req => req.url.startsWith(APP_URL)).length).toBe(0);
     expect(res.keys).toEqual([
-      { label: 'r1', apiKey: 'k-1', verified: true },
-      { label: 'r7', apiKey: 'k-7', verified: true },
-      { label: 'r240', apiKey: 'k-240', verified: true },
+      { label: 'r1', apiKey: 'k-1', table: 'visits' },
+      { label: 'r7', apiKey: 'k-7', table: 'visits' },
+      { label: 'r240', apiKey: 'k-240', table: 'visits' },
     ]);
     expect(res.apiKey).toBe('k-1');
     expect(res.sampleTable).toBe('visits');
   });
+
+  it('takes a table the role may read, the narrowest key first, and calls no API', async () => {
+    const grant = (component: string, verbMask = 1, serviceId?: number) => ({
+      serviceId,
+      component,
+      verbMask,
+    });
+    const result = service.resolveWorkingKeyAndTable(SERVICE_ID, 'clinic');
+    (await nextRequests(TABLE_URL))[0].flush({
+      resource: [{ name: 'bills' }, { name: 'visits' }],
+    });
+    const mine = [
+      ['*', 31, SERVICE_ID],
+      ['_table/visits/*', 1, SERVICE_ID],
+      ['', 1, SERVICE_ID],
+      ['_table/*', 1, undefined],
+      ['*', 1, undefined],
+      ['_table/gone/*', 1, SERVICE_ID],
+    ].map(([component, mask, id], i) => ({
+      id: i + 1,
+      isActive: true,
+      roleServiceAccessByRoleId: [
+        grant(component as string, mask as number, id as number),
+      ],
+    }));
+    page((await nextRequests(ROLE_URL))[0], mine);
+    page(
+      (await nextRequests(APP_URL))[0],
+      mine.map(({ id }) => ({
+        name: `r${id}`,
+        apiKey: `k-${id}`,
+        roleId: id,
+        isActive: true,
+      }))
+    );
+    const { keys, sampleTable } = await result;
+    expect(keys.map(k => [k.label, k.table])).toEqual([
+      ['r2', 'visits'],
+      ['r5', 'bills'],
+      ['r1', 'bills'],
+    ]);
+    expect(sampleTable).toBe('visits');
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    'keeps the key without a table (read: %s)',
+    async read => {
+      const result = service.resolveWorkingKeyAndTable(SERVICE_ID, 'clinic');
+      const tables = (await nextRequests(TABLE_URL))[0];
+      if (read) tables.flush({ resource: [] });
+      else tables.flush({}, { status: 500, statusText: 'Error' });
+      page((await nextRequests(ROLE_URL))[0], roles.slice(0, 1));
+      page((await nextRequests(APP_URL))[0], apps);
+      const { keys, sampleTable, noTables } = await result;
+      expect(keys.map(k => k.apiKey)).toEqual(['k-1']);
+      expect(sampleTable).toBe('your_table');
+      expect(!!noTables).toBe(read);
+    }
+  );
 });
