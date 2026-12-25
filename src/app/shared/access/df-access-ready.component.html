@@ -1,0 +1,146 @@
+<mat-dialog-content>
+  <p *ngIf="also" data-testid="give-access-also">
+    {{ 'giveAccess.also' | transloco: { parts: also } }}
+  </p>
+  <pre *ngIf="command" class="df-code" data-testid="give-access-command">{{
+    (presentation.on$ | async) ? maskedCommand : command
+  }}</pre>
+
+  <mat-form-field
+    *ngIf="localOnly"
+    class="address"
+    appearance="outline"
+    subscriptSizing="dynamic">
+    <mat-label>{{ 'giveAccess.address' | transloco }}</mat-label>
+    <input
+      #others
+      matInput
+      type="url"
+      autocomplete="off"
+      placeholder="https://api.example.com"
+      data-testid="give-access-local"
+      [value]="address"
+      (input)="setAddress(others.value)" />
+    <mat-hint>{{
+      (addressWrong() ? 'giveAccess.addressWrong' : 'giveAccess.localOnly')
+        | transloco: { page }
+    }}</mat-hint>
+  </mat-form-field>
+
+  <div class="buttons">
+    <button
+      *ngIf="made.agent && !command"
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="give-access-mcp"
+      (click)="openMcp()">
+      {{ 'giveAccess.connectMcp' | transloco }}
+    </button>
+    <button
+      *ngIf="!made.agent || command"
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="give-access-copy-developer"
+      (click)="copy('developer')">
+      <mat-icon *ngIf="copied() === 'developer'" svgIcon="check"></mat-icon>
+      {{
+        (copied() === 'developer'
+          ? 'giveAccess.copied'
+          : 'giveAccess.copyDeveloper'
+        ) | transloco
+      }}
+    </button>
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="give-access-copy-key"
+      (click)="copy('key')">
+      <mat-icon *ngIf="copied() === 'key'" svgIcon="check"></mat-icon>
+      {{
+        (copied() === 'key' ? 'giveAccess.copied' : 'giveAccess.copyKey')
+          | transloco
+      }}
+    </button>
+    <button
+      *ngIf="made.agent && command"
+      mat-button
+      type="button"
+      data-testid="give-access-mcp"
+      (click)="openMcp()">
+      {{ 'giveAccess.otherClients' | transloco }}
+    </button>
+  </div>
+  <span class="cdk-visually-hidden" role="status">{{
+    copied() && copied() !== 'failed' ? ('giveAccess.copied' | transloco) : ''
+  }}</span>
+  <p *ngIf="copied() === 'failed'" role="alert">
+    {{ 'giveAccess.copyFailed' | transloco }}
+  </p>
+
+  <div class="df-list lines">
+    <div *ngIf="watching()" class="line" data-testid="give-access-live">
+      <span class="port" aria-hidden="true" [attr.data-st]="live().light"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <span class="text" role="status">{{
+        'giveAccess.' + live().key | transloco: live().params
+      }}</span>
+    </div>
+    <div *ngIf="made.call" class="line" data-testid="give-access-test-line">
+      <span class="port" aria-hidden="true" [attr.data-st]="testLine().light"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <span class="text" role="status">{{
+        'giveAccess.' + testLine().key | transloco: testLine().params
+      }}</span>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="give-access-test"
+        [attr.aria-disabled]="testing() || null"
+        (click)="sendTest()">
+        {{ 'giveAccess.test.send' | transloco }}
+      </button>
+    </div>
+    <div
+      *ngIf="made.exposed.length as count"
+      class="line"
+      data-testid="give-access-exposed">
+      <span class="port" aria-hidden="true" data-st="open"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <span class="text" [title]="made.exposed.join(', ')">{{
+        (count > 1 ? 'giveAccess.exposedMany' : 'giveAccess.exposedOne')
+          | transloco: { count, first: made.exposed[0], name: made.keyName }
+      }}</span>
+      <a mat-stroked-button [routerLink]="maskingLink" (click)="done.emit()">
+        {{ 'giveAccess.maskThem' | transloco }}
+      </a>
+    </div>
+    <div
+      *ngIf="limitState() === 'failed'"
+      class="line"
+      data-testid="give-access-limit-failed">
+      <span class="port" aria-hidden="true" data-st="open"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <span class="text" role="alert">{{
+        'giveAccess.limitFailed' | transloco
+      }}</span>
+      <button mat-stroked-button type="button" (click)="setLimit()">
+        {{ 'giveAccess.setLimit' | transloco }}
+      </button>
+    </div>
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button
+    mat-button
+    type="button"
+    data-testid="give-access-done"
+    (click)="done.emit()">
+    {{ 'giveAccess.done' | transloco }}
+  </button>
+</mat-dialog-actions>

@@ -1,0 +1,7 @@
+@use '../../shared/components/df-dialog-surface' as *;
+@include df-dialog-surface;
+
+mat-checkbox {
+  display: block;
+  overflow-wrap: anywhere;
+}

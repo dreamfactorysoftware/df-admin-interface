@@ -1,0 +1,184 @@
+<form class="df-form" (ngSubmit)="estimate()">
+  <p class="task__hint">Estimating is free. Running the task costs money.</p>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Task</mat-label>
+    <textarea
+      matInput
+      name="task"
+      rows="2"
+      placeholder="Match last week's invoices to purchase orders"
+      [(ngModel)]="task"
+      [disabled]="busy"
+      (keydown.enter)="$event.preventDefault(); estimate()"></textarea>
+  </mat-form-field>
+  <div class="task__row">
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="task__budget">
+      <mat-label>Budget in $, optional</mat-label>
+      <input
+        matInput
+        type="number"
+        name="budget"
+        min="0"
+        step="0.01"
+        [(ngModel)]="budgetInput" />
+    </mat-form-field>
+    <button type="submit" mat-stroked-button [disabled]="busy || !task.trim()">
+      Estimate
+    </button>
+  </div>
+</form>
+
+<div aria-live="polite">
+  <p *ngIf="busy" class="task__phase">
+    <mat-spinner diameter="16"></mat-spinner>{{ phase }}
+  </p>
+  <p *ngIf="fallbackReason && !busy" class="task__warn">
+    {{ fallbackReason }}
+  </p>
+  <p *ngIf="fallbackReason && !busy && manualServicesError" class="task__warn">
+    The chat services could not be loaded. Estimate again to retry.
+  </p>
+  <p
+    *ngIf="
+      fallbackReason &&
+      !busy &&
+      !manualServicesError &&
+      manualServices.length === 0
+    "
+    class="task__hint">
+    There is no active chat service on this server.
+  </p>
+</div>
+
+<mat-form-field
+  *ngIf="showManualPicker"
+  appearance="outline"
+  subscriptSizing="dynamic"
+  class="task__picker">
+  <mat-label>Chat service</mat-label>
+  <mat-select
+    [ngModel]="manualServiceId"
+    (ngModelChange)="onManualServiceChange($event)">
+    <mat-option
+      *ngFor="let s of manualServices; trackBy: trackService"
+      [value]="s.id">
+      {{ s.label || s.name }}
+    </mat-option>
+  </mat-select>
+</mat-form-field>
+
+<p *ngIf="calibFailed && !busy" class="task__warn">
+  Too few logged calls in the last 90 days for an estimate.
+</p>
+
+<dl *ngIf="route?.routedTo || est" class="task__facts">
+  <ng-container *ngIf="route?.routedTo as agent">
+    <dt>Agent</dt>
+    <dd>
+      {{ agent.name }}
+      <span *ngIf="route?.reason" class="task__hint">{{ route?.reason }}</span>
+    </dd>
+    <ng-container *ngIf="route?.scores?.length">
+      <dt>Match scores</dt>
+      <dd>
+        <span *ngFor="let s of route?.scores; trackBy: trackScore"
+          >{{ s.name }} {{ s.score }}</span
+        >
+      </dd>
+    </ng-container>
+  </ng-container>
+  <ng-container *ngIf="calib && est">
+    <dt>Estimate</dt>
+    <dd>
+      {{ formatUsd(est.costLow) }} – {{ formatUsd(est.costHigh) }}
+      <span *ngIf="verdict !== 'none'" class="task__verdict">
+        <span
+          class="port"
+          aria-hidden="true"
+          [attr.data-st]="verdict === 'over' ? 'open' : 'ok'"
+          ><i class="lk"></i><i class="ac"></i
+        ></span>
+        {{ verdict === 'over' ? 'Can exceed your budget' : 'Fits your budget' }}
+      </span>
+    </dd>
+    <dt>Model</dt>
+    <dd>
+      {{ calib.model || 'Unknown model' }}
+      <span *ngIf="calib.provider" class="task__hint">{{
+        calib.provider
+      }}</span>
+    </dd>
+    <dt>Input tokens</dt>
+    <dd>{{ tokenRange(est.inputLow, est.inputHigh) }}</dd>
+    <dt>Output tokens</dt>
+    <dd>{{ tokenRange(est.outputLow, est.outputHigh) }}</dd>
+    <dt>Price per 1K</dt>
+    <dd>
+      <ng-container *ngIf="calib.rateSource === 'live'">
+        {{ formatRate(calib.rates.inputPer1k) }} in,
+        {{ formatRate(calib.rates.outputPer1k) }} out
+      </ng-container>
+      <ng-container *ngIf="calib.rateSource === 'blended'">
+        {{ formatRate(calib.rates.inputPer1k) }}, average of logged calls
+      </ng-container>
+    </dd>
+    <dt>Based on</dt>
+    <dd>
+      {{ calib.requests | number }} logged calls of
+      {{ calib.source === 'app' ? 'this agent' : 'this AI connection' }} in 90
+      days, {{ toolLoop.low }} to {{ toolLoop.high }} calls per task
+    </dd>
+  </ng-container>
+</dl>
+
+<div *ngIf="runTargetName" class="task__row">
+  <button
+    type="button"
+    mat-stroked-button
+    [disabled]="busy || run?.busy || !task.trim()"
+    (click)="runTask()">
+    {{ verdict === 'over' ? 'Run anyway' : 'Run task' }}
+  </button>
+  <span class="task__hint">Runs on {{ runTargetName }}</span>
+</div>
+
+<ng-container *ngIf="run as r">
+  <div aria-live="polite">
+    <p *ngIf="r.busy" class="task__phase">
+      <mat-spinner diameter="16"></mat-spinner>{{ r.phase }}
+    </p>
+    <p *ngIf="r.warning" class="task__warn">{{ r.warning }}</p>
+  </div>
+  <div *ngIf="r.error" role="alert">
+    <p class="task__error">
+      The run failed. Check the chat service and its AI connection.
+    </p>
+    <df-error-detail [error]="r.error"></df-error-detail>
+  </div>
+  <div *ngIf="r.content" class="task__answer" tabindex="0">{{ r.content }}</div>
+  <dl
+    *ngIf="r.actualCost !== null || r.inputTokens !== null"
+    class="task__facts">
+    <ng-container *ngIf="r.actualCost !== null">
+      <dt>Actual cost</dt>
+      <dd>
+        {{ formatUsd(r.actualCost) }}
+        <span *ngIf="comparisonText" class="task__hint">{{
+          comparisonText
+        }}</span>
+        <span *ngIf="r.actualSource === 'client'" class="task__hint"
+          >from the token counts, not logged yet</span
+        >
+      </dd>
+    </ng-container>
+    <ng-container *ngIf="r.inputTokens !== null">
+      <dt>Tokens</dt>
+      <dd>
+        {{ r.inputTokens | number }} in, {{ r.outputTokens | number }} out
+      </dd>
+    </ng-container>
+  </dl>
+</ng-container>

@@ -280,7 +280,7 @@ test('login opens Data Masking (GOLD)', async () => {
       r.url().includes('/api/v2/system/admin/session') &&
       r.request().method() === 'POST'
   );
-  await page.getByRole('button', { name: /^login$/i }).click();
+  await page.getByRole('button', { name: /^log in$/i }).click();
   expect((await login).ok()).toBe(true);
   await page.waitForURL(u => !u.toString().includes('/auth/login'), {
     timeout: 30_000,

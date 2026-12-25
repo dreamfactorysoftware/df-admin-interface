@@ -116,6 +116,15 @@ describe('DfServerSettingsComponent', () => {
     expect(component.stale).toBe(false);
   });
 
+  it('hands the focus to the setting, because reset is disabled after it', () => {
+    service.reset.mockReturnValue(
+      of({ setting: row(), environmentRefreshed: true })
+    );
+    const select = { focus: jest.fn() };
+    component.reset(component.rows[0], select as never);
+    expect(select.focus).toHaveBeenCalled();
+  });
+
   it('a failed reset keeps the override and sets the error', () => {
     component.rows[0].setting = row({ source: 'override', value: 'error' });
     service.reset.mockReturnValue(throwError(() => new Error('boom')));

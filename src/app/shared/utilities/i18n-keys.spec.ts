@@ -149,9 +149,6 @@ describe('i18n keys', () => {
   });
 
   describe('keys used in the app', () => {
-    // A dead component: nothing routes to or imports src/app/home.
-    const UNREACHABLE = ['home.welcome'];
-
     it('every literal key piped through transloco resolves', () => {
       // 'some.key' | transloco. A literal starting with "." is the tail of
       // a key built at runtime (userType + '.alerts.new') and is skipped.
@@ -168,7 +165,7 @@ describe('i18n keys', () => {
             continue;
           }
           checked++;
-          if (!resolves(key) && !UNREACHABLE.includes(key)) {
+          if (!resolves(key)) {
             missing.add(`${key}  (${path.relative(APP_DIR, file)})`);
           }
         }
@@ -181,6 +178,34 @@ describe('i18n keys', () => {
     // but the GitHub import toast was not reproduced, so it is listed, not
     // fixed. Remove the entry when the key is corrected.
     const UNVERIFIED_TOASTS = ['getScriptSuccessMsg'];
+
+    it('every list says that a row was deleted, also by a key it builds', () => {
+      const lists = sourceFiles(APP_DIR, /-table\.component\.ts$/).filter(
+        file => readSource(file).includes('override deleteRow(')
+      );
+      expect(lists.length).toBeGreaterThan(10);
+      expect(
+        lists.filter(
+          file => !/deleteRow\([\s\S]*?snackbarSuccess/.test(readSource(file))
+        )
+      ).toEqual([]);
+      const built = [
+        'files.alerts.deleteFileSuccess',
+        'files.alerts.deleteFolderSuccess',
+        ...[
+          'services',
+          'authentication',
+          'aiConnections',
+          'aiChat',
+          'mcp',
+          'logs',
+        ].map(section => `emptyState.${section}.deleted`),
+        ...['database', 'scripting', 'network', 'file', 'utility'].map(
+          type => `nav.api-connections.api-types.${type}.create.nav`
+        ),
+      ];
+      expect(built.filter(key => !resolves(key))).toEqual([]);
+    });
 
     it('every literal snackbarSuccess key resolves', () => {
       const option = /snackbarSuccess:\s*['"]([A-Za-z0-9_.-]+)['"]/g;

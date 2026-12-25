@@ -1,0 +1,7 @@
+@use '../../shared/components/df-message' as *;
+
+df-dm-undo-toast .alert-container {
+  @include df-message;
+  background: var(--df-field);
+  box-shadow: var(--df-shadow-overlay);
+}

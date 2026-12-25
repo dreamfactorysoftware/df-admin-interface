@@ -1,0 +1,365 @@
+<h2 #title mat-dialog-title tabindex="-1" data-testid="give-access-title">
+  <ng-container *ngIf="made() as made; else asking">{{
+    can() | transloco: { name: made.keyName, what: what(), changes: changes() }
+  }}</ng-container>
+  <ng-template #asking>{{
+    'giveAccess.title'
+      | transloco: { api: data.serviceLabel || data.serviceName }
+  }}</ng-template>
+</h2>
+
+<df-access-ready
+  *ngIf="made() as made; else form"
+  [made]="made"
+  (done)="close()"></df-access-ready>
+
+<ng-template #form>
+  <form novalidate (submit)="$event.preventDefault(); submit()">
+    <mat-dialog-content>
+      <!-- What was sent must stay as it is until its fate is known. -->
+      <div class="fields" [attr.inert]="saving() || unsure() ? '' : null">
+        <mat-button-toggle-group
+          data-testid="give-access-who"
+          [attr.aria-label]="'giveAccess.who' | transloco"
+          [value]="who()"
+          (change)="setWho($event.value)">
+          <mat-button-toggle value="app">{{
+            'giveAccess.app' | transloco
+          }}</mat-button-toggle>
+          <mat-button-toggle value="agent">{{
+            'giveAccess.agent' | transloco
+          }}</mat-button-toggle>
+        </mat-button-toggle-group>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'giveAccess.name' | transloco }}</mat-label>
+          <input
+            matInput
+            cdkFocusInitial
+            autocomplete="off"
+            maxlength="64"
+            data-testid="give-access-name"
+            [errorStateMatcher]="nameErrors"
+            [formControl]="name" />
+          <mat-error *ngIf="name.hasError('taken')">
+            {{ 'giveAccess.taken' | transloco }}
+            <button type="button" class="link" (click)="useFreeName()">
+              {{ 'giveAccess.use' | transloco: { name: suggestion } }}
+            </button>
+          </mat-error>
+          <mat-error
+            *ngIf="name.hasError('required') || name.hasError('pattern')">
+            {{ 'giveAccess.nameMissing' | transloco }}
+          </mat-error>
+        </mat-form-field>
+
+        <div
+          class="level"
+          *ngIf="!perTable() && (tables() || hasTables() === false)">
+          <mat-button-toggle-group
+            data-testid="give-access-level"
+            [attr.aria-label]="'giveAccess.level' | transloco"
+            [value]="change()"
+            (change)="setChange($event.value)">
+            <mat-button-toggle [value]="false">{{
+              'giveAccess.levels.read' | transloco
+            }}</mat-button-toggle>
+            <mat-button-toggle [value]="true">{{
+              'giveAccess.levels.change' | transloco
+            }}</mat-button-toggle>
+          </mat-button-toggle-group>
+          <ng-container *ngTemplateOutlet="deletes"></ng-container>
+        </div>
+
+        <section
+          *ngIf="hasTables() !== false; else whole"
+          class="tables"
+          [class.missing]="nothingChosen()"
+          role="group"
+          [attr.aria-label]="'giveAccess.tables' | transloco">
+          <mat-form-field
+            *ngIf="filterable()"
+            appearance="outline"
+            subscriptSizing="dynamic">
+            <mat-label>{{ 'giveAccess.filter' | transloco }}</mat-label>
+            <input
+              matInput
+              type="search"
+              autocomplete="off"
+              data-testid="give-access-filter"
+              [formControl]="filter"
+              (keydown.enter)="$event.preventDefault()" />
+          </mat-form-field>
+
+          <df-skeleton
+            *ngIf="tables() === null"
+            variant="table-row"
+            [count]="4"></df-skeleton>
+
+          <p *ngIf="columnsUnknown() && tables()?.length" class="note">
+            {{ 'giveAccess.columnsUnknown' | transloco }}
+          </p>
+          <div *ngIf="tables()?.length" class="df-list">
+            <div class="row head">
+              <mat-checkbox
+                color="primary"
+                data-testid="give-access-all"
+                [checked]="allMatching()"
+                [indeterminate]="someMatching()"
+                [disabled]="!matching().length"
+                (change)="toggleMatching($event.checked)">
+                {{
+                  (query() ? 'giveAccess.allMatching' : 'giveAccess.allTables')
+                    | transloco
+                }}
+              </mat-checkbox>
+              <span class="note df-numeric">{{
+                (personalCount()
+                  ? 'giveAccess.countPersonal'
+                  : 'giveAccess.count'
+                )
+                  | transloco
+                    : {
+                        count: chosen().size,
+                        total: tables()?.length,
+                        personal: personalCount(),
+                      }
+              }}</span>
+              <mat-checkbox
+                class="may-change"
+                color="primary"
+                data-testid="give-access-change-all"
+                [checked]="allChanging()"
+                [indeterminate]="someChanging()"
+                [disabled]="!chosenMatching().length"
+                (change)="changeMatching($event.checked)">
+                {{ 'giveAccess.mayChange' | transloco }}
+              </mat-checkbox>
+            </div>
+            <ul class="scroll">
+              <li
+                *ngFor="let table of shown(); trackBy: trackByName"
+                class="row"
+                [class.exposed]="
+                  bare().get(table.name)?.length && chosen().has(table.name)
+                ">
+                <mat-checkbox
+                  color="primary"
+                  [attr.data-testid]="'give-access-table-' + table.name"
+                  [checked]="chosen().has(table.name)"
+                  [aria-describedby]="
+                    table.personal.length ? 'personal-' + table.name : ''
+                  "
+                  (change)="toggle(table.name, $event.checked)">
+                  {{ table.name }}
+                </mat-checkbox>
+                <span
+                  *ngIf="table.personal.length"
+                  class="note"
+                  [id]="'personal-' + table.name"
+                  [title]="table.personal.join(', ')">
+                  <ng-container *ngIf="bare().get(table.name) as open">{{
+                    (!open.length
+                      ? table.personal.length > 1
+                        ? 'giveAccess.personal.maskedMany'
+                        : 'giveAccess.personal.maskedOne'
+                      : open.length > 2
+                        ? 'giveAccess.personal.many'
+                        : open.length === 2
+                          ? 'giveAccess.personal.two'
+                          : 'giveAccess.personal.one'
+                    )
+                      | transloco
+                        : {
+                            first: open[0] ?? table.personal[0],
+                            second: open[1],
+                            more: open.length - 1,
+                            count: table.personal.length,
+                          }
+                  }}</ng-container>
+                </span>
+                <mat-checkbox
+                  *ngIf="chosen().has(table.name)"
+                  class="may-change"
+                  color="primary"
+                  [attr.data-testid]="'give-access-change-' + table.name"
+                  [aria-label]="
+                    'giveAccess.mayChangeTable'
+                      | transloco: { table: table.name }
+                  "
+                  [checked]="changing().has(table.name)"
+                  (change)="setChanging([table.name], $event.checked)">
+                  {{ 'giveAccess.mayChange' | transloco }}
+                </mat-checkbox>
+              </li>
+              <li *ngIf="hiddenCount()" class="row note">
+                {{ 'giveAccess.more' | transloco: { count: hiddenCount() } }}
+              </li>
+              <li *ngIf="!matching().length" class="row note">
+                {{ 'giveAccess.noMatch' | transloco }}
+              </li>
+            </ul>
+          </div>
+
+          <ng-container *ngIf="perTable()">
+            <ng-container *ngTemplateOutlet="deletes"></ng-container>
+          </ng-container>
+          <p *ngIf="tablesFailed()" class="problem" role="alert">
+            {{ 'giveAccess.tablesFailed' | transloco }}
+            <button type="button" class="link" (click)="loadTables()">
+              {{ 'errors.tryAgain' | transloco }}
+            </button>
+          </p>
+          <p *ngIf="tables()?.length === 0 && !tablesFailed()">
+            {{ 'giveAccess.noTables' | transloco }}
+          </p>
+          <mat-checkbox
+            *ngIf="offerNew()"
+            color="primary"
+            data-testid="give-access-new-tables"
+            [checked]="alsoNew()"
+            (change)="alsoNew.set($event.checked); nothingChosen.set(false)">
+            {{
+              (tables()?.length
+                ? 'giveAccess.alsoNew'
+                : 'giveAccess.everyTable'
+              ) | transloco
+            }}
+          </mat-checkbox>
+          <mat-error *ngIf="nothingChosen()" role="alert">{{
+            (tables()?.length
+              ? 'giveAccess.nothingChosen'
+              : 'giveAccess.nothingTicked'
+            ) | transloco
+          }}</mat-error>
+        </section>
+        <ng-template #deletes>
+          <mat-checkbox
+            *ngIf="mayChange()"
+            color="primary"
+            data-testid="give-access-delete"
+            [checked]="mayDelete()"
+            (change)="mayDelete.set($event.checked)">
+            {{ 'giveAccess.mayDelete' | transloco }}
+          </mat-checkbox>
+        </ng-template>
+        <ng-template #whole>
+          <p class="note">
+            {{
+              'giveAccess.wholeApi'
+                | transloco: { api: data.serviceLabel || data.serviceName }
+            }}
+          </p>
+        </ng-template>
+
+        <mat-form-field
+          *ngIf="who() === 'agent' && servers().length"
+          appearance="outline"
+          subscriptSizing="dynamic">
+          <mat-label>{{ 'giveAccess.server' | transloco }}</mat-label>
+          <mat-select
+            data-testid="give-access-server"
+            [value]="server()"
+            (selectionChange)="server.set($event.value)">
+            <mat-option *ngFor="let item of servers()" [value]="item.id">{{
+              item.label
+            }}</mat-option>
+            <mat-option [value]="null">{{
+              'giveAccess.newServer' | transloco
+            }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <p *ngIf="limits() && !editLimit()" class="limit">
+          {{ limitText().key | transloco: limitText().params }}
+          <button
+            type="button"
+            class="link"
+            data-testid="give-access-limit"
+            [attr.aria-label]="'giveAccess.changeLimit' | transloco"
+            (click)="openLimit()">
+            {{ 'giveAccess.change' | transloco }}
+          </button>
+        </p>
+        <div *ngIf="limits() && editLimit()" class="limit-fields">
+          <mat-form-field
+            *ngIf="period() !== 'none'"
+            appearance="outline"
+            subscriptSizing="dynamic">
+            <mat-label>{{ 'giveAccess.calls' | transloco }}</mat-label>
+            <input
+              matInput
+              inputmode="numeric"
+              autocomplete="off"
+              data-testid="give-access-rate"
+              [formControl]="rate" />
+            <mat-error>{{ 'giveAccess.rateInvalid' | transloco }}</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'giveAccess.per' | transloco }}</mat-label>
+            <mat-select
+              data-testid="give-access-period"
+              [value]="period()"
+              (selectionChange)="period.set($event.value)">
+              <mat-option *ngFor="let item of periods" [value]="item">{{
+                'giveAccess.period.' + item | transloco
+              }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <df-disclosure
+          *ngIf="hasTables()"
+          data-testid="give-access-advanced"
+          [title]="'giveAccess.advanced' | transloco">
+          <ul class="df-list">
+            <li *ngFor="let part of parts" class="row part">
+              <span>{{ 'giveAccess.part.' + part | transloco }}</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-select
+                  [attr.data-testid]="'give-access-' + part"
+                  [aria-label]="'giveAccess.part.' + part | transloco"
+                  [value]="partLevel()[part]"
+                  (selectionChange)="setPart(part, $event.value)">
+                  <mat-option
+                    *ngFor="let item of partLevels[part]"
+                    [value]="item"
+                    >{{ levelKey(part, item) | transloco }}</mat-option
+                  >
+                </mat-select>
+              </mat-form-field>
+            </li>
+          </ul>
+        </df-disclosure>
+      </div>
+    </mat-dialog-content>
+    <!-- Outside the part that scrolls, so that it is seen. -->
+    <df-alert
+      *ngIf="error() as problem"
+      alertType="error"
+      [showAlert]="true"
+      [dismissible]="false"
+      data-testid="give-access-error">
+      {{ (unsure() ? 'giveAccess.unsure' : headline(problem)) | transloco }}
+      <df-error-detail [error]="problem"></df-error-detail>
+    </df-alert>
+    <mat-dialog-actions align="end">
+      <button
+        mat-button
+        type="button"
+        data-testid="give-access-cancel"
+        [attr.aria-disabled]="sending() || null"
+        (click)="close()">
+        {{ 'cancel' | transloco }}
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="submit"
+        data-testid="give-access-submit"
+        [attr.aria-disabled]="saving() || null">
+        {{ (unsure() ? 'giveAccess.check' : 'giveAccess.submit') | transloco }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-template>

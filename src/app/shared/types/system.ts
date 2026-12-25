@@ -1,4 +1,4 @@
-import { AuthService, LdapService, Service, ServiceType } from './service';
+import { AuthService, LdapService } from './service';
 import { TrialInfo } from './trial';
 
 export interface Environment {

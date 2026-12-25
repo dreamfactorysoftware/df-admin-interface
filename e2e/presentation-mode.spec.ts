@@ -21,21 +21,34 @@ const CREDENTIAL =
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-async function setPresentation(page: Page, on: boolean) {
+/** The toggle sits in the account menu. */
+async function openToggle(page: Page) {
+  await page.locator('button.profile-icon').click({ timeout: 10_000 });
   const toggle = page.getByTestId('presentation-toggle');
-  await expect(toggle).toBeVisible({ timeout: 10_000 });
-  const isOn = (await toggle.getAttribute('aria-pressed')) === 'true';
-  if (isOn !== on) {
+  await expect(toggle).toBeVisible();
+  return toggle;
+}
+
+async function setPresentation(page: Page, on: boolean) {
+  const toggle = await openToggle(page);
+  if ((await toggle.getAttribute('aria-pressed')) !== String(on)) {
     await toggle.click();
   }
   await expect(toggle).toHaveAttribute('aria-pressed', String(on));
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeHidden();
+}
+
+/** Home has a table too, so wait for the list of this page. */
+async function waitForApiKeys(page: Page) {
+  await expect(
+    page.locator('df-manage-apps-table table tbody tr').first()
+  ).toBeVisible({ timeout: 15_000 });
 }
 
 async function gotoApiKeys(page: Page) {
   await page.goto('/dreamfactory/dist/#/api-connections/api-keys');
-  await expect(page.locator('table tbody tr').first()).toBeVisible({
-    timeout: 15_000,
-  });
+  await waitForApiKeys(page);
 }
 
 const OIDC_SERVICE = `${E2E_SERVICE_PREFIX}presentation_oidc`;
@@ -74,9 +87,10 @@ test.describe('presentation mode', () => {
   test('the toggle is reachable from every page and starts off', async ({
     page,
   }) => {
-    const toggle = page.getByTestId('presentation-toggle');
-    await expect(toggle).toBeVisible({ timeout: 15_000 });
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(await openToggle(page)).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
   });
 
   test('API keys disappear from the DOM, not just from view', async ({
@@ -141,6 +155,11 @@ test.describe('presentation mode', () => {
     const copy = page.locator('.try-it__copy').first();
     await expect(snippet).toBeVisible({ timeout: 20_000 });
     await expect(snippet).toContainText('curl');
+
+    // As yourself there is nothing secret in the command, so send as a key.
+    await page.getByTestId('try-it-identity').click();
+    await page.getByRole('option').nth(1).click();
+    await expect(snippet).toContainText(HEX_KEY);
 
     // The real command, captured before anything is masked.
     const realSnippet = await snippet.innerText();
@@ -215,7 +234,7 @@ test.describe('presentation mode', () => {
     test(`no credential survives on ${route}`, async ({ page }) => {
       await setPresentation(page, false);
       await page.goto(`/dreamfactory/dist/#${route}`);
-      await page.waitForLoadState('networkidle');
+      await waitForApiKeys(page);
       const before = await page.locator('body').innerText();
       expect(
         before,
@@ -224,7 +243,7 @@ test.describe('presentation mode', () => {
 
       await setPresentation(page, true);
       await page.goto(`/dreamfactory/dist/#${route}`);
-      await page.waitForLoadState('networkidle');
+      await waitForApiKeys(page);
 
       const after = await page.locator('body').innerText();
       expect(after, `${route} still shows a credential`).not.toMatch(
@@ -244,7 +263,7 @@ test.describe('presentation mode', () => {
       timeout: 15_000,
     });
 
-    await expect(page.getByTestId('presentation-toggle')).toHaveAttribute(
+    await expect(await openToggle(page)).toHaveAttribute(
       'aria-pressed',
       'true'
     );

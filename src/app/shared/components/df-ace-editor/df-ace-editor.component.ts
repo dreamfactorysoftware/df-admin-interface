@@ -1,4 +1,6 @@
 import * as ace from 'ace-builds';
+import { FocusMonitor } from '@angular/cdk/a11y';
+import { NgIf } from '@angular/common';
 import {
   AfterViewInit,
   Component,
@@ -15,14 +17,14 @@ import {
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { AceEditorMode } from '../../types/scripts';
-import { DfThemeService } from '../../services/df-theme.service';
-import { AsyncPipe } from '@angular/common';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+
 @Component({
   selector: 'df-ace-editor',
   templateUrl: './df-ace-editor.component.html',
   styleUrls: ['./df-ace-editor.component.scss'],
   standalone: true,
-  imports: [AsyncPipe],
+  imports: [NgIf, TranslocoPipe],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -36,6 +38,8 @@ export class DfAceEditorComponent
 {
   @Input() mode: AceEditorMode = AceEditorMode.TEXT;
   @Input() readonly = false;
+  /** Break long lines instead of scrolling sideways. */
+  @Input() wrap = false;
   @Input() value: string;
   @Output() valueChange = new EventEmitter<string>();
 
@@ -43,14 +47,35 @@ export class DfAceEditorComponent
 
   private editor: ace.Ace.Editor;
   private suppressChange = false;
+  /** Escape was the last key, so Tab goes to the next control. */
+  private leaving = false;
 
   onChange: (value: string) => void;
   onTouched: () => void;
-  themeService = inject(DfThemeService);
-  isDarkMode = this.themeService.darkMode$;
+  private transloco = inject(TranslocoService);
+  private focusMonitor = inject(FocusMonitor);
 
   ngAfterViewInit(): void {
     this.init(this.elementRef, this.mode);
+    this.letTabOut(this.elementRef.nativeElement);
+  }
+
+  /** Tab indents, so Escape gives it back to the page for the next press. It
+   *  listens ahead of Ace, which takes every Tab it sees. */
+  private letTabOut(element: HTMLElement): void {
+    element.addEventListener(
+      'keydown',
+      event => {
+        if (event.key === 'Tab' && this.leaving) event.stopPropagation();
+        else if (event.key !== 'Shift') this.leaving = event.key === 'Escape';
+      },
+      true
+    );
+    for (const type of ['mousedown', 'focusout']) {
+      element.addEventListener(type, () => (this.leaving = false));
+    }
+    // Marks the element while the keyboard has brought the focus here.
+    this.focusMonitor.monitor(element, true);
   }
 
   writeValue(value: string): void {
@@ -83,9 +108,17 @@ export class DfAceEditorComponent
       highlightActiveLine: true,
       tabSize: 2,
       readOnly: this.readonly,
+      wrap: this.wrap,
       maxLines: 50,
+      textInputAriaLabel: this.label(),
     });
     this.suppressChange = false;
+    // Without this the name is only there after the cursor has moved.
+    this.editor.textInput.setAriaOptions({ setLabel: true });
+    // The browser would stop at a bar that scrolls; the arrow keys do it here.
+    elementRef.nativeElement
+      .querySelectorAll<HTMLElement>('.ace_scrollbar')
+      .forEach(bar => (bar.tabIndex = -1));
     this.editor.renderer.attachToShadowRoot();
     this.editor.addEventListener('change', () => {
       if (this.suppressChange) return;
@@ -99,6 +132,13 @@ export class DfAceEditorComponent
     });
   }
 
+  /** A read-only editor lets Tab pass, so there is nothing to explain. */
+  private label(): string {
+    return ['codeEditor', ...(this.readonly ? [] : ['codeEditorLeave'])]
+      .map(key => this.transloco.translate(key))
+      .join('. ');
+  }
+
   registerOnChange(fn: (value: string) => void): void {
     this.onChange = fn;
   }
@@ -106,12 +146,6 @@ export class DfAceEditorComponent
   registerOnTouched(fn: () => void): void {
     this.onTouched = fn;
   }
-
-  // setDisabledState(isDisabled: boolean): void {
-  //   this.editor.setReadOnly(false);
-  // if (!this.editor) return;
-  // isDisabled ? this.editor.setReadOnly(true) : this.editor.setReadOnly(false);
-  // }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (!this.editor) return;
@@ -123,9 +157,12 @@ export class DfAceEditorComponent
     if (changes['value']) {
       this.setValue(changes['value'].currentValue);
     }
-    // if (changes['readonly']) {
-    //   this.setDisabledState(changes['readonly'].currentValue);
-    // }
+    if (changes['readonly']) {
+      this.editor.setReadOnly(this.readonly);
+    }
+    if (changes['wrap']) {
+      this.editor.session.setUseWrapMode(this.wrap);
+    }
   }
 
   setValue(value: string): void {
@@ -152,6 +189,7 @@ export class DfAceEditorComponent
   }
 
   ngOnDestroy(): void {
+    this.focusMonitor.stopMonitoring(this.elementRef);
     if (this.editor) this.editor.destroy();
   }
 

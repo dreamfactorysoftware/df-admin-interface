@@ -1,333 +1,239 @@
-<df-page-header
-  [title]="apiDocJson?.info?.title || serviceName || ''"
-  [description]="
-    apiDocJson?.info?.description || ('apiDocs.subtitle' | transloco)
-  ">
-  <div pageHeaderActions class="docs-header-actions">
+<df-page-header [title]="apiDocJson?.info?.title || serviceName || ''">
+  <div pageHeaderActions class="docs-actions">
+    <a
+      *ngIf="apiLink"
+      mat-stroked-button
+      data-testid="docs-api"
+      [routerLink]="apiLink"
+      >{{ 'apiDocs.openApi' | transloco }}</a
+    >
+    <a
+      *ngIf="isDatabase"
+      mat-stroked-button
+      data-testid="docs-rows"
+      routerLink="/api-connections/data-explorer"
+      [queryParams]="{ service: serviceName }"
+      >{{ 'apiDocs.seeRows' | transloco }}</a
+    >
+    <button
+      *ngIf="isDatabase; else oneSpec"
+      mat-stroked-button
+      type="button"
+      data-testid="docs-download"
+      [disabled]="downloading"
+      [matMenuTriggerFor]="specs">
+      {{
+        (downloading ? 'apiDocs.preparing' : 'apiDocs.downloadApiDoc')
+          | transloco
+      }}
+    </button>
+    <mat-menu #specs="matMenu" class="docs-specs">
+      <button mat-menu-item type="button" (click)="downloadApiDoc(false)">
+        {{ 'apiDocs.spec.paths' | transloco }}
+        <small>{{ 'apiDocs.spec.pathsNote' | transloco }}</small>
+      </button>
+      <button mat-menu-item type="button" (click)="downloadApiDoc(true)">
+        {{ 'apiDocs.spec.tables' | transloco }}
+        <small>{{ 'apiDocs.spec.tablesNote' | transloco }}</small>
+      </button>
+    </mat-menu>
+    <ng-template #oneSpec>
+      <button mat-stroked-button type="button" (click)="downloadApiDoc()">
+        {{ 'apiDocs.downloadApiDoc' | transloco }}
+      </button>
+    </ng-template>
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-pressed]="showAdvanced"
+      data-testid="docs-raw-spec"
+      (click)="toggleAdvanced()">
+      {{
+        (showAdvanced ? 'apiDocs.rawSpec.hide' : 'apiDocs.rawSpec.show')
+          | transloco
+      }}
+    </button>
     <df-badge
-      [variant]="healthVariant"
+      *ngIf="healthStatus === 'healthy' || healthStatus === 'unhealthy'"
+      class="docs-health"
+      [variant]="healthStatus === 'healthy' ? 'success' : 'danger'"
       [label]="
-        (healthStatus === 'loading'
-          ? 'apiHealthBanner.loading'
-          : healthStatus === 'healthy'
-            ? 'apiHealthBanner.healthy'
-            : healthStatus === 'unhealthy'
-              ? 'apiHealthBanner.unhealthyBase'
-              : 'apiHealthBanner.warningDefault'
+        (healthStatus === 'healthy'
+          ? 'apiDocs.health.healthy'
+          : 'apiDocs.health.unhealthy'
         ) | transloco
       "></df-badge>
-    <button mat-stroked-button (click)="goBackToList()">
-      {{ 'goBack' | transloco }}
-    </button>
-    <button mat-flat-button color="primary" (click)="downloadApiDoc()">
-      {{ 'apiDocs.downloadApiDoc' | transloco }}
-    </button>
   </div>
 </df-page-header>
 
-<!-- Unhealthy detail: fact + fix, no toast spam. -->
-<div *ngIf="healthStatus === 'unhealthy'" class="health-detail">
-  <button
-    mat-button
-    class="view-details-button"
-    (click)="toggleUnhealthyErrorDetails()">
-    {{
-      (showUnhealthyErrorDetails
-        ? 'apiHealthBanner.hideDetails'
-        : 'apiHealthBanner.viewDetails'
-      ) | transloco
-    }}
-  </button>
-  <pre *ngIf="showUnhealthyErrorDetails" class="unhealthy-error-details">{{
-    healthError
-  }}</pre>
+<div *ngIf="healthError as error" class="docs-unhealthy" role="alert">
+  <p>{{ error.message | transloco }}</p>
+  <df-error-detail [error]="error"></df-error-detail>
 </div>
 
-<!-- Loading: two-column skeleton, not a spinner. -->
-<div *ngIf="loading" class="docs-two-col docs-loading">
-  <div class="docs-nav">
-    <df-skeleton variant="table-row" [count]="8"></df-skeleton>
-  </div>
-  <div class="docs-right">
-    <df-skeleton variant="card" [count]="1"></df-skeleton>
-    <df-skeleton variant="line" [count]="6"></df-skeleton>
-    <df-skeleton variant="card" [count]="1"></df-skeleton>
-  </div>
+<div *ngIf="downloadError as error" class="docs-unhealthy" role="alert">
+  <p>{{ error.message | transloco }}</p>
+  <df-error-detail [error]="error"></df-error-detail>
 </div>
 
-<!-- Empty: no documented operations. -->
-<df-empty-state
-  *ngIf="!loading && !hasOperations"
-  icon="description"
-  [title]="'apiDocs.empty.title' | transloco"
-  [description]="'apiDocs.empty.description' | transloco"
-  [actionLabel]="'apiDocs.rawSpec.open' | transloco"
-  (action)="toggleAdvanced()"></df-empty-state>
-
-<!-- Two-column docs: wide endpoint list + split right (metadata / test). -->
-<div *ngIf="!loading && hasOperations" class="docs-two-col">
-  <!-- LEFT: endpoint list, full names (no truncation) -->
-  <nav class="docs-nav" aria-label="API operations">
-    <input
-      #opSearch
-      class="docs-nav__search"
-      type="search"
-      autocomplete="off"
-      [placeholder]="'search' | transloco"
-      [attr.aria-label]="'search' | transloco"
-      (input)="opQuery = opSearch.value"
-      (keydown.escape)="opQuery = opSearch.value = ''" />
-    <ng-container *ngFor="let group of groups; trackBy: trackByGroup">
-      <ng-container
-        *ngIf="group.operations | dfSearch: opQuery : '' : 'path' as ops">
-        <ng-container *ngIf="ops.length">
-          <p class="docs-nav__group df-eyebrow">{{ group.tag }}</p>
-          <mat-nav-list dense>
-            <a
-              mat-list-item
-              *ngFor="let op of ops; trackBy: trackByOperation"
-              class="docs-op"
-              [class.is-active]="isSelected(op)"
-              [ngClass]="methodClass(op.method)"
-              (click)="selectOperation(op)">
-              <span class="docs-op__method">{{ op.method }}</span>
-              <span class="docs-op__path">{{ op.path }}</span>
-            </a>
-          </mat-nav-list>
+<div class="docs" [hidden]="showAdvanced">
+  <nav
+    *ngIf="groups.length; else undocumented"
+    class="docs-nav"
+    [attr.aria-label]="'apiDocs.operations' | transloco">
+    <label class="docs-nav__search">
+      <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
+      <input
+        #opSearch
+        type="search"
+        autocomplete="off"
+        [value]="opQuery"
+        [placeholder]="'apiDocs.search' | transloco"
+        [attr.aria-label]="'apiDocs.search' | transloco"
+        (input)="opQuery = opSearch.value"
+        (keydown.escape)="opQuery = opSearch.value = ''" />
+    </label>
+    <div class="docs-nav__list">
+      <ng-container *ngFor="let group of groups; trackBy: trackByGroup">
+        <ng-container
+          *ngIf="group.operations | dfSearch: opQuery : '' : 'path' as ops">
+          <h2 class="docs-nav__group" *ngIf="ops.length && groups.length > 1">
+            {{ group.tag }}
+          </h2>
+          <button
+            type="button"
+            *ngFor="let op of ops; trackBy: trackByOperation"
+            class="docs-op"
+            [class.is-active]="isSelected(op)"
+            [attr.aria-current]="isSelected(op) ? 'true' : null"
+            (click)="selectOperation(op)">
+            <span class="docs-op__method" [ngClass]="methodClass(op.method)">{{
+              op.method
+            }}</span>
+            <span class="docs-op__path">{{ op.path }}</span>
+          </button>
         </ng-container>
       </ng-container>
-    </ng-container>
+    </div>
   </nav>
 
-  <!-- RIGHT: request builder — URL first, then params, then send+response, then
-       export. "If I am calling this endpoint, how do I build it?" -->
-  <div class="docs-right" *ngIf="selectedOp as op">
-    <section class="rb">
-      <!-- 1. REQUEST LINE: method + path with inline {token} pickers. Build the
-           URL first; the resolved effective path is shown right below it. -->
-      <p class="df-eyebrow rb__label">
-        {{ 'apiDocs.builder.request' | transloco }}
-      </p>
-      <div class="rb-line">
+  <div class="docs-call" *ngIf="selectedOp as op">
+    <h2 *ngIf="op.summary">{{ op.summary }}</h2>
+    <df-try-it
+      [method]="op.method"
+      [hideRequestLine]="true"
+      [baseUrl]="serviceBaseUrl"
+      [path]="effectivePath"
+      [serviceName]="serviceName || undefined"
+      [filterFields]="tableFields"
+      [body]="sampleBody"
+      [parameters]="op.parameters">
+      <div tryItRequest class="rb-line">
         <span class="rb-line__method" [ngClass]="methodClass(op.method)">{{
           op.method
         }}</span>
-        <div class="rb-line__path">
-          <ng-container
-            *ngFor="let seg of pathSegments; trackBy: trackBySegment">
-            <span *ngIf="!seg.token" class="rb-seg">{{ seg.text }}</span>
-            <ng-container *ngIf="seg.token as tk">
-              <mat-select
-                *ngIf="usePicker(tk); else segText"
-                class="rb-token"
-                panelWidth="null"
-                [class.rb-token--empty]="!tokenValues[tk.token]"
-                [ngModel]="tokenValues[tk.token] || null"
-                (ngModelChange)="onTokenSelected(tk, $event)"
-                [placeholder]="
-                  tk.labelKey
-                    ? (tk.labelKey | transloco)
-                    : humanizeToken(tk.token)
-                "
-                [aria-label]="
-                  tk.labelKey
-                    ? (tk.labelKey | transloco)
-                    : humanizeToken(tk.token)
-                ">
-                <df-select-search #tokenSearch></df-select-search>
-                <mat-option
-                  *ngFor="
-                    let opt of tokenOptions[tk.token]
-                      | dfSearch: tokenSearch.query;
-                    trackBy: trackByOption
-                  "
-                  [value]="opt">
-                  {{ opt }}
-                </mat-option>
-              </mat-select>
-              <ng-template #segText>
-                <input
-                  class="rb-token rb-token--text"
-                  [class.rb-token--empty]="!tokenValues[tk.token]"
-                  [ngModel]="tokenValues[tk.token] || ''"
-                  (ngModelChange)="onTokenSelected(tk, $event)"
-                  [placeholder]="humanizeToken(tk.token)"
-                  spellcheck="false"
-                  autocomplete="off" />
-              </ng-template>
-            </ng-container>
-          </ng-container>
-        </div>
-      </div>
-      <p class="rb-resolved">
-        <span class="rb-resolved__base">{{ serviceBaseUrl }}</span
-        ><span class="rb-resolved__path">{{ effectivePath }}</span>
-      </p>
-      <p class="rb-hint" *ngIf="hasUnresolvedToken">
-        {{ 'apiDocs.token.hint' | transloco }}
-      </p>
-      <p class="rb-summary" *ngIf="op.summary">{{ op.summary }}</p>
-
-      <!-- 2. PARAMETERS: a compact, scannable list. Every row carries an
-           always-visible add/remove control that drives the console's request.
-           Long descriptions live in the info tooltip, not the row. -->
-      <ng-container *ngIf="addableParams.length">
-        <p class="df-eyebrow rb__label">
-          {{ 'apiDocs.section.parameters' | transloco }}
-        </p>
-        <ul class="rb-params">
-          <li
-            class="rb-param"
-            *ngFor="let p of addableParams; trackBy: trackByParam"
-            [class.is-added]="isParamAdded(p)">
-            <button
-              type="button"
-              class="rb-param__add"
-              [class.is-added]="isParamAdded(p)"
-              (click)="toggleParam(p)"
-              [matTooltip]="
-                (isParamAdded(p)
-                  ? 'apiDocs.param.removeFromCall'
-                  : 'apiDocs.param.addToCall'
-                ) | transloco
+        <ng-container *ngFor="let seg of pathSegments; trackBy: trackBySegment">
+          <span *ngIf="!seg.token" class="rb-seg">{{ seg.text }}</span>
+          <ng-container *ngIf="seg.token as tk">
+            <mat-select
+              *ngIf="usePicker(tk); else segText"
+              class="rb-token"
+              panelWidth="null"
+              [attr.data-missing]="tokenValues[tk.token] ? null : ''"
+              [ngModelOptions]="{ standalone: true }"
+              [ngModel]="tokenValues[tk.token] || null"
+              (ngModelChange)="onTokenSelected(tk, $event)"
+              [placeholder]="
+                tk.labelKey
+                  ? (tk.labelKey | transloco)
+                  : humanizeToken(tk.token)
+              "
+              [aria-label]="
+                tk.labelKey
+                  ? (tk.labelKey | transloco)
+                  : humanizeToken(tk.token)
               ">
-              <mat-icon>{{ isParamAdded(p) ? 'check' : 'add' }}</mat-icon>
-              <span>{{
-                (isParamAdded(p) ? 'apiDocs.param.added' : 'apiDocs.param.add')
-                  | transloco
-              }}</span>
-            </button>
-            <span class="rb-param__name">{{ p.name }}</span>
-            <span class="rb-param__type">{{ p.type }}</span>
-            <span class="rb-param__loc" *ngIf="p.location === 'header'">{{
-              'apiDocs.param.headerTag' | transloco
-            }}</span>
-            <df-badge
-              *ngIf="p.required"
-              variant="danger"
-              [label]="'apiDocs.param.requiredLabel' | transloco"></df-badge>
-            <button
-              type="button"
-              class="rb-param__info"
-              *ngIf="p.description"
-              [matTooltip]="p.description"
-              [attr.aria-label]="p.description">
-              <mat-icon>info_outline</mat-icon>
-            </button>
-          </li>
-        </ul>
-      </ng-container>
-
-      <!-- Filter builder: only for `_table` collection GETs. -->
-      <div class="console-card console-card--filter" *ngIf="showFilterBuilder">
-        <df-filter-builder
-          [fields]="tableFields"
-          [filter]="currentFilter"
-          (filterChange)="onFilterChange($event)"></df-filter-builder>
+              <df-select-search #tokenSearch></df-select-search>
+              <mat-option
+                *ngFor="
+                  let opt of tokenOptions[tk.token]
+                    | dfSearch: tokenSearch.query;
+                  trackBy: trackByOption
+                "
+                [value]="opt">
+                {{ opt }}
+              </mat-option>
+            </mat-select>
+            <ng-template #segText>
+              <input
+                class="rb-token rb-token--text"
+                [attr.data-missing]="tokenValues[tk.token] ? null : ''"
+                [ngModelOptions]="{ standalone: true }"
+                [ngModel]="tokenValues[tk.token] || ''"
+                (ngModelChange)="onTokenSelected(tk, $event)"
+                [placeholder]="humanizeToken(tk.token)"
+                [attr.aria-label]="humanizeToken(tk.token)"
+                spellcheck="false"
+                autocomplete="off" />
+            </ng-template>
+          </ng-container>
+        </ng-container>
       </div>
+    </df-try-it>
 
-      <!-- 3 (send + response) + 4 (export): the console owns value entry,
-           identity, Send-next-to-output, and the curl/Python/JS/MCP export,
-           all generated from the request built above. -->
-      <df-try-it
-        [method]="op.method"
-        [lockMethod]="true"
-        [hideRequestLine]="true"
-        [baseUrl]="serviceBaseUrl"
-        [path]="effectivePath"
-        [serviceName]="serviceName || undefined"
-        [filter]="currentFilter"
-        [body]="sampleBody"
-        (sent)="onTryItSent($event)"></df-try-it>
-
-      <!-- Tamed reference: the long-form metadata (prose, path params, request
-           body schema, response codes) folded away so it is not a scroll-wall. -->
-      <details class="rb-ref" *ngIf="hasReference">
-        <summary class="rb-ref__summary">
-          {{ 'apiDocs.builder.reference' | transloco }}
-        </summary>
-        <div class="rb-ref__body">
-          <p class="rb-ref__prose" *ngIf="op.description">
-            {{ op.description }}
-          </p>
-
-          <ng-container *ngIf="pathParams.length">
-            <p class="df-eyebrow docs-section-label">
-              {{ 'apiDocs.builder.pathParams' | transloco }}
-            </p>
-            <table class="docs-table">
-              <thead>
-                <tr>
-                  <th>{{ 'apiDocs.param.name' | transloco }}</th>
-                  <th>{{ 'apiDocs.param.type' | transloco }}</th>
-                  <th>{{ 'apiDocs.param.description' | transloco }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let p of pathParams; trackBy: trackByParam">
-                  <td class="docs-table__name">{{ p.name }}</td>
-                  <td class="docs-table__type">{{ p.type }}</td>
-                  <td>{{ p.description }}</td>
-                </tr>
-              </tbody>
-            </table>
+    <df-disclosure
+      class="docs-ref"
+      [title]="'apiDocs.builder.reference' | transloco">
+      <p class="docs-ref__prose" *ngIf="op.description">
+        {{ op.description }}
+      </p>
+      <ng-container *ngIf="op.parameters.length">
+        <h3>{{ 'apiDocs.section.parameters' | transloco }}</h3>
+        <dl class="docs-ref__list">
+          <ng-container *ngFor="let p of op.parameters; trackBy: trackByParam">
+            <dt>
+              {{ p.name }} <small>{{ p.type }}</small>
+            </dt>
+            <dd>{{ p.description }}</dd>
           </ng-container>
-
-          <ng-container *ngIf="op.requestBodySchema">
-            <p class="df-eyebrow docs-section-label">
-              {{ 'apiDocs.section.requestBody' | transloco }}
-            </p>
-            <pre class="docs-schema">{{ op.requestBodySchema }}</pre>
+        </dl>
+      </ng-container>
+      <ng-container *ngIf="op.requestBodySchema">
+        <h3>{{ 'apiDocs.section.requestBody' | transloco }}</h3>
+        <pre
+          class="df-code docs-schema"><code [dfCodeText]="op.requestBodySchema"></code></pre>
+      </ng-container>
+      <ng-container *ngIf="op.responses.length">
+        <h3>{{ 'apiDocs.section.responses' | transloco }}</h3>
+        <dl class="docs-ref__list">
+          <ng-container
+            *ngFor="let r of op.responses; trackBy: trackByResponse">
+            <dt>{{ r.code }}</dt>
+            <dd>{{ r.description }}</dd>
           </ng-container>
-
-          <ng-container *ngIf="op.responses.length">
-            <p class="df-eyebrow docs-section-label">
-              {{ 'apiDocs.section.responses' | transloco }}
-            </p>
-            <table class="docs-table">
-              <thead>
-                <tr>
-                  <th>{{ 'apiDocs.response.code' | transloco }}</th>
-                  <th>{{ 'apiDocs.response.description' | transloco }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let r of op.responses; trackBy: trackByResponse">
-                  <td class="docs-table__type">{{ r.code }}</td>
-                  <td>{{ r.description }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </ng-container>
-        </div>
-      </details>
-    </section>
+        </dl>
+      </ng-container>
+    </df-disclosure>
   </div>
+
+  <!-- No documented operations: the call still works with a typed path. -->
+  <ng-template #undocumented>
+    <div class="docs-call docs-call--free">
+      <p>{{ 'apiDocs.empty.title' | transloco }}</p>
+      <df-try-it
+        path="/"
+        [baseUrl]="serviceBaseUrl"
+        [serviceName]="serviceName || undefined"></df-try-it>
+    </div>
+  </ng-template>
 </div>
 
-<!-- Advanced / raw spec: swagger demoted behind a toggle, not deleted. -->
-<div *ngIf="!loading" class="raw-spec">
-  <button mat-button class="raw-spec__toggle" (click)="toggleAdvanced()">
-    <mat-icon>{{ showAdvanced ? 'expand_less' : 'expand_more' }}</mat-icon>
-    {{
-      (showAdvanced ? 'apiDocs.rawSpec.hide' : 'apiDocs.rawSpec.show')
-        | transloco
-    }}
-  </button>
-
-  <div *ngIf="showAdvanced" class="raw-spec__body">
-    <div
-      *ngIf="apiDocJson?.info?.group === 'Database'"
-      class="expand-schema-row">
-      <mat-slide-toggle
-        [(ngModel)]="expandSchema"
-        (ngModelChange)="reloadApiDocs()">
-        {{ 'apiDocs.rawSpec.expandSchema' | transloco }}
-      </mat-slide-toggle>
-      <div class="expand-schema-hint">
-        {{ 'apiDocs.rawSpec.expandSchemaHint' | transloco }}
-      </div>
-    </div>
-    <div #apiDocumentation class="swagger-ui"></div>
-  </div>
+<div class="raw-spec" [hidden]="!showAdvanced">
+  <mat-slide-toggle
+    *ngIf="apiDocJson?.info?.group === 'Database'"
+    [(ngModel)]="expandSchema"
+    (ngModelChange)="reloadApiDocs()">
+    {{ 'apiDocs.rawSpec.expandSchema' | transloco }}
+  </mat-slide-toggle>
+  <ng-container #apiDocumentation></ng-container>
 </div>

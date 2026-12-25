@@ -90,19 +90,12 @@ describe('DfFilterBuilderComponent', () => {
     expect(component.compile()).toBe('(b = 2)');
   });
 
-  it('emits the raw string verbatim in raw mode', () => {
+  it('emits the compiled filter on every edit', () => {
     const emitted: string[] = [];
     component.filterChange.subscribe(v => emitted.push(v));
-    component.rawFilter = "(x = 'y')";
-    component.mode = 'raw';
+    component.conditions = [{ field: 'x', operator: '=', value: 'y' }];
     component.emit();
-    expect(emitted).toEqual(["(x = 'y')"]);
-    expect(component.currentFilter).toBe("(x = 'y')");
-  });
-
-  it('hands the compiled visual string to the raw box on first switch', () => {
-    component.conditions = [{ field: 'age', operator: '>', value: '21' }];
-    component.onModeChange('raw');
-    expect(component.rawFilter).toBe('(age > 21)');
+    component.removeCondition(0);
+    expect(emitted).toEqual(["(x = 'y')", '']);
   });
 });

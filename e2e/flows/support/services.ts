@@ -1,7 +1,6 @@
 import { Locator, Page, Response } from '@playwright/test';
 import { expect } from './expect';
 import { FlowApi } from './api';
-import { Watcher } from './watch';
 import { openRoute } from './system';
 import { content, escapeRegExp, pickOption, setToggle } from './ui';
 
@@ -18,21 +17,6 @@ export const SERVICE_LISTS = {
   mcp: '/ai/mcp',
 } as const;
 
-/**
- * The Service Definition editor of the HTTP and SOAP forms asks Ace for a
- * syntax mode named after the service type (`mode-rws.js`, `mode-soap.js`),
- * which does not exist.
- */
-export function allowAceModeDefect(watch: Watcher): void {
-  watch.allowHttp({
-    status: 404,
-    method: 'GET',
-    url: /\/assets\/ace-builds\/mode-(rws|soap)\.js$/,
-    reason: 'df-admin-interface#581: Ace mode named after the service type',
-    optional: true,
-  });
-}
-
 /** The gate backend is shared; a list or a save can be slow under load. */
 const SLOW = 180_000;
 
@@ -44,7 +28,7 @@ export const serviceForm = (page: Page) => {
     label: c.locator('input[formcontrolname="label"]').first(),
     description: c.locator('textarea[formcontrolname="description"]').first(),
     active: c.locator('mat-slide-toggle[formcontrolname="isActive"]').first(),
-    save: c.getByRole('button', { name: /^\s*save\s*$/i }),
+    save: c.getByTestId('service-save'),
     cancel: c.getByRole('button', { name: /^\s*cancel\s*$/i }),
   };
 };
@@ -80,27 +64,24 @@ interface BaseValues {
 export async function fillBase(page: Page, v: BaseValues): Promise<void> {
   const f = serviceForm(page);
   await f.name.fill(v.name);
+  // A create form asks for the name; the rest of the base is under Advanced.
+  await expandOptions(page);
   await f.label.fill(v.label);
   await f.description.fill(v.description);
   // Scoped to the Active toggle, so any accessible name will do.
   await setToggle(f.active, /.*/, v.active);
 }
 
-/** Open every collapsed options panel of the form (Advanced Options, Options). */
+/** Open the form's Advanced section. */
 export async function expandOptions(page: Page): Promise<void> {
-  // Only the form's own top-level panels: nested ones (Link to Service) stay
-  // as the user finds them.
-  const headers = content(page)
-    .locator('form.details-section > mat-accordion mat-expansion-panel-header')
-    .filter({ hasText: /options/i });
-  const n = await headers.count();
-  for (let i = 0; i < n; i++) {
-    const header = headers.nth(i);
-    if ((await header.getAttribute('aria-expanded')) !== 'true') {
-      await header.click();
-    }
-    await expect(header).toHaveAttribute('aria-expanded', 'true');
+  const header = content(page)
+    .getByTestId('advanced')
+    .locator('.disclosure__header')
+    .first();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') {
+    await header.click();
   }
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
 }
 
 /** The form field around a control is in its error state (red outline). */
@@ -122,15 +103,12 @@ export function arrayField(page: Page, label: string): Locator {
   return content(page)
     .locator('df-array-field')
     .filter({
-      has: page
-        .locator('mat-card-header, th[mat-header-cell]')
-        .filter({ hasText: exact(label) }),
+      has: page.locator('legend').filter({ hasText: exact(label) }),
     })
     .first();
 }
 
-export const arrayRows = (field: Locator): Locator =>
-  field.locator('tr[mat-row]');
+export const arrayRows = (field: Locator): Locator => field.locator('tbody tr');
 
 const isServiceWrite = (methods: string[]) => (r: Response) =>
   methods.includes(r.request().method()) &&

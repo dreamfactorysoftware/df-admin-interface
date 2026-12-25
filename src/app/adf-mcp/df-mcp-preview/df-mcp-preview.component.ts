@@ -12,22 +12,21 @@
 import { CommonModule } from '@angular/common';
 import { Component, Inject, OnInit } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
-import { MatRadioModule } from '@angular/material/radio';
-import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { SYSTEM_MCP_TOOLS } from 'src/app/adf-services/df-service-details/system-mcp-tools';
 import {
   aggregatorsFor,
   GLOBAL_TOOLS,
   LAZY_FACADE_TOOLS,
-  LAZY_THRESHOLD_BYTES,
   SEMANTICS_TOOL,
-  WRITE_GROUP_KEYS,
   WRITE_VERBS,
   verbGroupsFor,
   verbsFor,
@@ -47,6 +46,7 @@ import {
   verbReach,
 } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
+import { openTry } from '../df-mcp-try/df-mcp-try.component';
 
 export interface McpPreviewData {
   store: McpEditorStore;
@@ -74,10 +74,10 @@ interface ExcludedItem {
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatDialogModule,
-    MatRadioModule,
+    MatIconModule,
   ],
   templateUrl: './df-mcp-preview.component.html',
   styleUrls: ['./df-mcp-preview.component.scss'],
@@ -98,8 +98,14 @@ export class DfMcpPreviewComponent implements OnInit {
   constructor(
     public dialogRef: MatDialogRef<DfMcpPreviewComponent>,
     @Inject(MAT_DIALOG_DATA) public data: McpPreviewData,
-    private snackbar: DfSnackbarService
+    private snackbar: DfSnackbarService,
+    private dialog: MatDialog
   ) {}
+
+  /** Opens on top, so closing it leads back to this list. */
+  tryIt(tool: string): void {
+    openTry(this.dialog, { store: this.store, tool });
+  }
 
   get store(): McpEditorStore {
     return this.data.store;
@@ -161,7 +167,7 @@ export class DfMcpPreviewComponent implements OnInit {
           });
         }
         this.groups.push({
-          label: `Database — consolidated, service argument (${dbItems.length})`,
+          label: `Databases (${dbItems.length})`,
           items: dbItems,
         });
       } else {
@@ -176,7 +182,7 @@ export class DfMcpPreviewComponent implements OnInit {
           }
         }
         this.groups.push({
-          label: `Database (${dbItems.length})`,
+          label: `Databases (${dbItems.length})`,
           items: dbItems,
         });
       }
@@ -199,7 +205,7 @@ export class DfMcpPreviewComponent implements OnInit {
           });
         }
         this.groups.push({
-          label: `File — consolidated, service argument (${fileItems.length})`,
+          label: `File storage (${fileItems.length})`,
           items: fileItems,
         });
       } else {
@@ -214,7 +220,7 @@ export class DfMcpPreviewComponent implements OnInit {
           }
         }
         this.groups.push({
-          label: `File (${fileItems.length})`,
+          label: `File storage (${fileItems.length})`,
           items: fileItems,
         });
       }
@@ -379,7 +385,7 @@ export class DfMcpPreviewComponent implements OnInit {
   /** Built once: *ngFor needs identity-stable arrays between CD passes. */
   private readonly firstResponseGroups: PreviewGroup[] = [
     {
-      label: `First response — discovery tools (${LAZY_FACADE_TOOLS.length})`,
+      label: `Discovery tools (${LAZY_FACADE_TOOLS.length})`,
       items: this.firstResponseItems(),
     },
   ];
@@ -404,11 +410,11 @@ export class DfMcpPreviewComponent implements OnInit {
 
   lazyLabel(): string {
     if (!this.lazyEngaged) {
-      return `Lazy loading: not engaged (${formatKb(this.stats.bytes)} of ${formatKb(LAZY_THRESHOLD_BYTES)})`;
+      return `${formatKb(this.stats.bytes)}, sent in full`;
     }
     // Engaged + not auto means lazy_mode 'on' (always on-demand).
     const how = this.lazyAuto ? 'auto' : 'always on';
-    return `Lazy loading: engaged (${how}) — ${formatKb(this.stats.facadeBytes)} facade instead of ${formatKb(this.stats.bytes)}`;
+    return `on demand (${how}): ${formatKb(this.stats.facadeBytes)} first instead of ${formatKb(this.stats.bytes)}`;
   }
 
   /** How an agent reaches the full catalog through the facade. */

@@ -1,0 +1,80 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.chart {
+  position: relative;
+  touch-action: pan-y;
+
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: 4px;
+  }
+}
+svg {
+  display: block;
+}
+path {
+  transition: fill-opacity var(--df-duration-fast) linear;
+}
+.chart__faded {
+  fill-opacity: 0.2;
+}
+.chart__band {
+  fill: var(--df-hover);
+}
+.chart__grid line {
+  stroke: var(--df-border-2);
+
+  &:first-child {
+    stroke: var(--df-border);
+  }
+}
+.chart__axis text {
+  fill: var(--df-text-2);
+  font: 400 var(--df-font-size-2xs) var(--df-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__readout {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  min-width: 160px;
+  max-width: 260px;
+  padding: 8px 12px;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-field);
+  font-size: var(--df-font-size-xs);
+  pointer-events: none;
+}
+.chart__readout--flip {
+  transform: translateX(-100%);
+}
+.chart__readout-head,
+.chart__readout-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+
+  > :last-child:not(:first-child) {
+    margin-left: auto;
+    padding-left: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.chart__readout-row {
+  > i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+  }
+  > :nth-child(2) {
+    overflow: hidden;
+    color: var(--df-text-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

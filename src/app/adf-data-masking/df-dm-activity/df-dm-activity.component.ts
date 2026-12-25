@@ -1,7 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { NgClass, NgFor, NgIf, formatDate } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
@@ -9,6 +8,7 @@ import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-sk
 import { DataMaskingStore } from '../data-masking.store';
 import { ActivityEvent, ActivityKind } from '../data-masking.types';
 import { relTime } from '../dm-time';
+import { MaskingPeople, SeenCaller, previewReaders } from '../masking-impact';
 import { DfDmRuleSentenceComponent } from '../df-dm-detection/df-dm-rule-sentence.component';
 
 export type ActivityFilter =
@@ -28,17 +28,6 @@ const KINDS: Record<ActivityFilter, ActivityKind[] | null> = {
   preview: ['preview'],
 };
 
-const ICONS: Record<ActivityKind, string> = {
-  mode: 'toggle_on',
-  decision: 'how_to_reg',
-  access: 'key',
-  scan: 'radar',
-  blocked: 'block',
-  rule: 'rule',
-  baseline: 'verified_user',
-  preview: 'visibility',
-};
-
 interface DayGroup {
   day: string;
   events: ActivityEvent[];
@@ -53,7 +42,6 @@ interface DayGroup {
     NgFor,
     NgClass,
     MatButtonModule,
-    MatIconModule,
     MatTooltipModule,
     TranslocoPipe,
     DfEmptyStateComponent,
@@ -74,6 +62,41 @@ export class DfDmActivityComponent implements OnInit {
   ];
   filter: ActivityFilter = 'all';
   private sawPreview = false;
+
+  private memo?: {
+    people: MaskingPeople | null;
+    services: unknown;
+    split: { now: SeenCaller[]; gone: SeenCaller[] };
+  };
+
+  /** Who read personal data while masking was in Preview, one line each. */
+  get seen(): { now: SeenCaller[]; gone: SeenCaller[] } {
+    const { people, services } = this.store;
+    if (this.memo?.people !== people || this.memo?.services !== services) {
+      this.memo = {
+        people,
+        services,
+        split: previewReaders(people, services),
+      };
+    }
+    return this.memo.split;
+  }
+
+  readWhat(c: SeenCaller): string {
+    return this.store.t('activity.inTables', {
+      columns: this.store.plural('columns', c.columns),
+      tables: this.store.plural('tables', c.tables.length),
+    });
+  }
+
+  tables(c: SeenCaller): string {
+    const names = c.tables.map(t => t.target);
+    return names.length > 3
+      ? `${names.slice(0, 3).join(', ')} +${names.length - 3}`
+      : names.join(', ');
+  }
+
+  trackSeen = (_: number, c: SeenCaller) => c.id;
 
   /**
    * Preview's "would mask" rows get their own chip while Preview is on, or
@@ -119,16 +142,12 @@ export class DfDmActivityComponent implements OnInit {
     return out;
   }
 
-  icon(e: ActivityEvent): string {
-    return ICONS[e.kind] ?? 'history';
-  }
-
-  ago(e: ActivityEvent): string {
+  ago(e: { at: string }): string {
     return relTime(e.at);
   }
 
   exact(e: ActivityEvent): string {
-    return new Date(e.at).toLocaleString('en');
+    return formatDate(e.at, 'MMM d, y, HH:mm:ss', 'en');
   }
 
   private dayLabel(iso: string): string {

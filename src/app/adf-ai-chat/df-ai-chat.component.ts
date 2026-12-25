@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
@@ -8,14 +8,12 @@ import {
   ViewChild,
   inject,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faDatabase, faUserShield } from '@fortawesome/free-solid-svg-icons';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { HttpClient } from '@angular/common/http';
 import { Subscription, finalize } from 'rxjs';
 import { AiChatService } from './services/ai-chat.service';
@@ -30,30 +28,25 @@ import { DfChatInputComponent } from './components/df-chat-input/df-chat-input.c
 import { DfChatMessageComponent } from './components/df-chat-message/df-chat-message.component';
 import { DfChatSessionListComponent } from './components/df-chat-session-list/df-chat-session-list.component';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
-import { DfBadgeComponent } from 'src/app/shared/components/df-badge/df-badge.component';
-
-/** One resolved reach chip for the "act as role" header. */
-interface ActAsScopeChip {
-  label: string;
-  inherited: boolean;
-}
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
+import { silent } from 'src/app/shared/utilities/http-contexts';
 
 @Component({
   selector: 'df-ai-chat',
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
+    DfAlertComponent,
     MatButtonModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatSelectModule,
-    MatProgressSpinnerModule,
-    FontAwesomeModule,
+    TranslocoPipe,
     DfChatInputComponent,
     DfChatMessageComponent,
     DfChatSessionListComponent,
     DfEmptyStateComponent,
-    DfBadgeComponent,
   ],
   templateUrl: './df-ai-chat.component.html',
   styleUrls: ['./df-ai-chat.component.scss'],
@@ -66,12 +59,20 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private userDataService = inject(DfUserDataService);
   private scope = inject(DfScopeService);
+  private location = inject(Location);
+  private dialog = inject(MatDialog);
 
   @ViewChild('messageScroll') messageScroll?: ElementRef<HTMLDivElement>;
+  @ViewChild(DfChatInputComponent) input?: DfChatInputComponent;
 
   chatServices: ChatService[] = [];
   selectedServiceName: string | null = null;
   loadingServices = true;
+  servicesLoaded = false;
+  /** Small screens show either the list of chats or one chat. */
+  listOpen = false;
+  /** The chat named in the address, opened once its service is known. */
+  private requestedSessionId: number | null = null;
 
   sessions: ChatSession[] = [];
   loadingSessions = false;
@@ -89,17 +90,13 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
   isSysAdmin = false;
   actAsRoles: { id: number; name: string }[] = [];
   selectedActAsRoleId: number | null = null;
-  // Resolved reach for the currently picked "act as" role, shown as header
-  // chips so the boundary is visible before a single message is sent.
-  actAsScopeChips: ActAsScopeChip[] = [];
+  /** What the picked role can reach, in words. */
+  actAsReach: string | null = null;
 
   // Provider rate + model for the selected chat service's connection. Drives
   // the per-message cost chip. Null rate => no cost chip (honest omission).
   chatRate: ProviderRates | null = null;
   chatModel?: string;
-
-  faDatabase = faDatabase;
-  faUserShield = faUserShield;
 
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private inFlightSends = 0;
@@ -131,12 +128,27 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
       })
     );
 
+    // Before the services arrive the id waits; after that a changed address
+    // opens its chat at once.
+    this.subs.push(
+      this.route.paramMap.subscribe(params => {
+        const id = Number(
+          params.get('sessionId') ??
+            this.route.snapshot.queryParamMap.get('session')
+        );
+        if (!id) return;
+        if (this.selectedServiceName) this.openSession(id);
+        else this.requestedSessionId = id;
+      })
+    );
+
     this.api.listChatServices().subscribe({
       next: res => {
         this.chatServices = (res.resource ?? []).filter(
           s => s.isActive !== false
         );
         this.loadingServices = false;
+        this.servicesLoaded = true;
         const initial =
           this.route.snapshot.queryParamMap.get('service') ??
           this.chatServices[0]?.name ??
@@ -150,16 +162,6 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
         this.errorMessage = this.extractError(err);
       },
     });
-
-    // If a sessionId is in the route, load it once we know the service.
-    this.subs.push(
-      this.route.paramMap.subscribe(params => {
-        const idStr = params.get('sessionId');
-        if (idStr && this.selectedServiceName) {
-          this.openSession(Number(idStr));
-        }
-      })
-    );
   }
 
   ngOnDestroy(): void {
@@ -197,7 +199,7 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
     this.http
       .get<{
         config?: { ai_service_id?: number };
-      }>(`${BASE_URL}/system/service/${svc.id}`)
+      }>(`${BASE_URL}/system/service/${svc.id}`, { context: silent() })
       .subscribe({
         next: chatSvc => {
           const aiId = chatSvc.config?.ai_service_id;
@@ -212,7 +214,7 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
                 cost_per_1k_input?: number | null;
                 cost_per_1k_output?: number | null;
               };
-            }>(`${BASE_URL}/system/service/${aiId}`)
+            }>(`${BASE_URL}/system/service/${aiId}`, { context: silent() })
             .subscribe({
               next: conn => {
                 const c = conn.config ?? {};
@@ -242,41 +244,22 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** Admin picked a different "act as" role: refresh the header scope chips
-   *  so the resolved reach is visible before starting the chat. */
   onActAsRoleChange(): void {
     const roleId = this.selectedActAsRoleId;
-    if (roleId == null) {
-      this.actAsScopeChips = [];
-      return;
-    }
+    this.actAsReach = null;
+    if (roleId == null) return;
     this.scope.reachForRole(roleId).subscribe({
       next: entries => {
-        // Collapse (service, component) grants to one chip per service, and
-        // mark the chip inherited only when EVERY grant on it was inherited.
-        const byService = new Map<string, ActAsScopeChip>();
-        for (const e of entries) {
-          if (!e.allow) {
-            continue;
-          }
-          const existing = byService.get(e.serviceName);
-          if (existing) {
-            existing.inherited = existing.inherited && e.source === 'inherited';
-          } else {
-            byService.set(e.serviceName, {
-              label: e.serviceLabel || e.serviceName,
-              inherited: e.source === 'inherited',
-            });
-          }
-        }
-        this.actAsScopeChips = Array.from(byService.values()).sort((a, b) =>
-          a.label.localeCompare(b.label)
+        if (roleId !== this.selectedActAsRoleId) return;
+        const names = new Set(
+          entries.filter(e => e.allow).map(e => e.serviceLabel || e.serviceName)
         );
+        this.actAsReach = names.size
+          ? `Reaches ${[...names].sort((a, b) => a.localeCompare(b)).join(', ')}`
+          : 'Reaches no data';
         this.cdr.markForCheck();
       },
-      error: () => {
-        this.actAsScopeChips = [];
-      },
+      error: () => (this.actAsReach = null),
     });
   }
 
@@ -305,10 +288,10 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
       .subscribe({
         next: res => {
           this.sessions = res.resource ?? [];
-          // Auto-open most recent session if any.
-          if (!this.activeSession && this.sessions.length > 0) {
-            this.openSession(this.sessions[0].id);
-          }
+          const id = this.requestedSessionId ?? this.sessions[0]?.id;
+          this.requestedSessionId = null;
+          if (!this.activeSession && id) this.openSession(id);
+          else this.listOpen = !this.activeSession;
         },
         error: err => (this.errorMessage = this.extractError(err)),
       });
@@ -334,6 +317,7 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
         // Empty session has no messages; show it immediately.
         this.activeSession = { ...session, messages: [] };
         this.sessions = [this.activeSession, ...this.sessions];
+        this.remember(session.id);
         this.scrollToBottom();
       },
       error: err => (this.errorMessage = this.extractError(err)),
@@ -352,6 +336,7 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
       .subscribe({
         next: session => {
           this.activeSession = session;
+          this.remember(id);
           // Opening a session: always pin to bottom regardless of prior state.
           this.autoScrollPinned = true;
           this.scrollToBottom(true);
@@ -360,18 +345,42 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
       });
   }
 
+  /** The open chat goes into the address, so a reload opens it again.
+   *  Location, not the router: this page stays as it is. */
+  private remember(id: number): void {
+    this.listOpen = false;
+    const service = encodeURIComponent(this.selectedServiceName ?? '');
+    this.location.replaceState('/ai/chat', `service=${service}&session=${id}`);
+  }
+
   deleteSession(s: ChatSession): void {
     if (!this.selectedServiceName) {
       return;
     }
-    if (!confirm(`Delete session "${s.title || `Session ${s.id}`}"?`)) {
-      return;
-    }
-    this.api.deleteSession(this.selectedServiceName, s.id).subscribe({
+    const service = this.selectedServiceName;
+    this.dialog
+      .open(DfConfirmDialogComponent, {
+        data: {
+          title: 'confirmDeleteItem',
+          message: '',
+          confirm: 'delete',
+          item: s.title || `Session ${s.id}`,
+          destructive: true,
+        },
+      })
+      .afterClosed()
+      .subscribe(confirmed => {
+        if (confirmed) this.removeSession(service, s);
+      });
+  }
+
+  private removeSession(service: string, s: ChatSession): void {
+    this.api.deleteSession(service, s.id).subscribe({
       next: () => {
         this.sessions = this.sessions.filter(x => x.id !== s.id);
         if (this.activeSession?.id === s.id) {
           this.activeSession = null;
+          this.listOpen = true;
           this.stopPolling();
           this.awaitingAssistant = false;
         }
@@ -385,6 +394,7 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
       return;
     }
     const sessionId = this.activeSession.id;
+    this.errorMessage = null;
     const optimistic: ChatMessage = {
       id: this.optimisticIdCounter--,
       session_id: sessionId,
@@ -421,6 +431,8 @@ export class DfAiChatComponent implements OnInit, OnDestroy {
         },
         error: err => {
           this.errorMessage = this.extractError(err);
+          // The message was not answered: hand the text back.
+          if (this.input && !this.input.value) this.input.value = text;
         },
       });
   }

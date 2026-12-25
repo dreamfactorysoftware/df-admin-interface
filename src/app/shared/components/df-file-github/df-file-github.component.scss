@@ -1,4 +1,9 @@
-.actions {
+:host {
+  display: block;
+}
+.sources {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: var(--df-space-2);
+  margin-bottom: var(--df-space-3);
 }

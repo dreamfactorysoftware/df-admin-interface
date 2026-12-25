@@ -4,6 +4,8 @@
  * store key that Connect snippets fill.
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslocoTestingModule } from '@ngneat/transloco';
+import { McpContextService } from '../mcp-context.service';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
@@ -120,12 +122,21 @@ describe('DfMcpAccessComponent', () => {
   beforeEach(async () => {
     api = apiStub();
     await TestBed.configureTestingModule({
-      imports: [DfMcpAccessComponent],
+      imports: [
+        DfMcpAccessComponent,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+      ],
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
         { provide: DfMcpAccessApiService, useValue: api },
         { provide: DfSnackbarService, useValue: snackbar },
+        {
+          provide: McpContextService,
+          useValue: {
+            load: () => of({ tables: new Map([['crm', ['orders', 'staff']]]) }),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -170,6 +181,28 @@ describe('DfMcpAccessComponent', () => {
         verb_mask: 1,
       }),
     ]);
+  });
+
+  it('says what a role can do on each API through this server', () => {
+    api.roles.mockReturnValue(
+      of([
+        role(1, 'reader', [
+          { serviceId: SERVER_ID, component: '*', verbMask: 1 },
+          { serviceId: 50, component: '_table/orders/*', verbMask: 31 },
+        ]),
+      ]) as any
+    );
+    const cmp = render(makeStore({ allow_writes: false }));
+    expect(cmp.does[1].map(d => [d.api, d.words.key])).toEqual([
+      // The role may write, the server does not let it.
+      ['CRM', 'access.words.readsOne'],
+      ['Files', 'access.words.none'],
+    ]);
+  });
+
+  it('tells the editor when writes are off for the server', () => {
+    expect(render(makeStore()).allowWrites).toBe(true);
+    expect(render(makeStore({ allow_writes: false })).allowWrites).toBe(false);
   });
 
   it('only offers exposed services that carry an id to the editor', () => {
@@ -255,7 +288,7 @@ describe('DfMcpAccessEditorComponent', () => {
     expect(cmp.levels[50]).toBe('none');
     fixture.detectChanges();
     const rw = fixture.nativeElement.querySelector(
-      '[data-backend="crm"] [data-level="rw"]'
+      '[data-backend="crm"] [data-level="rw"] button'
     ) as HTMLButtonElement;
     expect(rw.disabled).toBe(true);
   });
@@ -283,6 +316,8 @@ describe('DfMcpAccessEditorComponent', () => {
         component: '_table/',
         verb_mask: 1,
       }),
+      expect.objectContaining({ component: '_schema/orders/*', verb_mask: 1 }),
+      expect.objectContaining({ component: '_spec', verb_mask: 1 }),
     ]);
   });
 

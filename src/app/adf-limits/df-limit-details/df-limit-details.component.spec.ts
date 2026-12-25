@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DfLimitDetailsComponent } from './df-limit-details.component';
-import { TranslocoService } from '@ngneat/transloco';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
 import { createTestBedConfig } from 'src/app/shared/utilities/testbed-config';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
+import { of } from 'rxjs';
 
 const LIMIT_DETAILS = {
   id: 17,
@@ -232,5 +237,106 @@ describe('DfLimitDetailsComponent - Edit View', () => {
     );
     expect(component.formGroup.get('serviceId')?.validator).toBeTruthy();
     expect(component.formGroup.get('endpoint')?.validator).toBeTruthy();
+  });
+});
+
+describe('DfLimitDetailsComponent - limit per minute', () => {
+  it('shows the period the API gives as a number', () => {
+    TestBed.configureTestingModule(
+      createTestBedConfig(DfLimitDetailsComponent, [TranslocoService], {
+        data: { ...LIMIT_DETAILS, period: 0 },
+        type: 'edit',
+        services: { resource: [SERVICE] },
+        users: { resource: [USER] },
+        roles: { resource: [ROLE] },
+      })
+    );
+    const page = TestBed.createComponent(
+      DfLimitDetailsComponent
+    ).componentInstance;
+    page.ngOnInit();
+    expect(page.formGroup.value.limitPeriod).toBe('minute');
+    expect(page.hasUnsavedChanges()).toBe(false);
+  });
+});
+
+describe('DfLimitDetailsComponent - setup links', () => {
+  const services = { resource: [SERVICE, { ...SERVICE, id: 4, label: '' }] };
+  const open = (service: string, role = '') => {
+    TestBed.configureTestingModule({
+      imports: [
+        DfLimitDetailsComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+        MatSnackBarModule,
+        TranslocoTestingModule.forRoot({
+          langs: { en: { suggestedLimitName: '{{service}} limit' } },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+        }),
+      ],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({
+              type: 'create',
+              services,
+              users: { resource: [USER] },
+              roles: { resource: [ROLE] },
+            }),
+            snapshot: { queryParamMap: convertToParamMap({ service, role }) },
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(DfLimitDetailsComponent);
+    fixture.detectChanges();
+    return fixture.componentInstance.formGroup;
+  };
+
+  it('?service= limits that service, ready to save', () => {
+    const form = open('2');
+    expect(form.value).toMatchObject({
+      limitName: 'Live API Docs limit',
+      limitType: 'instance.service',
+      serviceId: 2,
+      limitRate: 1000,
+      limitPeriod: 'minute',
+    });
+    expect(form.valid).toBe(true);
+  });
+
+  it('?role= limits that role, ready to save', () => {
+    const form = open('', String(ROLE.id));
+    expect(form.value).toMatchObject({
+      limitName: `${ROLE.name} limit`,
+      limitType: 'instance.role',
+      roleId: ROLE.id,
+    });
+    expect(form.valid).toBe(true);
+  });
+
+  it('?service= names a service without a label by its name', () => {
+    expect(open('4').value.limitName).toBe('api_docs limit');
+  });
+
+  it.each(['999', 'abc', ''])('ignores ?service=%s', service => {
+    const form = open(service);
+    expect(form.value.limitType).toBe('instance');
+    expect(form.value.limitName).toBe('');
+    expect(form.contains('serviceId')).toBe(false);
+  });
+
+  it('keeps the service when the limit is narrowed to one user', () => {
+    const form = open('2');
+    form.patchValue({ limitType: 'instance.user.service' });
+    expect(form.value.serviceId).toBe(2);
+    expect(form.contains('userId')).toBe(true);
+  });
+
+  it.each([0, 1.5, -3])('does not accept a rate of %s', limitRate => {
+    const form = open('2');
+    form.patchValue({ limitRate });
+    expect(form.valid).toBe(false);
   });
 });

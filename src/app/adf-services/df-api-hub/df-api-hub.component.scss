@@ -1,0 +1,97 @@
+:host {
+  display: block;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.address,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.actions {
+  gap: 8px;
+}
+code {
+  min-width: 0;
+  font-size: var(--df-font-size-md);
+  overflow-wrap: anywhere;
+}
+.type,
+.about {
+  color: var(--df-text-2);
+}
+.about {
+  margin: 12px 0 0;
+}
+.health {
+  display: block;
+
+  &:not(:empty) {
+    margin-top: 20px;
+  }
+}
+.live {
+  margin-top: 28px;
+}
+.off,
+.unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 20px;
+  padding: 12px 16px;
+
+  > * {
+    margin: 0;
+    border: 0;
+  }
+  > df-error-detail {
+    flex: 1 0 100%;
+  }
+}
+.unread {
+  margin-top: 0;
+}
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 12px;
+  font-size: var(--df-font-size-sm);
+
+  a {
+    padding: 4px 0;
+    color: var(--df-text-2);
+  }
+  a:hover {
+    color: var(--df-text);
+  }
+}
+/* Keeps its place while the keys are read. */
+.reading {
+  min-height: 56px;
+}
+
+@media (max-width: 720px) {
+  .address {
+    width: 100%;
+  }
+  .actions {
+    width: 100%;
+
+    > a,
+    > button {
+      flex: 1 1 auto;
+    }
+  }
+}

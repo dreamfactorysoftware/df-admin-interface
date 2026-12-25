@@ -17,13 +17,17 @@ export class DfSnackbarService {
    * stale label can never paint another page's title. Detail components
    * publish it; df-side-nav uses it for the H1 when the last breadcrumb
    * is a raw dynamic segment (e.g. a numeric service id). */
-  pageLabel$ = new BehaviorSubject<{ url: string; label: string } | null>(null);
+  pageLabel$ = new BehaviorSubject<{
+    url: string;
+    label: string;
+    record?: string;
+  } | null>(null);
   private lastErrorToast: { key: string; at: number } | null = null;
 
   constructor(private snackBar: MatSnackBar) {}
 
-  setPageLabel(url: string, label: string): void {
-    this.pageLabel$.next({ url, label });
+  setPageLabel(url: string, label: string, record?: string): void {
+    this.pageLabel$.next({ url, label, record });
   }
 
   /** Error toast for a normalized AppError with a Details action; dedupes
@@ -49,6 +53,10 @@ export class DfSnackbarService {
         error,
       },
     });
+  }
+
+  dismiss(): void {
+    this.snackBar.dismiss();
   }
 
   setSnackbarLastEle(config: string, isEditPage: boolean): void {

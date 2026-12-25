@@ -1,30 +1,17 @@
-<df-alert
-  [showAlert]="showAlert"
-  [alertType]="alertType"
-  (alertClosed)="showAlert = false">
-  {{ alertMsg }}
-</df-alert>
 <form name="admin-form" [formGroup]="userForm" (ngSubmit)="save()">
-  <div class="user-details" [class.small]="isSmallScreen | async">
-    <df-profile-details formGroupName="profileDetailsGroup" />
-    <div class="additional-info">
-      <mat-slide-toggle color="primary" formControlName="isActive">{{
-        'active' | transloco
-      }}</mat-slide-toggle>
+  <df-profile-details formGroupName="profileDetailsGroup" />
+  <mat-slide-toggle class="active" color="primary" formControlName="isActive">{{
+    'active' | transloco
+  }}</mat-slide-toggle>
+
+  <section class="df-section">
+    <h2>{{ 'userManagement.controls.password.label' | transloco }}</h2>
+    <div class="df-form">
       <ng-container *ngIf="type === 'create'; else editMode">
-        <df-alert
-          [alertType]="
-            userForm.get('pass-invite')?.touched &&
-            userForm.get('pass-invite')?.invalid
-              ? 'error'
-              : 'info'
-          "
-          [showAlert]="true"
-          [dismissible]="false">
-          {{ userType + '.alerts.new' | transloco }}
-        </df-alert>
         <mat-radio-group
-          [attr.aria-label]="'selectAnOption' | transloco"
+          [attr.aria-label]="
+            'userManagement.controls.password.label' | transloco
+          "
           formControlName="pass-invite"
           class="pass-invite">
           <mat-radio-button class="userform-invite-radio-btn" value="invite">{{
@@ -37,130 +24,209 @@
               'userManagement.controls.setPassword.label' | transloco
             }}</mat-radio-button
           >
+          <mat-error
+            *ngIf="
+              userForm.get('pass-invite')?.touched &&
+              userForm.get('pass-invite')?.invalid
+            "
+            data-testid="user-password-choice-error"
+            >{{
+              'userManagement.controls.sendInvite.errors.required' | transloco
+            }}</mat-error
+          >
         </mat-radio-group>
       </ng-container>
-      <ng-template #editMode
-        ><span
-          >{{ 'confirmed' | transloco }}:
-          {{ currentProfile.confirmed ? 'Yes' : 'No' }}</span
-        >
-        <button
-          mat-flat-button
-          color="primary"
-          (click)="sendInvite()"
-          *ngIf="!currentProfile.confirmed">
-          {{ 'sendInvite' | transloco }} <fa-icon [icon]="faEnvelope"></fa-icon>
-        </button>
-        <ng-container *ngIf="userForm.contains('setPassword')">
-          <mat-checkbox formControlName="setPassword"
-            >{{ 'userManagement.controls.setPassword.label' | transloco }}
-          </mat-checkbox>
-        </ng-container>
+      <ng-template #editMode>
+        <div class="status">
+          <span
+            class="port"
+            aria-hidden="true"
+            [attr.data-st]="currentProfile.confirmed ? 'ok' : 'warn'"
+            ><i class="lk"></i><i class="ac"></i
+          ></span>
+          <span data-testid="user-state">{{
+            'userManagement.invite.' + inviteState(currentProfile) | transloco
+          }}</span>
+          <button
+            *ngIf="!currentProfile.confirmed"
+            mat-stroked-button
+            type="button"
+            data-testid="user-send-invite"
+            [disabled]="inviting"
+            (click)="sendInvite()">
+            {{ 'sendInvite' | transloco }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="user-copy-sign-in"
+            (click)="copySignIn()">
+            {{ 'userManagement.invite.copy' | transloco }}
+          </button>
+        </div>
+        <p class="note" role="status" *ngIf="signInCopied !== null">
+          {{
+            (signInCopied
+              ? 'userManagement.invite.copied'
+              : 'userManagement.invite.notCopied'
+            ) | transloco
+          }}
+        </p>
+        <div class="note" role="alert" *ngIf="inviteError as error">
+          <p>{{ 'userManagement.invite.notSent' | transloco }}</p>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="user-password-instead"
+            (click)="passwordInstead()">
+            {{ 'userManagement.invite.password' | transloco }}
+          </button>
+          <df-error-detail [error]="error"></df-error-detail>
+        </div>
+        <mat-checkbox
+          *ngIf="userForm.contains('setPassword')"
+          formControlName="setPassword"
+          >{{ 'userManagement.controls.newPassword.set' | transloco }}
+        </mat-checkbox>
       </ng-template>
-      <ng-container
-        *ngIf="
-          userForm.get('pass-invite')?.value === 'password' ||
-          userForm.get('setPassword')?.value
-        ">
-        <mat-form-field appearance="outline">
+      <div class="df-form-row" *ngIf="userForm.contains('password')">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{
             'userManagement.controls.password.label' | transloco
           }}</mat-label>
           <input
             matInput
+            #passwordInput
             class="user-details-set-password"
             type="password"
+            autocomplete="new-password"
             formControlName="password" />
+          <df-password-toggle
+            matSuffix
+            [field]="passwordInput"></df-password-toggle>
+          <mat-hint>{{
+            'userManagement.controls.password.errors.length' | transloco
+          }}</mat-hint>
           <mat-error *ngIf="userForm.get('password')?.errors?.['required']">
             {{ 'userManagement.controls.password.errors.required' | transloco }}
           </mat-error>
           <mat-error *ngIf="userForm.get('password')?.errors?.['minlength']">
             {{ 'userManagement.controls.password.errors.length' | transloco }}
           </mat-error>
+          <mat-error *ngIf="userForm.get('password')?.errors?.['server']">
+            {{ userForm.get('password')?.getError('server') }}
+          </mat-error>
         </mat-form-field>
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{
             'userManagement.controls.confirmPassword.label' | transloco
           }}</mat-label>
-
           <input
             matInput
+            #confirmPasswordInput
             class="user-details-confirm-password"
             type="password"
+            autocomplete="new-password"
             formControlName="confirmPassword" />
-          <mat-error
-            *ngIf="userForm.get('confirmPassword')?.hasError('doesNotMatch')">
-            {{
-              'userManagement.controls.confirmPassword.errors.match' | transloco
-            }}
-          </mat-error>
+          <df-password-toggle
+            matSuffix
+            [field]="confirmPasswordInput"></df-password-toggle>
+          <mat-error>{{
+            (userForm.get('confirmPassword')?.hasError('doesNotMatch')
+              ? 'userManagement.controls.confirmPassword.errors.match'
+              : 'userManagement.controls.confirmPassword.errors.required'
+            ) | transloco
+          }}</mat-error>
         </mat-form-field>
-      </ng-container>
-      <ng-container
-        *ngIf="
-          accessByTabs.length > 0 &&
-          userType === 'admins' &&
-          (type === 'create' ||
-            (type === 'edit' && !currentProfile.isRootAdmin))
-        ">
-        <div>
-          <h3>{{ userType + '.accessByTabs' | transloco }}</h3>
-          <df-alert
-            alertType="warning"
-            [showAlert]="!allTabsSelected"
-            [dismissible]="false">
-            {{ userType + '.alerts.restrictedAdmin' | transloco }}
-            <ng-container
-              *ngIf="
-                type === 'create' ||
-                  currentProfile.userToAppToRoleByUserId.length === 0;
-                else hasRole
-              "
-              >{{ userType + '.alerts.autoRole' | transloco }}</ng-container
-            >
-            <ng-template #hasRole>{{
-              userType + '.alerts.roleId'
-                | transloco
-                  : {
-                      roleId: currentProfile.userToAppToRoleByUserId[0].roleId,
-                    }
-            }}</ng-template>
-          </df-alert>
+      </div>
+    </div>
+  </section>
 
-          <mat-checkbox
-            [checked]="allTabsSelected"
-            (change)="selectAllTabs($event)">
-            {{ 'selectAll' | transloco }}</mat-checkbox
-          >
-          <div class="access-tabs" formArrayName="tabs">
-            <ng-container
-              *ngFor="let tab of tabs.controls; let i = index"
-              [formGroupName]="i">
-              <mat-checkbox formControlName="checked">
-                {{ 'admins.tabs.' + tab.value.title | transloco }}</mat-checkbox
-              >
-            </ng-container>
-          </div>
-        </div>
+  <df-disclosure
+    *ngIf="
+      accessByTabs.length > 0 &&
+      userType === 'admins' &&
+      (type === 'create' || (type === 'edit' && !currentProfile.isRootAdmin))
+    "
+    class="df-section"
+    data-testid="admin-areas"
+    [title]="'admins.accessByTabs' | transloco"
+    [summary]="
+      allTabsSelected
+        ? ('admins.allAreas' | transloco)
+        : ('admins.someAreas'
+          | transloco: { count: selectedTabCount, total: tabs.controls.length })
+    "
+    [(open)]="areasOpen">
+    <mat-checkbox
+      [checked]="allTabsSelected"
+      [indeterminate]="!allTabsSelected && selectedTabCount > 0"
+      (change)="selectAllTabs($event)">
+      {{ 'admins.allAreas' | transloco }}</mat-checkbox
+    >
+    <div class="access-tabs" formArrayName="tabs">
+      <ng-container
+        *ngFor="
+          let tab of tabs.controls;
+          let i = index;
+          trackBy: trackByControl
+        "
+        [formGroupName]="i">
+        <mat-checkbox formControlName="checked">
+          {{ 'admins.tabs.' + tab.value.title | transloco }}</mat-checkbox
+        >
       </ng-container>
     </div>
-  </div>
+    <p class="restricted" *ngIf="!allTabsSelected">
+      <a
+        *ngIf="currentProfile.userToAppToRoleByUserId?.length; else autoRole"
+        [routerLink]="[
+          '/api-connections/role-based-access',
+          currentProfile.userToAppToRoleByUserId[0].roleId,
+        ]"
+        >{{
+          'admins.alerts.roleId'
+            | transloco
+              : { roleId: currentProfile.userToAppToRoleByUserId[0].roleId }
+        }}</a
+      >
+      <ng-template #autoRole>{{
+        'admins.alerts.autoRole' | transloco
+      }}</ng-template>
+    </p>
+  </df-disclosure>
+
   <df-user-app-roles
     *ngIf="userType === 'users'"
+    class="df-section"
     formArrayName="appRoles"
     [apps]="apps"
     [roles]="roles"></df-user-app-roles>
-  <df-lookup-keys formArrayName="lookupKeys"></df-lookup-keys>
-  <div class="full-width action-bar">
-    <button
-      class="cancel-btn"
-      mat-flat-button
-      type="button"
-      [routerLink]="cancelRoute">
-      {{ 'cancel' | transloco }}
-    </button>
+  <df-lookup-keys
+    class="df-section"
+    formArrayName="lookupKeys"></df-lookup-keys>
+
+  <div class="df-actions">
+    <df-alert
+      *ngIf="showAlert"
+      [showAlert]="true"
+      [alertType]="alertType"
+      (alertClosed)="showAlert = false"
+      >{{ alertMsg | transloco }}
+      <button
+        *ngIf="notInvited"
+        mat-stroked-button
+        type="button"
+        data-testid="user-password-instead"
+        (click)="passwordInstead()">
+        {{ 'userManagement.invite.password' | transloco }}
+      </button></df-alert
+    >
     <button class="save-btn" mat-flat-button color="primary" type="submit">
-      {{ (type === 'create' ? 'create' : 'update') | transloco }}
+      {{ (type === 'create' ? userType + '.create' : 'save') | transloco }}
     </button>
+    <a class="cancel-btn" mat-button [routerLink]="cancelRoute">
+      {{ 'cancel' | transloco }}
+    </a>
   </div>
 </form>

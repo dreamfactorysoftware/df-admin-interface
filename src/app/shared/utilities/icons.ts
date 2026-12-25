@@ -1,3 +1,4 @@
+import { IconDefinition } from 'src/app/shared/icons';
 import {
   faGithub,
   faGoogle,
@@ -10,7 +11,6 @@ import {
   faSalesforce,
   faTwitch,
   faOpenid,
-  IconDefinition,
 } from '@fortawesome/free-brands-svg-icons';
 
 const supportedIcons: { [keys: string]: IconDefinition } = {

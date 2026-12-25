@@ -123,8 +123,9 @@ test('logout ends the session and protected pages ask for login again', async ({
   watch.allowHttp({
     status: [400, 401, 403],
     method: 'GET',
-    url: /^\/(api\/v2\/system\/(role|service|service_type)|_internal\/ai\/usage)\b/,
-    reason: 'df-admin-interface#580: data requests sent during and after logout',
+    url: /^\/(api\/v2\/system\/(role|service|service_type|statistics)|_internal\/ai\/usage)\b/,
+    reason:
+      'df-admin-interface#580: data requests sent during and after logout',
     optional: true,
   });
   await page.locator('button.profile-icon').click();
@@ -164,7 +165,7 @@ test('logout ends the session and protected pages ask for login again', async ({
   await expect(loginForm(page).email).toBeVisible();
 });
 
-test('an expired session redirects to login and returns to the page', async ({
+test('an expired session asks to log in again, and the login page returns to the page', async ({
   page,
   api,
   watch,
@@ -195,9 +196,13 @@ test('an expired session redirects to login and returns to the page', async ({
     'the navigation group of the current page is open'
   ).toBeVisible();
   await apiKeys.click();
+  const dialog = page.getByTestId('session-dialog');
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('session-other-way').click();
   await page.waitForURL(u => u.hash.startsWith('#/auth/login'), {
     timeout: 20_000,
   });
+  await expect(page.getByText('Your session ended')).toBeVisible();
   await expect(loginForm(page).email).toBeVisible();
   const returnUrl = new URLSearchParams(
     new URL(page.url()).hash.split('?')[1] ?? ''

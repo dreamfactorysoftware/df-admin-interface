@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { NgFor, NgIf } from '@angular/common';
+import { NgFor, NgIf, formatDate } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
@@ -93,7 +93,9 @@ export class DfAaActivityComponent implements OnInit {
 
   when(iso: string): string {
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+    return Number.isNaN(d.getTime())
+      ? iso
+      : formatDate(d, 'MMM d, y, HH:mm:ss', 'en');
   }
 
   trackRow = (_: number, r: ActivityRow) => r.id;

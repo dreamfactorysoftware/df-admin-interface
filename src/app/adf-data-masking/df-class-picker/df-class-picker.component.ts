@@ -14,9 +14,8 @@ import { classDef, classesByTier } from '../data-masking.catalog';
 import { Verdict } from '../data-masking.types';
 
 /**
- * df-class-picker: the class chip on a column row. Tier-tinted (restricted
- * adds a lock so meaning is not color-only), hollow while the column needs
- * review, neutral when not sensitive. Opens a menu grouped by tier with
+ * df-class-picker: the class on a column row, behind the mark of its tier.
+ * Hollow while the column needs review, plain text when not sensitive. Opens a menu grouped by tier with
  * "Not sensitive" last. Emits the picked class id, or null.
  */
 @Component({
@@ -30,6 +29,8 @@ import { Verdict } from '../data-masking.types';
 export class DfClassPickerComponent {
   @Input() cls: string | null = null;
   @Input() verdict: Verdict = 'clear';
+  /** Clear only because nothing was recognized: nobody decided it. */
+  @Input() unchecked = false;
   @Input() disabled = false;
   /** Roving tabindex from the grid: -1 keeps the chip out of the Tab order. */
   @Input() tabIndex: number | null = null;
@@ -44,6 +45,7 @@ export class DfClassPickerComponent {
    * it; "Not sensitive" there would say the opposite).
    */
   get labelKey(): string {
+    if (this.unchecked) return 'dataMasking.verdict.unchecked';
     if (this.verdict === 'clear') return 'dataMasking.notSensitive';
     return this.cls
       ? `dataMasking.classes.${this.cls}`
@@ -61,7 +63,8 @@ export class DfClassPickerComponent {
   }
 
   choose(cls: string | null): void {
-    if (cls === this.cls && this.verdict !== 'review') return;
+    if (cls === this.cls && this.verdict !== 'review' && !this.unchecked)
+      return;
     this.pick.emit(cls);
   }
 }

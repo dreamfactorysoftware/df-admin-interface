@@ -16,15 +16,16 @@ import { DfBreakpointService } from 'src/app/shared/services/df-breakpoint.servi
 import { MatCheckboxChange } from '@angular/material/checkbox';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { ROUTES } from '../../types/routes';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { TranslocoTestingModule } from '@ngneat/transloco';
+import { DfBaseCrudService } from '../../services/df-base-crud.service';
 
 @UntilDestroy({ checkProperties: true })
 class MockUserDetailsComponent extends DfUserDetailsBaseComponent<any> {
   userType: 'admins' | 'users' = 'admins';
 
-  sendInvite(): void {
-    // Implement your mock behavior here if needed
-  }
+  patch = jest.fn();
+  protected people = { patch: this.patch } as unknown as DfBaseCrudService;
 
   save(): void {
     // Implement your mock behavior here if needed
@@ -55,6 +56,7 @@ describe('DfUserDetailsBaseComponent', () => {
         HttpClientTestingModule,
         NoopAnimationsModule,
         MatSnackBarModule,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
       ],
       providers: [
         FormGroupDirective,
@@ -274,5 +276,32 @@ describe('DfUserDetailsBaseComponent', () => {
 
     const lookupKeysControl = component.userForm.get('lookupKeys') as FormArray;
     expect(lookupKeysControl.length).toBe(1);
+
+    lookupKeysControl.removeAt(0);
+    expect(component.lookupKeys).toEqual([{ id: 6, userId: null }]);
+  });
+
+  describe('the invitation', () => {
+    beforeEach(() => (component.currentProfile = { id: 7 }));
+
+    it('asks the server to send it', () => {
+      component.patch.mockReturnValue(of({}));
+      component.sendInvite();
+      expect(component.patch).toHaveBeenCalledWith(
+        7,
+        null,
+        expect.objectContaining({
+          additionalParams: [{ key: 'send_invite', value: true }],
+        })
+      );
+      expect(component.inviteError).toBeNull();
+    });
+
+    it('says so when it was not sent', () => {
+      component.patch.mockReturnValue(throwError(() => new Error('no mail')));
+      component.sendInvite();
+      expect(component.inviteError?.message).toBe('no mail');
+      expect(component.inviting).toBe(false);
+    });
   });
 });

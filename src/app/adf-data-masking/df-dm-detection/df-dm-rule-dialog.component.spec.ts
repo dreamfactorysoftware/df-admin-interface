@@ -187,7 +187,7 @@ describe('DfDmRuleDialogComponent', () => {
   });
 
   it(
-    'what is still typed counts for the preview and Add rule',
+    'what is still typed counts for the preview and Create rule',
     fa(() => {
       setup();
       type('emp_ssn');
@@ -249,7 +249,7 @@ describe('DfDmRuleDialogComponent', () => {
     );
 
     it(
-      'Enter in an empty input is left to the form (Add rule)',
+      'Enter in an empty input is left to the form (Create rule)',
       fa(() => {
         setup();
         expect(press('Enter').defaultPrevented).toBe(false);
@@ -725,6 +725,23 @@ describe('DfDmRuleDialogComponent', () => {
       })
     );
   });
+
+  it(
+    'Create rule names what is still missing and saves nothing',
+    fa(() => {
+      setup();
+      q<HTMLButtonElement>('dm-rule-save')!.click();
+      settle();
+      expect(q('dm-rule-error')!.textContent).toBe('Enter what to match');
+      expect(el.querySelector('.terms')!.classList).toContain('is-invalid');
+      type('emp_ssn');
+      expect(q('dm-rule-error')!.textContent).toBe('Choose a class to mask as');
+      cmp.cls = 'national_id';
+      settle();
+      expect(q('dm-rule-error')).toBeNull();
+      expect(save).not.toHaveBeenCalled();
+    })
+  );
 
   it(
     'too many terms for one rule says so and sends nothing',

@@ -1,0 +1,39 @@
+@use '../usage-table';
+
+:host {
+  display: block;
+}
+.exp {
+  @include usage-table.surface;
+}
+.exp__table {
+  @include usage-table.table;
+
+  th,
+  td {
+    padding: 0 12px;
+  }
+  .exp__text {
+    text-align: left;
+  }
+}
+.exp__provider {
+  display: block;
+  color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
+}
+.port {
+  margin-right: 4px;
+  vertical-align: 2px;
+}
+
+@media (max-width: 599px) {
+  .exp__table {
+    th,
+    td {
+      padding: 6px 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}

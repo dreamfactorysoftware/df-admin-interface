@@ -35,76 +35,38 @@ export interface McpRenameDialogData {
     MatSelectModule,
   ],
   template: `
-    <div class="mcp-rename-dialog">
-      <h2>Point this entry at its renamed service</h2>
-      <p class="mcp-rename-intro">
-        “{{ data.oldName }}” no longer exists on this instance. Pick the service
-        it was renamed to.
-      </p>
-      <mat-form-field appearance="outline" class="mcp-rename-field">
-        <mat-label>Renamed to</mat-label>
+    <h2 mat-dialog-title>What is {{ data.oldName }} called now?</h2>
+    <div mat-dialog-content>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Service</mat-label>
         <mat-select [(ngModel)]="newName" data-testid="mcp-rename-select">
           <mat-option *ngFor="let svc of candidates()" [value]="svc.name">
             {{ svc.label }} ({{ svc.name }})
           </mat-option>
         </mat-select>
+        <mat-hint *ngIf="newName">
+          {{ keyCount() }} saved tool
+          {{ keyCount() === 1 ? 'setting moves' : 'settings move' }} to
+          {{ newName }}.
+        </mat-hint>
       </mat-form-field>
-      <p class="mcp-rename-preview" *ngIf="newName">
-        Point this entry at {{ newName }} and rename its {{ keyCount() }} saved
-        tool settings ({{ data.oldName }}_* → {{ newName }}_*)?
-      </p>
-      <div class="mcp-rename-actions">
-        <button mat-button type="button" (click)="dialogRef.close()">
-          Cancel
-        </button>
-        <button
-          mat-flat-button
-          color="primary"
-          type="button"
-          data-testid="mcp-rename-confirm"
-          [disabled]="!newName"
-          (click)="dialogRef.close(newName)">
-          Rename entry
-        </button>
-      </div>
+    </div>
+    <div mat-dialog-actions align="end">
+      <button mat-button type="button" (click)="dialogRef.close()">
+        Cancel
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="mcp-rename-confirm"
+        [disabled]="!newName"
+        (click)="dialogRef.close(newName)">
+        Use this service
+      </button>
     </div>
   `,
-  styles: [
-    `
-      .mcp-rename-dialog {
-        padding: 18px 20px 14px;
-        font-family: Inter, 'Helvetica Neue', sans-serif;
-        max-width: 440px;
-      }
-      h2 {
-        margin: 0 0 8px;
-        font-size: 16px;
-        font-weight: 700;
-      }
-      .mcp-rename-intro {
-        font-size: 13px;
-        opacity: 0.8;
-        margin: 0 0 12px;
-      }
-      .mcp-rename-field {
-        width: 100%;
-      }
-      .mcp-rename-preview {
-        font-size: 13px;
-        background: var(--df-warning-soft);
-        border: 1px solid color-mix(in srgb, var(--df-warning) 40%, transparent);
-        border-radius: 8px;
-        padding: 8px 12px;
-        margin: 0 0 4px;
-      }
-      .mcp-rename-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-top: 12px;
-      }
-    `,
-  ],
+  styleUrls: ['./df-mcp-dialog.scss'],
 })
 export class DfMcpRenameDialogComponent {
   newName: string | undefined = undefined;

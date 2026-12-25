@@ -1,195 +1,190 @@
-// Departure language: tokens only, hairline borders, flat surfaces.
-// Status colors ride --df-success / --df-danger so light, dark, and
-// phosphor all stay legible without per-theme overrides.
-
-// Health chip trigger: strip the native button chrome so only the df-badge
-// pill shows, keep it a real focusable button for the "why" mat-menu. No color
-// here (the badge owns its tokens); structural reset only.
-.df-health-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 0;
-  margin: 0;
-  border: none;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.active {
-  color: var(--df-success);
-}
-
-.inactive {
-  color: var(--df-danger);
-}
-
-.log-warning {
-  color: var(--df-danger);
-}
-
 .top-action-bar {
-  width: 100%;
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-3);
-  padding-bottom: var(--df-space-3);
+  gap: 8px;
+  padding-bottom: 16px;
 
-  .search-input {
-    height: 80% !important;
-    max-width: 300px !important;
+  /* Nothing in it, so no gap either. */
+  &:empty {
+    display: none;
   }
+  > mat-form-field {
+    margin-left: auto;
 
-  // "Not used in" access-usage filter (hidden when the endpoint is absent).
+    + mat-form-field {
+      margin-left: 0;
+    }
+  }
+  .search-input {
+    width: 260px;
+
+    .mat-icon {
+      width: 16px;
+      height: 16px;
+      padding: 0 8px 0 12px;
+      box-sizing: content-box;
+      color: var(--df-text-2);
+    }
+  }
   .df-usage-filter {
     width: 160px;
   }
 }
-
-.bottom-action-bar {
-  margin-top: var(--df-space-4);
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
+:host-context(.small) .top-action-bar {
+  .df-usage-filter {
+    flex: 1 1 140px;
+  }
+  .search-input {
+    flex: 1 1 200px;
+  }
 }
 
 .table-container {
-  width: 100%;
-  overflow-y: auto;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-surface);
+  overflow-x: auto;
+  transition: opacity 0s 0.15s;
 
-  // Refetch in flight: keep stale rows visible but dimmed under the
-  // progress bar so the table doesn't flash empty.
   &.table-stale {
     opacity: 0.6;
-    pointer-events: none;
   }
 }
-
+/* Laid over the table's top hairline, so rows never shift. */
 .table-loading-bar {
-  margin-bottom: 2px;
+  height: 2px;
+  margin-bottom: -2px;
+  z-index: 1;
 }
 
-// Error state: same flat bordered treatment as the chat error panel
-// (df-ai-chat __error): danger-soft wash inside a danger hairline.
-.table-error-panel {
-  margin-bottom: var(--df-space-3);
-  padding: var(--df-space-3) var(--df-space-4);
-  border: 1px solid var(--df-danger-border);
-  border-radius: var(--df-radius-sm);
-  background-color: var(--df-danger-soft);
-  color: var(--df-text);
+.table-error {
+  margin-bottom: 16px;
 
-  .table-error-headline {
-    display: flex;
-    align-items: center;
-    gap: var(--df-space-3);
-    margin-bottom: var(--df-space-2);
-
-    fa-icon {
-      color: var(--df-danger);
-    }
-
-    span {
-      flex: 1;
-      font-size: 1.4rem;
-    }
+  button {
+    margin: 0 8px;
   }
 }
-
-// Empty state (matNoDataRow): quiet, centered, muted. The 32px cell
-// padding comes from the global .no-data-row rule.
-.no-data-row td {
-  color: var(--df-text-muted);
-  font-size: 1.35rem;
+.empty-create {
+  margin-top: 12px;
 }
 
-// Teaching empty state (punch 15a): one line of what-this-is plus the
-// primary CTA. Centered, muted copy, tokens only so all three themes
-// stay legible without overrides.
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--df-space-4);
-  padding: var(--df-space-4);
-  text-align: center;
-
-  .empty-state-message {
-    margin: 0;
-    max-width: 46rem;
-    color: var(--df-text-muted);
-    font-size: 1.4rem;
-    line-height: 1.5;
-  }
-}
-
-// Meridian table spec (section 1.7): --df-row-height rows, alpha-hairline
-// separators, no zebra. Row height overrides Material's default density so
-// the whole catalog lands on the 38px rhythm.
-.mat-mdc-row {
-  height: var(--df-row-height) !important;
-}
 .mat-mdc-cell,
 .mat-mdc-header-cell {
-  border-bottom: 1px solid var(--df-border-2);
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mat-mdc-cell.df-numeric {
+  color: var(--df-text-2);
+}
+.mat-mdc-header-row {
+  background: transparent;
 }
 
-// Numeric / id / hash columns: tabular figures (global .df-numeric utility)
-// plus right alignment, including the sort-header content flex.
-.mat-mdc-cell.df-numeric,
-.mat-mdc-header-cell.df-numeric {
+.mat-mdc-cell .port {
+  vertical-align: middle;
+}
+.none {
+  font-family: var(--df-font);
+  color: var(--df-text-2);
+}
+.row-link {
+  text-decoration: none;
+}
+.mat-mdc-row:hover .row-link {
+  text-decoration: underline;
+}
+
+.df-row-actions {
+  width: 1%;
   text-align: right;
-}
-.mat-mdc-header-cell.df-numeric .mat-sort-header-container {
-  justify-content: flex-end;
-}
 
-// Hover-revealed row actions (spec 1.7): the trailing actions cell stays at
-// opacity 0 until the row is hovered or anything inside it takes focus. Never
-// display:none, so the buttons keep their place in tab order.
-.df-row-actions button {
-  opacity: 0;
-  transition: opacity var(--df-duration-fast) var(--df-ease-standard);
-}
-.mat-mdc-row:hover .df-row-actions button,
-.mat-mdc-row:focus-within .df-row-actions button,
-.df-row-actions button:focus-visible {
-  opacity: 1;
-}
-
-.clickable {
-  &.mat-mdc-row {
-    outline: 0;
-    .mat-mdc-cell {
-      cursor: pointer;
-    }
+  button {
+    color: var(--df-text-2);
   }
-  // Quiet whole-row hover tint.
-  &.mat-mdc-row:hover {
-    .mat-mdc-cell {
-      background-color: var(--df-hover);
-    }
-  }
-  // Quiet selection / active state: a keyboard-focused or focus-within row
-  // rides --df-accent-soft instead of the previous loud accent border. Doubles
-  // as the visible-focus indicator for keyboard navigation.
-  &.mat-mdc-row:focus,
-  &.mat-mdc-row:focus-within {
-    .mat-mdc-cell {
-      background-color: var(--df-accent-soft);
-    }
+  button:hover,
+  button:focus-visible {
+    color: var(--df-text);
   }
 }
 
-:host
-  ::ng-deep
-  [mat-sort-header].cdk-keyboard-focused
-  .mat-sort-header-container,
-:host
-  ::ng-deep
-  [mat-sort-header].cdk-program-focused
-  .mat-sort-header-container {
-  border-bottom: unset !important;
+.clickable .mat-mdc-cell {
+  cursor: pointer;
+}
+
+.df-health-chip {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.log-warning {
+  color: var(--df-danger);
+}
+
+.no-data-row td {
+  padding: 56px 24px;
+  text-align: center;
+  color: var(--df-text-2);
+}
+.bottom-action-bar {
+  border-top: 1px solid var(--df-border-2);
+}
+
+/* A phone has room for the name, one more column and the row menu. The state
+   light stands in front of the name there. */
+.narrow-only {
+  display: none;
+}
+@media (max-width: 599px) {
+  .wide-only {
+    display: none;
+  }
+  .narrow-only {
+    display: inline;
+  }
+  .row-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mat-mdc-cell {
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    /* Links and lights in a cell can be touched over its whole height. */
+    a:not(.mat-mdc-icon-button),
+    .df-health-chip {
+      position: relative;
+
+      &::before {
+        position: absolute;
+        inset: -14px;
+        content: '';
+      }
+    }
+  }
+  .mat-mdc-cell,
+  .mat-mdc-header-cell {
+    padding: 4px 8px;
+
+    &:first-child,
+    &.wide-only:first-child + * {
+      padding-left: 16px;
+    }
+  }
+}
+
+/* Text must not show through the fixed menu column. */
+:host table .mat-mdc-table-sticky {
+  background-color: var(--df-surface);
+  box-shadow: -8px 0 8px -4px var(--df-surface);
+}
+:host table .mat-mdc-row:hover .mat-mdc-table-sticky {
+  box-shadow: none;
+  background-image: linear-gradient(var(--df-hover), var(--df-hover));
 }

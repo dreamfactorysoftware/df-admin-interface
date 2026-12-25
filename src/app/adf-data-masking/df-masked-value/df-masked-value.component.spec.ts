@@ -3,20 +3,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DfMaskedValueComponent } from './df-masked-value.component';
 import { MASK_GLYPH } from '../mask-format';
 import { dmTransloco } from '../dm-testing';
-import { MaskFormat, Tier } from '../data-masking.catalog';
+import { MaskFormat } from '../data-masking.catalog';
 
 @Component({
   standalone: true,
   imports: [DfMaskedValueComponent],
   template: `<df-masked-value
     [value]="value"
-    [format]="format"
-    [tier]="tier"></df-masked-value>`,
+    [format]="format"></df-masked-value>`,
 })
 class HostComponent {
   value: string | null = null;
   format: MaskFormat | null = null;
-  tier: Tier | null = 'restricted';
 }
 
 const G = MASK_GLYPH;
@@ -93,12 +91,6 @@ describe('DfMaskedValueComponent', () => {
     expect(el().querySelectorAll('.mv-bar').length).toBe(1);
   });
 
-  it('tints by tier', () => {
-    render(`${G}${G}`, 'redact');
-    expect(el().querySelector('.mv')?.classList).toContain(
-      'dm-tier-restricted'
-    );
-  });
   describe('privacy guard', () => {
     it('draws a full bar, never the text, for a raw value', () => {
       render('123-45-6789', 'last4');

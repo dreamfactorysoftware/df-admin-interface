@@ -1,3 +1,5 @@
+import { formatDate } from '@angular/common';
+
 /** Relative time ("2 days ago", "in 7 hours") with Intl, no deps. */
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 86_400_000],
@@ -29,11 +31,9 @@ function calendarDays(t: number, now: number): number {
   return Math.round((midnight(t) - midnight(now)) / 86_400_000);
 }
 
-/** Short clock or date for an expiry: "6:42 AM" within a day, else "Nov 2". */
+/** Short clock or date for an expiry: "06:42" within a day, else "Nov 2". */
 export function shortWhen(iso: string, now = Date.now()): string {
   const d = new Date(iso);
   const soon = Math.abs(d.getTime() - now) < 86_400_000;
-  return soon
-    ? d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })
-    : d.toLocaleDateString('en', { month: 'short', day: 'numeric' });
+  return soon ? formatDate(d, 'HH:mm', 'en') : formatDate(d, 'MMM d', 'en');
 }

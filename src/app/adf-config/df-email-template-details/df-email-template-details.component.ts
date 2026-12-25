@@ -1,3 +1,5 @@
+import { TextFieldModule } from '@angular/cdk/text-field';
+import { NgIf } from '@angular/common';
 import { Component, Inject, OnInit } from '@angular/core';
 import {
   FormBuilder,
@@ -5,33 +7,34 @@ import {
   Validators,
   ReactiveFormsModule,
 } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { MatOptionModule } from '@angular/material/core';
-import { MatSelectModule } from '@angular/material/select';
-import { MatInputModule } from '@angular/material/input';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
-import { AsyncPipe, NgFor, NgIf } from '@angular/common';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { DfBreakpointService } from '../../shared/services/df-breakpoint.service';
+import { UntilDestroy } from '@ngneat/until-destroy';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
+import { EMAIL_TEMPLATES_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
+import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import {
   EmailTemplate,
   EmailTemplatePayload,
 } from '../../shared/types/email-templates';
-import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
-import { EMAIL_TEMPLATES_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import {
-  AlertType,
-  DfAlertComponent,
-} from 'src/app/shared/components/df-alert/df-alert.component';
-import { catchError, throwError } from 'rxjs';
-import {
-  applyServerErrorsToForm,
-  normalizeError,
-} from 'src/app/shared/utilities/app-error';
-import { DfThemeService } from '../../shared/services/df-theme.service';
-import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { fieldError, showSaveErrors } from '../form-errors';
+
+/** Fields kept behind the disclosure; it opens when one of them is set. */
+const MORE_FIELDS = [
+  'senderName',
+  'senderEmail',
+  'replyToName',
+  'replyToEmail',
+  'cc',
+  'bcc',
+  'attachment',
+];
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -40,34 +43,31 @@ import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
   styleUrls: ['./df-email-template-details.component.scss'],
   standalone: true,
   imports: [
-    NgFor,
+    DfAlertComponent,
+    DfDisclosureComponent,
     MatButtonModule,
-    ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
     NgIf,
-    MatSelectModule,
-    MatOptionModule,
+    ReactiveFormsModule,
+    TextFieldModule,
     TranslocoPipe,
-    AsyncPipe,
-    DfAlertComponent,
   ],
 })
-export class DfEmailTemplateDetailsComponent implements OnInit {
+export class DfEmailTemplateDetailsComponent
+  implements OnInit, HasUnsavedChanges
+{
   emailTemplateForm: FormGroup;
   editApp: EmailTemplate;
   alertMsg = '';
-  showAlert = false;
-  alertType: AlertType = 'error';
+  showMore = false;
 
   constructor(
     @Inject(EMAIL_TEMPLATES_SERVICE_TOKEN)
     private crudService: DfBaseCrudService,
     private fb: FormBuilder,
     private router: Router,
-    public breakpointService: DfBreakpointService,
     private activatedRoute: ActivatedRoute,
-    private themeService: DfThemeService,
     private snackbarService: DfSnackbarService
   ) {
     this.emailTemplateForm = this.fb.group({
@@ -86,7 +86,7 @@ export class DfEmailTemplateDetailsComponent implements OnInit {
       id: [null],
     });
   }
-  isDarkMode = this.themeService.darkMode$;
+
   ngOnInit() {
     this.activatedRoute.data.subscribe(({ data }) => {
       this.editApp = data;
@@ -108,14 +108,17 @@ export class DfEmailTemplateDetailsComponent implements OnInit {
         replyToEmail: this.editApp.replyToEmail,
         id: this.editApp.id,
       });
+      this.showMore = MORE_FIELDS.some(
+        name => this.emailTemplateForm.value[name]
+      );
     }
   }
 
-  triggerAlert(type: AlertType, msg: string) {
-    this.alertType = type;
-    this.alertMsg = msg;
-    this.showAlert = true;
+  hasUnsavedChanges(): boolean {
+    return this.emailTemplateForm.dirty;
   }
+
+  errorOf = (name: string) => fieldError(this.emailTemplateForm.controls[name]);
 
   goBack() {
     this.router.navigate(['../'], { relativeTo: this.activatedRoute });
@@ -123,8 +126,10 @@ export class DfEmailTemplateDetailsComponent implements OnInit {
 
   onSubmit() {
     if (this.emailTemplateForm.invalid) {
+      this.emailTemplateForm.markAllAsTouched();
       return;
     }
+    this.alertMsg = '';
 
     const payload: EmailTemplatePayload = {
       name: this.emailTemplateForm.value.name,
@@ -141,46 +146,31 @@ export class DfEmailTemplateDetailsComponent implements OnInit {
       replyToEmail: this.emailTemplateForm.value.replyToEmail,
     };
 
-    if (this.emailTemplateForm.value.id) {
-      this.crudService
-        .update(this.emailTemplateForm.value.id, payload, {
+    const id = this.emailTemplateForm.value.id;
+    const save$ = id
+      ? this.crudService.update(id, payload, {
+          errorHandling: 'toast-off',
           snackbarSuccess: 'emailTemplates.alerts.updateSuccess',
         })
-        .pipe(
-          catchError(err => {
-            const e = normalizeError(err);
-            this.triggerAlert('error', e.message);
-            return throwError(() => e);
-          })
-        )
-        .subscribe(() => {
-          this.goBack();
-        });
-    } else {
-      this.crudService
-        .create(
+      : this.crudService.create(
           { resource: [payload] },
           {
+            errorHandling: 'toast-off',
             snackbarSuccess: 'emailTemplates.alerts.createSuccess',
           }
-        )
-        .pipe(
-          catchError(err => {
-            const e = normalizeError(err);
-            const leftovers = applyServerErrorsToForm(
-              this.emailTemplateForm,
-              e
-            );
-            this.triggerAlert(
-              'error',
-              leftovers.length ? leftovers.join(' ') : e.message
-            );
-            return throwError(() => e);
-          })
-        )
-        .subscribe(() => {
-          this.goBack();
-        });
-    }
+        );
+    save$.subscribe({
+      next: () => {
+        this.emailTemplateForm.markAsPristine();
+        this.goBack();
+      },
+      error: err => {
+        this.alertMsg = showSaveErrors(this.emailTemplateForm, err);
+        // A message at a hidden field would not be seen.
+        this.showMore ||= MORE_FIELDS.some(
+          name => this.emailTemplateForm.controls[name].invalid
+        );
+      },
+    });
   }
 }

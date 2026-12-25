@@ -1,147 +1,132 @@
-<div>
-  <df-alert
-    [showAlert]="showAlert"
-    [alertType]="alertType"
-    (alertClosed)="showAlert = false">
-    {{ alertMsg | transloco }}
-  </df-alert>
-  <form [formGroup]="appForm" (ngSubmit)="save()" class="details-section">
-    <mat-form-field
-      subscriptSizing="dynamic"
-      appearance="outline"
-      class="dynamic-width">
-      <mat-label>
-        {{ 'apps.createApp.applicationName.label' | transloco }}
-      </mat-label>
-      <input
-        matInput
-        placeholder="{{ 'apps.createApp.applicationName.label' | transloco }}"
-        formControlName="name"
-        required />
-      <fa-icon
-        class="tool-tip-trigger"
-        matSuffix
-        [icon]="faCircleInfo"
-        [matTooltip]="'apps.createApp.applicationName.tooltip' | transloco" />
-      <mat-error *ngIf="appForm.controls['name'].hasError('required')">
-        {{ 'apps.createApp.applicationName.error' | transloco }}
-      </mat-error>
-      <mat-error *ngIf="appForm.controls['name'].hasError('server')">
-        {{ appForm.controls['name'].getError('server') | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field
-      subscriptSizing="dynamic"
-      appearance="outline"
-      class="dynamic-width">
-      <mat-label>{{
-        'apps.createApp.defaultRole.label' | transloco
-      }}</mat-label>
-      <input
-        #rolesInput
-        type="text"
-        placeholder="Type to search roles"
-        matInput
-        formControlName="defaultRole"
-        [matAutocomplete]="auto"
-        (input)="filter()"
-        (focus)="filter()" />
-      <fa-icon class="role-search-icon" matPrefix [icon]="faMagnifyingGlass" />
-      <fa-icon
-        class="tool-tip-trigger"
-        matSuffix
-        [icon]="faCircleInfo"
-        [matTooltip]="'apps.createApp.defaultRole.tooltip' | transloco" />
-      <mat-autocomplete
-        requireSelection
-        #auto="matAutocomplete"
-        [displayWith]="displayFn">
-        <mat-option
-          *ngFor="let role of filteredRoles; trackBy: trackById"
-          [value]="role">
-          {{ role.name }}
-        </mat-option>
-      </mat-autocomplete>
-      <mat-error *ngIf="appForm.controls['defaultRole'].hasError('server')">
-        {{ appForm.controls['defaultRole'].getError('server') | transloco }}
-      </mat-error>
-      <mat-hint>{{ 'apps.createApp.defaultRole.hint' | transloco }}</mat-hint>
-    </mat-form-field>
-    <mat-form-field
-      subscriptSizing="dynamic"
-      appearance="outline"
-      class="full-width">
-      <mat-label>{{
-        'apps.createApp.description.label' | transloco
-      }}</mat-label>
-      <textarea
-        rows="1"
-        matInput
-        placeholder="{{ 'apps.createApp.description.label' | transloco }}"
-        formControlName="description"></textarea>
-      <mat-error *ngIf="appForm.controls['description'].hasError('server')">
-        {{ appForm.controls['description'].getError('server') | transloco }}
-      </mat-error>
-      <fa-icon
-        class="tool-tip-trigger"
-        matSuffix
-        [icon]="faCircleInfo"
-        [matTooltip]="'apps.createApp.description.tooltip' | transloco" />
-    </mat-form-field>
-    <mat-slide-toggle
-      formControlName="active"
-      color="primary"
-      class="full-width"
-      >{{ 'apps.createApp.active' | transloco }}</mat-slide-toggle
-    >
-    <!-- API Card -->
-    <mat-card
-      *ngIf="editApp"
-      class="full-width api-card"
-      [style]="{ 'word-break': 'break-all' }">
-      <mat-card-header>
-        <mat-card-subtitle>{{
-          'apps.createApp.apiKey.label' | transloco
-        }}</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        <df-secret [value]="editApp.apiKey"></df-secret>
-      </mat-card-content>
-      <mat-card-actions>
-        <button
-          mat-button
-          class="copy-btn"
-          type="button"
-          (click)="copyApiKey()">
-          <fa-icon [icon]="faCopy"></fa-icon>
+<ng-container *ngIf="editApp">
+  <df-key-state
+    #keyState
+    [app]="editApp"
+    [sample]="sample"
+    (changed)="reload()"></df-key-state>
+  <df-key-panel
+    data-testid="api-key-panel"
+    [apiKey]="editApp.apiKey"
+    [name]="editApp.name"
+    [roleId]="editApp.roleId ?? null"
+    [version]="version"
+    [access]="selectedRoleId === editApp.roleId ? access : null"
+    [replaceable]="!isBuiltIn(editApp)"
+    (sample)="sample = $event"
+    (test)="keyState.send($event)"
+    (replace)="refreshApiKey()"></df-key-panel>
+</ng-container>
 
-          {{ 'apps.createApp.apiKey.copy' | transloco }}
-        </button>
-        <button
-          mat-button
-          class="refresh-btn"
-          type="button"
-          (click)="refreshApiKey()"
-          [disabled]="disableKeyRefresh">
-          <fa-icon [icon]="faRefresh"></fa-icon>
+<form [formGroup]="appForm" (ngSubmit)="save()">
+  <ng-container *ngIf="!editApp" [ngTemplateOutlet]="fields"></ng-container>
 
-          {{ 'apps.createApp.apiKey.refresh' | transloco }}
-        </button>
-      </mat-card-actions>
-    </mat-card>
-    <!-- app location -->
-    <div class="flex-col full-width">
-      <p>
-        {{ 'apps.createApp.appLocation.label' | transloco
-        }}<fa-icon
-          class="tool-tip-trigger"
-          matSuffix
-          [icon]="faCircleInfo"
-          [matTooltip]="'apps.createApp.appLocation.tooltip' | transloco" />
-      </p>
+  <ng-container *ngIf="selectedRoleId !== null">
+    <section class="df-section" id="metering-reach">
+      <h2>{{ 'apps.metering.reachTitle' | transloco }}</h2>
+      <df-access-words
+        [roleId]="selectedRoleId"
+        [version]="version"
+        (loaded)="access = $event"></df-access-words>
+      <df-disclosure
+        class="paths"
+        [title]="'apps.metering.paths' | transloco"
+        [summary]="
+          reachSummary
+            ? ('apps.metering.reachCount' | transloco: reachSummary)
+            : null
+        ">
+        <df-scope-map
+          [roleId]="selectedRoleId"
+          [version]="version"
+          (loaded)="reachSummary = $event"></df-scope-map>
+      </df-disclosure>
+      <a
+        *ngIf="editApp"
+        mat-stroked-button
+        [routerLink]="[rolesRoute, selectedRoleId]"
+        >{{
+          'apps.metering.changeRole'
+            | transloco: { role: appForm.value.defaultRole?.name }
+        }}</a
+      >
+    </section>
+
+    <section class="df-section">
+      <h2>{{ 'apps.metering.limitsTitle' | transloco }}</h2>
+      <table class="rows" *ngIf="roleLimits.length; else noLimits">
+        <tbody>
+          <tr *ngFor="let limit of roleLimits" [attr.data-st]="limit.variant">
+            <td>{{ limit.name }}</td>
+            <td class="fit df-numeric">
+              {{ limit.label }}
+              {{
+                'apps.metering.perPeriod' | transloco: { period: limit.period }
+              }}
+            </td>
+            <td class="fit">
+              <div class="meter" aria-hidden="true">
+                <div [style.width.%]="limit.ratio * 100"></div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <ng-template #noLimits>
+        <p>{{ 'apps.metering.limitsEmpty' | transloco }}</p>
+      </ng-template>
+      <a
+        *ngIf="roleLimits.length; else setLimit"
+        mat-stroked-button
+        [routerLink]="limitsRoute">
+        {{ 'apps.metering.limitsManage' | transloco }}
+      </a>
+      <ng-template #setLimit>
+        <a
+          *ngIf="editApp"
+          mat-stroked-button
+          [routerLink]="[limitsRoute, 'create']"
+          [queryParams]="{ role: selectedRoleId }">
+          {{ 'apps.metering.limitsSet' | transloco }}
+        </a>
+      </ng-template>
+    </section>
+  </ng-container>
+
+  <section class="df-section" *ngIf="keyUsage">
+    <h2>{{ 'apps.metering.usageTitle' | transloco }}</h2>
+    <dl class="usage df-numeric">
+      <div>
+        <dt>{{ 'apps.metering.tokensLabel' | transloco }}</dt>
+        <dd>{{ keyUsage.tokens | number }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'apps.metering.spendLabel' | transloco }}</dt>
+        <dd>{{ keyUsage.spend | currency: 'USD' : 'symbol' : '1.2-2' }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'apps.metering.requestsLabel' | transloco }}</dt>
+        <dd>{{ keyUsage.requests | number }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="df-section" *ngIf="editApp">
+    <h2>{{ 'apps.settings' | transloco }}</h2>
+    <ng-container [ngTemplateOutlet]="fields"></ng-container>
+  </section>
+
+  <df-disclosure
+    class="df-section"
+    [title]="'apps.createApp.appLocation.label' | transloco"
+    [summary]="
+      'apps.createApp.appLocation.summary.' + appForm.value.appLocation
+        | transloco
+    "
+    [(open)]="hostingOpen">
+    <div class="df-form">
       <mat-radio-group
-        class="flex-col"
-        aria-label="Select an option"
+        class="hosting"
+        [attr.aria-label]="'apps.createApp.appLocation.label' | transloco"
         formControlName="appLocation">
         <mat-radio-button value="0">{{
           'apps.createApp.appLocation.options.noStorage' | transloco
@@ -156,299 +141,178 @@
           'apps.createApp.appLocation.options.remoteUrl.label' | transloco
         }}</mat-radio-button>
       </mat-radio-group>
-    </div>
-    <!-- conditional inputs -->
-    <div
-      *ngIf="
-        appForm.controls['appLocation'].value === '1' ||
-        appForm.controls['appLocation'].value === '2' ||
-        appForm.controls['appLocation'].value === '3'
-      "
-      class="full-width">
-      <mat-form-field
-        appearance="outline"
-        *ngIf="appForm.controls['appLocation'].value === '1'">
-        <mat-label>{{
-          'apps.createApp.appLocation.options.fileStorage.storageService.label'
-            | transloco
-        }}</mat-label>
-        <mat-select formControlName="storageServiceId" name="defaultRole">
-          <mat-option [value]="3">
+
+      <div class="df-form-row" *ngIf="appForm.value.appLocation === '1'">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{
+            'apps.createApp.appLocation.options.fileStorage.storageService'
+              | transloco
+          }}</mat-label>
+          <mat-select formControlName="storageServiceId">
+            <mat-option
+              *ngFor="let service of fileServices; trackBy: trackById"
+              [value]="service.id">
+              {{ service.label || service.name }}
+            </mat-option>
+          </mat-select>
+          <mat-error>{{
+            'apps.createApp.appLocation.options.fileStorage.storageServiceRequired'
+              | transloco
+          }}</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{
+            'apps.createApp.appLocation.options.fileStorage.storageFolder'
+              | transloco
+          }}</mat-label>
+          <input matInput formControlName="storageContainer" />
+          <mat-error
+            *ngIf="appForm.controls['storageContainer'].hasError('server')">
             {{
-              'apps.createApp.appLocation.options.fileStorage.storageService.options.file'
+              appForm.controls['storageContainer'].getError('server')
                 | transloco
             }}
-          </mat-option>
-          <mat-option [value]="4">
-            {{
-              'apps.createApp.appLocation.options.fileStorage.storageService.options.log'
-                | transloco
-            }}
-          </mat-option>
-        </mat-select>
-        <fa-icon
-          class="tool-tip-trigger"
-          matSuffix
-          [icon]="faCircleInfo"
-          [matTooltip]="
-            'apps.createApp.appLocation.options.fileStorage.storageService.tooltip'
-              | transloco
-          " />
-      </mat-form-field>
+          </mat-error>
+        </mat-form-field>
+      </div>
+
       <mat-form-field
-        appearance="outline"
-        *ngIf="appForm.controls['appLocation'].value === '1'">
-        <mat-label>{{
-          'apps.createApp.appLocation.options.fileStorage.storageFolder.label'
-            | transloco
-        }}</mat-label>
-        <input
-          matInput
-          placeholder="{{
-            'apps.createApp.appLocation.options.fileStorage.storageFolder.placeholder'
-              | transloco
-          }}"
-          formControlName="storageContainer" />
-        <mat-error
-          *ngIf="appForm.controls['storageContainer'].hasError('server')">
-          {{
-            appForm.controls['storageContainer'].getError('server') | transloco
-          }}
-        </mat-error>
-        <fa-icon
-          class="tool-tip-trigger"
-          matSuffix
-          [icon]="faCircleInfo"
-          [matTooltip]="
-            'apps.createApp.appLocation.options.fileStorage.storageFolder.tooltip'
-              | transloco
-          " />
-      </mat-form-field>
-      <!-- shared path input -->
-      <mat-form-field
-        appearance="outline"
         *ngIf="
-          appForm.controls['appLocation'].value === '1' ||
-          appForm.controls['appLocation'].value === '3'
-        ">
-        <mat-label *ngIf="appForm.controls['appLocation'].value === '1'">
-          {{
-            'apps.createApp.appLocation.options.fileStorage.launchPath.label'
-              | transloco
-          }}
-        </mat-label>
-        <mat-label *ngIf="appForm.controls['appLocation'].value === '3'">
-          {{
-            'apps.createApp.appLocation.options.webServer.pathToApp.label'
-              | transloco
-          }}
-        </mat-label>
-        <input
-          matInput
-          placeholder="{{
-            'apps.createApp.appLocation.options.fileStorage.launchPath.placeholder'
-              | transloco
-          }}"
-          formControlName="path" />
+          appForm.value.appLocation === '1' || appForm.value.appLocation === '3'
+        "
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-label>{{
+          'apps.createApp.appLocation.options.path' | transloco
+        }}</mat-label>
+        <input matInput formControlName="path" placeholder="index.html" />
+        <mat-hint>{{ appUrl }}</mat-hint>
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          [attr.aria-label]="
+            'apps.createApp.appLocation.options.copyUrl' | transloco
+          "
+          (click)="copyAppUrl()">
+          <mat-icon svgIcon="content_copy"></mat-icon>
+        </button>
+        <mat-error *ngIf="appForm.controls['path'].hasError('required')">
+          {{ 'apps.createApp.appLocation.options.pathRequired' | transloco }}
+        </mat-error>
         <mat-error *ngIf="appForm.controls['path'].hasError('server')">
           {{ appForm.controls['path'].getError('server') | transloco }}
         </mat-error>
-        <fa-icon
-          class="tool-tip-trigger"
-          matSuffix
-          [icon]="faCircleInfo"
-          [matTooltip]="
-            'apps.createApp.appLocation.options.' +
-              (appForm.controls['appLocation'].value === '1'
-                ? 'fileStorage.launchPath'
-                : 'webServer.pathToApp') +
-              '.tooltip' | transloco
-          " />
       </mat-form-field>
+
       <mat-form-field
+        *ngIf="appForm.value.appLocation === '2'"
         appearance="outline"
-        *ngIf="appForm.controls['appLocation'].value === '2'">
-        <mat-label>
-          {{ 'apps.createApp.appLocation.options.remoteUrl.label' | transloco }}
-        </mat-label>
+        subscriptSizing="dynamic">
+        <mat-label>{{
+          'apps.createApp.appLocation.options.url' | transloco
+        }}</mat-label>
         <input
           matInput
-          placeholder="{{
-            'apps.createApp.appLocation.options.fileStorage.launchPath.placeholder'
-              | transloco
-          }}"
-          formControlName="url" />
+          type="url"
+          formControlName="url"
+          placeholder="https://" />
+        <mat-error *ngIf="appForm.controls['url'].hasError('required')">
+          {{ 'apps.createApp.appLocation.options.urlRequired' | transloco }}
+        </mat-error>
         <mat-error *ngIf="appForm.controls['url'].hasError('server')">
           {{ appForm.controls['url'].getError('server') | transloco }}
         </mat-error>
-        <fa-icon
-          class="tool-tip-trigger"
-          matSuffix
-          [icon]="faCircleInfo"
-          [matTooltip]="
-            'apps.createApp.appLocation.options.remoteUrl.url.tooltip'
-              | transloco
-          " />
       </mat-form-field>
-
-      <mat-card
-        class="location-card"
-        *ngIf="
-          appForm.controls['appLocation'].value === '1' ||
-          appForm.controls['appLocation'].value === '3'
-        ">
-        <mat-card-header>
-          <mat-card-subtitle>{{
-            'apps.createApp.appLocation.options.urlPath.label' | transloco
-          }}</mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
-          {{ getAppLocationUrl() }}
-        </mat-card-content>
-        <mat-card-actions>
-          <button mat-button type="button" (click)="copyAppUrl()">
-            <fa-icon [icon]="faCopy" class="copy-icon"></fa-icon>
-
-            {{ 'apps.createApp.appLocation.options.urlPath.copy' | transloco }}
-          </button>
-        </mat-card-actions>
-      </mat-card>
     </div>
-    <!-- Access & metering: what this key can reach, and how it is metered.
-         Every figure here is live. No synthesized numbers. -->
-    <section class="metering full-width">
-      <header class="metering-head">
-        <h2>{{ 'apps.metering.title' | transloco }}</h2>
-        <p>{{ 'apps.metering.subtitle' | transloco }}</p>
-      </header>
+  </df-disclosure>
 
-      <div class="metering-block">
-        <div class="metering-block-head">
-          <h3>{{ 'apps.metering.reachTitle' | transloco }}</h3>
-          <span class="metering-count" *ngIf="reachSummary">
-            {{ 'apps.metering.reachCount' | transloco: reachSummary }}
-          </span>
-          <button
-            mat-button
-            type="button"
-            class="metering-toggle"
-            [attr.aria-expanded]="reachOpen"
-            aria-controls="metering-reach"
-            (click)="reachOpen = !reachOpen">
-            {{
-              (reachOpen
-                ? 'apps.metering.reachHide'
-                : 'apps.metering.reachShow'
-              ) | transloco
-            }}
-          </button>
-        </div>
-        <p
-          class="metering-hint"
-          *ngIf="selectedRoleId !== null; else noRoleHint">
-          {{
-            'apps.metering.reachHintRole'
-              | transloco: { role: appForm.value.defaultRole?.name }
-          }}
-        </p>
-        <ng-template #noRoleHint>
-          <p class="metering-hint">
-            {{ 'apps.metering.reachHintPending' | transloco }}
-          </p>
-        </ng-template>
-        <!-- Collapsed by default: a role that spans many services makes this
-             the longest thing on the page. Keep the map in the DOM so the
-             summary above resolves without opening it. -->
-        <div id="metering-reach" class="metering-reach" [hidden]="!reachOpen">
-          <df-scope-map
-            [roleId]="selectedRoleId"
-            (loaded)="reachSummary = $event"></df-scope-map>
-        </div>
+  <div class="df-actions">
+    <df-alert
+      *ngIf="showAlert"
+      [showAlert]="true"
+      [alertType]="alertType"
+      (alertClosed)="showAlert = false"
+      >{{ alertMsg | transloco }}</df-alert
+    >
+    <button
+      mat-flat-button
+      class="save-btn"
+      color="primary"
+      [disabled]="saving">
+      {{ (editApp ? 'save' : 'apps.createApp.create') | transloco }}
+    </button>
+    <button mat-button type="button" class="cancel-btn" (click)="goBack()">
+      {{ 'cancel' | transloco }}
+    </button>
+  </div>
+
+  <ng-template #fields>
+    <div class="df-form">
+      <div class="df-form-row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'name' | transloco }}</mat-label>
+          <input #nameInput matInput formControlName="name" required />
+          <mat-error *ngIf="appForm.controls['name'].hasError('required')">
+            {{ 'apps.createApp.applicationName.error' | transloco }}
+          </mat-error>
+          <mat-error *ngIf="appForm.controls['name'].hasError('server')">
+            {{ appForm.controls['name'].getError('server') | transloco }}
+          </mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{
+            'apps.createApp.defaultRole.label' | transloco
+          }}</mat-label>
+          <input
+            #rolesInput
+            matInput
+            type="text"
+            formControlName="defaultRole"
+            [matAutocomplete]="auto"
+            (input)="filter()"
+            (focus)="filter()" />
+          <mat-autocomplete
+            requireSelection
+            #auto="matAutocomplete"
+            [displayWith]="displayFn">
+            <mat-option
+              *ngFor="let role of filteredRoles; trackBy: trackById"
+              [value]="role">
+              {{ role.name }}
+            </mat-option>
+          </mat-autocomplete>
+          <mat-error *ngIf="appForm.controls['defaultRole'].hasError('server')">
+            {{ appForm.controls['defaultRole'].getError('server') | transloco }}
+          </mat-error>
+          <mat-hint *ngIf="!roles.length">
+            {{ 'apps.createApp.defaultRole.none' | transloco }}
+            <a [routerLink]="createRoleRoute">{{
+              'apps.createApp.defaultRole.create' | transloco
+            }}</a>
+          </mat-hint>
+          <mat-hint *ngIf="roles.length && selectedRoleId === null">{{
+            'apps.createApp.defaultRole.hint' | transloco
+          }}</mat-hint>
+        </mat-form-field>
       </div>
-
-      <div class="metering-block">
-        <h3>{{ 'apps.metering.limitsTitle' | transloco }}</h3>
-        <ng-container *ngIf="roleLimits.length; else noLimits">
-          <div
-            class="metering-limit"
-            *ngFor="let limit of roleLimits"
-            [class]="'df-meter--' + limit.variant">
-            <div class="metering-limit-head">
-              <span class="metering-limit-name">{{ limit.name }}</span>
-              <span class="metering-limit-rate df-numeric"
-                >{{ limit.label }}
-                {{
-                  'apps.metering.perPeriod'
-                    | transloco: { period: limit.period }
-                }}</span
-              >
-            </div>
-            <div class="df-meter-track">
-              <div
-                class="df-meter-fill"
-                [style.width.%]="limit.ratio * 100"></div>
-            </div>
-          </div>
-        </ng-container>
-        <ng-template #noLimits>
-          <p class="metering-hint">
-            {{ 'apps.metering.limitsEmpty' | transloco }}
-          </p>
-        </ng-template>
-        <a class="metering-link" [routerLink]="limitsRoute">
-          {{ 'apps.metering.limitsManage' | transloco }}
-        </a>
-      </div>
-
-      <div class="metering-block" *ngIf="editApp">
-        <h3>{{ 'apps.metering.usageTitle' | transloco }}</h3>
-        <div class="metering-stats" *ngIf="keyUsage; else noUsage">
-          <div class="metering-stat">
-            <span class="metering-stat-value df-numeric">{{
-              keyUsage.tokens | number
-            }}</span>
-            <span class="metering-stat-label">{{
-              'apps.metering.tokensLabel' | transloco
-            }}</span>
-          </div>
-          <div class="metering-stat">
-            <span class="metering-stat-value df-numeric">{{
-              keyUsage.spend | currency: 'USD' : 'symbol' : '1.2-2'
-            }}</span>
-            <span class="metering-stat-label">{{
-              'apps.metering.spendLabel' | transloco
-            }}</span>
-          </div>
-          <div class="metering-stat">
-            <span class="metering-stat-value df-numeric">{{
-              keyUsage.requests | number
-            }}</span>
-            <span class="metering-stat-label">{{
-              'apps.metering.requestsLabel' | transloco
-            }}</span>
-          </div>
-        </div>
-        <ng-template #noUsage>
-          <p class="metering-hint">
-            {{ 'apps.metering.usageEmpty' | transloco }}
-          </p>
-        </ng-template>
-      </div>
-    </section>
-
-    <!-- submit -->
-    <div class="full-width action-bar">
-      <button
-        mat-flat-button
-        type="button"
-        class="cancel-btn"
-        (click)="goBack()">
-        {{ 'cancel' | transloco }}
-      </button>
-      <button mat-flat-button class="save-btn" color="primary">
-        <span *ngIf="editApp">{{ 'save' | transloco }}</span>
-        <span *ngIf="!editApp">{{ 'create' | transloco }}</span>
-      </button>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'description' | transloco }}</mat-label>
+        <textarea
+          matInput
+          cdkTextareaAutosize
+          rows="1"
+          formControlName="description"></textarea>
+        <mat-error *ngIf="appForm.controls['description'].hasError('server')">
+          {{ appForm.controls['description'].getError('server') | transloco }}
+        </mat-error>
+      </mat-form-field>
+      <mat-slide-toggle
+        *ngIf="!editApp"
+        formControlName="active"
+        color="primary"
+        >{{ 'active' | transloco }}</mat-slide-toggle
+      >
     </div>
-  </form>
-</div>
+  </ng-template>
+</form>

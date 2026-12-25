@@ -1,14 +1,9 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
+import { NgFor, NgIf } from '@angular/common';
 import { TranslocoPipe } from '@ngneat/transloco';
-import {
-  Evidence,
-  EvidenceLine,
-  MaskedColumn,
-  Verdict,
-} from '../data-masking.types';
+import { Evidence, EvidenceLine, MaskedColumn } from '../data-masking.types';
 import { relTime } from '../dm-time';
+import { ColumnState, UncheckedWhy, uncheckedWhy } from '../column-state';
 
 const clampScore = (n: number) => Math.max(0, Math.min(100, n));
 
@@ -26,14 +21,13 @@ export function receiptLines(
 /**
  * df-evidence-ledger: why a column got its verdict, as a small receipt.
  * Each line is the points it earned; the total sits on a 0-100 bar with the
- * review and mask thresholds notched in. Value shapes are mono chips. Raw
- * values never appear here.
+ * review and mask thresholds notched in. Raw values never appear here.
  */
 @Component({
   selector: 'df-evidence-ledger',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIf, NgFor, NgClass, MatIconModule, TranslocoPipe],
+  imports: [NgIf, NgFor, TranslocoPipe],
   templateUrl: './df-evidence-ledger.component.html',
   styleUrls: ['./df-evidence-ledger.component.scss'],
 })
@@ -51,19 +45,20 @@ export class DfEvidenceLedgerComponent {
     };
   }
 
+  /** Why nothing could be said, or null. */
+  get why(): UncheckedWhy | null {
+    return uncheckedWhy({ ...this.column, source: 'detected' });
+  }
+
   /** What detection alone concluded, before any admin decision. */
-  get detected(): Verdict {
+  get detected(): ColumnState {
+    if (this.why) return 'unchecked';
     const { review, mask } = this.thresholds;
     return this.total >= mask
       ? 'masked'
       : this.total >= review
         ? 'review'
         : 'clear';
-  }
-
-  /** The meter wears the column's tier, like its chip and strip tick. */
-  get tierClass(): string {
-    return `dm-tier-${this.column.tier || 'clear'}`;
   }
 
   /**

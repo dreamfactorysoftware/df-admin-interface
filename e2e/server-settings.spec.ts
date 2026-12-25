@@ -4,7 +4,7 @@ import { DfApi } from './fixtures/df-api';
 
 const PAGE = '/dreamfactory/dist/#/system-settings/config/server-settings';
 const NAV_ENTRY = 'nav-system-settings-config-server-settings';
-const OVERVIEW_CARD = 'a.section-card[aria-label="Server Settings"]';
+const OVERVIEW_CARD = 'a.section-card[aria-label="Server settings"]';
 const INFO_LINK = 'system-info-log-level-change';
 
 /**
@@ -70,13 +70,13 @@ test.describe('Server settings', () => {
     // overview card
     await page.goto('/dreamfactory/dist/#/system-settings');
     await expect(
-      page.locator('a.section-card[aria-label="System Info"]')
+      page.locator('a.section-card[aria-label="System info"]')
     ).toBeVisible();
     await expect(page.locator(OVERVIEW_CARD)).toHaveCount(0);
 
     // System Info "Change" link
     await page.goto('/dreamfactory/dist/#/system-settings/config/system-info');
-    await expect(page.locator('body')).toContainText('Log Level');
+    await expect(page.locator('body')).toContainText('Log level');
     await expect(page.getByTestId(INFO_LINK)).toHaveCount(0);
 
     // direct URL: a clear state, not a load error
@@ -129,7 +129,7 @@ test.describe('Server settings', () => {
     await page.goto(PAGE);
 
     // sidenav label and page header must be translated, not raw i18n keys
-    await expect(page.locator('body')).toContainText('Server Settings');
+    await expect(page.locator('body')).toContainText('Server settings');
     await expect(page.locator('body')).not.toContainText(
       /nav\.system-settings/
     );

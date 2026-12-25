@@ -1,0 +1,61 @@
+@use '../mcp';
+
+.mcp-activity {
+  max-width: 880px;
+
+  h2 {
+    margin: 0 0 16px;
+    font-size: var(--df-font-size-xl);
+  }
+}
+.mcp-activity-none {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+
+  p {
+    margin: 0;
+  }
+}
+.mcp-act-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  min-height: var(--df-row-height);
+  padding: 6px 16px;
+}
+.mcp-act-name {
+  display: flex;
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mcp-act-last {
+  min-width: 110px;
+  color: var(--df-text-2);
+  text-align: right;
+
+  @media (max-width: 599px) {
+    text-align: left;
+  }
+}
+.mcp-act-do {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 230px;
+
+  @media (max-width: 599px) {
+    min-width: 0;
+    margin-left: -12px;
+  }
+}
+.mcp-act-bad {
+  color: var(--df-danger);
+}
+.mcp-act-foot {
+  margin-top: 12px;
+}

@@ -7,39 +7,34 @@
 }
 
 .group__title {
+  border-bottom: 1px solid var(--df-border);
+  color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
+  letter-spacing: normal;
   margin: 0;
-  color: var(--df-text-muted);
-  font-size: var(--df-font-size-sm);
-  font-weight: var(--df-font-weight-medium);
-  letter-spacing: 0;
+  padding-bottom: var(--df-space-2);
 }
 
 .group__list {
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
 
   // "Show all" can mean a thousand rows: those out of view cost nothing. That
   // clips at the edge of the row, so the edge leaves room for focus rings and
   // for the menu button, which hangs out to line up its dots.
   li {
-    margin: 0 -1.2rem;
-    padding: 0 1.2rem;
-    content-visibility: auto;
     contain-intrinsic-size: auto 8rem;
+    content-visibility: auto;
+    margin: 0 -8px;
+    padding: 0 8px;
   }
 
-  li + li df-semantic-entry {
-    border-top: 1px solid var(--df-border-2);
+  df-semantic-entry {
+    border-bottom: 1px solid var(--df-border-2);
   }
 }
 
 .group__all {
-  margin-top: var(--df-space-2);
-}
-
-@media (pointer: coarse), (max-width: 600px) {
-  .group__all {
-    min-height: 44px;
-  }
+  margin-top: var(--df-space-3);
 }

@@ -1,16 +1,10 @@
 import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatTableModule } from '@angular/material/table';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faTriangleExclamation,
-  faUpload,
-} from '@fortawesome/free-solid-svg-icons';
 import { TranslocoPipe } from '@ngneat/transloco';
 import {
   CurlParseError,
@@ -32,8 +26,6 @@ import {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatTableModule,
-    FontAwesomeModule,
     TranslocoPipe,
   ],
 })
@@ -41,11 +33,8 @@ export class DfCurlImportDialogComponent {
   command = '';
   parsed: ParsedCurl | null = null;
   error = '';
-
-  faUpload = faUpload;
-  faTriangleExclamation = faTriangleExclamation;
-
-  keyValueColumns = ['name', 'value'];
+  readonly errorState = { isErrorState: () => !!this.error };
+  @ViewChild('commandField') commandField?: ElementRef<HTMLTextAreaElement>;
 
   constructor(
     public dialogRef: MatDialogRef<DfCurlImportDialogComponent, ParsedCurl>
@@ -61,22 +50,30 @@ export class DfCurlImportDialogComponent {
   onCommandChange(): void {
     this.error = '';
     this.parsed = null;
-    if (!this.command.trim()) {
-      return;
+    if (this.command.trim()) {
+      this.parse();
     }
+  }
+
+  private parse(): void {
     try {
       this.parsed = parseCurl(this.command);
     } catch (e) {
       this.error =
         e instanceof CurlParseError
           ? e.message
-          : 'Could not parse the cURL command.';
+          : 'Could not read the curl command';
     }
   }
 
+  trackByIndex = (index: number): number => index;
+
   onImport(): void {
+    if (!this.parsed) this.parse();
     if (this.parsed) {
       this.dialogRef.close(this.parsed);
+    } else {
+      this.commandField?.nativeElement.focus();
     }
   }
 }

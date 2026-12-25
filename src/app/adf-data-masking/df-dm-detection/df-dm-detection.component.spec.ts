@@ -235,7 +235,7 @@ describe('DfDmDetectionComponent', () => {
     expect(count(rows()[3])).toBe('3');
   });
 
-  it("opens Add rule in the page's injector, so it reaches the store", () => {
+  it("opens Create rule in the page's injector, so it reaches the store", () => {
     fixture.componentInstance.addRule();
     const [cmp, config] = dialog.open.mock.calls[0];
     expect(cmp).toBe(DfDmRuleDialogComponent);
@@ -315,6 +315,22 @@ describe('DfDmDetectionComponent', () => {
       expect(api['decide']).toHaveBeenCalledTimes(1);
       expect(api['decide']).toHaveBeenCalledWith('crm.a.emp_ssn', null);
     });
+
+    it('moves the focus to the button of the next rule', () => {
+      jest.useFakeTimers();
+      const page = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(page);
+      const buttons = () =>
+        page.querySelectorAll<HTMLElement>('[data-testid="dm-rule-delete"]');
+      const next = buttons()[2];
+      buttons()[1].focus();
+      buttons()[1].click();
+      fixture.detectChanges();
+      jest.advanceTimersByTime(1);
+      expect(document.activeElement).toBe(next);
+      page.remove();
+      jest.useRealTimers();
+    });
   });
 });
 
@@ -327,7 +343,7 @@ describe('DfDmDetectionComponent', () => {
 })
 class ShellHostComponent {}
 
-describe('Add rule inside the page', () => {
+describe('Create rule inside the page', () => {
   it("the dialog reaches the page's store and suggests its column names", () => {
     TestBed.configureTestingModule({
       imports: [ShellHostComponent, NoopAnimationsModule, dmTransloco()],

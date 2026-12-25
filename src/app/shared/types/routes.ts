@@ -28,6 +28,7 @@ export enum ROUTES {
   API_CONNECTIONS = 'api-connections',
   API_TYPES = 'api-types',
   API_BUILDER = 'api-builder',
+  ACTIVITY = 'activity',
   ALERTS = 'alerts',
   AGENTS = 'agents',
   DATABASE = 'database',

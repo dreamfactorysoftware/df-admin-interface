@@ -1,0 +1,39 @@
+.modes {
+  display: flex;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius-sm);
+}
+button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--df-border);
+  background: none;
+  color: var(--df-text-2);
+  cursor: pointer;
+
+  @media (pointer: coarse), (max-width: 599px) {
+    min-width: 44px;
+    height: 44px;
+  }
+  &:last-child {
+    border-right: 0;
+  }
+  &:hover {
+    color: var(--df-text);
+  }
+  &[aria-checked='true'] {
+    background: var(--df-accent);
+    color: var(--df-accent-contrast);
+  }
+}
+.mat-icon {
+  width: 16px;
+  height: 16px;
+}
+.term {
+  font: 500 var(--df-font-size-xs) var(--df-font-mono);
+}

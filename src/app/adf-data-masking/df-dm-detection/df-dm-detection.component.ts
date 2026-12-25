@@ -15,6 +15,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
+import { keepRowFocus } from 'src/app/shared/utilities/keep-row-focus';
 import { DfDataMaskingApiService } from '../data-masking-api.service';
 import { DataMaskingStore } from '../data-masking.store';
 import { baselineDef, classDef, classesByTier } from '../data-masking.catalog';
@@ -149,8 +150,13 @@ export class DfDmDetectionComponent implements OnInit {
       .open(DfDmConfirmDialogComponent, { data, autoFocus: 'dialog' })
       .afterClosed()
       .subscribe(choice => {
+        if (!choice) return;
+        keepRowFocus(
+          '[data-testid="dm-rule-delete"]',
+          '[data-testid="dm-add-rule"]'
+        );
         if (choice === 'extra') this.store.deleteRule(rule, ruleOnly);
-        else if (choice) this.store.deleteRule(rule);
+        else this.store.deleteRule(rule);
       });
   }
 

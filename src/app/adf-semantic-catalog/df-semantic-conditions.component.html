@@ -93,7 +93,7 @@
                 [attr.aria-label]="
                   ('semanticCatalog.editor.remove' | transloco) + ' ' + v
                 ">
-                <mat-icon>cancel</mat-icon>
+                <mat-icon svgIcon="cancel"></mat-icon>
               </button>
             </mat-chip-row>
             <input
@@ -165,7 +165,7 @@
       [matTooltip]="removeLabel(r)"
       [attr.aria-label]="removeLabel(r)"
       (click)="remove(i)">
-      <mat-icon>close</mat-icon>
+      <mat-icon svgIcon="close"></mat-icon>
     </button>
 
     <div class="cond__ask" *ngIf="params && !isNullOp(r.op) && !isListOp(r.op)">
@@ -248,17 +248,14 @@
     *ngIf="!asText"
     mat-button
     type="button"
-    class="conds__add"
     data-testid="semantic-conditions-add"
     (click)="add()">
-    <mat-icon>add</mat-icon>
     {{ 'semanticCatalog.conditions.add' | transloco }}
   </button>
   <button
     *ngIf="!asText || fitsRows"
     mat-button
     type="button"
-    class="conds__mode"
     data-testid="semantic-conditions-mode"
     (click)="toggleText()">
     {{

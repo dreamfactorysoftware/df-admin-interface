@@ -1,0 +1,130 @@
+:host {
+  display: block;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+h2 {
+  margin: 0;
+  font-size: var(--df-font-size-xl);
+}
+.surface {
+  overflow-x: auto;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-surface);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  height: 44px;
+  padding: 0 16px;
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+thead th {
+  height: 36px;
+  color: var(--df-text-2);
+  font: 400 var(--df-font-size-2xs) var(--df-font-mono);
+}
+tbody tr {
+  border-top: 1px solid var(--df-border-2);
+}
+tbody tr:hover {
+  background: var(--df-hover);
+}
+/* The whole cell is the link, without an underline in every one of them. */
+td a,
+tbody th a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+tbody th a {
+  max-width: 28ch;
+}
+.none {
+  color: var(--df-text-2);
+}
+.label {
+  display: none;
+}
+.calls a {
+  font-variant-numeric: tabular-nums;
+}
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  margin-right: 4px;
+
+  i {
+    width: 6px;
+    background: var(--df-text);
+  }
+}
+
+/* Six columns fit next to the navigation. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  th,
+  td {
+    padding: 0 10px;
+  }
+}
+
+/* One API under the other, every value with its name. */
+@media (max-width: 760px) {
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table,
+  tbody,
+  tr {
+    display: block;
+  }
+  tbody tr {
+    padding: 8px 0;
+
+    &:hover {
+      background: none;
+    }
+  }
+  tbody tr:first-child {
+    border-top: 0;
+  }
+  tbody th {
+    display: block;
+    font-size: var(--df-font-size-lg);
+
+    a {
+      max-width: none;
+    }
+  }
+  td {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    align-items: center;
+  }
+  .label {
+    display: block;
+    color: var(--df-text-2);
+  }
+}

@@ -38,20 +38,17 @@
 </ng-container>
 
 <ng-template #list>
-  <mat-form-field
-    *ngIf="searchable()"
-    class="sem-index__search"
-    appearance="outline"
-    subscriptSizing="dynamic">
-    <mat-label>{{ 'semanticCatalog.index.search' | transloco }}</mat-label>
+  <label *ngIf="searchable()" class="search">
+    <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
     <input
-      matInput
       type="search"
+      [attr.aria-label]="'semanticCatalog.index.search' | transloco"
+      [placeholder]="'semanticCatalog.index.search' | transloco"
       autocomplete="off"
       data-testid="semantic-index-search"
       [value]="query()"
       (input)="query.set($any($event.target).value)" />
-  </mat-form-field>
+  </label>
 
   <!-- The roles repeat what the elements mean: on a narrow screen the rows are
        laid out as blocks, and browsers then drop the table semantics. -->
@@ -108,10 +105,19 @@
             role="cell"
             *ngIf="showAgents()"
             [attr.data-label]="'semanticCatalog.index.agents' | transloco"
-            [class.sem-index__zero]="!row.agents">
-            <ng-container *ngIf="row.agents !== null">{{
-              row.agents || ('semanticCatalog.index.off' | transloco)
-            }}</ng-container>
+            [class.sem-index__zero]="!row.agents || !row.approved">
+            <ng-container *ngIf="row.agents !== null">
+              <span
+                class="port"
+                [attr.data-st]="row.agents && row.approved ? 'ok' : 'idle'"
+                aria-hidden="true"
+                ><i class="lk"></i><i class="ac"></i></span
+              >{{ row.agents || ('semanticCatalog.index.off' | transloco) }}
+              <span *ngIf="row.agents && !row.approved"
+                >·
+                {{ 'semanticCatalog.index.nothingApproved' | transloco }}</span
+              >
+            </ng-container>
           </td>
         </tr>
       </tbody>

@@ -1,348 +1,176 @@
-// df-try-it — the request console. Tokens only; no color/space/type literals so
-// it survives light, dark, and phosphor. Composes df-badge for status.
+@use './native-field' as *;
+
+/* The call and its result: side by side where there is room, else stacked.
+   Only the result column sticks and scrolls by itself; the page keeps its own
+   scroller, so never put a height or overflow on the host. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
 
 .try-it {
+  display: grid;
+  gap: var(--df-space-5);
+  align-items: start;
+}
+
+.try-it__call,
+.try-it__out,
+.try-it__snippet,
+.try-it__response {
+  display: grid;
+  gap: var(--df-space-3);
+  min-width: 0;
+}
+.try-it__out {
+  gap: var(--df-space-5);
+}
+
+@container (min-width: 760px) {
+  .try-it {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+  .try-it__out {
+    position: sticky;
+    top: var(--df-space-4);
+    grid-template-rows: auto minmax(0, 1fr);
+    max-height: calc(100vh - 92px);
+  }
+  .try-it__response {
+    grid-template-rows: auto;
+    grid-auto-rows: auto;
+    align-content: start;
+    min-height: 0;
+  }
+}
+
+/* the call */
+.try-it__request-line,
+.try-it__send-area,
+.try-it__value,
+.try-it__adds,
+.try-it__bar,
+.try-it__status {
   display: flex;
-  flex-direction: column;
-  gap: var(--df-space-4);
-  padding: var(--df-space-4);
-  background: var(--df-surface);
+  align-items: center;
+  gap: var(--df-space-2);
+}
+.try-it__method {
+  flex: 0 0 110px;
+}
+.try-it__method,
+.try-it__path {
+  font-family: var(--df-font-mono);
+}
+.try-it__identity-select {
+  flex: 1;
+  min-width: 0;
+}
+.try-it__identity-meta {
+  color: var(--df-text-2);
+}
+.try-it__send {
+  min-width: 88px;
+  height: var(--df-field-height);
+}
+.try-it__error {
+  margin: 0;
+  color: var(--df-danger);
+}
+.try-it--missing ::ng-deep [data-missing] {
+  border-color: var(--df-danger);
+}
+
+.try-it__params {
+  display: grid;
+  gap: var(--df-space-2);
+
+  &:empty {
+    display: none;
+  }
+}
+.try-it__param {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: var(--df-space-3);
+}
+.try-it__label {
+  min-width: 0;
+  font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-xs);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    font-size: var(--df-font-size-2xs);
+    color: var(--df-text-2);
+  }
+}
+.try-it__input {
+  @include native-field;
+  flex: 1;
+  width: 100%;
+  font: 400 var(--df-font-size-xs) var(--df-font-mono);
+}
+.try-it__more {
+  justify-self: start;
+}
+.try-it__filter {
+  padding: var(--df-space-3);
   border: 1px solid var(--df-border);
   border-radius: var(--df-radius);
-  font-size: var(--df-font-size-sm);
-  color: var(--df-text);
+  background: var(--df-surface);
+}
+.try-it__adds {
+  margin-left: -10px;
+}
+.try-it__body-field {
+  display: grid;
+  gap: var(--df-space-2);
+}
+.try-it__body {
+  border: 0;
+  resize: vertical;
+}
 
-  // ---- request line -----------------------------------------------------
-  &__request-line {
-    display: flex;
-    gap: var(--df-space-2);
-    align-items: flex-start;
+/* the result */
+.try-it__bar {
+  flex-wrap: wrap;
+  min-height: var(--df-control-height);
+}
+.try-it__snippet .try-it__copy,
+.try-it__status {
+  margin-right: auto;
+}
+.try-it__snippet .try-it__copy {
+  margin: 0 0 0 auto;
+}
+.try-it__status {
+  gap: var(--df-space-3);
+}
+.try-it__meta-item {
+  font-size: var(--df-font-size-xs);
+  color: var(--df-text-2);
+}
+.try-it__code {
+  max-height: 260px;
+}
+.try-it__response-body {
+  max-height: 60vh;
+}
+.try-it__denied {
+  margin: 0;
+
+  code {
+    overflow-wrap: anywhere;
   }
+}
 
-  &__method {
-    flex: 0 0 auto;
-    width: 11rem;
-  }
-
-  // Locked verb: a static chip that reads as the request's method, tinted by
-  // category so it matches the operation picked on the left.
-  &__method-chip {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    height: var(--df-field-height);
-    padding: 0 var(--df-space-3);
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-    background: var(--df-surface-2);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-sm);
-    font-weight: var(--df-font-weight-heading);
-    text-transform: uppercase;
-    color: var(--df-text);
-
-    &.m-get {
-      border-color: var(--df-tint-data-fg);
-      color: var(--df-tint-data-fg);
-    }
-    &.m-post {
-      border-color: var(--df-tint-security-fg);
-      color: var(--df-tint-security-fg);
-    }
-    &.m-put {
-      border-color: var(--df-tint-system-fg);
-      color: var(--df-tint-system-fg);
-    }
-    &.m-patch {
-      border-color: var(--df-tint-docs-fg);
-      color: var(--df-tint-docs-fg);
-    }
-    &.m-delete {
-      border-color: var(--df-danger);
-      color: var(--df-danger);
-    }
-  }
-
-  &__path {
-    flex: 1 1 auto;
-  }
-
-  &__send {
-    flex: 0 0 auto;
-    min-height: var(--df-field-height);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--df-space-2);
-  }
-
-  &__url {
-    margin: 0;
-    padding: var(--df-space-2) var(--df-space-3);
-    background: var(--df-code-bg);
-    border-radius: var(--df-radius-sm);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    color: var(--df-code-text);
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-
-  // ---- send + identity (co-located above the response) ------------------
-  &__send-area {
-    display: flex;
-    align-items: center;
-    gap: var(--df-space-3);
-    flex-wrap: wrap;
-  }
-
-  &__send-spacer {
-    flex: 1 1 auto;
-  }
-
-  // ---- identity switcher ------------------------------------------------
-  &__identity {
-    display: flex;
-    align-items: center;
-    gap: var(--df-space-3);
-    flex-wrap: wrap;
-  }
-
-  &__identity-select {
-    flex: 0 1 28rem;
-    min-width: 20rem;
-  }
-
-  &__identity-name {
-    font-weight: var(--df-font-weight-medium);
-  }
-
-  // "Session (You)" is the obvious, safe default: badge it in the accent so it
-  // stands apart from the scoped keys below it.
-  &__identity-default {
-    margin-left: var(--df-space-2);
-    padding: 0 var(--df-space-2);
-    border-radius: var(--df-radius-pill, var(--df-radius-sm));
-    background: var(--df-accent-soft, var(--df-hover));
-    color: var(--df-accent);
-    font-size: var(--df-font-size-xs);
-    font-weight: var(--df-font-weight-medium);
-    text-transform: uppercase;
-    letter-spacing: var(--df-tracking-eyebrow);
-  }
-
-  &__identity-meta {
-    color: var(--df-text-muted);
-    font-size: var(--df-font-size-xs);
-    margin-left: var(--df-space-2);
-  }
-
-  &__identity-hint {
-    color: var(--df-text-muted);
-    font-size: var(--df-font-size-xs);
-    line-height: var(--df-lh-base);
-  }
-
-  // ---- key/value editors ------------------------------------------------
-  &__kv {
-    display: flex;
-    flex-direction: column;
-    gap: var(--df-space-2);
-    padding-top: var(--df-space-3);
-  }
-
-  &__kv-row {
-    display: flex;
-    gap: var(--df-space-2);
-    align-items: center;
-  }
-
-  &__kv-input {
-    flex: 1 1 0;
-    min-width: 0;
-    height: var(--df-field-height);
-    padding: 0 var(--df-space-3);
-    background: var(--df-surface-2);
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-    color: var(--df-text);
-    font: inherit;
-    font-size: var(--df-font-size-sm);
-
-    &:focus-visible {
-      outline: none;
-      box-shadow: var(--df-focus-ring);
-      border-color: var(--df-accent);
-    }
-  }
-
-  &__kv-remove {
-    flex: 0 0 auto;
-    color: var(--df-text-muted);
-  }
-
-  &__kv-add {
-    align-self: flex-start;
-    color: var(--df-accent);
-    font-size: var(--df-font-size-sm);
-  }
-
-  &__kv-note {
-    margin: 0;
-    color: var(--df-text-muted);
-    font-size: var(--df-font-size-xs);
-    line-height: var(--df-lh-base);
-  }
-
-  &__body {
-    width: 100%;
-    margin-top: var(--df-space-3);
-    padding: var(--df-space-3);
-    background: var(--df-code-bg);
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-    color: var(--df-code-text);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-sm);
-    line-height: var(--df-lh-base);
-    resize: vertical;
-
-    &:focus-visible {
-      outline: none;
-      box-shadow: var(--df-focus-ring);
-      border-color: var(--df-accent);
-    }
-  }
-
-  // ---- snippet ----------------------------------------------------------
-  &__snippet {
-    display: flex;
-    flex-direction: column;
-    gap: var(--df-space-2);
-  }
-
-  &__snippet-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--df-space-2);
-  }
-
-  &__snippet-lang {
-    flex-wrap: wrap;
-
-    // MCP export is the differentiator: brand it when active.
-    .try-it__snippet-lang-mcp.mat-button-toggle-checked {
-      color: var(--df-accent);
-    }
-  }
-
-  &__copy {
-    color: var(--df-text-2);
-    font-size: var(--df-font-size-sm);
-  }
-
-  &__code {
-    margin: 0;
-    padding: var(--df-space-3);
-    background: var(--df-code-bg);
-    border: 1px solid var(--df-border-2);
-    border-radius: var(--df-radius-sm);
-    color: var(--df-code-text);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    line-height: var(--df-lh-base);
-    overflow-x: auto;
-    white-space: pre;
-  }
-
-  // ---- response ---------------------------------------------------------
-  &__response {
-    display: flex;
-    flex-direction: column;
-    gap: var(--df-space-3);
-    padding-top: var(--df-space-3);
-    border-top: 1px solid var(--df-border-2);
-  }
-
-  &__response-meta {
-    display: flex;
-    align-items: center;
-    gap: var(--df-space-3);
-    flex-wrap: wrap;
-  }
-
-  &__meta-item {
-    color: var(--df-text-2);
-    font-size: var(--df-font-size-xs);
-  }
-
-  &__response-spacer {
-    flex: 1 1 auto;
-  }
-
-  &__response-body {
-    max-height: 40rem;
-    overflow: auto;
-  }
-
-  // ---- denial banner (the boundary, proven) -----------------------------
-  &__denied-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--df-space-3);
-    padding: var(--df-space-3);
-    background: var(--df-danger-soft);
-    border: 1px solid var(--df-danger-border);
-    border-radius: var(--df-radius-sm);
-  }
-
-  &__denied-icon {
-    color: var(--df-danger);
-    flex: 0 0 auto;
-  }
-
-  &__denied-body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--df-space-2);
-    align-items: flex-start;
-  }
-
-  &__denied-copy {
-    color: var(--df-text-2);
-    font-size: var(--df-font-size-sm);
-    line-height: var(--df-line-height-normal);
-  }
-
-  // ---- denied fields (provable scope) -----------------------------------
-  &__denied {
-    display: flex;
-    align-items: center;
-    gap: var(--df-space-2);
-    flex-wrap: wrap;
-    padding: var(--df-space-2) var(--df-space-3);
-    background: var(--df-warning-soft);
-    border: 1px solid var(--df-warning-border);
-    border-radius: var(--df-radius-sm);
-    font-size: var(--df-font-size-xs);
-  }
-
-  &__denied-label {
-    color: var(--df-warning);
-    font-weight: var(--df-font-weight-medium);
-  }
-
-  // Denied fields are dimmed with the muted text token per the spec.
-  &__denied-field {
-    color: var(--df-text-muted);
-    font-family: var(--df-font-mono);
-    text-decoration: line-through;
-  }
-
-  &__error {
-    margin: 0;
-    color: var(--df-danger);
-    font-size: var(--df-font-size-sm);
+/* Status on its own line, so the copy button stays beside the format. */
+@container (max-width: 420px) {
+  .try-it__bar .try-it__status {
+    flex: 1 0 100%;
   }
 }

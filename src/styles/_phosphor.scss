@@ -1,0 +1,239 @@
+@font-face {
+  font-family: 'VT323';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../assets/fonts/VT323/vt323-1.woff2') format('woff2');
+}
+
+/* ------------------------------------------------------------
+   PHOSPHOR: the hidden third theme, a green terminal. Stacked on
+   top of .dark-theme on <body>; these tokens repaint it.
+   ------------------------------------------------------------ */
+.phosphor-theme {
+  --df-bg: #060806;
+  --df-surface: #0a0d0a;
+  --df-surface-2: rgba(51, 255, 102, 0.06);
+  --df-field: #050705;
+  --df-hover: rgba(51, 255, 102, 0.08);
+  --df-border-strong: #1f8a3d;
+  --df-accent-hover: #33ff66;
+  --df-led-on: #33ff66;
+  --df-led-open: #ffb000;
+  --df-led-busy: #b8ffc8;
+  --df-led-off: rgba(51, 255, 102, 0.22);
+  --df-led-housing: rgba(51, 255, 102, 0.1);
+  --df-verb-get: #33ff66;
+  --df-verb-post: #33ff66;
+  --df-verb-put: #2edd5b;
+  --df-verb-patch: #2edd5b;
+  --df-verb-delete: #ff5533;
+  --df-text: #33ff66;
+  --df-text-2: #2edd5b;
+  --df-text-muted: #23a847;
+  --df-text-faint: #23a847;
+  --df-border: rgba(51, 255, 102, 0.28);
+  --df-border-2: rgba(51, 255, 102, 0.16);
+  --df-code-bg: #050705;
+  --df-code-text: #33ff66;
+  /* Actions are phosphor green; amber is reserved for warnings only. */
+  --df-accent: #2edd5b;
+  --df-accent-strong: #33ff66;
+  --df-accent-contrast: #04120a;
+  --df-accent-soft: rgba(51, 255, 102, 0.12);
+  --df-warning: #d99f4a;
+  --df-danger: #ff5533;
+  --df-danger-soft: rgba(255, 85, 51, 0.15);
+  --df-danger-border: rgba(255, 85, 51, 0.5);
+  --df-success: #33ff66;
+  --df-success-border: rgba(51, 255, 102, 0.4);
+  --df-shell-bg: #050705;
+  --df-shell-border: rgba(51, 255, 102, 0.25);
+  --df-shell-text: #33ff66;
+  --df-shell-text-2: #2edd5b;
+  --df-shell-text-muted: #23a847;
+  --df-shell-hover: rgba(51, 255, 102, 0.08);
+  --df-shell-active-bg: rgba(51, 255, 102, 0.14);
+
+  /* Category tints. Chart series use them beside the text colour, so each one
+     differs from it; amber stays for warnings. */
+  --df-tint-build-fg: #b8ffc8;
+  --df-tint-system-fg: #4dd8e6;
+  --df-tint-ai-fg: #33ff66;
+  --df-tint-docs-fg: #3c98a4;
+
+  /* Data Masking tiers in phosphor. Amber stays warnings-only, so the
+     tiers part by luminance and texture instead of hue: restricted is the
+     full-bright solid, identity a hatched mid green, quasi a dim solid,
+     free text the Blade Runner cyan. Restricted also carries a lock. */
+  --df-mask-restricted: #39ff6a;
+  --df-mask-identity: #2edd5b;
+  --df-mask-identity-fill: repeating-linear-gradient(
+    135deg,
+    #2edd5b 0 2px,
+    rgba(46, 221, 91, 0.25) 2px 4px
+  );
+  --df-mask-quasi: #23a847;
+  --df-mask-quasi-fill: rgba(35, 168, 71, 0.5);
+  --df-mask-free-text: #4dd8e6;
+  --df-mask-clear: var(--df-border);
+
+  /* AAuth JSON viewer in phosphor: luminance, not hue, plus the cyan for
+     literals; amber stays warnings-only. */
+  --df-json-key: #39ff6a;
+  --df-json-string: #23a847;
+  --df-json-number: #b8ffc8;
+  --df-json-literal: #4dd8e6;
+  --df-json-punct: rgba(51, 255, 102, 0.6);
+
+  /* No drop shadow on a terminal: the overlay is a border glow. Amber is
+     for warnings only, so the warning tokens use the phosphor amber. */
+  --df-shadow-overlay:
+    0 0 0 1px var(--df-accent-soft), 0 0 12px rgba(51, 255, 102, 0.18);
+  --df-warning-soft: rgba(217, 159, 74, 0.15);
+  --df-warning-border: rgba(217, 159, 74, 0.5);
+  --df-skeleton-bg: rgba(51, 255, 102, 0.06);
+
+  a {
+    color: #4dd8e6;
+  }
+  h1,
+  h2,
+  h3 {
+    text-shadow: 0 0 6px rgba(51, 255, 102, 0.35);
+  }
+  table,
+  .mat-mdc-table,
+  code,
+  pre {
+    font-family: var(--df-font-mono);
+  }
+
+  /* ---- VT323 display layer ----
+     Pixel typeface ONLY on the chrome that reads as a title/label: page
+     titles, section headers, sidebar nav and breadcrumbs. Bumped ~18% because VT323 runs small.
+     Body copy, forms, and dense tables deliberately stay on the body
+     stack for legibility (the table/code/pre rule above wins). */
+  /* Headings keep the size of their level, so the pixels grow, not the box. */
+  h1,
+  h2,
+  h3 {
+    font-family: 'VT323', var(--df-font-mono);
+    font-size-adjust: 0.47;
+    letter-spacing: 0.01em;
+  }
+  .shell-brand,
+  .nav-item,
+  .topbar-breadcrumbs,
+  .breadcrumb-link,
+  .breadcrumb-current,
+  .breadcrumb-sep {
+    font-family: 'VT323', var(--df-font-mono);
+    font-size: 1.18em;
+    letter-spacing: 0.01em;
+  }
+}
+
+/* ---- Phosphor boot sequence ----
+   A full-screen overlay the theme toggle spawns ONLY on a live phosphor
+   toggle-ON. CRT power-on flicker (~400ms), then "SHALL WE PLAY A GAME?"
+   types out in VT323, then the overlay fades and the themed UI shows
+   through. All color comes from the phosphor tokens (the overlay only ever
+   lives under body.phosphor-theme). The toggle removes the node to end it. */
+.phosphor-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--df-bg);
+  cursor: pointer;
+  overflow: hidden;
+  animation: phosphor-boot-flicker 0.4s steps(1, end);
+  transition: opacity 0.3s ease;
+}
+.phosphor-boot--out {
+  opacity: 0;
+}
+.phosphor-boot__scanline {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(var(--df-surface-2) 50%, transparent 50%);
+  background-size: 100% 4px;
+  opacity: 0.5;
+}
+.phosphor-boot__line {
+  position: relative;
+  font-family: 'VT323', var(--df-font-mono);
+  font-size: clamp(2.4rem, 5vw, 4.8rem);
+  letter-spacing: 0.06em;
+  color: var(--df-accent-strong);
+  text-shadow: 0 0 8px var(--df-accent-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  width: 0;
+  border-right: 0.08em solid var(--df-accent-strong);
+  /* type over ~0.9s starting after the 0.4s flicker; 21 glyphs */
+  animation:
+    phosphor-boot-type 0.9s steps(21, end) 0.4s forwards,
+    phosphor-boot-caret 0.6s step-end 0.4s 4;
+}
+@keyframes phosphor-boot-flicker {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  14% {
+    opacity: 0.3;
+  }
+  22% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.6;
+  }
+  38% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes phosphor-boot-type {
+  from {
+    width: 0;
+  }
+  to {
+    /* --boot-w is set inline from the resolved string length so the
+       type-out matches whatever the phosphor.boot i18n value is. */
+    width: var(--boot-w, 21ch);
+  }
+}
+@keyframes phosphor-boot-caret {
+  0%,
+  100% {
+    border-color: transparent;
+  }
+  50% {
+    border-color: var(--df-accent-strong);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No flicker, no typing: reveal the whole line at rest and let the
+     toggle tear the overlay down on its short reduced-motion timer. */
+  .phosphor-boot {
+    animation: none;
+  }
+  .phosphor-boot__line {
+    width: var(--boot-w, 21ch);
+    border-right-color: transparent;
+    animation: none;
+  }
+  .phosphor-boot__scanline {
+    display: none;
+  }
+}

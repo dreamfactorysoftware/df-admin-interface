@@ -64,4 +64,24 @@ describe('DfManageLimitsTableComponent', () => {
     component.deleteRow(mockTableData[0]);
     expect(mockLimitService.delete).toHaveBeenCalled();
   });
+
+  it('says what a limit applies to in one column', () => {
+    const [byUser, byVerb] = component.mapDataToTable([
+      { ...mockLimitTypes[0], userByUserId: { name: 'Test User' } as never },
+      mockLimitTypes[1],
+    ]);
+    expect(byUser.target).toBe('Test User');
+    expect(byVerb.target).toBe('DELETE');
+    const [scoped] = component.mapDataToTable([
+      {
+        ...mockLimitTypes[1],
+        verb: 'GET',
+        endpoint: '_table/orders',
+        serviceByServiceId: { name: 'shop' } as never,
+        limitCacheByLimitId: [],
+      },
+    ]);
+    expect(scoped.target).toBe('GET shop/_table/orders');
+    expect(scoped.limitCounter).toBe('');
+  });
 });

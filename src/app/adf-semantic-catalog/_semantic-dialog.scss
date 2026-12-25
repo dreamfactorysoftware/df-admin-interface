@@ -1,146 +1,90 @@
 @use '../shared/components/df-dialog-surface' as *;
 
-// One look for every dialog of the semantic catalog: title, fields, actions.
-// Buttons use the shared .save-btn and .cancel-btn.
+// What the dialogs of the semantic catalog share beyond the app's dialogs.
 @mixin semantic-dialog {
   @include df-dialog-surface;
 
-  :host {
-    // Material knows only the light theme's colours for these two.
-    --mdc-outlined-text-field-input-text-placeholder-color: var(
-      --df-text-muted
-    );
-    --mat-select-placeholder-text-color: var(--df-text-muted);
-  }
-
   h2[mat-dialog-title] {
-    flex: none;
-    margin: 0;
-    padding: var(--df-space-4) var(--df-space-5) var(--df-space-2);
-    font-size: 1.8rem;
-    line-height: 1.3;
-    text-align: left;
-    text-transform: none;
     overflow-wrap: anywhere;
-
-    // Its strut also turns the line break before the text into an indent.
-    &::before {
-      content: none;
-    }
   }
 
   h3 {
-    margin: 0;
-    color: var(--df-text);
     font-size: var(--df-font-size-md);
-    font-weight: var(--df-font-weight-heading);
-    line-height: var(--df-lh-base);
-
-    // The display face of that theme runs small.
-    :host-context(.phosphor-theme) & {
-      font-size: 1.8rem;
-    }
+    letter-spacing: normal;
+    margin: 0;
   }
 
-  mat-dialog-content.mat-mdc-dialog-content {
-    font-size: var(--df-font-size-sm);
-    line-height: var(--df-lh-base);
-  }
-
-  mat-dialog-actions.mat-mdc-dialog-actions {
+  mat-dialog-actions {
     position: relative;
-    justify-content: flex-end;
-    gap: var(--df-space-2);
-    padding: var(--df-space-3) var(--df-space-5);
-
-    button + button {
-      margin-left: 0;
-    }
-  }
-
-  // White text on the dark theme's accent is just short of 4.5:1.
-  :host-context(.dark-theme) .save-btn:not([disabled]) {
-    background-color: color-mix(
-      in srgb,
-      var(--df-accent) 94%,
-      black
-    ) !important;
-  }
-
-  // Both the shared button colours and Material's own say "enabled".
-  .save-btn[disabled] {
-    background-color: var(--df-surface-2) !important;
-    color: var(--df-text-faint) !important;
-  }
-
-  .cancel-btn[disabled] {
-    color: var(--df-text-faint) !important;
   }
 
   // A quiet button that opens the rest of a form; its text starts where the
   // fields do.
   .more-options.mat-mdc-button {
-    --mdc-text-button-label-text-color: var(--df-text-2);
-
-    margin-left: -8px;
-    font-size: var(--df-font-size-sm);
+    margin-left: -10px;
   }
 
   // What went wrong, between the form and the buttons it answers.
   .problem {
-    margin: var(--df-space-3) 0 0;
-    padding: var(--df-space-3) var(--df-space-5);
+    border-top: 1px solid var(--df-danger-border);
+    color: var(--df-danger);
+    margin: 0;
     // A long list of reasons must not push the form or the buttons away.
     max-height: 25vh;
-    overflow-y: auto;
-    border-top: 1px solid var(--df-danger-border);
-    background: var(--df-danger-soft);
-    color: var(--df-text);
-    font-size: var(--df-font-size-sm);
-    line-height: var(--df-lh-base);
     overflow-wrap: anywhere;
+    overflow-y: auto;
+    padding: var(--df-space-3) var(--df-space-5);
     white-space: pre-line;
   }
 
-  :host ::ng-deep {
-    // The outline shows the focus; a second ring inside it is noise.
-    .mat-mdc-form-field input:focus-visible,
-    .mat-mdc-form-field textarea:focus-visible,
-    .mat-mdc-form-field .mat-mdc-select:focus-visible {
-      box-shadow: none;
+  // Counts and names in the result lists of a draft or an import.
+  .count {
+    color: var(--df-text-2);
+    font-family: var(--df-font-mono);
+    font-size: var(--df-font-size-xs);
+  }
+
+  .result {
+    display: grid;
+    gap: var(--df-space-5);
+
+    p {
+      margin: 0;
     }
 
-    .mdc-text-field--focused .mdc-notched-outline > * {
-      border-color: var(--df-accent) !important;
+    ul {
+      list-style: none;
+      margin: var(--df-space-2) 0 0;
+      padding: 0;
     }
 
-    .mdc-text-field--invalid .mdc-notched-outline > * {
-      border-color: var(--df-danger) !important;
-    }
-
-    // The arrow takes the colour around it (styles.scss unsets its own).
-    .mat-mdc-form-field .mat-mdc-select-arrow-wrapper {
-      color: var(--df-text);
+    li {
+      border-top: 1px solid var(--df-border-2);
+      overflow-wrap: anywhere;
+      padding: var(--df-space-2) 0;
     }
   }
 
+  .quiet {
+    color: var(--df-text-2);
+  }
+
+  // Its box starts where the fields do.
+  .check {
+    margin-left: -7px;
+  }
+
+  // Along the top edge of the buttons.
+  .progress {
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+
   @media (max-width: 640px) {
-    h2[mat-dialog-title],
-    mat-dialog-content.mat-mdc-dialog-content,
-    mat-dialog-actions.mat-mdc-dialog-actions,
-    .problem {
-      padding-right: var(--df-space-4);
-      padding-left: var(--df-space-4);
-    }
-
-    .more-options,
-    mat-dialog-content button.mat-mdc-outlined-button,
+    // Three buttons on one line at 360px.
     mat-dialog-actions button {
-      min-height: 44px;
-    }
-
-    // Three on one line at 360px.
-    mat-dialog-actions button.mat-mdc-unelevated-button {
       padding: 0 var(--df-space-2);
     }
   }

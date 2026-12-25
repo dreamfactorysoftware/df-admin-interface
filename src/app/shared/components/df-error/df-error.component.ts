@@ -4,7 +4,11 @@ import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfErrorService } from 'src/app/shared/services/df-error.service';
-import { AppError, isAppError } from 'src/app/shared/utilities/app-error';
+import {
+  AppError,
+  headlineOf,
+  isAppError,
+} from 'src/app/shared/utilities/app-error';
 import { DfErrorDetailComponent } from '../df-error-detail/df-error-detail.component';
 import { ROUTES } from '../../types/routes';
 
@@ -34,6 +38,16 @@ export class DfErrorComponent implements OnInit {
     const stateError = history.state?.['appError'];
     this.error =
       this.errorService.error ?? (isAppError(stateError) ? stateError : null);
+  }
+
+  get noAccess(): boolean {
+    return this.error?.kind === 'forbidden';
+  }
+
+  /** Nothing when the title has said it all. */
+  get headline(): string | null {
+    const text = this.error && headlineOf(this.error);
+    return text === 'errors.forbidden' ? null : text;
   }
 
   goHome(): void {

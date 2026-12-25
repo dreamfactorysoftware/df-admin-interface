@@ -1,304 +1,130 @@
-import { CommonModule } from '@angular/common';
-import { Component, Inject, OnInit, inject } from '@angular/core';
+import { DatePipe, NgFor, NgIf } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTableModule } from '@angular/material/table';
-import { catchError, of } from 'rxjs';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { TranslocoPipe, provideTranslocoScope } from '@ngneat/transloco';
+import { DfBadgeComponent } from 'src/app/shared/components/df-badge/df-badge.component';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { DfSchemaContractsService } from '../services/df-schema-contracts.service';
-import { LockResponse, SnapshotHistoryEntry } from '../types';
+import { SnapshotHistoryEntry } from '../types';
 
-interface DialogData {
-  service: string;
-  table: string;
-}
-
+/** Every locked version of a table, each with its schema. */
 @Component({
   selector: 'df-snapshot-history-dialog',
   standalone: true,
   imports: [
-    CommonModule,
+    DatePipe,
+    DfBadgeComponent,
     MatButtonModule,
     MatDialogModule,
-    MatIconModule,
-    MatProgressSpinnerModule,
-    MatTableModule,
+    NgFor,
+    NgIf,
+    TranslocoPipe,
   ],
+  providers: [provideTranslocoScope('schemaContracts')],
   template: `
     <h2 mat-dialog-title>
-      Snapshot history &mdash; {{ data.service }}.{{ data.table }}
+      <span
+        [textContent]="
+          'schemaContracts.historyDialog.title'
+            | transloco: { name: data.table }
+        "></span>
     </h2>
-
-    <div mat-dialog-content class="history-dialog">
-      <div *ngIf="loading" class="loading">
-        <mat-progress-spinner
-          diameter="32"
-          mode="indeterminate"></mat-progress-spinner>
-      </div>
-
-      <div *ngIf="errorMessage" class="error">
-        <mat-icon>error_outline</mat-icon>
-        {{ errorMessage }}
-      </div>
-
-      <ng-container *ngIf="versions.length && !loading">
-        <table mat-table [dataSource]="versions" class="history-table">
-          <ng-container matColumnDef="version">
-            <th mat-header-cell *matHeaderCellDef>Version</th>
-            <td mat-cell *matCellDef="let v">v{{ v.contractVersion }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="status">
-            <th mat-header-cell *matHeaderCellDef>Status</th>
-            <td mat-cell *matCellDef="let v">
-              <span class="status" [class.active]="v.status === 'active'">
-                {{ v.status }}
-              </span>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="hash">
-            <th mat-header-cell *matHeaderCellDef>Hash</th>
-            <td mat-cell *matCellDef="let v">
-              <code>{{ v.schemaHash | slice: 0 : 12 }}…</code>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="created">
-            <th mat-header-cell *matHeaderCellDef>Created</th>
-            <td mat-cell *matCellDef="let v">{{ v.createdDate || '—' }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef></th>
-            <td mat-cell *matCellDef="let v">
-              <button
-                mat-button
-                (click)="viewVersion(v)"
-                [disabled]="loadingVersion === v.contractVersion">
-                {{
-                  selectedVersion?.contractVersion === v.contractVersion
-                    ? 'Hide'
-                    : 'View JSON'
-                }}
-              </button>
-            </td>
-          </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr
-            mat-row
-            *matRowDef="let row; columns: displayedColumns"
-            [class.selected-row]="
-              selectedVersion?.contractVersion === row.contractVersion
-            "></tr>
-        </table>
-
-        <div *ngIf="selectedVersion && selectedSnapshotJson" class="json-pane">
-          <div class="json-header">
-            <strong
-              >Version {{ selectedVersion.contractVersion }} canonical
-              JSON</strong
-            >
-            <span class="hash">{{ selectedVersion.schemaHash }}</span>
-          </div>
-          <pre>{{ selectedSnapshotJson }}</pre>
-        </div>
-
-        <div *ngIf="loadingVersion !== null" class="loading inline">
-          <mat-progress-spinner
-            diameter="20"
-            mode="indeterminate"></mat-progress-spinner>
-          Loading v{{ loadingVersion }}…
-        </div>
-      </ng-container>
-
-      <p
-        *ngIf="!loading && !errorMessage && versions.length === 0"
-        class="empty">
-        No snapshots exist for this table yet.
+    <mat-dialog-content>
+      <p *ngIf="error" role="alert">{{ error }}</p>
+      <p *ngIf="versions && !versions.length">
+        {{ 'schemaContracts.historyDialog.empty' | transloco }}
       </p>
-    </div>
-
-    <div mat-dialog-actions align="end">
-      <button mat-button (click)="close()">Close</button>
-    </div>
+      <table class="rows" *ngIf="versions?.length">
+        <thead>
+          <tr>
+            <th>{{ 'schemaContracts.version' | transloco }}</th>
+            <th>{{ 'schemaContracts.historyDialog.status' | transloco }}</th>
+            <th>{{ 'schemaContracts.historyDialog.locked' | transloco }}</th>
+            <th class="hash">
+              {{ 'schemaContracts.historyDialog.hash' | transloco }}
+            </th>
+            <th class="fit"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let v of versions">
+            <tr>
+              <td>{{ v.contractVersion }}</td>
+              <td>
+                <df-badge
+                  [variant]="v.status === 'active' ? 'success' : 'neutral'"
+                  [label]="
+                    'schemaContracts.historyDialog.' + v.status | transloco
+                  "></df-badge>
+              </td>
+              <td>{{ v.createdDate | date: 'MMM d, y, HH:mm' }}</td>
+              <td class="hash df-mono" [title]="v.schemaHash">
+                {{ v.schemaHash.slice(0, 12) }}
+              </td>
+              <td class="fit">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [attr.aria-expanded]="selected === v.contractVersion"
+                  (click)="viewVersion(v)">
+                  {{
+                    (selected === v.contractVersion
+                      ? 'schemaContracts.historyDialog.hide'
+                      : 'schemaContracts.historyDialog.show'
+                    ) | transloco
+                  }}
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="selected === v.contractVersion" class="open">
+              <td colspan="5">
+                <pre class="df-code">{{ schemaJson }}</pre>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-stroked-button mat-dialog-close type="button">
+        {{ 'close' | transloco }}
+      </button>
+    </mat-dialog-actions>
   `,
-  styles: [
-    `
-      .history-dialog {
-        min-width: 700px;
-        max-height: 75vh;
-        overflow: auto;
-      }
-      .loading,
-      .error {
-        display: flex;
-        justify-content: center;
-        padding: 24px;
-        gap: 8px;
-        align-items: center;
-      }
-      .loading.inline {
-        padding: 12px;
-        font-size: 13px;
-        color: var(--df-text-muted);
-      }
-      .error {
-        color: var(--df-danger);
-      }
-      .empty {
-        padding: 24px;
-        text-align: center;
-        color: var(--df-text-muted);
-      }
-
-      .history-table {
-        width: 100%;
-
-        .status {
-          display: inline-block;
-          padding: 2px 8px;
-          border-radius: 4px;
-          font-size: 12px;
-          background: var(--df-surface-2);
-          color: var(--df-text-muted);
-          text-transform: capitalize;
-
-          &.active {
-            background: var(--df-success-soft);
-            color: var(--df-success);
-            font-weight: 500;
-          }
-        }
-
-        code {
-          background: var(--df-surface-2);
-          padding: 1px 6px;
-          border-radius: 3px;
-          font-size: 12px;
-        }
-
-        tr.selected-row {
-          background: rgba(25, 118, 210, 0.04);
-        }
-      }
-
-      .json-pane {
-        margin-top: 16px;
-        border: 1px solid var(--df-border-2);
-        border-radius: 4px;
-        overflow: hidden;
-
-        .json-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 8px 12px;
-          background: var(--df-surface-2);
-          font-size: 13px;
-
-          .hash {
-            font-family: monospace;
-            font-size: 11px;
-            color: var(--df-text-muted);
-          }
-        }
-
-        pre {
-          margin: 0;
-          padding: 12px;
-          font-size: 11px;
-          max-height: 40vh;
-          overflow: auto;
-          background: var(--df-surface);
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./df-snapshot-history-dialog.component.scss'],
 })
 export class DfSnapshotHistoryDialogComponent implements OnInit {
   private readonly contracts = inject(DfSchemaContractsService);
-  private readonly dialogRef = inject(
-    MatDialogRef<DfSnapshotHistoryDialogComponent>
-  );
+  readonly data: { service: string; table: string } = inject(MAT_DIALOG_DATA);
 
-  versions: SnapshotHistoryEntry[] = [];
-  selectedVersion: SnapshotHistoryEntry | null = null;
-  selectedSnapshotJson = '';
-
-  loading = true;
-  loadingVersion: number | null = null;
-  errorMessage = '';
-
-  readonly displayedColumns = [
-    'version',
-    'status',
-    'hash',
-    'created',
-    'actions',
-  ];
-
-  constructor(@Inject(MAT_DIALOG_DATA) public data: DialogData) {}
+  /** Null until loaded. */
+  versions: SnapshotHistoryEntry[] | null = null;
+  selected: number | null = null;
+  schemaJson = '';
+  error = '';
 
   ngOnInit(): void {
-    this.contracts
-      .listSnapshots(this.data.service, this.data.table)
-      .pipe(
-        catchError(err => {
-          this.errorMessage =
-            err?.error?.error?.message ??
-            err?.message ??
-            'Failed to load snapshot history.';
-          return of(null);
-        })
-      )
-      .subscribe(response => {
-        this.loading = false;
-        this.versions = response?.versions ?? [];
-      });
+    this.contracts.listSnapshots(this.data.service, this.data.table).subscribe({
+      next: response => (this.versions = response.versions ?? []),
+      error: err => (this.error = normalizeError(err).message),
+    });
   }
 
-  viewVersion(version: SnapshotHistoryEntry): void {
-    // Toggle: clicking the currently-selected version collapses the JSON pane.
-    if (this.selectedVersion?.contractVersion === version.contractVersion) {
-      this.selectedVersion = null;
-      this.selectedSnapshotJson = '';
+  viewVersion({ contractVersion }: SnapshotHistoryEntry): void {
+    if (this.selected === contractVersion) {
+      this.selected = null;
       return;
     }
-
-    this.loadingVersion = version.contractVersion;
+    this.error = '';
     this.contracts
-      .getSnapshotVersion(
-        this.data.service,
-        this.data.table,
-        version.contractVersion
-      )
-      .pipe(
-        catchError(err => {
-          this.errorMessage =
-            err?.error?.error?.message ??
-            err?.message ??
-            'Failed to load version content.';
-          return of(null);
-        })
-      )
-      .subscribe(snapshot => {
-        this.loadingVersion = null;
-        if (!snapshot) {
-          return;
-        }
-        this.selectedVersion = version;
-        this.selectedSnapshotJson = JSON.stringify(snapshot.schema, null, 2);
+      .getSnapshotVersion(this.data.service, this.data.table, contractVersion)
+      .subscribe({
+        next: snapshot => {
+          this.selected = contractVersion;
+          this.schemaJson = JSON.stringify(snapshot.schema, null, 2);
+        },
+        error: err => (this.error = normalizeError(err).message),
       });
-  }
-
-  close(): void {
-    this.dialogRef.close();
   }
 }

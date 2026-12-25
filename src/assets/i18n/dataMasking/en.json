@@ -2,7 +2,7 @@
   "notSensitive": "Not sensitive",
   "cancel": "Cancel",
   "retry": "Retry",
-  "strip": "{{masked}} masked, {{review}} to review, {{clear}} not sensitive",
+  "strip": "{{masked}} with personal data, {{review}} to review, {{clear}} other",
   "mode": {
     "label": "Masking mode",
     "off": "Off",
@@ -25,12 +25,10 @@
       "title": "Stop masking?",
       "message": "Apps, AI tools and admins will receive real values. Preview only reports what would be masked.",
       "confirm": "Switch to Preview"
-    }
+    },
+    "onNeedsScan": "On is available once a scan has found columns."
   },
-  "counts": {
-    "masked": "masked",
-    "review": "to review"
-  },
+  "counts": {},
   "tabs": {
     "columns": "Columns",
     "access": "Access",
@@ -43,7 +41,9 @@
     "review": "To review",
     "masked": "Masked",
     "clear": "Not sensitive",
-    "all": "All"
+    "all": "All",
+    "unchecked": "Not recognized",
+    "personal": "Personal data"
   },
   "columns": {
     "search": "Search tables and columns",
@@ -71,17 +71,21 @@
     "scanShort": "Scan",
     "scanService": "Scan {{name}}",
     "uncovered": "Not covered",
-    "uncoveredTip": "Data Masking can't mask this database. AI tools can't read it while masking is on.",
+    "uncoveredTip": "Data masking can't mask this database. AI tools can't read it while masking is on.",
     "scanFailed": "Couldn't read this database",
     "failed": "Couldn't scan",
     "retryService": "Retry {{name}}",
-    "nothingSensitive": "Nothing sensitive",
-    "noTables": "No tables"
+    "nothingSensitive": "Nothing recognized",
+    "noTables": "No tables",
+    "unread": "Couldn't read the columns of {{names}}.",
+    "reading": "Still reading {{names}}.",
+    "wouldShowAs": "Would show as"
   },
   "verdict": {
-    "masked": "Masked",
+    "masked": "Personal data",
     "review": "Needs review",
-    "clear": "Not sensitive"
+    "clear": "Not sensitive",
+    "unchecked": "Not recognized"
   },
   "ledger": {
     "score": "Score",
@@ -95,18 +99,20 @@
     "noScan": "No scan yet",
     "scanAction": "Scan databases",
     "noDatabases": "No SQL databases yet",
-    "addDatabase": "Add a database",
+    "addDatabase": "Create database API",
     "reviewed": "All reviewed",
     "search": "No columns match \"{{q}}\"",
     "loadFailed": "Couldn't load data masking",
     "filter": {
-      "masked": "No masked columns",
+      "masked": "No columns with personal data",
       "clear": "No columns marked not sensitive",
       "all": "No columns",
-      "review": "All reviewed"
+      "review": "All reviewed",
+      "unchecked": "No columns left to check"
     },
     "sliceFailed": "Couldn't load this tab",
-    "noTables": "No tables to scan"
+    "noTables": "No tables to scan",
+    "noAccess": "You do not have access to data masking"
   },
   "firstRun": {
     "baselines": "Start from a baseline"
@@ -146,14 +152,15 @@
       "title": "Let AI sessions see real values?",
       "message": "AI and MCP sessions will see real values wherever their admin does.",
       "confirm": "Allow"
-    }
+    },
+    "titleLater": "Who sees real values once masking is on"
   },
   "masks": {
     "formatFor": "Mask format for {{cls}}"
   },
   "detection": {
     "title": "Custom rules",
-    "addRule": "Add rule",
+    "addRule": "Create rule",
     "match": "Match",
     "matchName": "Column name",
     "matchValue": "Column values",
@@ -208,7 +215,9 @@
     "deleteTitle": "Delete rule?",
     "deleteKept": "{{columns}} it masked stay masked.",
     "deleteConfirm": "Delete rule",
-    "deleteUnmask": "Delete and unmask {{count}}"
+    "deleteUnmask": "Delete and unmask {{count}}",
+    "missingTerm": "Enter what to match",
+    "missingClass": "Choose a class to mask as"
   },
   "activity": {
     "filter": "Filter activity",
@@ -223,7 +232,20 @@
       "blocked": "Blocked",
       "preview": "Preview"
     },
-    "older": "Load older"
+    "older": "Load older",
+    "seen": "Would get masked values",
+    "seenUnread": "Couldn't read what Preview recorded.",
+    "seenNone": "No key or person has read personal data since Preview started recording.",
+    "inTables": "{{columns}} in {{tables}}",
+    "who": {
+      "key": "Key",
+      "ai": "AI session",
+      "person": "Admin"
+    },
+    "gone": {
+      "one": "1 more is about a key or table that no longer exists.",
+      "other": "{{count}} more are about keys or tables that no longer exist."
+    }
   },
   "toast": {
     "mode": {
@@ -235,11 +257,11 @@
     "access": "Access updated",
     "accessStale": "Access settings changed elsewhere. Showing the latest.",
     "mask": "Mask updated",
-    "ruleAdded": "Rule added and applied.",
-    "ruleAddedScanning": "Rule added. Scanning to apply it.",
+    "ruleAdded": "Rule created and applied",
+    "ruleAddedScanning": "Rule created. Scanning to apply it.",
     "ruleDeleted": "Rule deleted",
-    "scanDone": "Scan finished",
-    "scanDonePreview": "Scan finished. Preview is on.",
+    "scanDone": "Scan finished. {{found}}",
+    "scanDonePreview": "Scan finished. {{found}} Preview is on.",
     "scanPartial": "Scan finished. Couldn't read {{label}}.",
     "scanFailed": "Scan failed. Couldn't read {{label}}.",
     "scanFailedNoReason": "Scan didn't finish.",
@@ -304,11 +326,93 @@
     "databases": {
       "one": "{{count}} database",
       "other": "{{count}} databases"
+    },
+    "keys": {
+      "one": "{{count}} key",
+      "other": "{{count}} keys"
+    },
+    "tables": {
+      "one": "{{count}} table",
+      "other": "{{count}} tables"
     }
   },
   "undo": "Undo",
   "list": {
     "two": "{{a}} and {{b}}",
     "more": "{{a}} and {{count}} more"
+  },
+  "inDatabases": "{{columns}} in {{databases}}",
+  "found": {
+    "none": "No personal data found: {{scanned}}.",
+    "some": "Personal data in {{columns}} of {{databases}}."
+  },
+  "status": {
+    "holds": {
+      "one": "{{columns}} holds personal data.",
+      "other": "{{columns}} hold personal data."
+    },
+    "read": {
+      "one": "{{callers}} can read them unmasked.",
+      "other": "{{callers}} can read them unmasked."
+    },
+    "nobody": {
+      "other": "No key can read them yet."
+    },
+    "unknown": {
+      "other": "Couldn't read which keys can read them."
+    },
+    "masked": {
+      "one": "{{columns}} with personal data is masked.",
+      "other": "{{columns}} with personal data are masked."
+    },
+    "keep": {
+      "one": "{{callers}} keeps real values.",
+      "other": "{{callers}} keep real values."
+    },
+    "noneFound": {
+      "other": "No personal data found in {{scanned}}."
+    },
+    "nothingRead": {
+      "other": "The last scan read {{scanned}}. There is nothing to mask yet."
+    },
+    "neverScanned": {
+      "other": "No database has been scanned for personal data yet."
+    },
+    "noDatabase": {
+      "other": "There is no database to look at yet."
+    },
+    "off": "Masking is off. Apps, AI tools and admins get real values now.",
+    "preview": "This is a preview: apps, AI tools and admins get real values now. It only records who would get masked ones.",
+    "next": {
+      "turnOn": "Turn on masking",
+      "review": "Review {{count}}",
+      "scan": "Scan databases",
+      "database": "Create database API",
+      "see": "See masked rows"
+    },
+    "readSome": {
+      "one": "{{callers}} can read some of them unmasked.",
+      "other": "{{callers}} can read some of them unmasked."
+    }
+  },
+  "impact": {
+    "key": "Key",
+    "change": "What changes",
+    "seen": "Last read",
+    "masked": "Masked:",
+    "real": "Stays real:",
+    "notSeen": "Not seen",
+    "seenUnknown": "Not known",
+    "nobody": "No key can read these columns today.",
+    "unknown": "Couldn't read which keys are affected.",
+    "search": "Searching or sorting by a masked column may return nothing.",
+    "back": "You can switch back here at any time.",
+    "backLocked": "Only the super admin can switch back."
+  },
+  "unchecked": {
+    "noValues": "The scan found no values to look at. Someone who knows the data should decide.",
+    "fewValues": "The scan found too few values to tell. Someone who knows the data should decide.",
+    "key": "Key columns are not looked at.",
+    "noMatch": "Nothing was recognized. That does not mean it holds no personal data."
   }
 }

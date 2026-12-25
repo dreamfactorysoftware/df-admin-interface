@@ -4,11 +4,16 @@ import {
 } from 'src/app/shared/components/df-select-search/df-select-search.component';
 import {
   Component,
+  DoCheck,
+  ElementRef,
   EventEmitter,
   Input,
   NgZone,
+  OnChanges,
+  OnDestroy,
   OnInit,
   Output,
+  SimpleChanges,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -16,19 +21,26 @@ import {
   HttpErrorResponse,
   HttpHeaders,
 } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { Subscription, take } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoModule } from '@ngneat/transloco';
+import { Verb, canCall, reaches } from 'src/app/shared/access/access-rule';
+import { Caller } from 'src/app/shared/access/access.types';
+import { DfCallersService } from 'src/app/shared/access/df-callers.service';
 
 import { DfBadgeComponent } from '../df-badge/df-badge.component';
+import { DfFilterBuilderComponent } from '../df-filter-builder/df-filter-builder.component';
+import { DfCodeTextDirective } from './df-code-text.directive';
+import { noteOwnCall } from 'src/app/shared/live/own-calls';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { BASE_URL } from 'src/app/shared/constants/urls';
 import {
@@ -36,15 +48,28 @@ import {
   SESSION_TOKEN_HEADER,
 } from 'src/app/shared/constants/http-headers';
 import { maskSecretsIn } from 'src/app/shared/utilities/mask';
+import { toastOff } from 'src/app/shared/utilities/http-contexts';
 import { DfPresentationService } from 'src/app/shared/services/df-presentation.service';
 
 export type TryItMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-/** A single editable query-param or header row in the request builder. */
+/** A query parameter or header the API documents for an operation. */
+export interface TryItParameter {
+  name: string;
+  location: string;
+  type: string;
+  required: boolean;
+  description: string;
+  options?: string[];
+}
+
+/** One query-param or header row. A documented row (`doc`) joins the call once
+ *  it has a value; a row someone added by hand joins it once it has a name. */
 export interface TryItKeyValue {
   key: string;
   value: string;
   enabled: boolean;
+  doc?: TryItParameter;
 }
 
 /** The identity a request is fired under. `session` is the current admin;
@@ -56,7 +81,9 @@ export interface TryItIdentity {
   type: 'session' | 'key';
   apiKey?: string;
   roleName?: string;
-  readOnly?: boolean;
+  roleId?: number;
+  /** The key behind it, with what its role allows. */
+  caller?: Caller;
   /** Privileged app key (admin / api_docs / file_manager, no bound role) that
    *  the server refuses without the admin JWT. When true the request rides the
    *  session/HttpClient path so the token is attached and it does not 400. */
@@ -85,43 +112,23 @@ interface TryItResponseView {
   bodyRaw: string;
 }
 
-interface RoleAccess {
-  verbMask?: number;
-  verb_mask?: number;
-}
-
-interface RoleRow {
-  id: number;
-  name: string;
-  roleServiceAccessByRoleId?: RoleAccess[];
-  role_service_access_by_role_id?: RoleAccess[];
-}
-
-interface AppRow {
-  name: string;
-  apiKey?: string;
-  api_key?: string;
-  roleId?: number;
-  role_id?: number;
-  isActive?: boolean;
-  is_active?: boolean;
-}
-
-const VERB_GET = 1;
+/** Stands in for the session in code that leaves this page. */
+const TOKEN_PLACEHOLDER = 'YOUR_SESSION_TOKEN';
+/** What a method does, for "may not ..."; keys of `tryIt.refused`. */
+const DEEDS: Record<TryItMethod, string> = {
+  GET: 'read',
+  POST: 'add',
+  PUT: 'change',
+  PATCH: 'change',
+  DELETE: 'delete',
+};
 
 /**
- * df-try-it — the reusable request console.
- *
- * Supersedes the auth-only `df-api-tester`: a full method + path + headers +
- * body builder that fires live HTTP against the running DreamFactory instance,
- * shows status / time / size with a pretty/raw toggle, generates a runnable
- * curl / Python / JS snippet from the ACTUAL composed request, and carries the
- * Test-as-identity switcher that re-fires under a chosen API key (= its role's
- * scope) and dims the fields that identity is denied.
- *
- * Tokens only, no literals (phosphor-safe). Composes `df-badge` for status.
- * Reused on the service workbench Try-it tab, the API docs right column, and
- * the AI "generate a test" flow.
+ * The request console: the call on the left, its code and response on the
+ * right. It sends live HTTP to this instance as the session or as an API key
+ * (= its role's scope), and writes the curl / Python / JS / MCP code from the
+ * request it would send. A host that owns the URL passes `hideRequestLine`
+ * and projects its own line into `[tryItRequest]`.
  */
 @Component({
   selector: 'df-try-it',
@@ -138,21 +145,18 @@ const VERB_GET = 1;
     MatSelectModule,
     MatButtonModule,
     MatIconModule,
-    MatTabsModule,
-    MatMenuModule,
     MatButtonToggleModule,
     MatProgressSpinnerModule,
+    RouterLink,
     TranslocoModule,
     DfBadgeComponent,
+    DfCodeTextDirective,
+    DfFilterBuilderComponent,
   ],
 })
-export class DfTryItComponent implements OnInit {
+export class DfTryItComponent implements OnInit, OnChanges, DoCheck, OnDestroy {
   /** HTTP verb. */
   @Input() method: TryItMethod = 'GET';
-  /** When true the method is fixed by the host (the API docs pick the operation
-   *  on the left, so the console shows the verb as a static chip instead of a
-   *  second, contradictory picker). */
-  @Input() lockMethod = false;
   /** When true the console drops its own method + path request line: the host
    *  (API docs request builder) owns the URL, so the console renders only the
    *  value editors, Send, response, and export. */
@@ -169,27 +173,36 @@ export class DfTryItComponent implements OnInit {
   @Input() serviceName?: string;
   /** Initial request body (string or object). */
   @Input() set body(value: string | object | undefined) {
-    if (value == null) {
-      return;
+    const next =
+      value == null
+        ? ''
+        : typeof value === 'string'
+          ? value
+          : JSON.stringify(value, null, 2);
+    // A sample that arrives late never overwrites what someone typed.
+    if (this.bodyText === this.sampleBody) {
+      this.bodyText = next;
     }
-    this.bodyText =
-      typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+    this.sampleBody = next;
   }
-  /** Compiled `?filter=` string, typically from df-filter-builder. Folded into
-   *  the query so the fired request and the generated snippets both carry it,
-   *  without touching the user's manually-added params. */
-  @Input() set filter(value: string | undefined) {
-    this.filterParam = (value ?? '').trim();
-  }
-  private filterParam = '';
+  private sampleBody = '';
+  /** What the chosen operation documents. A new array starts a new call: rows,
+   *  body and response are reset, headers added by hand stay. */
+  @Input() parameters: TryItParameter[] = [];
+  /** Columns for the visual filter; null hides it. */
+  @Input() filterFields: string[] | null = null;
   /** Emits after each send. Feeds a host-owned request log. */
   @Output() sent = new EventEmitter<TryItResult>();
 
   readonly methods: TryItMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
-  params: TryItKeyValue[] = [{ key: '', value: '', enabled: true }];
-  headers: TryItKeyValue[] = [{ key: '', value: '', enabled: true }];
+  params: TryItKeyValue[] = [];
+  headers: TryItKeyValue[] = [];
   bodyText = '';
+  /** Documented rows shown before "Show more". */
+  readonly fold = 6;
+  showAll = false;
+  filterOpen = false;
 
   identities: TryItIdentity[] = [];
   selectedIdentityId = 'session';
@@ -199,24 +212,32 @@ export class DfTryItComponent implements OnInit {
 
   loading = false;
   response: TryItResponseView | null = null;
-  errorMessage: string | null = null;
+  /** Why nothing was sent or received: a `tryIt.*` key. */
+  errorKey: 'missing' | 'unreachable' | null = null;
+  missing = '';
+  copied: 'code' | 'response' | null = null;
 
-  /** Field names the broadest (session) identity saw, so a scoped identity's
-   *  missing fields can be surfaced as denied. */
-  private baselineFields: string[] = [];
+  /** Columns the session got from this very call and the key did not. */
   deniedFields: string[] = [];
+  private baseline: { call: string; fields: string[] } | null = null;
+  /** The request the response on screen belongs to. */
+  private sentCall = '';
+  /** Chosen or used: from then on the identity stays until someone changes it. */
+  private identityByHand = false;
+  private keys?: Subscription;
 
   constructor(
     private http: HttpClient,
     private userData: DfUserDataService,
     private zone: NgZone,
-    public presentation: DfPresentationService
+    private host: ElementRef<HTMLElement>,
+    public presentation: DfPresentationService,
+    private callers: DfCallersService,
+    private clipboard: Clipboard
   ) {}
 
   ngOnInit(): void {
-    this.identities = [
-      { id: 'session', label: 'Session (You)', type: 'session' },
-    ];
+    this.identities = [{ id: 'session', label: '', type: 'session' }];
     if (this.apiKey) {
       this.identities.push({
         id: this.apiKey,
@@ -225,90 +246,192 @@ export class DfTryItComponent implements OnInit {
         apiKey: this.apiKey,
       });
       this.selectedIdentityId = this.apiKey;
+      this.identityByHand = true;
     }
     this.loadIdentities();
   }
 
-  // ---- identity resolution ------------------------------------------------
-
-  /** Load roles (to resolve names + read-only) and apps (real API keys). A key
-   *  bound to a read-only role becomes the default identity so the console
-   *  opens on the least-privileged view. */
-  private loadIdentities(): void {
-    const roles$ = this.http.get<{ resource: RoleRow[] }>(
-      `${BASE_URL}/system/role`,
-      {
-        params: {
-          fields: 'id,name',
-          related: 'role_service_access_by_role_id',
-          sort: 'name',
-        },
-      }
-    );
-    const apps$ = this.http.get<{ resource: AppRow[] }>(
-      `${BASE_URL}/system/app`,
-      { params: { fields: 'name,api_key,role_id,is_active' } }
-    );
-
-    roles$.subscribe({
-      next: rolesRes => {
-        const roleMeta = new Map<number, { name: string; readOnly: boolean }>();
-        (rolesRes.resource ?? []).forEach(r => {
-          const access =
-            r.roleServiceAccessByRoleId ??
-            r.role_service_access_by_role_id ??
-            [];
-          const readOnly =
-            access.length > 0 &&
-            access.every(a => {
-              const mask = a.verbMask ?? a.verb_mask ?? 0;
-              // read-only == GET bit only, no write bits set.
-              return (mask & ~VERB_GET) === 0;
-            });
-          roleMeta.set(r.id, { name: r.name, readOnly });
-        });
-
-        apps$.subscribe({
-          next: appsRes =>
-            this.buildIdentities(appsRes.resource ?? [], roleMeta),
-          error: () => undefined,
-        });
-      },
-      error: () => undefined,
-    });
+  ngOnDestroy(): void {
+    this.keys?.unsubscribe();
   }
 
-  private buildIdentities(
-    apps: AppRow[],
-    roleMeta: Map<number, { name: string; readOnly: boolean }>
-  ): void {
-    apps.forEach(app => {
-      const key = app.apiKey ?? app.api_key;
-      const active = app.isActive ?? app.is_active ?? true;
-      if (!key || !active) {
-        return;
-      }
-      if (this.identities.some(i => i.apiKey === key)) {
-        return;
-      }
-      const roleId = app.roleId ?? app.role_id;
-      const meta = roleId != null ? roleMeta.get(roleId) : undefined;
-      const identity: TryItIdentity = {
-        id: key,
-        label: app.name,
-        type: 'key',
-        apiKey: key,
-        roleName: meta?.name,
-        readOnly: meta?.readOnly,
-        // No bound role == a privileged app key (admin/api_docs/file_manager):
-        // it needs the admin JWT or the server 400s "No JWT provided".
-        requiresSession: roleId == null,
-      };
-      this.identities.push(identity);
-    });
+  /** An answer never stands beside a call it does not belong to. */
+  ngDoCheck(): void {
+    if (
+      (this.response || this.errorKey === 'unreachable') &&
+      this.sentCall !== this.callAs
+    ) {
+      this.response = null;
+      this.errorKey = null;
+      this.deniedFields = [];
+    }
+  }
 
-    // The default identity is ALWAYS the session (you), so the console returns
-    // real data out of the box. A scoped key is a deliberate opt-in.
+  /** The request without who sends it; the session token may be renewed. */
+  private get call(): string {
+    const custom = this.headers.filter(h => this.isSent(h));
+    return JSON.stringify([
+      this.method,
+      this.requestUrl,
+      this.methodHasBody ? this.bodyText : '',
+      custom.map(h => [h.key, h.value]),
+    ]);
+  }
+
+  private get callAs(): string {
+    return `${this.selectedIdentityId} ${this.call}`;
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['parameters']) {
+      this.startCall();
+    }
+    if (changes['serviceName'] && !changes['serviceName'].firstChange) {
+      this.identityByHand = false;
+      this.loadIdentities();
+    }
+    this.suggestIdentity();
+  }
+
+  private startCall(): void {
+    const row = (doc: TryItParameter): TryItKeyValue => ({
+      key: doc.name,
+      // A first look at a table does not need every record.
+      value: doc.name === 'limit' && this.method === 'GET' ? '10' : '',
+      enabled: true,
+      doc,
+    });
+    this.params = this.parameters.filter(p => p.location === 'query').map(row);
+    this.headers = [
+      ...this.parameters.filter(p => p.location === 'header').map(row),
+      ...this.headers.filter(h => !h.doc),
+    ];
+    this.bodyText = this.sampleBody;
+    this.showAll = false;
+    this.filterOpen = false;
+    this.response = null;
+    this.errorKey = null;
+    this.deniedFields = [];
+  }
+
+  /** The table changed under a filter that names its columns. */
+  clearFilter(): void {
+    const row = this.params.find(p => p.key === 'filter');
+    if (row) {
+      row.value = '';
+    }
+    this.filterOpen = false;
+  }
+
+  get foldedCount(): number {
+    return this.params.reduce(
+      (n, p, i) => n + (this.isFolded(p, i) ? 1 : 0),
+      0
+    );
+  }
+
+  isFolded(p: TryItKeyValue, index: number): boolean {
+    return (
+      !this.showAll &&
+      !!p.doc &&
+      index >= this.fold &&
+      !p.doc.required &&
+      !p.value
+    );
+  }
+
+  get bodyRows(): number {
+    return Math.min(16, Math.max(6, this.bodyText.split('\n').length));
+  }
+
+  // ---- identity resolution ------------------------------------------------
+
+  /** Without the list the console still sends as the session. */
+  private loadIdentities(): void {
+    this.keys?.unsubscribe();
+    this.keys = this.callers
+      .all()
+      .pipe(take(1))
+      .subscribe({
+        next: callers => this.buildIdentities(callers),
+        error: () => undefined,
+      });
+  }
+
+  /** The keys of this instance; those that reach this API come first. */
+  private buildIdentities(callers: Caller[]): void {
+    const fixed = this.identities.filter(
+      i => i.type === 'session' || i.apiKey === this.apiKey
+    );
+    const keys = callers
+      .filter(c => c.active && c.apiKey && c.apiKey !== this.apiKey)
+      .map(
+        (caller): TryItIdentity => ({
+          id: caller.apiKey,
+          label: caller.name,
+          type: 'key',
+          apiKey: caller.apiKey,
+          roleName: caller.roleName ?? undefined,
+          roleId: caller.roleId ?? undefined,
+          caller,
+          // Keys without a role work together with a session.
+          requiresSession: caller.roleId == null,
+        })
+      );
+    const rank = (i: TryItIdentity) =>
+      i.requiresSession
+        ? 2
+        : reaches(i.caller?.rows ?? [], this.serviceName ?? '')
+          ? 0
+          : 1;
+    keys.sort((a, b) => rank(a) - rank(b));
+    this.identities = [...fixed, ...keys];
+    if (!this.identities.some(i => i.id === this.selectedIdentityId)) {
+      this.selectedIdentityId = 'session';
+      this.identityByHand = false;
+    }
+    this.suggestIdentity();
+  }
+
+  /** True, false, or null where only the server knows. */
+  mayCall({ caller, requiresSession }: TryItIdentity): boolean | null {
+    if (
+      !caller ||
+      requiresSession ||
+      caller.accessKnown === false ||
+      !this.serviceName
+    ) {
+      return null;
+    }
+    const path = this.path.replace(/^\/+/, '');
+    return (
+      caller.active &&
+      caller.roleActive &&
+      canCall(
+        caller.rows,
+        this.serviceName,
+        this.method as Verb,
+        safeDecode(path)
+      )
+    );
+  }
+
+  /**
+   * People come to see what a key gets, so the first identity is a key that may
+   * make this call. Without one it is the session. A key stays, also for a call
+   * it may not make: data nobody asked for as this person would look like the
+   * key's.
+   */
+  private suggestIdentity(): void {
+    if (this.identityByHand || this.loading) {
+      return;
+    }
+    if (this.selectedIdentity?.type === 'key') {
+      return;
+    }
+    this.selectedIdentityId =
+      this.identities.find(i => i.type === 'key' && this.mayCall(i))?.id ??
+      'session';
   }
 
   get selectedIdentity(): TryItIdentity {
@@ -319,7 +442,7 @@ export class DfTryItComponent implements OnInit {
   }
 
   onIdentityChange(): void {
-    this.deniedFields = [];
+    this.identityByHand = true;
   }
 
   // ---- request construction ----------------------------------------------
@@ -334,15 +457,19 @@ export class DfTryItComponent implements OnInit {
 
   private buildQuery(): string {
     const pairs = this.params
-      .filter(p => p.enabled && p.key.trim() && p.key.trim() !== 'filter')
+      .filter(p => this.isSent(p))
       .map(
         p =>
-          `${encodeURIComponent(p.key.trim())}=${encodeURIComponent(p.value)}`
+          // Single quotes are encoded too, so the command can be pasted as it is.
+          `${encodeURIComponent(p.key.trim())}=${encodeURIComponent(
+            p.value
+          ).replace(/'/g, '%27')}`
       );
-    if (this.filterParam) {
-      pairs.push(`filter=${encodeURIComponent(this.filterParam)}`);
-    }
     return pairs.length ? `?${pairs.join('&')}` : '';
+  }
+
+  private isSent(row: TryItKeyValue): boolean {
+    return row.enabled && !!row.key.trim() && (!row.doc || row.value !== '');
   }
 
   /** The exact URL the request will hit (used by send AND the snippets). */
@@ -372,7 +499,7 @@ export class DfTryItComponent implements OnInit {
       out[SESSION_TOKEN_HEADER] = token;
     }
     this.headers
-      .filter(h => h.enabled && h.key.trim())
+      .filter(h => this.isSent(h))
       .forEach(h => (out[h.key.trim()] = h.value));
     return out;
   }
@@ -385,83 +512,56 @@ export class DfTryItComponent implements OnInit {
 
   addParam(): void {
     this.params.push({ key: '', value: '', enabled: true });
-  }
-
-  /** Host hook (API docs "click a parameter to add it to the call"). Drops a
-   *  prefilled query-param — or header — row into the builder, ready for a
-   *  value. Re-adding an existing key just re-enables it, never duplicates. */
-  injectParam(name: string, location: 'query' | 'header' = 'query'): void {
-    const key = (name ?? '').trim();
-    if (!key) {
-      return;
-    }
-    const target = location === 'header' ? this.headers : this.params;
-    const existing = target.find(r => r.key.trim() === key);
-    if (existing) {
-      existing.enabled = true;
-      return;
-    }
-    const row = { key, value: '', enabled: true };
-    // Replace the single trailing blank row rather than burying the new one.
-    if (target.length === 1 && !target[0].key.trim()) {
-      target[0] = row;
-    } else {
-      target.push(row);
-    }
-  }
-
-  /** Host query (API docs parameter list): is a named param/header already an
-   *  enabled row in the builder? Drives the always-visible add/remove toggle. */
-  isInjected(name: string, location: 'query' | 'header' = 'query'): boolean {
-    const key = (name ?? '').trim();
-    if (!key) {
-      return false;
-    }
-    const target = location === 'header' ? this.headers : this.params;
-    return target.some(r => r.enabled && r.key.trim() === key);
-  }
-
-  /** Host hook: pull a previously-injected param/header back out of the call.
-   *  The trailing blank editor row is preserved so the tab never empties. */
-  removeInjected(name: string, location: 'query' | 'header' = 'query'): void {
-    const key = (name ?? '').trim();
-    if (!key) {
-      return;
-    }
-    const target = location === 'header' ? this.headers : this.params;
-    const idx = target.findIndex(r => r.key.trim() === key);
-    if (idx >= 0) {
-      target.splice(idx, 1);
-      if (!target.length) {
-        target.push({ key: '', value: '', enabled: true });
-      }
-    }
+    this.focusLastRow();
   }
 
   removeParam(index: number): void {
     this.params.splice(index, 1);
-    if (!this.params.length) {
-      this.addParam();
-    }
   }
 
   addHeader(): void {
     this.headers.push({ key: '', value: '', enabled: true });
+    this.focusLastRow();
   }
 
   removeHeader(index: number): void {
     this.headers.splice(index, 1);
-    if (!this.headers.length) {
-      this.addHeader();
-    }
+  }
+
+  private focusLastRow(): void {
+    setTimeout(() => {
+      const keys =
+        this.host.nativeElement.querySelectorAll<HTMLElement>('.try-it__key');
+      const empty = Array.from(keys).filter(
+        k => !(k as HTMLInputElement).value
+      );
+      empty[empty.length - 1]?.focus();
+    });
   }
 
   // ---- send ---------------------------------------------------------------
 
   send(): void {
+    if (this.loading) {
+      return;
+    }
+    // A path that still holds {placeholders} cannot be called.
+    this.missing = Array.from(this.path.matchAll(/\{([^}]+)\}/g))
+      .map(m => m[1].replace(/_/g, ' '))
+      .join(', ');
+    if (this.missing) {
+      this.errorKey = 'missing';
+      this.host.nativeElement
+        .querySelector<HTMLElement>('[data-missing]')
+        ?.focus();
+      return;
+    }
     this.loading = true;
-    this.errorMessage = null;
+    this.errorKey = null;
     this.deniedFields = [];
+    this.identityByHand = true;
+    this.sentCall = this.callAs;
+    const call = this.call;
 
     const identity = this.selectedIdentity;
     const started = performance.now();
@@ -480,15 +580,15 @@ export class DfTryItComponent implements OnInit {
       identity.apiKey &&
       !identity.requiresSession
     ) {
-      void this.sendAsKey(started);
+      void this.sendAsKey(started, call);
       return;
     }
-    this.sendAsSession(started);
+    this.sendAsSession(started, call);
   }
 
   /** Admin path: HttpClient, interceptors attach the session token + admin key
    *  as usual. This is the normal, fully-privileged send. */
-  private sendAsSession(started: number): void {
+  private sendAsSession(started: number, call: string): void {
     const url = this.requestUrl;
     const headers = new HttpHeaders(this.requestHeaders);
     const outBody =
@@ -500,6 +600,8 @@ export class DfTryItComponent implements OnInit {
         body: outBody,
         observe: 'response',
         responseType: 'text',
+        // The response panel shows the failure; a toast would repeat it.
+        context: toastOff(),
       })
       .subscribe({
         next: res =>
@@ -508,7 +610,8 @@ export class DfTryItComponent implements OnInit {
             res.statusText,
             true,
             res.body ?? '',
-            started
+            started,
+            call
           ),
         error: (err: HttpErrorResponse) => this.handleError(err, started),
       });
@@ -518,7 +621,8 @@ export class DfTryItComponent implements OnInit {
    *  the selected key's `X-DreamFactory-API-Key` header is sent, and
    *  credentials:'omit' strips the admin session cookie, so the DreamFactory
    *  RBAC layer resolves the request purely from that key's role. */
-  private async sendAsKey(started: number): Promise<void> {
+  private async sendAsKey(started: number, call: string): Promise<void> {
+    const keyId = this.selectedIdentity?.caller?.keyId;
     const url = this.requestUrl;
     const headers = this.requestHeaders; // key header, no session token
     const outBody =
@@ -532,17 +636,20 @@ export class DfTryItComponent implements OnInit {
         credentials: 'omit',
       });
       const raw = await res.text();
+      if (keyId) {
+        noteOwnCall(
+          keyId,
+          res.status,
+          this.selectedIdentity?.caller?.neverUsed
+        );
+      }
       this.zone.run(() =>
-        this.applyResult(res.status, res.statusText, res.ok, raw, started)
+        this.applyResult(res.status, res.statusText, res.ok, raw, started, call)
       );
     } catch {
       this.zone.run(() => {
         const durationMs = Math.round(performance.now() - started);
-        const view = this.toView(0, 'Error', false, durationMs, '');
-        this.response = view;
-        this.loading = false;
-        this.errorMessage = 'Request could not reach the instance.';
-        this.emitResult(view);
+        this.showUnreachable(this.toView(0, 'Error', false, durationMs, ''));
       });
     }
   }
@@ -553,13 +660,33 @@ export class DfTryItComponent implements OnInit {
     statusText: string,
     ok: boolean,
     raw: string,
-    started: number
+    started: number,
+    call: string
   ): void {
     const durationMs = Math.round(performance.now() - started);
     const view = this.toView(status, statusText, ok, durationMs, raw);
+    this.compareFields(raw, view.ok, call);
+    this.showResponse(view);
+  }
+
+  private showResponse(view: TryItResponseView): void {
     this.response = view;
     this.loading = false;
-    this.computeDenied(raw);
+    this.emitResult(view);
+    // Stacked on narrow screens, the response starts below the fold.
+    setTimeout(() => {
+      const el =
+        this.host.nativeElement.querySelector<HTMLElement>('.try-it__response');
+      if (el && el.getBoundingClientRect().top > window.innerHeight - 120) {
+        el.scrollIntoView?.({ block: 'start' });
+      }
+    });
+  }
+
+  private showUnreachable(view: TryItResponseView): void {
+    this.response = null;
+    this.loading = false;
+    this.errorKey = 'unreachable';
     this.emitResult(view);
   }
 
@@ -580,12 +707,11 @@ export class DfTryItComponent implements OnInit {
       durationMs,
       raw
     );
-    this.response = view;
-    this.loading = false;
     if (status === 0) {
-      this.errorMessage = 'Request could not reach the instance.';
+      this.showUnreachable(view);
+    } else {
+      this.showResponse(view);
     }
-    this.emitResult(view);
   }
 
   private toView(
@@ -603,7 +729,7 @@ export class DfTryItComponent implements OnInit {
     } catch {
       isJson = false;
     }
-    const sizeBytes = new TextEncoder().encode(raw).length;
+    const sizeBytes = new Blob([raw]).size;
     return {
       status,
       statusText,
@@ -624,26 +750,29 @@ export class DfTryItComponent implements OnInit {
       ok: view.ok,
       durationMs: view.durationMs,
       sizeBytes: view.sizeBytes,
-      identity: this.selectedIdentity?.label ?? 'Session',
+      identity: this.selectedIdentity?.label || 'Session',
     });
   }
 
   // ---- field-level denial (provable scope) --------------------------------
 
-  /** Session = broadest view; capture its field set as the baseline. A scoped
-   *  identity that returns fewer fields has those fields denied by its role. */
-  private computeDenied(raw: string): void {
+  /** Only the same call by both says anything: another table has other columns,
+   *  and a refusal has none. */
+  private compareFields(raw: string, ok: boolean, call: string): void {
+    this.deniedFields = [];
+    if (!ok || this.method !== 'GET') {
+      return;
+    }
     const fields = this.extractFields(raw);
     if (this.selectedIdentity?.type === 'session') {
-      this.baselineFields = fields;
-      this.deniedFields = [];
+      this.baseline = { call, fields };
       return;
     }
-    if (!this.baselineFields.length) {
-      return;
+    // Without rows there is nothing to compare.
+    if (fields.length && this.baseline?.call === call) {
+      const seen = new Set(fields);
+      this.deniedFields = this.baseline.fields.filter(f => !seen.has(f));
     }
-    const seen = new Set(fields);
-    this.deniedFields = this.baselineFields.filter(f => !seen.has(f));
   }
 
   private extractFields(raw: string): string[] {
@@ -666,6 +795,15 @@ export class DfTryItComponent implements OnInit {
 
   // ---- copy-as snippets (generated from the ACTUAL request) ---------------
 
+  /** The headers of the request, with a placeholder where the session goes. */
+  private get snippetHeaders(): Record<string, string> {
+    const headers = this.requestHeaders;
+    if (headers[SESSION_TOKEN_HEADER]) {
+      headers[SESSION_TOKEN_HEADER] = TOKEN_PLACEHOLDER;
+    }
+    return headers;
+  }
+
   get snippet(): string {
     switch (this.snippetLang) {
       case 'python':
@@ -679,9 +817,8 @@ export class DfTryItComponent implements OnInit {
     }
   }
 
-  /** MCP client config for the built request's service: point any MCP-aware
-   *  client at this service's `_mcp` gateway with the selected identity's key.
-   *  The differentiator no competitor ships. */
+  /** MCP client config: points any MCP client at this service's `_mcp`
+   *  endpoint with the selected key. */
   private mcpSnippet(): string {
     const identity = this.selectedIdentity;
     const key = identity?.apiKey || 'YOUR_API_KEY';
@@ -706,7 +843,7 @@ export class DfTryItComponent implements OnInit {
 
   private curlSnippet(): string {
     const lines = [`curl -X ${this.method} '${this.requestUrl}'`];
-    const headers = this.requestHeaders;
+    const headers = this.snippetHeaders;
     Object.keys(headers).forEach(k => lines.push(`  -H '${k}: ${headers[k]}'`));
     const body = this.bodyForSnippet();
     if (body) {
@@ -716,7 +853,7 @@ export class DfTryItComponent implements OnInit {
   }
 
   private pythonSnippet(): string {
-    const headers = this.requestHeaders;
+    const headers = this.snippetHeaders;
     const headerLines = Object.keys(headers)
       .map(k => `    '${k}': '${headers[k]}',`)
       .join('\n');
@@ -734,7 +871,7 @@ export class DfTryItComponent implements OnInit {
   }
 
   private jsSnippet(): string {
-    const headers = this.requestHeaders;
+    const headers = this.snippetHeaders;
     const headerLines = Object.keys(headers)
       .map(k => `    '${k}': '${headers[k]}',`)
       .join('\n');
@@ -764,16 +901,20 @@ export class DfTryItComponent implements OnInit {
   }
 
   copySnippet(): void {
-    void navigator.clipboard?.writeText(this.snippet);
+    this.copy(this.snippet, 'code');
+  }
+
+  private copy(text: string, what: 'code' | 'response'): void {
+    // Also works on plain http, where the browser has no clipboard API.
+    if (this.clipboard.copy(text)) {
+      this.copied = what;
+      setTimeout(() => (this.copied = null), 2000);
+    }
   }
 
   copyResponse(): void {
     if (this.response) {
-      void navigator.clipboard?.writeText(
-        this.viewMode === 'pretty'
-          ? this.response.bodyPretty
-          : this.response.bodyRaw
-      );
+      this.copy(this.responseBody, 'response');
     }
   }
 
@@ -793,10 +934,26 @@ export class DfTryItComponent implements OnInit {
     return this.selectedIdentity?.type === 'key' && (s === 401 || s === 403);
   }
 
-  /** The role (or key) name to name in the denial message. */
-  get deniedIdentityLabel(): string {
+  /** The server asks for a session when it cannot place the key. */
+  get isKeyUnknown(): boolean {
+    return (
+      this.response?.status === 400 &&
+      /no session token/i.test(this.response.bodyRaw)
+    );
+  }
+
+  /** "Claims dashboard may not change members", in parts for the template. */
+  get refusal(): { deed: string; key: string; what: string; role: string } {
     const identity = this.selectedIdentity;
-    return identity?.roleName ?? identity?.label ?? '';
+    const path = this.path.replace(/^\/+/, '');
+    const table = /^_table\/([^/]+)/.exec(path)?.[1];
+    return {
+      deed:
+        identity?.caller?.roleActive === false ? 'roleOff' : DEEDS[this.method],
+      key: identity?.label ?? '',
+      role: identity?.roleName ?? '',
+      what: safeDecode(table ?? path) || (this.serviceName ?? ''),
+    };
   }
 
   get statusVariant(): 'success' | 'warning' | 'danger' | 'neutral' {
@@ -830,5 +987,13 @@ export class DfTryItComponent implements OnInit {
 
   trackByField(_index: number, f: string): string {
     return f;
+  }
+}
+
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
   }
 }

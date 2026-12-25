@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { EventEmitter } from '@angular/core';
 import { DfUserAppRolesComponent } from './df-user-app-roles.component';
 import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from 'src/transloco-loader';
@@ -15,8 +16,6 @@ import {
   FormArray,
 } from '@angular/forms';
 import { MatInputModule } from '@angular/material/input';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { MatExpansionModule } from '@angular/material/expansion';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { AppType } from 'src/app/shared/types/apps';
 import { RoleType } from '../../types/role';
@@ -30,7 +29,7 @@ describe('DfUserAppRolesComponent', () => {
     control: new FormGroup({
       appRoles: new FormArray([]),
     }),
-    ngSubmit: { subscribe: jest.fn() },
+    ngSubmit: new EventEmitter(),
   };
 
   const mockApps: AppType[] = [
@@ -101,8 +100,6 @@ describe('DfUserAppRolesComponent', () => {
         ReactiveFormsModule,
         MatAutocompleteModule,
         MatInputModule,
-        FontAwesomeModule,
-        MatExpansionModule,
       ],
       providers: [
         provideTransloco({
@@ -141,10 +138,9 @@ describe('DfUserAppRolesComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should initialize the form and data source', () => {
+  it('should initialize the form', () => {
     expect(component.rootForm).toBeDefined();
     expect(component.appRoles).toBeDefined();
-    expect(component.dataSource).toBeDefined();
   });
 
   it('should add an app role to the form', () => {
@@ -164,15 +160,23 @@ describe('DfUserAppRolesComponent', () => {
     expect(component.appRoles.length).toBe(initialLength - 1);
   });
 
-  it('should update data source when adding or removing app roles', () => {
-    const initialLength = component.appRoles.length;
-
+  it('offers an app once and marks the form as changed', () => {
+    component.rootForm.markAsPristine();
     component.add();
-
-    expect(component.dataSource.data.length).toBe(initialLength + 1);
-
+    component.appRoles.at(0).patchValue({ app: 'App1' });
+    expect(component.availableApps.map(app => app.name)).toEqual(['App2']);
+    expect(component.rootForm.dirty).toBe(true);
     component.remove(0);
+  });
 
-    expect(component.dataSource.data.length).toBe(initialLength);
+  it('shows the rows only while open', () => {
+    const rows = () => fixture.nativeElement.querySelectorAll('.rows tbody tr');
+    component.add();
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(0);
+    fixture.nativeElement.querySelector('button').click();
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(component.appRoles.length);
+    component.remove(0);
   });
 });

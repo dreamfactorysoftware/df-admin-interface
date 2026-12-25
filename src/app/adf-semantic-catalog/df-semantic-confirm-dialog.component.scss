@@ -1,11 +1,2 @@
 @use './semantic-dialog' as *;
 @include semantic-dialog;
-
-// The soft danger trio of the shared confirm dialog: legible in every theme.
-button.confirm--danger.mat-mdc-unelevated-button {
-  --mdc-filled-button-container-color: var(--df-danger-soft);
-  --mdc-filled-button-label-text-color: var(--df-danger);
-
-  border: 1px solid var(--df-danger-border);
-  border-radius: var(--df-radius-sm);
-}

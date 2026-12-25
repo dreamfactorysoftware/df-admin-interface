@@ -15,7 +15,7 @@ import {
 export const ACCESS_USAGE_COLUMN = 'lastUsed';
 
 /**
- * Per-table access-usage join: the fetched map, the "Not used in" filter
+ * Per-table access-usage join: the fetched map, the "last used" filter
  * control, and whether the endpoint answered at all. Until `available` flips
  * true, the column and filter stay hidden.
  */
@@ -28,6 +28,17 @@ export class AccessUsageTableState {
   });
   readonly filterOptions = NOT_USED_FILTER_OPTIONS;
   private rows = new Map<number, AccessUsageRow>();
+
+  /** @param label Key of the column, which also names the filter. */
+  constructor(readonly label = 'accessUsage.lastUsed') {}
+
+  /** The chosen option's text. The select itself would keep the text it had
+   *  before the translations arrived. */
+  get chosenLabel(): string {
+    return (
+      this.filterOptions.find(o => o.value === this.filter.value)?.label ?? ''
+    );
+  }
 
   get filterActive(): boolean {
     return this.available && this.filter.value !== 'any';

@@ -1,3 +1,6 @@
+@use '../adf-data-masking/dm-controls' as *;
+@include dm-field('bar__search');
+
 :host {
   display: block;
 }
@@ -8,125 +11,93 @@
 }
 
 .catalog__error {
+  align-items: center;
+  color: var(--df-danger);
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--df-space-3);
-  color: var(--df-danger);
   overflow-wrap: anywhere;
 }
 
 .bar {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
+  display: flex;
   gap: var(--df-space-3);
+  justify-content: space-between;
   margin-bottom: var(--df-space-5);
 }
 
 .bar__search {
-  flex: 0 1 36rem;
+  flex: 0 1 360px;
   min-width: 0;
-
-  // The field's own outline shows the focus; the ring inside it is a second.
-  input:focus-visible {
-    box-shadow: none;
-  }
 }
 
 .sides {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  // A catalog with a few entries still reads as two sides.
-  min-height: 36rem;
+  position: relative;
 }
 
 .sides__working {
-  position: absolute;
   inset: -8px 0 auto;
+  position: absolute;
 }
 
 .side {
   min-width: 0;
-  padding: var(--df-space-4) var(--df-space-5) var(--df-space-5) 0;
-}
-
-// The one bold thing here: what is right of this line reaches agents, and the
-// ground is tinted while it really does.
-.side--agents {
   padding-right: var(--df-space-5);
+}
+
+// What is right of this line reaches agents.
+.side--agents {
+  border-left: 1px solid var(--df-border);
   padding-left: var(--df-space-5);
-  border-left: 3px solid var(--df-accent);
-  transition: background-color var(--df-duration-standard)
-    var(--df-ease-standard);
-}
-
-.side--live {
-  background: var(--df-accent-soft);
-}
-
-// Accent text (Run) keeps 4.5:1 on the tint; the dark accent is the dimmest.
-:host-context(.dark-theme:not(.phosphor-theme)) .side--live {
-  background: color-mix(in srgb, var(--df-accent-soft) 65%, transparent);
+  padding-right: 0;
 }
 
 .side__head {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--df-space-2) var(--df-space-4);
+  justify-content: space-between;
   margin-bottom: var(--df-space-4);
+  // As tall as a button, so both headings sit on one line whatever is beside
+  // them.
+  min-height: var(--df-control-height);
 
   h2 {
-    // As tall as a button, so both headings sit on one line whatever is
-    // beside or under them.
+    font-size: var(--df-font-size-xl);
     margin: 0;
-    padding: 1rem 0;
-    color: var(--df-text);
-    font-size: var(--df-font-size-lg);
-    font-weight: var(--df-font-weight-heading);
-    line-height: 2rem;
-    border-radius: 2px;
+  }
+
+  .port {
+    margin-right: var(--df-space-1);
+    vertical-align: 4px;
   }
 }
 
 .side__tools {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--df-space-2);
 }
 
 .side__none {
+  color: var(--df-text-2);
   margin: 0;
-  color: var(--df-text-muted);
   overflow-wrap: anywhere;
 }
 
 .count {
-  color: var(--df-text-muted);
-  font-weight: var(--df-font-weight-body);
-  font-variant-numeric: tabular-nums;
-}
-
-@media (pointer: coarse), (max-width: 600px) {
-  .side__tools button {
-    min-height: 44px;
-  }
-
-  button.bar__menu {
-    width: 44px;
-    height: 44px;
-    padding: 10px;
-  }
+  color: var(--df-text-2);
 }
 
 @container (max-width: 900px) {
   .sides {
+    gap: var(--df-space-5);
     grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
   }
 
   .side {
@@ -134,9 +105,9 @@
   }
 
   .side--agents {
-    padding-right: var(--df-space-4);
-    padding-left: var(--df-space-4);
-    border-top: 3px solid var(--df-accent);
     border-left: 0;
+    border-top: 1px solid var(--df-border);
+    padding-left: 0;
+    padding-top: var(--df-space-5);
   }
 }

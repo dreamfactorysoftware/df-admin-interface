@@ -1,0 +1,84 @@
+<div class="state" *ngIf="state() as state" [attr.data-word]="state.word">
+  <span class="port" aria-hidden="true" [attr.data-st]="state.light"
+    ><i class="lk"></i><i class="ac"></i
+  ></span>
+  <div class="words" role="status">
+    <strong data-testid="key-state">{{
+      'apps.state.' + state.word + '.word' | transloco
+    }}</strong>
+    <span
+      >{{ 'apps.state.' + state.word + '.text' | transloco }}
+      <ng-container
+        *ngIf="state.word === 'stoppedCalled' && caller()?.lastDeniedAt as at"
+        >{{ 'apps.state.stoppedCalled.when' | transloco: { ago: ago(at) } }}
+      </ng-container></span
+    >
+  </div>
+  <button
+    *ngIf="state.word === 'roleOff'"
+    mat-stroked-button
+    type="button"
+    data-testid="key-start-role"
+    [disabled]="busy()"
+    (click)="startRole()">
+    {{
+      'apps.state.startRole' | transloco: { name: app.roleByRoleId?.name ?? '' }
+    }}
+  </button>
+  <button
+    mat-stroked-button
+    type="button"
+    data-testid="key-toggle"
+    [disabled]="busy()"
+    (click)="toggle()">
+    {{ (app.isActive ? 'apps.stop.action' : 'apps.stop.start') | transloco }}
+  </button>
+</div>
+
+<p
+  class="check"
+  *ngIf="checkLine() as line"
+  role="status"
+  data-testid="key-check"
+  [class.odd]="line.light === 'open'">
+  {{ 'apps.check.' + line.key | transloco: line.params }}
+</p>
+
+<df-key-refusal
+  *ngIf="state()?.word === 'refused' && caller() as refused"
+  data-testid="key-refusal"
+  [caller]="refused"
+  [callers]="callers()"
+  (fixed)="onFixed($event)"></df-key-refusal>
+
+<dl *ngIf="caller() as facts" class="df-numeric" data-testid="key-facts">
+  <ng-container *ngIf="facts.usageKnown">
+    <div *ngIf="facts.calls !== null">
+      <dt>{{ 'apps.facts.calls' | transloco }}</dt>
+      <dd>
+        {{ facts.calls
+        }}<small *ngIf="ownCount() as count">{{
+          'apps.facts.own' | transloco: { count }
+        }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>{{ 'apps.facts.lastUsed' | transloco }}</dt>
+      <dd *ngIf="facts.lastUsedAt as at; else never">
+        {{ ago(at)
+        }}<small *ngIf="facts.lastService">{{
+          facts.lastStatus
+            ? facts.lastService + ', ' + facts.lastStatus
+            : facts.lastService
+        }}</small>
+      </dd>
+      <ng-template #never
+        ><dd>{{ 'accessUsage.never' | transloco }}</dd></ng-template
+      >
+    </div>
+    <div *ngIf="refusedAt() as at">
+      <dt>{{ 'apps.facts.lastRefused' | transloco }}</dt>
+      <dd>{{ ago(at) }}</dd>
+    </div>
+  </ng-container>
+</dl>

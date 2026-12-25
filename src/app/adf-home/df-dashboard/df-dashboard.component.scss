@@ -1,171 +1,156 @@
-// Home activation cockpit (Meridian Phase 2, spec 3.1). Tokens only: no color,
-// size, or spacing literals, so light / dark / phosphor repaint by construction.
-
 :host {
   display: block;
 }
-
-// FB3: the whole cockpit must fit at 100% zoom on a ~1920x1080 desktop with no
-// vertical scroll. Spacing is tightened (space-4 stack gap, space-5 bottom
-// pad) so the header + range select + KPI row + exposure strip + quick-action
-// row all sit above the fold. Values are tokens, so density stays consistent.
-.home-body {
-  max-width: var(--df-content-max);
-  margin: 0 auto;
-  padding: 0 var(--df-page-gutter) var(--df-space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--df-space-4);
+h1 {
+  margin: 0 0 24px;
+  padding-top: 4px;
+  font-size: var(--df-font-size-2xl);
+  line-height: 1.15;
 }
-
-// Equal-height KPI grid, hairline-bordered tiles, no shadow (owned by the tile
-// itself). Collapses gracefully on narrow viewports.
-.tile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--df-space-4);
+h2 {
+  margin: 0 0 16px;
+  font-size: var(--df-font-size-xl);
 }
-
-.cockpit-controls {
-  display: flex;
-  justify-content: flex-end;
-
-  mat-form-field {
-    min-width: 180px;
-  }
+df-alert button {
+  margin: 0 8px;
 }
-
-// Quick-action CTA row: compact task tiles, marketing-CTA feel. Auto-fit so
-// the five verbs sit on one row on desktop and wrap on narrow viewports. Each
-// tile is the whole link. Category wash + icon/arrow color ride the
-// categorical --df-tint-* tokens, so all three themes repaint by construction
-// with no color literal in this file.
-.quick-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--df-space-3);
-}
-
-.action-tile {
-  --tile-tint-bg: var(--df-surface);
-  --tile-tint-fg: var(--df-accent);
-
-  display: flex;
-  align-items: center;
-  gap: var(--df-space-3);
-  padding: var(--df-space-3) var(--df-space-4);
-  border: 1px solid var(--df-border-2);
-  border-radius: var(--df-radius);
-  background: var(--tile-tint-bg);
-  color: var(--df-text);
-  text-decoration: none;
-  transition:
-    border-color var(--df-duration-fast, 120ms) var(--df-ease-standard, ease),
-    background-color var(--df-duration-fast, 120ms)
-      var(--df-ease-standard, ease);
-
-  &:hover {
-    border-color: var(--df-accent);
-
-    .action-arrow {
-      opacity: 1;
-      transform: translateX(2px);
-    }
-  }
-
-  &[data-category='build'] {
-    --tile-tint-bg: var(--df-tint-build-bg);
-    --tile-tint-fg: var(--df-tint-build-fg);
-  }
-  &[data-category='security'] {
-    --tile-tint-bg: var(--df-tint-security-bg);
-    --tile-tint-fg: var(--df-tint-security-fg);
-  }
-  &[data-category='ai'] {
-    --tile-tint-bg: var(--df-tint-ai-bg);
-    --tile-tint-fg: var(--df-tint-ai-fg);
-  }
-  &[data-category='docs'] {
-    --tile-tint-bg: var(--df-tint-docs-bg);
-    --tile-tint-fg: var(--df-tint-docs-fg);
-  }
-}
-
-.action-icon {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--df-font-size-lg, 1.6rem);
-  color: var(--tile-tint-fg);
-}
-
-.action-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--df-space-1);
-  min-width: 0;
-}
-
-.action-title {
-  font-size: var(--df-font-size-sm, 1.4rem);
-  font-weight: var(--df-font-weight-medium, 500);
-  line-height: 1.3;
-  color: var(--df-text);
-}
-
-.action-desc {
-  font-size: var(--df-font-size-xs, 1.2rem);
-  line-height: 1.35;
+.quiet {
   color: var(--df-text-2);
 }
 
-.action-arrow {
-  flex-shrink: 0;
-  margin-left: auto;
-  font-size: var(--df-font-size-sm, 1.4rem);
-  color: var(--tile-tint-fg);
-  opacity: 0.6;
-  transition:
-    opacity var(--df-duration-fast, 120ms) var(--df-ease-standard, ease),
-    transform var(--df-duration-fast, 120ms) var(--df-ease-standard, ease);
+.news {
+  margin-bottom: 48px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 0 8px 0 16px;
+    font-size: var(--df-font-size-md);
+  }
+  .detail {
+    display: block;
+    color: var(--df-text-2);
+    font-size: var(--df-font-size-sm);
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  time {
+    color: var(--df-text-2);
+    white-space: nowrap;
+  }
+  a {
+    min-width: 84px;
+  }
+}
+/* A quiet heading is one line; the table follows closer. */
+h1 + df-home-apis {
+  margin-top: 36px;
 }
 
-.provision-row {
-  display: flex;
-  justify-content: center;
-}
+.goals {
+  margin-top: 48px;
 
-// Unprotected-endpoints alert strip: a warning-toned, full-width call to the
-// fix. The whole strip is the link.
-.unprotected-strip {
-  display: flex;
-  align-items: center;
-  gap: var(--df-space-3);
-  padding: var(--df-space-3) var(--df-space-4);
-  border: 1px solid var(--df-warning-border);
+  > button {
+    margin-top: 8px;
+  }
+}
+.surface {
+  overflow: hidden;
+  border: 1px solid var(--df-border);
   border-radius: var(--df-radius);
-  background: var(--df-warning-soft);
-  color: var(--df-text);
-  text-decoration: none;
-  transition: background-color var(--df-duration-fast, 120ms)
-    var(--df-ease-standard, ease);
+  background: var(--df-surface);
+}
+.open {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1px;
 
-  fa-icon {
-    color: var(--df-warning);
+  section {
+    padding: 18px 20px 20px;
+    /* Drawn outside, so a row of any length has its hairlines. */
+    box-shadow: 0 0 0 1px var(--df-border-2);
   }
+}
+h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  font-size: var(--df-font-size-lg);
+  line-height: 1.3;
 
-  &:hover {
-    background: var(--df-hover);
+  span {
+    color: var(--df-text-2);
+    font: 400 var(--df-font-size-xs) var(--df-font-mono);
+    letter-spacing: normal;
+  }
+}
+.finished {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+  padding: 14px 20px;
+  list-style: none;
+  color: var(--df-text-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  i {
+    width: 11px;
+    height: 11px;
+    background: var(--df-led-on);
+  }
+}
+.open + .finished {
+  border-top: 1px solid var(--df-border-2);
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-surface);
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 88px;
+    padding: 0 24px;
+    font-size: var(--df-font-size-lg);
+    text-decoration: none;
+    box-shadow: 0 0 0 1px var(--df-border-2);
+
+    &:hover {
+      background: var(--df-hover);
+    }
   }
 }
 
-.unprotected-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--df-space-1);
-  margin-left: auto;
-  font-size: var(--df-font-size-sm);
-  font-weight: var(--df-font-weight-medium, 500);
-  color: var(--df-accent);
+@media (max-width: 720px) {
+  .news li {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 12px 8px 8px 16px;
+
+    .text {
+      flex-basis: calc(100% - 40px);
+    }
+    time {
+      flex: 1;
+      padding-left: 32px;
+      font-size: var(--df-font-size-sm);
+    }
+  }
 }

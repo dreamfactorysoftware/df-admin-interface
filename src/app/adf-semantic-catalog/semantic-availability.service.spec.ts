@@ -19,6 +19,7 @@ import {
 } from '@ngneat/transloco';
 import { BehaviorSubject, of } from 'rxjs';
 import { DfSideNavComponent } from 'src/app/shared/components/df-side-nav/df-side-nav.component';
+import { DfNavService } from 'src/app/shared/components/df-side-nav/df-nav.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { Nav } from 'src/app/shared/types/nav';
@@ -169,8 +170,9 @@ describe('side nav: Semantic Catalog entry', () => {
   let restrictedAccess$: BehaviorSubject<string[]>;
 
   const ai = () =>
-    fixture.componentInstance.nav.find((n: Nav) => n.route === ROUTES.AI)
-      ?.subRoutes ?? [];
+    TestBed.inject(DfNavService)
+      .nav()
+      .find((n: Nav) => n.route === ROUTES.AI)?.subRoutes ?? [];
   const aiRoutes = () => ai().map(n => n.route);
 
   function create(who: Partial<UserSession>, tabs: string[] = []) {
@@ -221,17 +223,17 @@ describe('side nav: Semantic Catalog entry', () => {
     expect(aiRoutes()).not.toContain(ROUTES.AI_SEMANTIC_CATALOG);
   });
 
-  it('appears directly before MCP, as one plain link, with no reload', () => {
+  it('appears as one plain link, with no reload', () => {
     create(rootAdmin);
     available$.next(true);
     fixture.detectChanges();
     const at = aiRoutes().indexOf(ROUTES.AI_SEMANTIC_CATALOG);
-    expect(at).toBe(aiRoutes().indexOf(ROUTES.AI_MCP) - 1);
+    expect(at).toBeGreaterThan(-1);
     expect(ai()[at].subRoutes).toBeUndefined();
     const link = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-testid="nav-ai-semantic-catalog"]'
     );
-    expect(link?.textContent?.trim()).toBe('Semantic Catalog');
+    expect(link?.textContent?.trim()).toBe('Semantic catalog');
   });
 
   it.each([

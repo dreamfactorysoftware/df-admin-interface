@@ -1,6 +1,7 @@
 @use '../dm-tier' as *;
 @use '../dm-controls' as *;
 @include dm-tiers;
+@include dm-mark;
 @include dm-select;
 
 :host {
@@ -9,25 +10,17 @@
 
 .masks {
   display: grid;
-  gap: var(--df-space-5);
-  max-width: 920px;
+  gap: var(--df-space-6);
 }
 
 .tier-head {
   align-items: center;
-  color: var(--df-text);
+  border-bottom: 1px solid var(--df-border);
   display: flex;
-  font-size: var(--df-font-size-md);
-  font-weight: var(--df-font-weight-heading);
+  font-size: var(--df-font-size-lg);
   gap: var(--df-space-2);
-  margin: 0 0 var(--df-space-1);
-}
-
-.dot {
-  background: var(--dm-tier-fill);
-  border-radius: 50%;
-  height: 8px;
-  width: 8px;
+  margin: 0;
+  padding-bottom: var(--df-space-2);
 }
 
 .row {
@@ -35,28 +28,8 @@
   border-bottom: 1px solid var(--df-border-2);
   display: grid;
   gap: var(--df-space-4);
-  grid-template-columns: minmax(180px, 1fr) 176px minmax(0, 1.5fr);
-  min-height: 44px;
-  padding: 0 var(--df-space-2);
-
-  &:first-of-type {
-    border-top: 1px solid var(--df-border-2);
-  }
-}
-
-.cls {
-  align-items: center;
-  color: var(--df-text);
-  display: flex;
-  font-size: var(--df-font-size-sm);
-  gap: var(--df-space-1);
-}
-
-.lock {
-  color: var(--dm-tier);
-  font-size: 14px;
-  height: 14px;
-  width: 14px;
+  grid-template-columns: minmax(180px, 280px) 176px minmax(0, 1fr);
+  min-height: var(--df-row-height);
 }
 
 // One or two examples side by side: the class sample, and for classes that
@@ -78,7 +51,7 @@
 }
 
 .before {
-  color: var(--df-text-muted);
+  color: var(--df-text-2);
   font-family: var(--df-font-mono);
   font-size: var(--df-font-size-xs);
   overflow: hidden;
@@ -92,9 +65,8 @@
 }
 
 .arrow {
-  color: var(--df-text-faint);
-  flex-shrink: 0;
-  font-size: 14px;
+  color: var(--df-text-2);
+  flex: none;
   height: 14px;
   width: 14px;
 }
@@ -102,7 +74,7 @@
 @media (max-width: 760px) {
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
-    padding: var(--df-space-2);
+    padding: var(--df-space-2) 0;
     row-gap: var(--df-space-2);
   }
 

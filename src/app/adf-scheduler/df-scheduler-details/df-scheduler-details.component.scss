@@ -1,29 +1,18 @@
-// Departure treatment: in-form section header on the exemplar type
-// scale. Tokens only, all three themes inherit.
-h4 {
-  margin: 12px 0 4px;
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--df-text);
+@import '../../shared/components/df-rows';
+@include df-rows('run-table');
+
+mat-form-field textarea.payload {
+  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
 }
-
-.run-table {
-  border-collapse: collapse;
-
-  th,
-  td {
-    text-align: left;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--df-border);
-  }
+p {
+  margin: 0 0 16px;
 }
-
+.run-table tr.output {
+  border-top: 0;
+}
 .run-output {
   max-height: 240px;
-  overflow: auto;
   white-space: pre-wrap;
   // Long unbroken output (base64, minified JSON) must wrap, not widen the page.
   overflow-wrap: anywhere;
-  margin: 0;
 }

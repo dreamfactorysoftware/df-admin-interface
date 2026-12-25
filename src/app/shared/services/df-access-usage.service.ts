@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, tap } from 'rxjs';
 import { URLS } from '../constants/urls';
 import {
   AccessUsageMeta,
@@ -8,12 +8,15 @@ import {
   AccessUsageRow,
   AccessUsageSubject,
 } from '../types/access-usage';
+import { withoutOwnCalls } from '../live/own-calls';
 import { mapSnakeToCamel } from '../utilities/case';
 import { silent } from '../utilities/http-contexts';
 
 export interface AccessUsageQuery {
   staleDays?: number;
   includeNeverUsed?: boolean;
+  /** With the calls these pages made with a key; see own-calls.ts. */
+  own?: boolean;
 }
 
 export function unavailableAccessUsage(): AccessUsageResult {
@@ -44,6 +47,10 @@ export class DfAccessUsageService {
       .get<unknown>(URLS.ACCESS_USAGE, { params, context: silent() })
       .pipe(
         map(body => toAccessUsageResult(body)),
+        tap(({ rows }) => {
+          if (subject !== 'app' || query.own) return;
+          rows.forEach((row, id) => rows.set(id, withoutOwnCalls(row)));
+        }),
         catchError(() => of(unavailableAccessUsage()))
       );
   }

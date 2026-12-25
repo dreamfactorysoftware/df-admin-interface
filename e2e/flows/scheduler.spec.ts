@@ -106,7 +106,7 @@ test('scheduler round trip: create with every field, reopen, reload, edit, delet
     await list.ready();
     await list.createButton.click();
     await waitForRoute(page, `${LIST}/create`);
-    await expect(pageHeading(page)).toHaveText(/create scheduler/i);
+    await expect(pageHeading(page)).toHaveText(/create task/i);
   });
 
   await test.step('fill every field', async () => {

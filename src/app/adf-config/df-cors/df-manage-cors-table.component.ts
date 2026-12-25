@@ -37,7 +37,6 @@ export class DfManageCorsTableComponent extends DfManageTableComponent<CorsConfi
     private corsService: DfBaseCrudService
   ) {
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
-
     this.allowFilter = false;
   }
 
@@ -48,19 +47,28 @@ export class DfManageCorsTableComponent extends DfManageTableComponent<CorsConfi
       header: 'active',
     },
     {
+      columnDef: 'origin',
+      cell: (row: CorsConfigData) =>
+        (row.origin ?? '').split(/,\s*/).join(', '),
+      header: 'cors.formControls.origins',
+    },
+    {
       columnDef: 'path',
       cell: (row: CorsConfigData) => row.path,
       header: 'path',
     },
     {
+      columnDef: 'method',
+      cell: (row: CorsConfigData) =>
+        (row.method?.length ?? 0) < 5
+          ? row.method?.join(', ')
+          : this._translateService.translate('cors.all'),
+      header: 'cors.formControls.methods',
+    },
+    {
       columnDef: 'description',
       cell: (row: CorsConfigData) => row.description,
       header: 'description',
-    },
-    {
-      columnDef: 'maxAge',
-      cell: (row: CorsConfigData) => row.maxAge,
-      header: 'maxAge',
     },
     {
       columnDef: 'actions',
@@ -73,14 +81,17 @@ export class DfManageCorsTableComponent extends DfManageTableComponent<CorsConfi
 
   override deleteRow(row: CorsConfigData): void {
     this.corsService
-      .delete(row.id, { fields: '*' })
+      .delete(row.id, {
+        fields: '*',
+        snackbarSuccess: 'cors.alerts.deleteSuccess',
+      })
       .subscribe(() => this.refreshTable());
   }
 
   override refreshTable(
     limit?: number | undefined,
     offset?: number | undefined,
-    filter?: string | undefined
+    filter = this.searchFilter()
   ): void {
     this.fetchTable(this.corsService, { limit, offset, filter });
   }

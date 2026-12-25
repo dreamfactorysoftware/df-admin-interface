@@ -132,10 +132,14 @@ export class DfServiceHealthService {
   derive(row: ServiceRow, ctx: ServiceHealthContext): ServiceHealth {
     const rules: ServiceHealthRule[] = [];
 
+    if (row.active === false) {
+      return { level: 'success', rules };
+    }
     if (!ctx.hasGlobalGrant && !ctx.grantedServiceIds.has(row.id)) {
       rules.push({
         id: 'noAccess',
-        level: 'danger',
+        // It works, only no key can use it yet.
+        level: 'warning',
         fix: [
           '/',
           ROUTES.API_CONNECTIONS,
@@ -149,7 +153,7 @@ export class DfServiceHealthService {
     // when the source service explicitly carries deprecated === true. No fix
     // link (no single config surface owns it) rather than a fabricated one.
     if (row.deprecated === true) {
-      rules.push({ id: 'deprecated', level: 'danger' });
+      rules.push({ id: 'deprecated', level: 'warning' });
     }
 
     const level = rules.some(rule => rule.level === 'danger')

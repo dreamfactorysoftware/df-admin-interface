@@ -71,10 +71,10 @@ export async function loginAt(page: Page, route: string): Promise<void> {
   await pageReady(page);
 }
 
-/** The Save / Create / Update button of the form on the page. */
+/** The submit button of the form on the page: "Save", or "Create ...". */
 export const saveButton = (page: Page): Locator =>
   content(page).getByRole('button', {
-    name: /^\s*(save|create|update)\s*$/i,
+    name: /^\s*(save|create( .+)?)\s*$/i,
   });
 
 export const cancelButton = (page: Page): Locator =>

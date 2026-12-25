@@ -110,6 +110,18 @@ describe('DfFieldDetailsComponent - create field details', () => {
     expect(crudServiceSpy).toHaveBeenCalled();
   });
 
+  it('counts typed input as unsaved until it is saved', () => {
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'create')
+      .mockReturnValueOnce(of({}));
+    expect(component.hasUnsavedChanges()).toBe(false);
+    component.fieldDetailsForm.patchValue({ name: 'a', type: 'text' });
+    component.fieldDetailsForm.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBe(true);
+    component.onSubmit();
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
   it('should send validation rules as an object when creating a field', () => {
     const crudServiceSpy = jest.spyOn(DfBaseCrudService.prototype, 'create');
 

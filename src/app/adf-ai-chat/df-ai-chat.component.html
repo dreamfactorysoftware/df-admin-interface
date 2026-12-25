@@ -1,14 +1,28 @@
-<div class="ai-chat">
-  <!-- Service picker (top bar): only relevant if multiple services exist -->
-  <header class="ai-chat__header">
-    <div class="ai-chat__header-left">
-      <h2>AI Chat</h2>
+<div class="chat">
+  <ng-container *ngIf="!chatServices.length">
+    <ng-container *ngTemplateOutlet="error"></ng-container>
+  </ng-container>
+
+  <p class="chat__note" *ngIf="loadingServices">Loading…</p>
+
+  <df-empty-state
+    *ngIf="servicesLoaded && chatServices.length === 0"
+    title="No chat service yet"
+    description="It connects a model to the APIs a role can read."
+    actionLabel="Create chat service"
+    (action)="goToCreateService()"></df-empty-state>
+
+  <div
+    *ngIf="chatServices.length > 0"
+    class="chat__body"
+    [class.chat__body--list]="listOpen">
+    <ng-container *ngTemplateOutlet="error"></ng-container>
+    <div class="chat__side">
       <mat-form-field
         *ngIf="chatServices.length > 1"
         appearance="outline"
-        subscriptSizing="dynamic"
-        class="ai-chat__service-picker">
-        <mat-label>Chat Service</mat-label>
+        subscriptSizing="dynamic">
+        <mat-label>Chat service</mat-label>
         <mat-select
           [value]="selectedServiceName"
           (selectionChange)="selectService($event.value)">
@@ -19,85 +33,29 @@
           </mat-option>
         </mat-select>
       </mat-form-field>
-      <span *ngIf="chatServices.length === 1" class="ai-chat__service-name">
-        {{ chatServices[0].label || chatServices[0].name }}
-      </span>
-    </div>
 
-    <div class="ai-chat__header-right">
-      <!-- Resolved reach for the "act as" role: the boundary, made visible
-           before the first message. -->
-      <div
-        *ngIf="actAsScopeChips.length > 0"
-        class="ai-chat__scope-group"
-        title="What this role can reach">
-        <fa-icon [icon]="faUserShield"></fa-icon>
-        <span class="ai-chat__scope-label">Role can reach:</span>
-        <df-badge
-          *ngFor="let chip of actAsScopeChips"
-          [variant]="chip.inherited ? 'neutral' : 'data'"
-          [dot]="false"
-          [label]="chip.label"></df-badge>
-      </div>
-
-      <div *ngIf="dataScope.length > 0" class="ai-chat__scope-group">
-        <fa-icon [icon]="faDatabase"></fa-icon>
-        <span class="ai-chat__scope-label">Data scope:</span>
-        <span *ngFor="let svc of dataScope" class="ai-chat__scope-chip">
-          {{ svc }}
-        </span>
-      </div>
-    </div>
-  </header>
-
-  <!-- Empty state: no chat services configured -->
-  <div
-    *ngIf="!loadingServices && chatServices.length === 0"
-    class="ai-chat__empty">
-    <df-empty-state
-      icon="forum"
-      title="No AI Chat services yet"
-      description="Create one under AI / Chat Services to start chatting."
-      actionLabel="Create chat service"
-      (action)="goToCreateService()"></df-empty-state>
-  </div>
-
-  <!-- Loading services -->
-  <div *ngIf="loadingServices" class="ai-chat__loading">
-    <mat-spinner diameter="32"></mat-spinner>
-  </div>
-
-  <!-- Main layout: session list + message feed -->
-  <div
-    *ngIf="!loadingServices && chatServices.length > 0"
-    class="ai-chat__body">
-    <div class="ai-chat__sidebar">
-      <!-- Admin-only: start the next New Chat "as" a role and see exactly what
-           that role sees. Sits above New chat so the role is picked first. -->
-      <div *ngIf="isSysAdmin && actAsRoles.length > 0" class="ai-chat__act-as">
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="ai-chat__act-as-field">
-          <mat-label>Act as role</mat-label>
-          <mat-select
-            [(value)]="selectedActAsRoleId"
-            (selectionChange)="onActAsRoleChange()">
-            <mat-option [value]="null">Myself (admin, full access)</mat-option>
-            <mat-option
-              *ngFor="let r of actAsRoles; trackBy: trackRoleId"
-              [value]="r.id">
-              {{ r.name }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-        <span class="ai-chat__act-as-hint">
-          Pick a role before starting a new chat.
-        </span>
-      </div>
+      <!-- Admins can start a chat as a role and see what that role sees. -->
+      <mat-form-field
+        *ngIf="isSysAdmin && actAsRoles.length > 0"
+        appearance="outline"
+        floatLabel="always"
+        subscriptSizing="dynamic">
+        <mat-label>New chats run as</mat-label>
+        <mat-select
+          placeholder="Myself (full access)"
+          [(value)]="selectedActAsRoleId"
+          (selectionChange)="onActAsRoleChange()">
+          <mat-option [value]="null">Myself (full access)</mat-option>
+          <mat-option
+            *ngFor="let r of actAsRoles; trackBy: trackRoleId"
+            [value]="r.id">
+            {{ r.name }}
+          </mat-option>
+        </mat-select>
+        <mat-hint *ngIf="actAsReach">{{ actAsReach }}</mat-hint>
+      </mat-form-field>
 
       <df-chat-session-list
-        class="ai-chat__session-list"
         [sessions]="sessions"
         [activeId]="activeSession?.id ?? null"
         [loading]="loadingSessions"
@@ -106,41 +64,42 @@
         (delete)="deleteSession($event)"></df-chat-session-list>
     </div>
 
-    <main class="ai-chat__main">
-      <div *ngIf="errorMessage" class="ai-chat__error">
-        {{ errorMessage }}
+    <section class="chat__main" aria-label="Conversation">
+      <div class="chat__top">
+        <button
+          mat-stroked-button
+          type="button"
+          class="chat__back"
+          (click)="listOpen = true">
+          All chats
+        </button>
+        <span *ngIf="dataScope.length > 0"
+          >Reads
+          <ng-container *ngFor="let svc of dataScope; let last = last"
+            ><code>{{ svc }}</code
+            >{{ last ? '' : ', ' }}</ng-container
+          >
+        </span>
       </div>
 
-      <div
-        *ngIf="!activeSession && !loadingSession"
-        class="ai-chat__placeholder">
-        <df-empty-state
-          icon="chat"
-          title="Start a conversation"
-          description="Select a session on the left, or start a new chat."
-          actionLabel="New chat"
-          (action)="newChat()"></df-empty-state>
-      </div>
-
-      <div *ngIf="loadingSession" class="ai-chat__loading">
-        <mat-spinner diameter="32"></mat-spinner>
-      </div>
+      <p class="chat__note" *ngIf="loadingSession">Loading…</p>
+      <p class="chat__note" *ngIf="!activeSession && !loadingSession">
+        Open a chat or start a new one.
+      </p>
 
       <ng-container *ngIf="activeSession">
         <div
-          class="ai-chat__messages"
+          class="chat__messages"
+          role="log"
+          aria-label="Messages"
+          tabindex="0"
           #messageScroll
           (scroll)="onMessagesScroll($event)">
-          <div *ngIf="messages.length === 0" class="ai-chat__placeholder">
-            <df-empty-state
-              icon="storage"
-              title="Ask anything about your data"
-              description="This assistant answers over the services and tables its role can reach."></df-empty-state>
-          </div>
-          <!-- Suggestion chips only ever appear on the newest message (the
-               child renders them solely for assistant messages) and never
-               while a reply is in flight; a picked chip goes through the
-               same send flow as typed input. -->
+          <p class="chat__note" *ngIf="messages.length === 0">
+            Ask about the data this chat can read.
+          </p>
+          <!-- Follow-ups show on the newest message only, and go through the
+               same send as typed text. -->
           <df-chat-message
             *ngFor="let m of messages; trackBy: trackMsg; let isLast = last"
             [message]="m"
@@ -148,18 +107,26 @@
             [model]="chatModel"
             [showSuggestions]="isLast && !awaitingAssistant"
             (regenerate)="regenerateFrom($event)"
-            (suggestionSelected)="send($event)"
-            class="ai-chat__message"></df-chat-message>
-          <div *ngIf="awaitingAssistant" class="ai-chat__thinking">
-            <mat-spinner diameter="16"></mat-spinner>
-            <span>Thinking…</span>
-          </div>
+            (suggestionSelected)="send($event)"></df-chat-message>
+          <p class="chat__note" *ngIf="awaitingAssistant" role="status">
+            Working on it…
+          </p>
         </div>
 
         <df-chat-input
           [busy]="awaitingAssistant"
           (send)="send($event)"></df-chat-input>
       </ng-container>
-    </main>
+    </section>
   </div>
 </div>
+
+<ng-template #error>
+  <df-alert
+    *ngIf="errorMessage"
+    alertType="error"
+    [showAlert]="true"
+    (alertClosed)="errorMessage = null">
+    {{ errorMessage | transloco }}
+  </df-alert>
+</ng-template>

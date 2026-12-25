@@ -8,7 +8,9 @@ import {
 import { Subject, of, throwError } from 'rxjs';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import {
+  COLUMNS_WAIT_MS,
   DataMaskingStore,
+  READ_TIMEOUT_MS,
   isRuleLine,
   ruleFootprint,
   summarize,
@@ -45,7 +47,7 @@ describe('DataMaskingStore', () => {
   let store: DataMaskingStore;
   let api: Record<string, jest.Mock>;
   let snack: { openSnackBar: jest.Mock; openError: jest.Mock };
-  let undo: { open: jest.Mock };
+  let undo: { open: jest.Mock; close: jest.Mock };
 
   const seedColumns = () => {
     const list: MaskedColumn[] = [
@@ -90,7 +92,7 @@ describe('DataMaskingStore', () => {
       baselines: jest.fn(() => of([])),
     };
     snack = { openSnackBar: jest.fn(), openError: jest.fn() };
-    undo = { open: jest.fn() };
+    undo = { open: jest.fn(), close: jest.fn() };
     TestBed.configureTestingModule({
       imports: [dmTransloco()],
       providers: [
@@ -122,6 +124,61 @@ describe('DataMaskingStore', () => {
       expect(api['activity']).not.toHaveBeenCalled();
       expect(store.activity).toBeNull();
     });
+  });
+
+  describe('a slow answer', () => {
+    const two = [
+      { service: 'crm', label: 'CRM', tables: [summarize('a', [])] },
+      { service: 'hr', label: 'HR', tables: [summarize('b', [])] },
+    ];
+
+    it('shows the mode before the tables are there', () => {
+      api['tables'].mockReturnValue(new Subject());
+      store.load();
+      expect(store.overview?.mode).toBe('preview');
+      expect(store.loading).toBe(true);
+      store.ngOnDestroy();
+    });
+
+    it('one stalled database opens the page and is named, then offers Retry', fakeAsync(() => {
+      const slow = new Subject<MaskedColumn[]>();
+      api['tables'].mockReturnValue(of(two));
+      api['columns'].mockImplementation((s: string) =>
+        s === 'hr' ? slow : of([column({ service: 'crm', table: 'a' })])
+      );
+      store.load();
+      expect(store.loading).toBe(true);
+      tick(COLUMNS_WAIT_MS);
+      expect(store.loading).toBe(false);
+      expect([...store.columnsPending]).toEqual(['hr']);
+      expect(store.columns.get('crm')?.length).toBe(1);
+      tick(READ_TIMEOUT_MS);
+      expect(store.columnsPending.size).toBe(0);
+      expect([...store.columnsFailed]).toEqual(['hr']);
+      api['columns'].mockReturnValue(of([column({ service: 'hr' })]));
+      store.retryColumns();
+      expect(store.columnsFailed.size).toBe(0);
+      expect(store.columns.get('hr')?.length).toBe(1);
+    }));
+
+    it('a table list that never comes ends in Retry, not in a wait', fakeAsync(() => {
+      api['tables'].mockReturnValue(new Subject());
+      store.load();
+      tick(READ_TIMEOUT_MS);
+      expect(store.loadFailed).toBe(true);
+      expect(store.loading).toBe(false);
+    }));
+  });
+
+  it('a mode change or a new decision takes the Undo away', () => {
+    const list = seedColumns();
+    api['setMode'].mockReturnValue(of(overview({ mode: 'off' })));
+    undo.close.mockClear();
+    store.setMode('off');
+    expect(undo.close).toHaveBeenCalledTimes(1);
+    api['decide'].mockReturnValue(of({ ...list[1], class: 'email' }));
+    store.decide(list[1], 'email');
+    expect(undo.close).toHaveBeenCalledTimes(2);
   });
 
   describe('load failures', () => {
@@ -512,7 +569,7 @@ describe('DataMaskingStore', () => {
       expect(store.firstRun).toBe(false);
       expect(store.unscanned).toBe(false);
       expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'Scan finished. Preview is on.',
+        'Scan finished. Personal data in 2 columns of 1 database. Preview is on.',
         'success'
       );
       discardPeriodicTasks();
@@ -541,7 +598,7 @@ describe('DataMaskingStore', () => {
       store.scan();
       tick(800);
       expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'Scan finished',
+        'Scan finished. Personal data in 2 columns of 1 database.',
         'success'
       );
       discardPeriodicTasks();
@@ -926,7 +983,7 @@ describe('DataMaskingStore', () => {
         expect(store.rules?.map(r => r.id)).toEqual([7]);
         expect('scanStarted' in store.rules![0]).toBe(false);
         expect(snack.openSnackBar).toHaveBeenCalledWith(
-          'Rule added. Scanning to apply it.',
+          'Rule created. Scanning to apply it.',
           'success'
         );
         // Shown as scanning at once; nothing to reload until it finishes.
@@ -989,7 +1046,7 @@ describe('DataMaskingStore', () => {
         discardPeriodicTasks();
       }));
 
-      it('a rule with no scan says Rule added and reloads at once', fakeAsync(() => {
+      it('a rule with no scan says Rule created and reloads at once', fakeAsync(() => {
         store.overview = overview();
         store.rules = [];
         api['addRule'].mockReturnValue(
@@ -999,7 +1056,7 @@ describe('DataMaskingStore', () => {
           .addRule({ match: 'name', pattern: '^b$', class: 'email' })
           .subscribe();
         expect(snack.openSnackBar).toHaveBeenCalledWith(
-          'Rule added and applied.',
+          'Rule created and applied',
           'success'
         );
         expect(api['overview']).toHaveBeenCalledTimes(1);
@@ -1032,7 +1089,7 @@ describe('DataMaskingStore', () => {
         expect(polls).toBe(2);
         expect(store.rules?.[0].matches).toBe(2);
         expect(snack.openSnackBar).toHaveBeenLastCalledWith(
-          'Scan finished',
+          'Scan finished. Personal data in 2 columns of 0 databases.',
           'success'
         );
         discardPeriodicTasks();

@@ -1,81 +1,89 @@
-import { NgIf, NgTemplateOutlet } from '@angular/common';
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnInit,
+  Output,
+  inject,
+} from '@angular/core';
+import {
+  AbstractControl,
   FormArray,
   FormControl,
   FormGroup,
   FormGroupDirective,
-  FormsModule,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
-import { MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
-import { AsyncPipe } from '@angular/common';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { noWhitespaceValidator } from 'src/app/shared/validators/no-whitespace.validator';
+import { DfDisclosureComponent } from '../df-disclosure/df-disclosure.component';
 
-@UntilDestroy({ checkProperties: true })
+@UntilDestroy()
 @Component({
   selector: 'df-lookup-keys',
   templateUrl: './df-lookup-keys.component.html',
   styleUrls: ['./df-lookup-keys.component.scss'],
   standalone: true,
   imports: [
-    FormsModule,
-    ReactiveFormsModule,
+    NgFor,
     NgIf,
     NgTemplateOutlet,
-    MatFormFieldModule,
+    ReactiveFormsModule,
     MatButtonModule,
-    MatTableModule,
+    MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatSlideToggleModule,
-    FontAwesomeModule,
-    MatExpansionModule,
     TranslocoPipe,
-    AsyncPipe,
+    DfDisclosureComponent,
   ],
 })
 export class DfLookupKeysComponent implements OnInit {
   rootForm: FormGroup;
   lookupKeys: FormArray;
-  dataSource: MatTableDataSource<any>;
-  displayedColumns = ['name', 'value', 'private', 'actions'];
-  faTrashCan = faTrashCan;
-  faPlus = faPlus;
+  open = false;
   @Input() showAccordion = true;
   @Output() lookupDeleted = new EventEmitter<any>(); // Emit deleted lookup keys
 
-  constructor(
-    private rootFormGroup: FormGroupDirective,
-    private themeService: DfThemeService
-  ) {}
-  isDarkMode = this.themeService.darkMode$;
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor(private rootFormGroup: FormGroupDirective) {}
+
   ngOnInit() {
     this.rootForm = this.rootFormGroup.control;
-    this.rootFormGroup.ngSubmit.subscribe(() => {
-      this.lookupKeys.markAllAsTouched();
-    });
     this.lookupKeys = this.rootForm.get('lookupKeys') as FormArray;
+    this.rootFormGroup.ngSubmit.pipe(untilDestroyed(this)).subscribe(() => {
+      this.lookupKeys.markAllAsTouched();
+      if (this.lookupKeys.invalid) this.open = true;
+    });
     this.updateDataSource();
   }
 
+  /** The name of a saved key is fixed. */
   updateDataSource() {
     this.lookupKeys.controls.forEach(control => {
       if (control.get('id')?.value) {
         control.get('name')?.disable();
       }
     });
-    this.dataSource = new MatTableDataSource(this.lookupKeys.controls);
+  }
+
+  trackByControl = (_: number, control: AbstractControl) => control;
+
+  nameError(key: AbstractControl): string {
+    const name = key.get('name');
+    if (name?.hasError('hasWhitespace')) return 'lookupKeys.noSpaces';
+    if (name?.hasError('notUnique')) return 'lookupKeys.notUnique';
+    return 'lookupKeys.nameRequired';
   }
 
   add() {
@@ -86,7 +94,15 @@ export class DfLookupKeysComponent implements OnInit {
         private: new FormControl(false),
       })
     );
-    this.updateDataSource();
+    this.rootForm.markAsDirty();
+    this.focus('tbody tr:last-child input');
+  }
+
+  /** The row that was used is gone, or the one to use is not there yet. */
+  private focus(selector: string): void {
+    setTimeout(() =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus()
+    );
   }
 
   remove(index: number) {
@@ -96,6 +112,7 @@ export class DfLookupKeysComponent implements OnInit {
       this.lookupDeleted.emit(deletedItem);
     }
     this.lookupKeys.removeAt(index);
-    this.updateDataSource();
+    this.rootForm.markAsDirty();
+    this.focus(index ? `tbody tr:nth-child(${index}) .remove-btn` : '.add');
   }
 }

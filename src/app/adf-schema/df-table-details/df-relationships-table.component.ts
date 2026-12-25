@@ -2,6 +2,7 @@ import { Component, Inject } from '@angular/core';
 import {
   DfManageTableComponent,
   DfManageTableModules,
+  IN_PLACE,
 } from '../../shared/components/df-manage-table/df-manage-table.component';
 import { RelationshipsRow, TableRelated } from './df-table-details.types';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -13,7 +14,7 @@ import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service'
 import { ROUTES } from 'src/app/shared/types/routes';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { Actions } from 'src/app/shared/types/table';
+import { GenericListResponse } from 'src/app/shared/types/generic-http';
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-relationships-table',
@@ -48,20 +49,13 @@ export class DfRelationshipsTableComponent extends DfManageTableComponent<Relati
     this.dbName = this._activatedRoute.snapshot.params['name'];
   }
 
-  override actions: Actions<RelationshipsRow> = {
-    default: {
-      label: 'view',
-      function: (row: RelationshipsRow) => {
-        this.router.navigate([ROUTES.RELATIONSHIPS, row.name], {
-          relativeTo: this._activatedRoute,
-        });
-      },
-      ariaLabel: {
-        key: 'view',
-      },
-    },
-    additional: this.actions.additional,
-  };
+  override emptyStateMessage = 'schema.noRelationships';
+  override emptyStateActionLabel = 'schema.addRelationship';
+
+  protected override rowLink = (row: RelationshipsRow) => [
+    ROUTES.RELATIONSHIPS,
+    row.name,
+  ];
 
   override columns = [
     {
@@ -77,12 +71,16 @@ export class DfRelationshipsTableComponent extends DfManageTableComponent<Relati
     {
       columnDef: 'type',
       header: 'schema.type',
-      cell: (row: RelationshipsRow) => row.type,
+      cell: (row: RelationshipsRow) =>
+        this._translateService.translate(
+          `schema.relationships.types.${row.type}`
+        ),
     },
     {
       columnDef: 'virtual',
       header: 'schema.virtual',
-      cell: (row: RelationshipsRow) => row.isVirtual,
+      cell: (row: RelationshipsRow) =>
+        row.isVirtual ? this._translateService.translate('yes') : '',
     },
     {
       columnDef: 'actions',
@@ -110,17 +108,18 @@ export class DfRelationshipsTableComponent extends DfManageTableComponent<Relati
 
   override deleteRow(row: RelationshipsRow): void {
     this.crudService
-      .delete(`${this.dbName}/_schema/${this.tableName}/_related/${row.name}`)
-      .subscribe(() => {
-        this.refreshTable();
-      });
+      .delete(`${this.dbName}/_schema/${this.tableName}/_related/${row.name}`, {
+        snackbarSuccess: 'schema.relationships.alerts.deleteSuccess',
+      })
+      .subscribe(() => this.refreshTable());
   }
 
   refreshTable(): void {
-    this.crudService
-      .get(`${this.dbName}/_schema/${this.tableName}/_related`)
-      .subscribe((data: any) => {
-        this.dataSource.data = this.mapDataToTable(data.resource);
-      });
+    this.read(() =>
+      this.crudService.get<GenericListResponse<unknown>>(
+        `${this.dbName}/_schema/${this.tableName}/_related`,
+        IN_PLACE
+      )
+    );
   }
 }

@@ -5,7 +5,6 @@ export interface Nav {
   linkPath?: string;
   labelPath?: string;
   route: ROUTES;
-  icon?: string;
   subRoutes?: Nav[];
   serviceGroups?: Array<string>;
 }

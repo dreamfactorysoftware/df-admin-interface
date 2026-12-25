@@ -19,6 +19,7 @@ import {
   effectiveTools,
   exposedRows,
   ExposedRow,
+  isCustomToolEnabled,
   isWriteCapableCustomTool,
   keyBelongsTo,
   orphanedKeys,
@@ -29,6 +30,12 @@ import {
   toolKey,
   withSavedFlags,
 } from './mcp-effective';
+
+import { AGGREGATOR_TOOLS, GLOBAL_TOOLS } from './mcp-catalog';
+
+const GENERAL_TOOLS: ReadonlySet<string> = new Set(
+  [...GLOBAL_TOOLS, ...AGGREGATOR_TOOLS].map(t => t.verb)
+);
 
 export type McpServiceType = 'mcp' | 'system_mcp';
 
@@ -138,9 +145,10 @@ export class McpEditorStore {
 
   /** First-run (arrived with ?created=1). */
   created = false;
-  checklistDismissed = false;
-  copiedUrl = false;
-  copiedClient = false;
+  /** Something was copied, so a call from a client is to be expected. */
+  copied = false;
+  /** Calls made with a key from this page: not the ones a client made. */
+  ownCalls = 0;
   /** One-shot amber banner on Connect after connection-affecting saves. */
   reconnectBanner = false;
   /**
@@ -188,9 +196,8 @@ export class McpEditorStore {
     // Transient page state must not leak across same-route service
     // switches (the shell re-inits this store on every resolver emission).
     this.created = false;
-    this.checklistDismissed = false;
-    this.copiedUrl = false;
-    this.copiedClient = false;
+    this.copied = false;
+    this.ownCalls = 0;
     this.reconnectBanner = false;
     this.createdApiKey = null;
     this.touch();
@@ -272,6 +279,11 @@ export class McpEditorStore {
    * catalog is the fixed System API tool list (disabled by bare name);
    * effectiveTools() only knows the data-plane catalog.
    */
+  /** Until the services are read, the count is a guess: show none. */
+  get countKnown(): boolean {
+    return this.isSystemMcp || this.backendLoaded;
+  }
+
   totalTools(): number {
     const m = this.memoFor();
     return (m.totalTools ??= this.isSystemMcp
@@ -340,6 +352,47 @@ export class McpEditorStore {
     enabled
       ? this.cfg.disabledTools.delete(verb)
       : this.cfg.disabledTools.add(verb);
+    this.touch();
+  }
+  /** The settings behind the name a client calls: one per API that has the
+   *  tool, or the tool's own. Empty for a name this server does not know. */
+  private keysOfTool(name: string): string[] {
+    if (this.isSystemMcp || GENERAL_TOOLS.has(name)) return [name];
+    const live = this.rows()
+      .map(r => r.svc)
+      .filter((s): s is McpBackendService => !!s);
+    if (this.effective().effectiveStyle === 'merged') {
+      const shared = live
+        .map(s => toolKey(s.name, name))
+        .filter((k, i) => keyBelongsTo(k, live[i].name, live[i].kind));
+      if (shared.length) return shared;
+    }
+    return live.some(s => keyBelongsTo(name, s.name, s.kind)) ? [name] : [];
+  }
+
+  private customTool(name: string): any {
+    return (this.cfg.customTools ?? []).find((t: any) => t?.name === name);
+  }
+
+  /** On if a client gets it from any API; null when it cannot be switched. */
+  isServedTool(name: string): boolean | null {
+    const custom = this.customTool(name);
+    if (custom) return isCustomToolEnabled(custom);
+    const keys = this.keysOfTool(name);
+    return keys.length ? keys.some(k => !this.cfg.disabledTools.has(k)) : null;
+  }
+
+  /** Turns the tool on or off wherever it is offered. */
+  setServedTool(name: string, enabled: boolean): void {
+    const custom = this.customTool(name);
+    if (custom) custom.enabled = enabled;
+    else {
+      for (const k of this.keysOfTool(name)) {
+        enabled
+          ? this.cfg.disabledTools.delete(k)
+          : this.cfg.disabledTools.add(k);
+      }
+    }
     this.touch();
   }
   setServiceFull(svc: McpBackendService): void {

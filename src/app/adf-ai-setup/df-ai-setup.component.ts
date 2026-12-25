@@ -1,133 +1,88 @@
-import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
-import { map } from 'rxjs';
-import {
-  DfSectionLandingComponent,
-  SectionLandingAction,
-  SectionLandingGroup,
-  SectionLandingNote,
-} from '../shared/components/df-section-landing/df-section-landing.component';
-import { ROUTES } from '../shared/types/routes';
+import { Component, computed, inject } from '@angular/core';
+import { TranslocoService } from '@ngneat/transloco';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { AiBudgetsAvailabilityService } from '../adf-ai-budgets/ai-budgets-availability.service';
 import { DfAiAliasesComponent } from '../adf-ai-budgets/df-ai-aliases.component';
+import {
+  DfSectionListComponent,
+  SectionGroup,
+  injectCounts,
+  injectNavLabel,
+  injectSetupStatus,
+} from '../adf-section-overviews/df-section-list.component';
 import { SemanticAvailabilityService } from '../adf-semantic-catalog/semantic-availability.service';
+import { SetupId } from '../shared/setup/setup.types';
+import { SERVICE_GROUPS } from '../shared/constants/serviceGroups';
+import { ROUTES } from '../shared/types/routes';
 
-const SEMANTIC_CATALOG = `/${ROUTES.AI}/${ROUTES.AI_SEMANTIC_CATALOG}`;
+const AI = `/${ROUTES.AI}`;
+const CONNECTIONS = `${AI}/${ROUTES.AI_CONNECTIONS}`;
+const BUDGETS = `${AI}/${ROUTES.AI_BUDGETS}`;
+const SEMANTIC_CATALOG = `${AI}/${ROUTES.AI_SEMANTIC_CATALOG}`;
+const CHAT_SERVICES = `${AI}/${ROUTES.AI_CHAT_SERVICES}`;
+const AGENTS = `/${ROUTES.AGENTS}`;
+/** Pages that hold no records of their own. */
+const ABOUT: Record<string, string> = {
+  [`${AI}/${ROUTES.AI_USAGE}`]: 'aiUsage',
+  [`${AI}/${ROUTES.AI_CHAT_UI}`]: 'aiChat',
+};
+const PAGES: Array<{ route: string; setup?: SetupId }> = [
+  { route: CONNECTIONS, setup: 'ai' },
+  { route: `${AI}/${ROUTES.AI_USAGE}` },
+  { route: BUDGETS },
+  { route: `${AI}/${ROUTES.AI_CHAT_UI}` },
+  { route: SEMANTIC_CATALOG, setup: 'catalog' },
+  { route: `${AI}/${ROUTES.AI_MCP}`, setup: 'mcp' },
+  { route: CHAT_SERVICES },
+  { route: AGENTS },
+  {
+    route: `/${ROUTES.API_CONNECTIONS}/${ROUTES.ROLE_BASED_ACCESS}`,
+    setup: 'role',
+  },
+];
 
+/** /ai */
 @Component({
   selector: 'df-ai-setup',
   standalone: true,
-  imports: [CommonModule, DfSectionLandingComponent, DfAiAliasesComponent],
-  templateUrl: './df-ai-setup.component.html',
-  styleUrls: ['./df-ai-setup.component.scss'],
+  imports: [DfSectionListComponent, DfAiAliasesComponent],
+  template: `
+    <df-section-list [groups]="groups()"></df-section-list>
+    <df-ai-aliases></df-ai-aliases>
+  `,
 })
 export class DfAiSetupComponent {
-  readonly routes = ROUTES;
+  private status = injectSetupStatus();
+  private label = injectNavLabel();
+  private transloco = inject(TranslocoService);
+  private counts = injectCounts();
+  private agents = this.counts.records('agents/agents');
+  private budgets = toSignal(inject(AiBudgetsAvailabilityService).available$);
+  private catalog = toSignal(inject(SemanticAvailabilityService).available$);
 
-  readonly actions: SectionLandingAction[] = [
+  // Budgets and the catalog show only where their sidebar entries do.
+  readonly groups = computed<SectionGroup[]>(() => [
     {
-      label: 'Create connection',
-      route: `/${ROUTES.AI}/${ROUTES.AI_CONNECTIONS}/${ROUTES.CREATE}`,
-      icon: 'add_link',
-      primary: true,
+      cards: PAGES.filter(
+        ({ route }) =>
+          (route !== BUDGETS || this.budgets()) &&
+          (route !== SEMANTIC_CATALOG || this.catalog())
+      ).map(({ route, setup }) => ({
+        title: this.label(route),
+        route,
+        ...(ABOUT[route] && {
+          meta: this.transloco.translate(
+            `sectionOverviews.about.${ABOUT[route]}`
+          ),
+        }),
+        ...(setup && this.status(setup)),
+        // Whether a model answers is known only from a test, so: how many.
+        ...(route === CONNECTIONS &&
+          this.counts.services(SERVICE_GROUPS[ROUTES.AI_CONNECTIONS])),
+        ...(route === AGENTS && this.agents()),
+        ...(route === CHAT_SERVICES &&
+          this.counts.services(SERVICE_GROUPS[ROUTES.AI_CHAT_SERVICES])),
+      })),
     },
-    {
-      label: 'Usage',
-      route: `/${ROUTES.AI}/${ROUTES.AI_USAGE}`,
-      icon: 'monitoring',
-    },
-  ];
-
-  private readonly groups: SectionLandingGroup[] = [
-    {
-      title: 'AI gateway setup',
-      cards: [
-        {
-          icon: 'hub',
-          title: 'Connections',
-          text: 'Connect model providers or OpenAI-compatible gateways, configure credentials, choose defaults, and test before wiring AI into apps.',
-          route: `/${ROUTES.AI}/${ROUTES.AI_CONNECTIONS}`,
-          action: 'Manage connections',
-          category: 'ai',
-        },
-        {
-          icon: 'admin_panel_settings',
-          title: 'Role-Based Access',
-          text: 'Create least-privilege DreamFactory roles so AI tool calls can reach only the data and services they should.',
-          route: `/${ROUTES.API_CONNECTIONS}/${ROUTES.ROLE_BASED_ACCESS}`,
-          action: 'Manage roles',
-          category: 'security',
-        },
-        {
-          icon: 'chat',
-          title: 'Chat Configuration',
-          text: 'Bind model connections to AI roles, default services, tool limits, and system prompts for governed in-DF chat.',
-          route: `/${ROUTES.AI}/${ROUTES.AI_CHAT_SERVICES}`,
-          action: 'Configure chat',
-          category: 'ai',
-        },
-        {
-          icon: 'forum',
-          title: 'Conversations',
-          text: 'Test chat workflows, verify the service reaches the right data, and confirm permissions block anything outside scope.',
-          route: `/${ROUTES.AI}/${ROUTES.AI_CHAT_UI}`,
-          action: 'Open conversations',
-          category: 'ai',
-        },
-        {
-          icon: 'menu_book',
-          title: 'Semantic Catalog',
-          text: 'Tell agents what your data means.',
-          route: SEMANTIC_CATALOG,
-          action: 'Open catalog',
-          category: 'ai',
-        },
-        {
-          icon: 'account_tree',
-          title: 'MCP',
-          text: 'Expose governed DreamFactory tools to external AI clients when agent workflows need controlled data access.',
-          route: `/${ROUTES.AI}/${ROUTES.AI_MCP}`,
-          action: 'Manage MCP',
-          category: 'ai',
-        },
-        {
-          icon: 'monitoring',
-          title: 'Usage',
-          text: 'Track requests, token burn, provider mix, MCP activity, expensive calls, and budget pressure before it surprises anyone.',
-          route: `/${ROUTES.AI}/${ROUTES.AI_USAGE}`,
-          action: 'View usage',
-          category: 'docs',
-        },
-      ],
-    },
-  ];
-
-  /** The catalog's card shows only where its nav entry does. */
-  readonly groups$ = inject(SemanticAvailabilityService).available$.pipe(
-    map(available =>
-      available
-        ? this.groups
-        : this.groups.map(group => ({
-            ...group,
-            cards: group.cards.filter(card => card.route !== SEMANTIC_CATALOG),
-          }))
-    )
-  );
-
-  readonly notes: SectionLandingNote[] = [
-    {
-      icon: 'verified_user',
-      title: 'Permission model',
-      text: 'The AI sees only what the selected role can see. Use dedicated roles instead of administrator roles.',
-    },
-    {
-      icon: 'price_check',
-      title: 'Cost control',
-      text: 'Set provider rates and budgets on AI Connections, then track spend from the Usage page.',
-    },
-    {
-      icon: 'manage_search',
-      title: 'Audit trail',
-      text: 'Prompt logs, request logs, and MCP usage views help review who asked for what and which tools ran.',
-    },
-  ];
+  ]);
 }

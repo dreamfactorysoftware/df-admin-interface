@@ -1,32 +1,22 @@
-// Table details, departure treatment. Tokens only; all three
-// themes repaint via --df-* (src/styles.scss).
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-3);
+  margin-bottom: var(--df-space-4);
 
-.json-area {
-  min-height: 400px;
-}
+  code {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 8px var(--df-space-4);
+    border-radius: var(--df-radius);
+    background: var(--df-code-bg);
+    color: var(--df-code-text);
+    font: 400 var(--df-font-size-xs) / 20px var(--df-font-mono);
+    overflow-wrap: anywhere;
 
-// Section micro-headers over the embedded fields/relationships tables:
-// 11px uppercase letterspaced, per the departure table/section standard.
-h2 {
-  margin: 8px 0 12px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--df-text-muted);
-}
-
-// JSON tab: frame the editor like every other departure code surface.
-df-ace-editor {
-  display: block;
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius-sm);
-  overflow: hidden;
-}
-
-.action-bar {
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 8px;
-  border-top: 1px solid var(--df-border-2);
+    span:first-child {
+      margin-right: var(--df-space-3);
+    }
+  }
 }

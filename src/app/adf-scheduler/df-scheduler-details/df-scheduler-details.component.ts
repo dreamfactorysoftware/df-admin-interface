@@ -1,3 +1,4 @@
+import { TextFieldModule } from '@angular/cdk/text-field';
 import { Component, Inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,8 +25,6 @@ import {
   NgSwitch,
   NgSwitchCase,
   NgSwitchDefault,
-  NgTemplateOutlet,
-  AsyncPipe,
   DatePipe,
 } from '@angular/common';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -41,17 +40,12 @@ import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { DfAceEditorComponent } from 'src/app/shared/components/df-ace-editor/df-ace-editor.component';
 import { DfVerbPickerComponent } from 'src/app/shared/components/df-verb-picker/df-verb-picker.component';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import {
-  AlertType,
-  DfAlertComponent,
-} from 'src/app/shared/components/df-alert/df-alert.component';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
-import {
-  applyServerErrorsToForm,
-  normalizeError,
-} from 'src/app/shared/utilities/app-error';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
+import { fieldError, showSaveErrors } from '../../adf-config/form-errors';
 
-import { Subscription, catchError, throwError } from 'rxjs';
+import { Subscription } from 'rxjs';
 
 /** One Run history row, precomputed so the template calls no functions. */
 export type RunRow = TaskRun & { phase: RunPhase; duration: number | null };
@@ -66,7 +60,6 @@ const RUN_HISTORY_TAB_INDEX = 1;
   styleUrls: ['./df-scheduler-details.component.scss'],
   standalone: true,
   imports: [
-    AsyncPipe,
     MatButtonModule,
     MatInputModule,
     MatTabsModule,
@@ -79,7 +72,7 @@ const RUN_HISTORY_TAB_INDEX = 1;
     NgSwitch,
     NgSwitchCase,
     NgSwitchDefault,
-    NgTemplateOutlet,
+    TextFieldModule,
     TranslocoPipe,
     ReactiveFormsModule,
     DfAceEditorComponent,
@@ -87,7 +80,7 @@ const RUN_HISTORY_TAB_INDEX = 1;
     DfAlertComponent,
   ],
 })
-export class DfSchedulerDetailsComponent implements OnInit {
+export class DfSchedulerDetailsComponent implements OnInit, HasUnsavedChanges {
   formGroup: FormGroup; // basic form
   userServicesDropdownOptions: Service[];
   selectedService: Service | undefined;
@@ -127,8 +120,6 @@ export class DfSchedulerDetailsComponent implements OnInit {
   readonly runPageSize = 10;
   expandedRuns = new Set<number>();
   alertMsg = '';
-  showAlert = false;
-  alertType: AlertType = 'error';
 
   constructor(
     @Inject(SCHEDULER_SERVICE_TOKEN)
@@ -141,11 +132,8 @@ export class DfSchedulerDetailsComponent implements OnInit {
     @Inject(APP_SERVICE_TOKEN)
     private appService: DfBaseCrudService,
     @Inject(USER_SERVICE_TOKEN)
-    private userService: DfBaseCrudService,
-    private themeService: DfThemeService
+    private userService: DfBaseCrudService
   ) {}
-
-  isDarkMode = this.themeService.darkMode$;
 
   ngOnInit(): void {
     this.formGroup = this.formBuilder.group({
@@ -155,7 +143,8 @@ export class DfSchedulerDetailsComponent implements OnInit {
       serviceId: ['', Validators.required],
       component: ['', Validators.required],
       method: ['GET', Validators.required],
-      frequency: [],
+      // The server accepts none, but such a task has no valid schedule.
+      frequency: [null, [Validators.required, Validators.min(1)]],
       appId: [null],
       userId: [null],
     });
@@ -196,6 +185,8 @@ export class DfSchedulerDetailsComponent implements OnInit {
 
         this.getServiceAccessList(this.scheduleToEdit.serviceId as number);
 
+        // The router reuses the page: the task before may have had a payload.
+        this.removePayloadField();
         this.formGroup.setValue({
           name: this.scheduleToEdit.name,
           description: this.scheduleToEdit.description,
@@ -220,6 +211,8 @@ export class DfSchedulerDetailsComponent implements OnInit {
     });
 
     this.formGroup.get('serviceId')?.valueChanges.subscribe(data => {
+      // It belongs to the service that was chosen before.
+      this.formGroup.get('component')?.setValue('');
       this.getServiceAccessList(data);
     });
 
@@ -298,10 +291,15 @@ export class DfSchedulerDetailsComponent implements OnInit {
     if (!this.expandedRuns.delete(id)) this.expandedRuns.add(id);
   }
 
-  triggerAlert(type: AlertType, msg: string) {
-    this.alertType = type;
-    this.alertMsg = msg;
-    this.showAlert = true;
+  errorOf(name: string): string {
+    const control = this.formGroup.controls[name];
+    if (control?.hasError('jsonInvalid')) return 'scheduler.form.notJson';
+    if (control?.hasError('min')) return 'scheduler.form.minFrequency';
+    return fieldError(control);
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.formGroup.dirty;
   }
 
   onCancel() {
@@ -309,61 +307,33 @@ export class DfSchedulerDetailsComponent implements OnInit {
   }
 
   onSubmit() {
-    if (this.formGroup.invalid || this.formGroup.pristine) return;
-
-    if (typeof this.scheduleToEdit === 'undefined') {
-      const payload = this.assemblePayload() as CreateSchedulePayload;
-
-      this.service
-        .create(
-          { resource: [payload] },
-          {
-            snackbarSuccess: 'scheduler.alerts.createdSuccess',
-            fields: '*',
-            related: this.relatedParam,
-          }
-        )
-        .pipe(
-          catchError(err => {
-            this.showServerErrors(err);
-            return throwError(() => normalizeError(err));
-          })
-        )
-        .subscribe(() =>
-          this.router.navigate([ROUTES.SYSTEM_SETTINGS, ROUTES.SCHEDULER])
-        );
-    } else if (this.scheduleToEdit) {
-      const payload = this.assemblePayload() as UpdateSchedulePayload;
-
-      this.service
-        .update(this.scheduleToEdit.id, payload, {
+    if (this.formGroup.invalid) {
+      this.formGroup.markAllAsTouched();
+      return;
+    }
+    this.alertMsg = '';
+    const options = {
+      errorHandling: 'toast-off' as const,
+      fields: '*',
+      related: this.relatedParam,
+    };
+    const payload = this.assemblePayload();
+    const save$ = this.scheduleToEdit
+      ? this.service.update(this.scheduleToEdit.id, payload, {
+          ...options,
           snackbarSuccess: 'scheduler.alerts.updateSuccess',
-          fields: '*',
-          related: this.relatedParam,
         })
-        .pipe(
-          catchError(err => {
-            this.triggerAlert('error', normalizeError(err).message);
-            return throwError(() => normalizeError(err));
-          })
-        )
-        .subscribe(() =>
-          this.router.navigate([ROUTES.SYSTEM_SETTINGS, ROUTES.SCHEDULER])
+      : this.service.create(
+          { resource: [payload as CreateSchedulePayload] },
+          { ...options, snackbarSuccess: 'scheduler.alerts.createdSuccess' }
         );
-    }
-  }
-
-  /** Map server validation errors onto controls; banner shows whatever
-   * could not be mapped (all messages, not just the first). */
-  private showServerErrors(err: unknown) {
-    const e = normalizeError(err);
-    const leftovers = applyServerErrorsToForm(this.formGroup, e);
-    if (leftovers.length || !e.fields.length) {
-      this.triggerAlert(
-        'error',
-        leftovers.length ? leftovers.join('\n') : e.message
-      );
-    }
+    save$.subscribe({
+      next: () => {
+        this.formGroup.markAsPristine();
+        this.onCancel();
+      },
+      error: err => (this.alertMsg = showSaveErrors(this.formGroup, err)),
+    });
   }
 
   addPayloadField(payloadInput?: string) {
@@ -395,7 +365,14 @@ export class DfSchedulerDetailsComponent implements OnInit {
         })
 
         .subscribe(data => {
-          this.componentDropdownOptions = data.resource;
+          // A path written through the API may be missing from the list.
+          const saved = this.scheduleToEdit;
+          const own =
+            saved?.serviceId === serviceId ? saved.component : undefined;
+          this.componentDropdownOptions =
+            own && !data.resource.includes(own)
+              ? [own, ...data.resource]
+              : data.resource;
         });
     }
   }

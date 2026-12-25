@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { provideTransloco, TranslocoService } from '@ngneat/transloco';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { TranslocoHttpLoader } from '../../../transloco-loader';
+import { TranslocoHttpLoader } from 'src/transloco-loader';
 import { PopupComponent } from './df-popup.component';
 import { PopupOverlayService } from './popup-overlay.service';
 import { POPUP_CONFIG } from './popup-config';

@@ -6,13 +6,13 @@
  * Create: decided by the route's `groups` data — the AI → MCP section
  * creates with the MCP create page; every other section keeps the generic
  * create form (which can still create an mcp service via its type picker;
- * its save handler then lands on the new MCP editor via ?created=1).
+ * its save handler then lands on the new MCP editor).
  */
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { McpDeactivatable } from './mcp-dirty.guard';
+import { HasUnsavedChanges } from '../shared/guards/unsaved-changes.guard';
 import { DfServiceDetailsComponent } from '../adf-services/df-service-details/df-service-details.component';
 import { DfMcpDetailsComponent } from './df-mcp-details/df-mcp-details.component';
 import { DfMcpCreateComponent } from './df-mcp-create/df-mcp-create.component';
@@ -33,21 +33,21 @@ import { DfMcpCreateComponent } from './df-mcp-create/df-mcp-create.component';
   `,
 })
 export class DfMcpRouteShimComponent
-  implements OnInit, OnDestroy, McpDeactivatable
+  implements OnInit, OnDestroy, HasUnsavedChanges
 {
   mode: 'mcp-edit' | 'mcp-create' | 'generic' = 'generic';
   private routeSub?: Subscription;
 
   @ViewChild(DfMcpDetailsComponent) details?: DfMcpDetailsComponent;
   @ViewChild(DfMcpCreateComponent) create?: DfMcpCreateComponent;
+  @ViewChild(DfServiceDetailsComponent) generic?: DfServiceDetailsComponent;
 
   constructor(private activatedRoute: ActivatedRoute) {}
 
-  /** Delegates the dirty-navigation check to whichever editor is rendered. */
-  canDeactivate(): boolean {
-    if (this.mode === 'mcp-edit') return this.details?.canDeactivate() ?? true;
-    if (this.mode === 'mcp-create') return this.create?.canDeactivate() ?? true;
-    return true; // the legacy editor keeps its own dialogs
+  /** Asks whichever editor is rendered. */
+  hasUnsavedChanges(): boolean {
+    const page = this.details ?? this.create ?? this.generic;
+    return !!page?.hasUnsavedChanges();
   }
 
   ngOnInit(): void {

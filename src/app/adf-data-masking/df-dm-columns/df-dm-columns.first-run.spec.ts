@@ -51,7 +51,10 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
           provide: DfSnackbarService,
           useValue: { openSnackBar: jest.fn(), openError: jest.fn() },
         },
-        { provide: DmUndoToastService, useValue: { open: jest.fn() } },
+        {
+          provide: DmUndoToastService,
+          useValue: { open: jest.fn(), close: jest.fn() },
+        },
       ],
     });
     store = TestBed.inject(DataMaskingStore);
@@ -78,13 +81,13 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       el().querySelectorAll('[data-testid^="dm-baseline-"]')
     ).map(b => b.textContent?.replace(/\s+/g, ' ').trim());
     expect(chips).toEqual([
-      'health_and_safety HIPAA',
-      'credit_card PCI DSS',
-      'account_balance GLBA',
-      'gavel CJIS',
-      'privacy_tip GDPR',
-      'verified_user SOC 2',
-      'workspace_premium ISO 27001',
+      'HIPAA',
+      'PCI DSS',
+      'GLBA',
+      'CJIS',
+      'GDPR',
+      'SOC 2',
+      'ISO 27001',
     ]);
   });
 
@@ -134,7 +137,9 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
     fixture.detectChanges();
     expect(q('dm-no-scan')).toBeNull();
     expect(q('dm-no-databases')!.textContent).toContain('No tables to scan');
-    expect(q('empty-state-action')!.textContent).toContain('Add a database');
+    expect(q('empty-state-action')!.textContent).toContain(
+      'Create database API'
+    );
   });
 
   it('says which database a first scan could not read', () => {
@@ -207,7 +212,7 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
     it('lists uncovered services last, muted and not selectable', () => {
       const group = q('dm-rail-uncovered')!;
       expect(group).toBeTruthy();
-      expect(group.querySelector('h3')?.textContent).toContain('Not covered');
+      expect(group.querySelector('h2')?.textContent).toContain('Not covered');
       const rows = Array.from(
         group.querySelectorAll('[data-testid="dm-rail-uncovered-row"]')
       );
@@ -218,7 +223,7 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       expect(rows[0].tagName).toBe('LI');
       expect(group.querySelector('button')).toBeNull();
       // The explanation is spoken, not only hovered.
-      expect(rows[0].textContent).toContain("Data Masking can't mask");
+      expect(rows[0].textContent).toContain("Data masking can't mask");
       // It is the last group in the rail.
       const rail = el().querySelector('nav.rail')!;
       expect(rail.lastElementChild).toBe(group);
@@ -308,7 +313,7 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
             ?.textContent?.trim()}`
       );
       expect(rows).toEqual([
-        'Inventory: Nothing sensitive',
+        'Inventory: Nothing recognized',
         'Local SQL Database: No tables',
       ]);
     });
@@ -350,6 +355,100 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       expect(cmp.filter).toBe('all');
       expect(cmp.selectedTable).toBe('w');
       expect(q('dm-rail-unscanned')!.textContent).toContain('New');
+    });
+  });
+
+  describe('opened on a database (?service=)', () => {
+    const sku = (verdict: 'clear' | 'masked') =>
+      column({
+        id: 'inv.w.sku',
+        service: 'inv',
+        table: 'w',
+        column: 'sku',
+        verdict,
+        ...(verdict === 'clear' && { class: null, tier: null }),
+      });
+
+    function openOn(service: string) {
+      const list = [column({ id: 'crm.a.ssn', table: 'a', column: 'ssn' })];
+      const inv = [sku('clear')];
+      store.columns.set('crm', list);
+      store.columns.set('inv', inv);
+      const at = { scannedAt: 'x' };
+      store.services = [
+        { ...at, service: 'crm', label: 'CRM', tables: [summarize('a', list)] },
+        {
+          ...at,
+          service: 'inv',
+          label: 'Inventory',
+          tables: [summarize('w', inv)],
+        },
+        { service: 'hr', label: 'HR', scannedAt: null, tables: [] },
+      ];
+      store.overview = overview({
+        mode: 'preview',
+        scan: { status: 'idle', finishedAt: 'x', columns: 2 },
+        counts: { masked: 1, review: 0, clear: 1 },
+      });
+      store.focusService = service;
+      fixture.componentInstance.reset();
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    }
+
+    it('selects its first table, under a filter that lists it', () => {
+      const cmp = openOn('inv');
+      expect(cmp.selectedTable).toBe('w');
+      expect(cmp.filter).toBe('all');
+      expect(q('dm-place')).toBeNull();
+    });
+
+    it('offers the scan it still needs, then opens its first table', () => {
+      const cmp = openOn('hr');
+      const place = q('dm-place')!;
+      expect(place.textContent).toContain('HR');
+      expect(place.textContent).toContain('Not scanned yet');
+      place.querySelector('button')!.click();
+      expect(api.scan).toHaveBeenCalledWith('hr');
+
+      const hr = [{ ...sku('masked'), id: 'hr.staff.ssn', service: 'hr' }];
+      store.columns.set('hr', hr);
+      store.services = [
+        ...store.services.slice(0, 2),
+        {
+          service: 'hr',
+          label: 'HR',
+          scannedAt: 'x',
+          tables: [summarize('w', hr)],
+        },
+      ];
+      store.structure++;
+      store.version++;
+      fixture.detectChanges();
+      expect(q('dm-place')).toBeNull();
+      expect(cmp.selected).toContain('hr');
+    });
+
+    it('says what an uncovered database means', () => {
+      openOn('events');
+      expect(q('dm-place')!.textContent).toContain('Event store');
+      expect(q('dm-place')!.textContent).toContain("can't mask this database");
+      expect(q('dm-place')!.querySelector('button')).toBeNull();
+    });
+
+    it('choosing a table or a filter leaves it', () => {
+      const cmp = openOn('hr');
+      cmp.setFilter('all');
+      fixture.detectChanges();
+      expect(q('dm-place')).toBeNull();
+      expect(cmp.selectedTable).toBe('a');
+    });
+
+    it('an unknown name changes nothing', () => {
+      const cmp = openOn('nope');
+      expect(q('dm-place')).toBeNull();
+      expect(cmp.selectedTable).toBe('a');
+      expect(cmp.filter).toBe('masked');
     });
   });
 

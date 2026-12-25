@@ -213,7 +213,7 @@ test('a mistyped short password shows the login error, not a reset prompt', asyn
   const res = await submitLogin(page, { email, password: 'short-typo' });
   expect(res.status()).toBe(401);
   await expect(page.locator('df-alert')).toContainText(/Invalid credentials/);
-  await expect(page.getByText('Password Security Notice')).toHaveCount(0);
+  await expect(page.getByText('Choose a longer password')).toHaveCount(0);
   expect(routeOf(new URL(page.url()))).toBe('/auth/login');
   await expect(loginForm(page).email).toHaveValue(email);
 });

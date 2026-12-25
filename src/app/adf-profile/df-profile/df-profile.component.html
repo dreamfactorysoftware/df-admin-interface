@@ -1,139 +1,163 @@
 <mat-tab-group
-  [class]="(isSmallScreen | async) ? 'small' : 'large'"
   dynamicHeight
   mat-stretch-tabs="false"
   mat-align-tabs="start"
   [(selectedIndex)]="selectedTab"
   (selectedTabChange)="showAlert = false">
   <mat-tab [label]="'userManagement.profile.tabs.details' | transloco">
-    <div class="tab-container">
-      <df-alert
-        [showAlert]="showAlert"
-        [alertType]="alertType"
-        (alertClosed)="showAlert = false"
-        >{{ alertMsg }}</df-alert
-      >
-      <form
-        name="user-profile-form"
-        [formGroup]="profileForm"
-        (ngSubmit)="updateProfile()">
-        <df-profile-details formGroupName="profileDetailsGroup" />
-        <mat-form-field appearance="outline" *ngIf="needPassword">
+    <form
+      name="user-profile-form"
+      [formGroup]="profileForm"
+      (ngSubmit)="updateProfile()">
+      <df-profile-details formGroupName="profileDetailsGroup" />
+      <div class="df-form" *ngIf="needPassword">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{
             'userManagement.controls.currentPassword.label' | transloco
           }}</mat-label>
-          <input matInput type="password" formControlName="currentPassword" />
-          <mat-error
-            *ngIf="profileForm.get('currentPassword')?.errors?.['required']">
-            {{
-              'userManagement.controls.currentPassword.errors.required'
-                | transloco
-            }}
-          </mat-error>
+          <input
+            matInput
+            #currentPasswordInput
+            type="password"
+            autocomplete="current-password"
+            formControlName="currentPassword" />
+          <df-password-toggle
+            matSuffix
+            [field]="currentPasswordInput"></df-password-toggle>
+          <mat-hint>{{
+            'userManagement.controls.currentPassword.errors.required'
+              | transloco
+          }}</mat-hint>
+          <mat-error>{{
+            'userManagement.controls.currentPassword.errors.required'
+              | transloco
+          }}</mat-error>
         </mat-form-field>
+      </div>
+      <div class="df-actions">
+        <ng-container [ngTemplateOutlet]="alert"></ng-container>
         <button mat-flat-button color="primary" type="submit">
           {{ 'save' | transloco }}
         </button>
-      </form>
-    </div>
+      </div>
+    </form>
   </mat-tab>
   <mat-tab [label]="'userManagement.profile.tabs.securityQuestion' | transloco">
-    <div class="tab-container">
-      <df-alert
-        [showAlert]="showAlert"
-        [alertType]="alertType"
-        (alertClosed)="showAlert = false"
-        >{{ alertMsg }}</df-alert
-      >
-      <form
-        name="security-question-form"
-        [formGroup]="securityQuestionForm"
-        (ngSubmit)="updateSecurityQuestion()">
-        <mat-form-field appearance="outline">
+    <form
+      name="security-question-form"
+      #questionForm="ngForm"
+      [formGroup]="securityQuestionForm"
+      (ngSubmit)="updateSecurityQuestion(questionForm)">
+      <div class="df-form">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{
             'userManagement.controls.securityQuestion.label' | transloco
           }}</mat-label>
           <input matInput formControlName="securityQuestion" />
         </mat-form-field>
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{
             'userManagement.controls.securityAnswer.label' | transloco
           }}</mat-label>
-          <input matInput formControlName="securityAnswer" />
+          <input matInput autocomplete="off" formControlName="securityAnswer" />
+          <mat-error>{{
+            'userManagement.controls.securityAnswer.errors.required' | transloco
+          }}</mat-error>
         </mat-form-field>
+      </div>
+      <div class="df-actions">
+        <ng-container [ngTemplateOutlet]="alert"></ng-container>
         <button mat-flat-button color="primary" type="submit">
           {{ 'save' | transloco }}
         </button>
-      </form>
-    </div>
+      </div>
+    </form>
   </mat-tab>
   <mat-tab [label]="'userManagement.profile.tabs.password' | transloco">
-    <div class="tab-container">
-      <df-alert
-        [showAlert]="showAlert"
-        [alertType]="alertType"
-        (alertClosed)="showAlert = false"
-        >{{ alertMsg }}</df-alert
-      >
-      <form
-        name="update-password-form"
-        [formGroup]="updatePasswordForm"
-        (ngSubmit)="updatePassword()">
-        <df-alert
-          [showAlert]="showAlert"
-          [alertType]="alertType"
-          (alertClosed)="showAlert = false"
-          >{{ alertMsg }}</df-alert
-        >
-        <mat-form-field appearance="outline">
+    <form
+      name="update-password-form"
+      #passwordForm="ngForm"
+      [formGroup]="updatePasswordForm"
+      (ngSubmit)="updatePassword(passwordForm)">
+      <div class="df-form">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{
             'userManagement.controls.oldPassword.label' | transloco
           }}</mat-label>
-          <input matInput type="password" formControlName="oldPassword" />
-          <mat-error
-            *ngIf="updatePasswordForm.get('oldPassword')?.errors?.['required']">
-            {{
-              'userManagement.controls.oldPassword.errors.required' | transloco
-            }}
-          </mat-error>
+          <input
+            matInput
+            #oldPasswordInput
+            type="password"
+            autocomplete="current-password"
+            formControlName="oldPassword" />
+          <df-password-toggle
+            matSuffix
+            [field]="oldPasswordInput"></df-password-toggle>
+          <mat-error>{{
+            'userManagement.controls.oldPassword.errors.required' | transloco
+          }}</mat-error>
         </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{
-            'userManagement.controls.password.label' | transloco
-          }}</mat-label>
-          <input matInput type="password" formControlName="newPassword" />
-          <mat-error
-            *ngIf="updatePasswordForm.get('newPassword')?.errors?.['required']">
-            {{ 'userManagement.controls.password.errors.required' | transloco }}
-          </mat-error>
-          <mat-error
-            *ngIf="
-              updatePasswordForm.get('newPassword')?.errors?.['minlength']
-            ">
-            {{ 'userManagement.controls.password.errors.length' | transloco }}
-          </mat-error>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{
-            'userManagement.controls.confirmPassword.label' | transloco
-          }}</mat-label>
-
-          <input matInput type="password" formControlName="confirmPassword" />
-          <mat-error
-            *ngIf="
-              updatePasswordForm
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'userManagement.controls.newPassword.label' | transloco
+            }}</mat-label>
+            <input
+              matInput
+              #newPasswordInput
+              type="password"
+              autocomplete="new-password"
+              formControlName="newPassword" />
+            <df-password-toggle
+              matSuffix
+              [field]="newPasswordInput"></df-password-toggle>
+            <mat-hint>{{
+              'userManagement.controls.password.errors.length' | transloco
+            }}</mat-hint>
+            <mat-error>{{
+              'userManagement.controls.password.errors.length' | transloco
+            }}</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'userManagement.controls.confirmPassword.label' | transloco
+            }}</mat-label>
+            <input
+              matInput
+              #confirmPasswordInput
+              type="password"
+              autocomplete="new-password"
+              formControlName="confirmPassword" />
+            <df-password-toggle
+              matSuffix
+              [field]="confirmPasswordInput"></df-password-toggle>
+            <mat-error>{{
+              (updatePasswordForm
                 .get('confirmPassword')
                 ?.hasError('doesNotMatch')
-            ">
-            {{
-              'userManagement.controls.confirmPassword.errors.match' | transloco
-            }}
-          </mat-error>
-        </mat-form-field>
+                ? 'userManagement.controls.confirmPassword.errors.match'
+                : 'userManagement.controls.confirmPassword.errors.required'
+              ) | transloco
+            }}</mat-error>
+          </mat-form-field>
+        </div>
+      </div>
+      <div class="df-actions">
+        <ng-container [ngTemplateOutlet]="alert"></ng-container>
         <button mat-flat-button color="primary" type="submit">
-          {{ 'save' | transloco }}
+          {{ 'userManagement.profile.changePassword' | transloco }}
         </button>
-      </form>
-    </div>
+      </div>
+    </form>
   </mat-tab>
 </mat-tab-group>
+
+<ng-template #alert>
+  <df-alert
+    *ngIf="showAlert"
+    [showAlert]="true"
+    [alertType]="alertType"
+    (alertClosed)="showAlert = false"
+    >{{ alertMsg | transloco }}</df-alert
+  >
+</ng-template>

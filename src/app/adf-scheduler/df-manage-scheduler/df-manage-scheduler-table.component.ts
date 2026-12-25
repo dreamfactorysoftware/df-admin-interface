@@ -13,12 +13,13 @@ import { Service } from 'src/app/shared/types/service';
 import { TranslocoService } from '@ngneat/transloco';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { describeLastRun } from '../utils/run-status';
+import { describeFrequency, describeLastRun } from '../utils/run-status';
 import { TranslatableText } from 'src/app/shared/utilities/access-usage';
 import { Column } from 'src/app/shared/types/table';
 
 /** Table row: the task plus its "Last run" wording, computed once per fetch. */
 type SchedulerRow = SchedulerTaskData & {
+  every?: TranslatableText;
   lastRunView?: TranslatableText | null;
 };
 
@@ -51,6 +52,7 @@ export class DfManageSchedulerTableComponent extends DfManageTableComponent<Sche
   }
 
   override allowFilter = false;
+  protected override compactColumns = ['service'];
 
   // "Last run" (df-scheduler#41) is an optional backend feature. The column
   // is added only when the loaded tasks carry run_status. On a df-scheduler
@@ -104,7 +106,9 @@ export class DfManageSchedulerTableComponent extends DfManageTableComponent<Sche
     },
     {
       columnDef: 'frequency',
-      cell: (row: SchedulerTaskData) => row.frequency,
+      cell: (row: SchedulerRow) =>
+        row.every &&
+        this._translateService.translate(row.every.key, row.every.params),
       header: 'scheduler.table.header.frequency',
     },
     {
@@ -145,6 +149,7 @@ export class DfManageSchedulerTableComponent extends DfManageTableComponent<Sche
         component: val.component,
         verb: val.verb,
         frequency: val.frequency,
+        every: describeFrequency(val.frequency),
         taskLogByTaskId: val.taskLogByTaskId,
         runStatus: val.runStatus,
         // Relative wording is computed here, once per fetch. The cell
@@ -158,10 +163,18 @@ export class DfManageSchedulerTableComponent extends DfManageTableComponent<Sche
   filterQuery = getFilterQuery();
 
   override deleteRow(row: SchedulerTaskData): void {
-    this.service.delete(row.id.toString()).subscribe(() => this.refreshTable());
+    this.service
+      .delete(row.id.toString(), {
+        snackbarSuccess: 'scheduler.alerts.deleteSuccess',
+      })
+      .subscribe(() => this.refreshTable());
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
     // related matches the scheduler resolver: the service column reads
     // serviceByServiceId and the log action reads taskLogByTaskId.
     this.fetchTable(this.service, {

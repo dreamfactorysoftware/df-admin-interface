@@ -1,12 +1,11 @@
+@use '../adf-data-masking/dm-controls' as *;
+
 // Sits at the end of a list row or inside a dialog: it never grows past its
 // host, and only the table scrolls sideways.
 :host {
   display: block;
   min-width: 0;
   max-width: 100%;
-  font-size: var(--df-font-size-sm);
-  line-height: var(--df-lh-base);
-  color: var(--df-text);
 }
 
 .run__bar {
@@ -29,7 +28,7 @@
   flex-direction: row-reverse;
   align-items: center;
   gap: var(--df-space-2);
-  min-height: 32px;
+  min-height: var(--df-control-height);
 }
 
 .run__label {
@@ -40,13 +39,19 @@
 .run__input {
   box-sizing: border-box;
   max-width: 100%;
-  height: 32px;
+  height: var(--df-control-height);
   padding: 0 var(--df-space-2);
-  border: 1px solid var(--df-border);
+  border: 1px solid var(--df-border-strong);
   border-radius: var(--df-radius-sm);
-  background: var(--df-surface);
+  background: var(--df-field);
   color: var(--df-text);
   font: inherit;
+
+  &:focus-visible {
+    border-color: var(--df-text);
+    box-shadow: 0 0 0 1px var(--df-text);
+    outline: none;
+  }
 
   &[type='text'] {
     width: 18rem;
@@ -72,44 +77,38 @@
   max-width: 100%;
 }
 
-.run__go,
 .run__copy {
+  align-items: center;
   display: inline-flex;
   flex: none;
-  align-items: center;
+  height: var(--df-control-height);
   justify-content: center;
-  height: 32px;
-  border: 1px solid transparent;
-  border-radius: var(--df-radius-sm);
-  background: transparent;
-  color: var(--df-accent-strong);
-  font: inherit;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: var(--df-hover);
-  }
-
-  &:disabled {
-    color: var(--df-text-faint);
-    cursor: default;
-  }
 }
 
 .run__go {
-  position: relative;
-  gap: var(--df-space-1);
-  padding: 0 var(--df-space-3) 0 var(--df-space-2);
-  border-color: var(--df-border);
-  font-weight: var(--df-font-weight-medium);
+  flex: none;
   overflow: hidden;
 }
 
 // Beside an answer the icon is enough: the answer is the thing to look at.
-.run__go--icon {
-  width: 32px;
+.run__go--icon.mat-mdc-outlined-button.mat-mdc-button-base {
+  --mdc-outlined-button-outline-width: 0;
+  min-width: 0;
+}
+.run__go--icon.mat-mdc-outlined-button.mat-mdc-button-base,
+.run__copy {
+  background: none;
+  border: 0;
+  border-radius: var(--df-radius-sm);
+  color: var(--df-text-2);
+  cursor: pointer;
   padding: 0;
-  border-color: transparent;
+  width: 32px;
+
+  &:hover:not(:disabled) {
+    background: var(--df-hover);
+    color: var(--df-text);
+  }
 }
 
 .run__single {
@@ -123,17 +122,14 @@
 
 .run__value {
   min-width: 0;
-  font-size: 2.2rem;
-  font-weight: var(--df-font-weight-heading);
+  font-size: var(--df-font-size-lg);
   font-variant-numeric: tabular-nums;
-  letter-spacing: var(--df-tracking-tight);
-  line-height: 30px;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .run__unit {
   color: var(--df-text-2);
-  font-weight: var(--df-font-weight-body);
 }
 
 // The last result stays, dimmed, until the next one replaces it.
@@ -148,8 +144,6 @@
   bottom: 0;
   left: 0;
   height: 2px;
-  --mdc-linear-progress-active-indicator-color: var(--df-accent);
-  --mdc-linear-progress-track-color: var(--df-accent-soft);
   opacity: 0;
   animation: run-progress 1ms linear 250ms forwards;
 }
@@ -161,22 +155,8 @@
 }
 
 .run__icon {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
-}
-
-.run__copy {
-  width: 32px;
-  padding: 0;
-  color: var(--df-text-muted);
-
-  .run__icon {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-  }
+  height: 16px;
+  width: 16px;
 }
 
 .run__scroll {
@@ -187,8 +167,6 @@
 
 .run__table {
   border-collapse: collapse;
-  // Sits on its row like the text around it, also where tables have a tint.
-  background: transparent !important;
 
   th,
   td {
@@ -207,8 +185,8 @@
   }
 
   th {
-    color: var(--df-text-2);
-    font-weight: var(--df-font-weight-medium);
+    @include dm-head;
+    border-bottom-color: var(--df-border);
   }
 
   .run__num {
@@ -217,13 +195,13 @@
   }
 
   .run__null {
-    color: var(--df-text-muted);
+    color: var(--df-text-2);
   }
 }
 
 .run__part {
   margin: var(--df-space-1) 0 0;
-  color: var(--df-text-muted);
+  color: var(--df-text-2);
   overflow-wrap: anywhere;
 }
 
@@ -233,9 +211,10 @@
   overflow-wrap: anywhere;
 }
 
-@media (pointer: coarse), (max-width: 600px) {
+@media (pointer: coarse), (max-width: 599px) {
   .run__go,
   .run__copy,
+  .run__param--check,
   .run__input:not([type='checkbox']) {
     min-height: 44px;
   }
@@ -243,9 +222,5 @@
   .run__go--icon,
   .run__copy {
     min-width: 44px;
-  }
-
-  .run__param--check {
-    min-height: 44px;
   }
 }

@@ -2,6 +2,7 @@ import { Component, Inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   FormControl,
+  FormsModule,
   ReactiveFormsModule,
   Validators,
   AbstractControl,
@@ -18,9 +19,13 @@ import { TranslocoPipe } from '@ngneat/transloco';
 import { NgIf } from '@angular/common';
 
 export interface DuplicateDialogData {
+  /** No longer shown; the name of the original is the title. */
   title: string;
-  message: string;
+  /** No longer shown. */
+  message?: string;
   label: string;
+  /** What the copy keeps, in the reader's language. */
+  note?: string;
   originalName: string;
   existingNames?: string[];
 }
@@ -35,6 +40,7 @@ export interface DuplicateDialogData {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    FormsModule,
     ReactiveFormsModule,
     TranslocoPipe,
     NgIf,
@@ -67,6 +73,7 @@ export class DfDuplicateDialogComponent {
   }
 
   onDuplicate(): void {
+    this.nameControl.markAsTouched();
     if (this.nameControl.valid) {
       this.dialogRef.close(this.nameControl.value);
     }

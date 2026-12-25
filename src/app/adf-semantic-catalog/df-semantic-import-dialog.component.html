@@ -10,7 +10,6 @@
         type="button"
         [disabled]="running"
         (click)="fileInput.click()">
-        <mat-icon>upload_file</mat-icon>
         {{ 'semanticCatalog.import.file' | transloco }}
       </button>
       <span class="import__name" data-testid="semantic-import-file-name">{{
@@ -40,7 +39,7 @@
     </mat-form-field>
 
     <mat-checkbox
-      class="import__approve"
+      class="check"
       name="approve"
       data-testid="semantic-import-approve"
       [disabled]="running"
@@ -49,10 +48,7 @@
     </mat-checkbox>
   </div>
 
-  <div
-    class="import__result"
-    data-testid="semantic-import-result"
-    *ngIf="report as r">
+  <div class="result" data-testid="semantic-import-result" *ngIf="report as r">
     <p>
       {{
         'semanticCatalog.import.result'
@@ -69,14 +65,12 @@
       data-testid="semantic-import-failed">
       <h3>
         {{ 'semanticCatalog.' + group.label | transloco }}
-        <span class="import__count">{{ group.rows.length }}</span>
+        <span class="count">{{ group.rows.length }}</span>
       </h3>
       <ul>
         <li *ngFor="let row of group.rows">
-          <span class="import__entry">{{
-            row.name || ('semanticCatalog.unnamed' | transloco)
-          }}</span>
-          <p class="import__reason">{{ row.reason }}</p>
+          {{ row.name || ('semanticCatalog.unnamed' | transloco) }}
+          <p class="quiet">{{ row.reason }}</p>
         </li>
       </ul>
     </section>
@@ -95,14 +89,13 @@
 <mat-dialog-actions align="end">
   <mat-progress-bar
     *ngIf="running"
-    class="import__progress"
+    class="progress"
     aria-hidden="true"
     mode="indeterminate"></mat-progress-bar>
   <button
     #closeButton
-    mat-flat-button
+    mat-button
     type="button"
-    class="cancel-btn"
     data-testid="semantic-import-close"
     [disabled]="running"
     (click)="close()">
@@ -117,8 +110,8 @@
     *ngIf="!report"
     #runButton
     mat-flat-button
+    color="primary"
     type="button"
-    class="save-btn"
     data-testid="semantic-import-run"
     [disabled]="running || !json.trim() || (doc && !entryCount)"
     [attr.aria-busy]="running || null"

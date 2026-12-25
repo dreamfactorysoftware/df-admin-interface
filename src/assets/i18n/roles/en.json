@@ -2,47 +2,139 @@
   "label": "Roles",
   "role": "Role",
   "app": "App",
-  "appRoleAssigned": "{{assigned}}/{{total}} app roles assigned",
-  "noRoles": "No roles assigned.",
-  "createSuccess": "Role created. Assign it to an API key or user to put it to work.",
-
+  "appRoleAssigned": "{{assigned}} of {{total}} apps",
+  "noRoles": "No role of their own. This user can do what the key in use allows.",
+  "createSuccess": "Role created",
   "rolesOverview": {
-    "heading": "Roles Overview",
-    "description": "Roles provide a way to grant or deny API access to specific services or apps.",
-    "nameHint": "Name the role for what it grants, like read-only or billing-admin. You will attach it to API keys and users.",
     "error": {
-      "name": "The name field is required."
+      "name": "Enter a name"
     }
   },
   "accessOverview": {
-    "heading": "Access Overview",
-    "description": "This section allows you set up rules for a role restricting what services and components users assigned to the role will have access to. Advanced Filters are for implementing additional server side filter logic on database transactions.",
-    "tableLabel": "Service Access",
-    "tableDescription": "Access rules for DreamFactory services. Use caution when allowing system access.",
+    "heading": "Access",
     "tableHeadings": {
-      "service": "Service",
-      "component": "Component",
-      "access": "Access",
-      "requester": "Requester",
-      "advancedFilters": "Advanced Filters"
+      "service": "API",
+      "component": "Path",
+      "access": "Verbs",
+      "requester": "Called by",
+      "advancedFilters": "Rows"
     },
-    "noAccessRules": "No Access Rules"
-  },
-  "lookupKeys": {
-    "heading": "Lookup Keys Overview",
-    "description": "The DreamFactory administrator can create any number of 'key, value' pairs attached to a role. The key values are automatically substituted on the server. For example, key names can be used in the username and password fields required to hook up a SQL or NoSQL database. They can also be used in Email Templates or as parameters for external REST services. Any Lookup Key can be marked as private, and in this case the key value is securely ncrypted on the server and is no longer accessible through the platform interface. Lookup keys for service configuration and credentials must be made private."
+    "noAccessRules": "No access yet. This role can reach nothing.",
+    "add": "Add a path",
+    "remove": "Remove access row {{row}}",
+    "allServices": "Every API, also new ones",
+    "chooseService": "Choose an API",
+    "choosePath": "Choose a path",
+    "chooseVerb": "Choose a verb",
+    "chooseRequester": "Choose a caller",
+    "loadingPaths": "Loading paths",
+    "pathsFailed": "The paths of this API could not be loaded.",
+    "api": "API",
+    "script": "Script",
+    "filter": "All rows",
+    "filterCount": "Filters: {{count}}",
+    "addFilter": "Add filter",
+    "removeFilter": "Remove filter {{row}}",
+    "where": "Where",
+    "join": "Join filters with",
+    "and": "and",
+    "or": "or",
+    "field": "Field",
+    "operator": "Operator",
+    "value": "Value",
+    "fieldRequired": "Enter a field",
+    "valueRequired": "Enter a value",
+    "pointless": "This row changes nothing: {{path}} already allows it."
   },
   "roleScope": {
-    "loading": "Loading role access…",
-    "heading": "Access scope for role \"{{name}}\"",
-    "allowedHeading": "Allowed",
-    "deniedHeading": "Denied ({{count}})",
-    "noAccess": "This role grants no service access.",
+    "loading": "Loading access",
+    "heading": "What {{name}} can reach",
+    "deniedHeading": "No access",
+    "noAccess": "This role reaches no API.",
     "noVerbs": "no verbs",
-    "noAccessLabel": "no access",
-    "footer": "This role can ONLY access the services and components listed under \"Allowed\" above. All other data is invisible to anything operating under this role, including AI.",
-    "back": "Back to role",
+    "back": "Edit role",
     "action": "View scope",
-    "errorRecovery": "Back to roles list"
-  }
+    "errorRecovery": "All roles",
+    "wildcard": "This role reaches every API, including ones added later.",
+    "deniedCount": "{{count}} APIs",
+    "roleFailed": "The role could not be read.",
+    "apisFailed": "The APIs could not be read."
+  },
+  "create": "Create role",
+  "updateSuccess": "Role saved",
+  "nextStep": "An app needs an API key to use this role.",
+  "createKey": "Create key",
+  "addAppRole": "Add role",
+  "removeAppRole": "Remove role row {{row}}",
+  "chooseApp": "Choose an app",
+  "chooseRole": "Choose a role",
+  "deleteSuccess": "Role deleted",
+  "outdated": "Someone changed this role since you opened it",
+  "reload": "Reload",
+  "saveAnyway": "Save anyway",
+  "nameTaken": "Another role has this name",
+  "pathMeaning": {
+    "root": "the API itself, nothing below it",
+    "everything": "everything",
+    "table": {
+      "all": "names of the tables",
+      "allStar": "every table, also new ones",
+      "one": "only the list, no single records",
+      "oneStar": "the list and single records"
+    },
+    "schema": {
+      "all": "names of the tables",
+      "allStar": "structure of every table",
+      "one": "structure of the table",
+      "oneStar": "structure, and each column by itself"
+    },
+    "proc": {
+      "all": "names of the procedures",
+      "allStar": "every procedure",
+      "one": "this procedure",
+      "oneStar": "this procedure"
+    },
+    "func": {
+      "all": "names of the functions",
+      "allStar": "every function",
+      "one": "this function",
+      "oneStar": "this function"
+    },
+    "folder": "only this level",
+    "folderStar": "this level and everything below"
+  },
+  "reach": {
+    "everyApi": "Every API, also new ones",
+    "scripts": "(from scripts only)",
+    "filtered": "(some records only)",
+    "tables": "Choose tables",
+    "change": "Change",
+    "close": "Close",
+    "remove": "Remove {{api}}",
+    "what": "Table",
+    "read": "Read",
+    "create": "Create",
+    "delete": "Delete",
+    "everything": "Everything, not only tables",
+    "whole": "The whole API",
+    "everyTable": "Every table, also new ones",
+    "listOnly": "Only the list, no single records",
+    "fromWider": "Allowed by a wider line",
+    "failed": "The tables could not be read.",
+    "add": "Add an API"
+  },
+  "keys": {
+    "heading": "Keys with this role",
+    "stopped": "Stopped",
+    "waiting": "No calls yet",
+    "used": "Last call {{ago}}",
+    "calls": "{{count}} calls in 30 days, the last {{ago}}",
+    "none": "No key uses this role.",
+    "failed": "The keys could not be read.",
+    "give": "Give a key"
+  },
+  "paths": "Paths",
+  "pathCount": "Rows: {{count}}",
+  "settings": "Settings",
+  "off": "This role is off. Every call with it is refused."
 }

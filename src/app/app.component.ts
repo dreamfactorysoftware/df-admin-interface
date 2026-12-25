@@ -1,8 +1,7 @@
 import { Component, HostListener, OnInit } from '@angular/core';
 import { DfLoadingSpinnerService } from './shared/services/df-loading-spinner.service';
-import { NgIf, AsyncPipe } from '@angular/common';
+import { AsyncPipe, Location, NgIf } from '@angular/common';
 import {
-  ActivatedRoute,
   NavigationCancel,
   NavigationEnd,
   NavigationError,
@@ -23,7 +22,20 @@ import { ROUTES } from './shared/types/routes';
 import { IntercomService } from './shared/services/intercom.service';
 import { DfUserDataService } from './shared/services/df-user-data.service';
 import { DfCommandPaletteService } from './shared/components/df-command-palette/df-command-palette.service';
+import { IntentPreloadingStrategy } from './shared/services/intent-preloading.strategy';
+import { DfErrorService } from './shared/services/df-error.service';
+import { DfSessionService } from './shared/services/df-session.service';
+import { DfSnackbarService } from './shared/services/df-snackbar.service';
+import { DfThemeService } from './shared/services/df-theme.service';
+import {
+  isChunkLoadError,
+  reloadOnce,
+} from './shared/services/chunk-error.handler';
+import { normalizeError } from './shared/utilities/app-error';
+import { AppUpdateService } from './shared/services/app-update.service';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { filter } from 'rxjs';
+import { saveFormInView } from './shared/components/df-shortcuts/save-shortcut';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -38,11 +50,13 @@ import { filter } from 'rxjs';
     RouterOutlet,
     NgIf,
     AsyncPipe,
+    TranslocoPipe,
   ],
 })
 export class AppComponent implements OnInit {
   title = 'df-admin-interface';
   activeSpinner$ = this.loadingSpinnerService.active;
+  user$ = this.dfUserDataService.userData$;
   licenseCheck$ = this.licenseCheckService.licenseCheck$;
   /**
    * True once the instance answered 402 TRIAL_EXPIRED / 403 TRIAL_TOKEN_INVALID
@@ -57,34 +71,65 @@ export class AppComponent implements OnInit {
     private trialService: DfTrialService,
     private authService: AuthService,
     private router: Router,
-    private route: ActivatedRoute,
     private loggingService: LoggingService,
     private intercomService: IntercomService,
     private dfUserDataService: DfUserDataService,
-    private commandPalette: DfCommandPaletteService
+    private commandPalette: DfCommandPaletteService,
+    private appUpdate: AppUpdateService,
+    private preloading: IntentPreloadingStrategy,
+    private errorService: DfErrorService,
+    private snackbar: DfSnackbarService,
+    private session: DfSessionService,
+    private location: Location,
+    // Sets the theme, also on pages that show no theme control.
+    _theme: DfThemeService
   ) {}
 
   /**
-   * Global Cmd/Ctrl-K opens the command palette from any surface. Bound on
-   * the shell root so it works regardless of focus, except inside the palette
-   * itself (its own input handles Escape). Only when authenticated - there is
-   * nothing to jump to on the login screen.
+   * Ctrl/Cmd-K opens the search and Ctrl/Cmd-S saves the form in view, from
+   * wherever the focus is. Not on the login screen: there is nothing to find
+   * or to save.
    */
   @HostListener('document:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent): void {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-      if (!this.authService.isAuthenticated()) {
-        return;
-      }
+    if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if ((key !== 'k' && key !== 's') || !this.authService.isAuthenticated()) {
+      return;
+    }
+    if (key === 'k') {
       event.preventDefault();
       this.commandPalette.toggle();
+      return;
     }
+    if (event.repeat) {
+      event.preventDefault();
+      return;
+    }
+    const result = saveFormInView();
+    if (result !== 'none') event.preventDefault();
+    // What was said before is not about this attempt.
+    if (result === 'saved') this.snackbar.dismiss();
+    if (result === 'unchanged') {
+      this.snackbar.openSnackBar('shell.noChanges', 'info');
+    }
+  }
+
+  /** Past the navigation, to the page itself. */
+  skip(): void {
+    document.getElementById('main')?.focus();
   }
 
   ngOnInit() {
     this.loggingService.log('AppComponent initialized');
+    this.appUpdate.start();
+    this.preloading.start(this.router);
     this.handleAuthentication();
     this.watchRouteLoading();
+    this.showLoadError();
+    this.session.start();
 
     // Initialize Intercom after authentication
     this.initializeIntercom();
@@ -94,6 +139,7 @@ export class AppComponent implements OnInit {
       .pipe(untilDestroyed(this))
       .subscribe(userData => {
         if (userData) {
+          this.preloading.whenIdle(this.router);
           // Update Intercom with new user data
           this.intercomService.updateUser(userData);
         } else {
@@ -120,6 +166,41 @@ export class AppComponent implements OnInit {
       if (locked && !this.router.url.includes(ROUTES.TRIAL_EXPIRED)) {
         this.router.navigate([ROUTES.TRIAL_EXPIRED]);
       }
+    });
+  }
+
+  /**
+   * A page that cannot load leaves the person on the one before, with a toast.
+   * A link opened directly has none, so the error takes the page's place under
+   * the same address.
+   */
+  private showLoadError() {
+    this.router.events.pipe(untilDestroyed(this)).subscribe(event => {
+      if (!(event instanceof NavigationError)) return;
+      const { url } = event;
+      // Files of an older version: load the new ones, and the page asked for.
+      if (
+        isChunkLoadError(event.error) &&
+        reloadOnce(() => this.location.go(url))
+      ) {
+        return;
+      }
+      const onError = this.router.url === `/${ROUTES.ERROR}`;
+      if (this.router.navigated && !onError) return;
+      const error = normalizeError(event.error);
+      const state = { appError: error, retryUrl: url };
+      const missing = error.status === 404;
+      if (!onError && !missing) this.errorService.error = error;
+      void Promise.resolve(
+        onError ||
+          this.router.navigateByUrl(
+            missing ? '/not-found' : `/${ROUTES.ERROR}`,
+            { skipLocationChange: true, state }
+          )
+      ).then(() => {
+        this.location.replaceState(url, '', state);
+        if (!onError) this.snackbar.dismiss();
+      });
     });
   }
 
@@ -226,12 +307,6 @@ export class AppComponent implements OnInit {
       }, 2000); // Increased delay to ensure environment data is loaded
     } catch (error) {
       this.loggingService.log(`Failed to initialize Intercom: ${error}`);
-    }
-  }
-
-  someMethod() {
-    if (!this.authService.isAuthenticated()) {
-      // Handle not logged in state
     }
   }
 }

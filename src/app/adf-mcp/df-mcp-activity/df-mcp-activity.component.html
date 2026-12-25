@@ -1,0 +1,112 @@
+<div class="mcp-activity" data-testid="mcp-activity-tab">
+  <p class="mcp-hint" *ngIf="state === 'loading'">Reading calls…</p>
+
+  <p class="mcp-state" *ngIf="state === 'failed'">
+    <span class="port" data-st="open" aria-hidden="true"
+      ><i class="lk"></i><i class="ac"></i
+    ></span>
+    Calls could not be read.
+    <button type="button" class="mcp-link" (click)="load()">Try again</button>
+  </p>
+
+  <div class="mcp-activity-none" *ngIf="state === 'empty'">
+    <p>No client has called in the last 30 days.</p>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      (click)="goToTab.emit('connect')">
+      Connect a client
+    </button>
+  </div>
+
+  <ng-container *ngIf="state === 'ready'">
+    <section *ngIf="callers.length" data-testid="mcp-activity-callers">
+      <h2>Who called</h2>
+      <ul class="df-list">
+        <li class="mcp-act-row" *ngFor="let c of callers; trackBy: trackByName">
+          <span class="mcp-act-name">
+            <a
+              *ngIf="c.roleId; else plain"
+              [routerLink]="[roleRoute, c.roleId]"
+              >{{ c.name }}</a
+            >
+            <ng-template #plain>{{ c.name }}</ng-template>
+            <span class="mcp-hint" *ngIf="c.through && c.through !== c.name">{{
+              c.through
+            }}</span>
+          </span>
+          <span class="df-numeric">
+            {{ c.calls }} {{ c.calls === 1 ? 'call' : 'calls'
+            }}<span class="mcp-act-bad" *ngIf="c.refused"
+              >, {{ c.refused }} refused</span
+            >
+          </span>
+          <span class="mcp-act-last df-numeric">{{
+            c.last ? (c.last | date: 'MMM d, HH:mm') : ''
+          }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="df-section" data-testid="mcp-activity-tools">
+      <h2>Tools they used</h2>
+      <p class="mcp-hint" *ngIf="!tools.length">
+        Clients connected but called no tool.
+      </p>
+      <ul class="df-list" *ngIf="tools.length">
+        <li class="mcp-act-row" *ngFor="let t of tools; trackBy: trackByName">
+          <code class="mcp-act-name">{{ t.name }}</code>
+          <span class="df-numeric">
+            {{ t.calls }} {{ t.calls === 1 ? 'call' : 'calls'
+            }}<span class="mcp-act-bad" *ngIf="t.failed"
+              >, {{ t.failed }} failed</span
+            >
+          </span>
+          <span class="mcp-act-do">
+            <button
+              mat-button
+              type="button"
+              *ngIf="store.isServedTool(t.name)"
+              (click)="try(t.name)">
+              Try
+            </button>
+            <ng-container *ngIf="store.isServedTool(t.name) as on; else off">
+              <button
+                mat-button
+                type="button"
+                (click)="store.setServedTool(t.name, false)"
+                [attr.data-testid]="'mcp-tool-off-' + t.name">
+                Turn this tool off
+              </button>
+            </ng-container>
+            <ng-template #off>
+              <button
+                mat-button
+                type="button"
+                *ngIf="store.isServedTool(t.name) === false; else unknown"
+                (click)="store.setServedTool(t.name, true)">
+                Off. Turn on
+              </button>
+              <ng-template #unknown>
+                <span class="mcp-hint">no longer offered</span>
+              </ng-template>
+            </ng-template>
+          </span>
+        </li>
+      </ul>
+      <p class="mcp-hint mcp-act-foot">
+        <ng-container *ngIf="unused"
+          >{{ unused }} more {{ unused === 1 ? 'tool is' : 'tools are' }}
+          offered and
+          {{ unused === 1 ? 'was' : 'were' }} never called.</ng-container
+        >
+        Counts of the last 30 days. Single calls and their arguments are not
+        recorded.
+        <ng-container *ngIf="own > 0"
+          >{{ own }} look-ups by this console are left out.</ng-container
+        >
+      </p>
+    </section>
+  </ng-container>
+</div>

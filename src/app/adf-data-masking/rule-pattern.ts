@@ -1,7 +1,7 @@
 /**
  * Custom detection rules as the admin app writes them. The server takes a
  * PCRE pattern (case-insensitive, no delimiters, at most 500 characters);
- * the Add rule dialog builds one from a sentence ("Column name is emp_ssn
+ * the Create rule dialog builds one from a sentence ("Column name is emp_ssn
  * or social_sec") and the rule list reads the sentence back.
  *
  * describeRule recognises exactly the shapes compileRule writes, checked by

@@ -15,11 +15,10 @@ import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { LimitTableRowData } from '../types';
+import { LIMIT_RELATIONS, LIMIT_TYPES, LimitTableRowData } from '../types';
 import { Actions } from 'src/app/shared/types/table';
 
-/** Shown when a limit is not scoped to a user, service, or role. */
-const PLACEHOLDER = '-';
+const TYPE_LABELS = new Map(LIMIT_TYPES.map(t => [t.value, t.label]));
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -53,17 +52,16 @@ export class DfManageLimitsTableComponent extends DfManageTableComponent<LimitTa
     default: this.actions.default,
     additional: [
       {
-        label: 'limits.refresh',
+        label: 'limits.reset',
         function: (row: LimitTableRowData) => {
           this.refreshRow(row);
-        },
-        ariaLabel: {
-          key: 'limits.refresh',
         },
       },
       ...(this.actions.additional ? this.actions.additional : []),
     ],
   };
+
+  protected override compactColumns = ['rate'];
 
   override columns = [
     {
@@ -78,8 +76,16 @@ export class DfManageLimitsTableComponent extends DfManageTableComponent<LimitTa
     },
     {
       columnDef: 'type',
-      cell: (row: LimitTableRowData) => row.limitType,
+      cell: (row: LimitTableRowData) =>
+        this._translateService.translate(
+          TYPE_LABELS.get(row.limitType) ?? row.limitType
+        ),
       header: 'type',
+    },
+    {
+      columnDef: 'target',
+      cell: (row: LimitTableRowData) => row.target,
+      header: 'limits.target',
     },
     {
       columnDef: 'rate',
@@ -92,41 +98,30 @@ export class DfManageLimitsTableComponent extends DfManageTableComponent<LimitTa
       header: 'counter',
     },
     {
-      columnDef: 'user',
-      cell: (row: LimitTableRowData) => row.user,
-      header: 'user',
-    },
-    {
-      columnDef: 'service',
-      cell: (row: LimitTableRowData) => row.service,
-      header: 'service',
-    },
-    {
-      columnDef: 'role',
-      cell: (row: LimitTableRowData) => row.role,
-      header: 'role',
-    },
-    {
       columnDef: 'actions',
     },
   ];
 
   mapDataToTable(data: LimitType[]): LimitTableRowData[] {
     return data.map((limit: LimitType) => {
+      const cache = limit.limitCacheByLimitId?.[0];
+      const user = limit.userByUserId;
       return {
         id: limit.id,
         name: limit.name,
         limitType: limit.type,
+        target: [
+          limit.verb,
+          [limit.serviceByServiceId?.name, limit.endpoint]
+            .filter(Boolean)
+            .join('/'),
+          limit.roleByRoleId?.name,
+          user?.name ?? user?.email,
+        ]
+          .filter(Boolean)
+          .join(' '),
         limitRate: `${limit.rate} / ${limit.period}`,
-        limitCounter: `${limit.limitCacheByLimitId[0].attempts} / ${limit.limitCacheByLimitId[0].max}`,
-        // The user/service/role columns show the related record's name. The
-        // relations come back on every fetch (see refreshTable's `related`);
-        // a limit that is not scoped to one has a null relation, not a
-        // missing name, so fall back to '-' rather than printing the raw id.
-        user:
-          limit.userByUserId?.name ?? limit.userByUserId?.email ?? PLACEHOLDER,
-        service: limit.serviceByServiceId?.name ?? PLACEHOLDER,
-        role: limit.roleByRoleId?.name ?? PLACEHOLDER,
+        limitCounter: cache ? `${cache.attempts} / ${cache.max}` : '',
         active: limit.isActive,
       };
     });
@@ -135,20 +130,27 @@ export class DfManageLimitsTableComponent extends DfManageTableComponent<LimitTa
   filterQuery = getFilterQuery('limits');
 
   refreshRow(row: LimitTableRowData): void {
-    this.limitCacheService.delete(row.id).subscribe(() => this.refreshTable());
+    this.limitCacheService
+      .delete(row.id, { snackbarSuccess: 'limits.resetSuccessMessage' })
+      .subscribe(() => this.refreshTable());
   }
 
   override deleteRow(row: LimitTableRowData): void {
-    this.limitService.delete(row.id).subscribe(() => this.refreshTable());
+    this.limitService
+      .delete(row.id, { snackbarSuccess: 'limits.deleteSuccessMessage' })
+      .subscribe(() => this.refreshTable());
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
     this.fetchTable(this.limitService, {
       limit,
       offset,
       filter,
-      related:
-        'service_by_service_id,role_by_role_id,user_by_user_id,limit_cache_by_limit_id',
+      related: LIMIT_RELATIONS,
     });
   }
 }

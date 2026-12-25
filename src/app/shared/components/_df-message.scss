@@ -1,0 +1,37 @@
+// The strip that df-alert (in the page) and df-snackbar (the toast) share: a
+// state light, the message, and what you can do about it.
+@mixin df-message {
+  align-items: center;
+  background: var(--df-surface);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  color: var(--df-text);
+  display: flex;
+  font-size: var(--df-font-size-sm);
+  gap: var(--df-space-3);
+  line-height: var(--df-lh-base);
+  min-height: 44px;
+  padding: var(--df-space-1) var(--df-space-2) var(--df-space-1)
+    var(--df-space-4);
+
+  &.success {
+    border-color: var(--df-success-border);
+  }
+  &.error {
+    border-color: var(--df-danger-border);
+  }
+  &.warning {
+    border-color: var(--df-warning-border);
+  }
+
+  .alert-message {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding: var(--df-space-2) 0;
+  }
+
+  button {
+    flex: none;
+  }
+}

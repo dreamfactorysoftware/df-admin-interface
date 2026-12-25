@@ -13,13 +13,6 @@ import { DfApi } from './fixtures/df-api';
  */
 const MAX_LIST_HEIGHT = 300;
 
-async function pickType(page: Page, label: RegExp) {
-  const sel = page.locator('mat-select[formControlName="type"]').first();
-  await expect(sel).toBeVisible({ timeout: 30_000 });
-  await sel.click();
-  await page.locator('mat-option', { hasText: label }).first().click();
-}
-
 async function listHeight(page: Page, testId: string) {
   const box = await page.getByTestId(`${testId}-list`).boundingBox();
   return box?.height ?? 0;
@@ -43,7 +36,6 @@ test('AI Connection allowed roles stay bounded and searchable', async ({
   await page.goto('/dreamfactory/dist/#/ai/connections/create', {
     waitUntil: 'domcontentloaded',
   });
-  await pickType(page, /^\s*AI Connection\s*$/);
   const chips = await expectBounded(page, 'allowed-roles');
 
   // Picking a role keeps the list the same height.
@@ -76,7 +68,6 @@ test('AI Chat setup pickers stay bounded', async ({ page }) => {
   await page.goto('/dreamfactory/dist/#/ai/chat-services/create', {
     waitUntil: 'domcontentloaded',
   });
-  await pickType(page, /^\s*AI Chat\s*$/);
   await expectBounded(page, 'prereqs-roles');
   if (await page.getByTestId('data-services-list').count()) {
     await expectBounded(page, 'data-services');
@@ -98,7 +89,7 @@ test('Database service Access matrix stays bounded', async ({ page }) => {
   );
   test.skip(!db, 'no database service on this instance');
   await page.goto(
-    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}`,
+    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}?view=settings`,
     { waitUntil: 'domcontentloaded' }
   );
 
@@ -189,7 +180,7 @@ test('Access matrix with twelve roles or fewer lists every role', async ({
   );
   test.skip(!db, 'no database service on this instance');
   await page.goto(
-    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}`,
+    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}?view=settings`,
     { waitUntil: 'domcontentloaded' }
   );
 

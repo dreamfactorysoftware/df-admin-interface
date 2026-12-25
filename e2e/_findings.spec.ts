@@ -9,6 +9,7 @@
  */
 import { test, expect, Page } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
+import { DfApi } from './fixtures/df-api';
 import { NavPage } from './fixtures/nav';
 
 type Finding = { journey: string; step: string; detail: string };
@@ -65,10 +66,8 @@ test('journey: event-scripts create', async ({ page }) => {
   }
   report(J, 'service dropdown', `${svcOptions.length} options`);
   await page
-    .locator('mat-option')
-    .filter({ hasText: /^db$/ })
-    .first()
-    .click()
+    .getByRole('option', { name: 'db', exact: true })
+    .click({ timeout: 10_000 })
     .catch(() => {});
   await page.waitForTimeout(500);
 
@@ -128,6 +127,10 @@ test('journey: event-scripts create', async ({ page }) => {
     report(J, 'save', `HTTP ${saveResp.status()}: ${body.slice(0, 180)}`);
   } else {
     report(J, 'save', `OK ${saveResp.status()}`);
+    // Leave nothing behind: the script that was just stored.
+    const saved = new URL(saveResp.url()).pathname;
+    const api = await DfApi.login(page.request);
+    await api.deletePath(saved);
   }
 });
 
@@ -158,13 +161,14 @@ test('journey: api-connections > database list + create form', async ({
     .catch(() => {});
   report(J, 'create form', `URL: ${page.url()}`);
 
-  const typeSel = page.locator('mat-select').first();
-  if (!(await typeSel.isVisible().catch(() => false))) {
-    report(J, 'type picker', 'no mat-select');
+  const typeSearch = page.getByTestId('service-type-search');
+  if (!(await typeSearch.isVisible().catch(() => false))) {
+    report(J, 'type picker', 'no type search');
     return;
   }
-  await typeSel.click();
-  const types = await page.locator('mat-option').count();
+  const types = await page
+    .locator('button[data-testid^="service-type-"]')
+    .count();
   report(J, 'type picker', `${types} service-type options`);
 });
 
@@ -196,7 +200,9 @@ test('journey: roles list + create form', async ({ page }) => {
     .catch(() => {});
   report(J, 'create form', `URL: ${page.url()}`);
 
-  const inputs = await page.locator('input[type="text"], mat-select').count();
+  const form = page.locator('mat-sidenav-content form');
+  await form.waitFor({ timeout: 10_000 }).catch(() => null);
+  const inputs = await form.locator('input, textarea, mat-select').count();
   report(J, 'create form inputs', `${inputs} inputs/selects`);
 });
 

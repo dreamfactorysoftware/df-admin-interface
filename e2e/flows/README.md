@@ -11,15 +11,15 @@ save, find, reload, read back from the API, edit, delete.
 | `auth.spec.ts`            | login, wrong password, form validation, logout, session expiry |
 | `email-templates.spec.ts` | edit round trip, empty-name validation + Cancel, search/delete |
 | `ai-usage.spec.ts`        | dashboard with logged requests, Status filter, ranges          |
-| `ai-setup.spec.ts`        | every setup card opens its page                                |
+| `ai-setup.spec.ts`        | every setup row opens its page                                 |
 | `ai-mcp.spec.ts`          | MCP server create, Settings edit, deactivate, typed delete     |
 | `service-http.spec.ts`    | HTTP service validation, create from cURL import               |
 | `scheduler.spec.ts`       | task round trip, validation, Log tab                           |
 | `system-pages.spec.ts`    | System Info shows what the backend reports                     |
 
-Known product bugs on develop are not tests here. Four that the flows meet on
+Known product bugs on develop are not tests here. Three that the flows meet on
 the way are allowed by name, each with its issue: df-admin-interface#579,
-#580, #581 and #582. Remove an allowance with its fix.
+#580 and #582. Remove an allowance with its fix.
 
 ## Running
 

@@ -1,3 +1,4 @@
+import { ActivatedRouteSnapshot } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormGroup } from '@angular/forms';
 
@@ -66,26 +67,105 @@ const DUPLICATE_EMAIL_REGEX =
   /Duplicate entry '[^']+' for key '[^']*user_email_unique'/;
 const DB_INTERNALS_REGEX = /SQLSTATE|Duplicate entry|ORA-\d|constraint/i;
 
+/** What a driver message means for the person reading it; first match wins. */
+const DB_CAUSES: ReadonlyArray<[RegExp, string]> = [
+  [
+    /access denied for user .* to database|\[1044\]|\[1142\]|42501|permission denied|ORA-01031/i,
+    'errors.dbPermission',
+  ],
+  [
+    /\[1045\]|access denied for user|password authentication failed|28P01|\[28000\]|login failed|ORA-01017/i,
+    'errors.dbCredentials',
+  ],
+  [
+    /\[1049\]|unknown database|database "[^"]*" does not exist|3D000/i,
+    'errors.dbUnknown',
+  ],
+  [
+    /\[200[2356]\]|connection refused|could not connect|timed? ?out|getaddrinfo|could not translate host|no route to host|gone away|\[080\d\d\]|ORA-125\d\d/i,
+    'errors.dbUnreachable',
+  ],
+  [
+    /42S02|42P01|42S22|42703|\b1146\b|\b1054\b|ORA-009(?:42|04)/i,
+    'errors.dbMissing',
+  ],
+  [/foreign key|23503|\b145[12]\b|ORA-0229[12]/i, 'errors.dbReference'],
+  [/23502|\b1048\b|cannot be null|not-null|ORA-01400/i, 'errors.dbRequired'],
+  [
+    /duplicate|unique constraint|23505|\b1062\b|ORA-00001/i,
+    'errors.dbDuplicate',
+  ],
+  [/22001|\b1406\b|data too long|ORA-12899/i, 'errors.dbTooLong'],
+];
+
+/** Server phrases that name a status but tell the reader nothing. */
+const EMPTY_PHRASES: ReadonlyArray<[RegExp, string]> = [
+  [/^(?:access )?forbidden\.?$/i, 'errors.forbidden'],
+  [/^(?:internal )?server error\.?$/i, 'errors.http5xx'],
+  [/^not found\.?$/i, 'errors.notFound'],
+  [/^too many (?:requests|attempts)\.?$/i, 'errors.tooMany'],
+  [
+    /^access forbidden\. .*component '.*' of service 'system'/i,
+    'errors.forbidden',
+  ],
+];
+
 // DF reports a session that can no longer be used (blacklisted on logout or
 // password change, expired, or signed with a rotated secret) as 401 or as
 // 403 "The token has been blacklisted: Session terminated. Please re-login".
 const DEAD_SESSION_REGEX =
-  /token has been blacklisted|session terminated|token has expired|token signature could not be verified|could not decode token/i;
+  /token has been blacklisted|session terminated|token has expired|token signature could not be verified|could not decode token|^no session token \(JWT\)/i;
 
 /** True when the server message says the session token itself is dead. */
 export function isDeadSessionMessage(message: string): boolean {
   return DEAD_SESSION_REGEX.test(message);
 }
 
+const ENTITIES: Record<string, string> = {
+  '&quot;': '"',
+  '&#039;': "'",
+  '&lt;': '<',
+  '&gt;': '>',
+  '&amp;': '&',
+};
+
+/** Some server messages arrive HTML-escaped; they are shown as plain text. */
+function decodeEntities(text: string): string {
+  return text.replace(/&(?:quot|#039|lt|gt|amp);/g, entity => ENTITIES[entity]);
+}
+
+/** Driver messages about a change; on a read they only say that it failed. */
+const DB_WRITE_CAUSES = [
+  'errors.databaseConstraint',
+  'errors.dbReference',
+  'errors.dbRequired',
+  'errors.dbDuplicate',
+  'errors.dbTooLong',
+];
+
 /** Stop leaking database driver internals; the raw text stays in `raw`. */
-function friendlyMessage(message: string): string {
+function friendlyMessage(escaped: string, method?: string): string {
+  const message = describeMessage(escaped);
+  return method === 'GET' && DB_WRITE_CAUSES.includes(message)
+    ? 'errors.databaseRead'
+    : message;
+}
+
+function describeMessage(escaped: string): string {
+  const message = decodeEntities(escaped);
   if (DUPLICATE_EMAIL_REGEX.test(message)) {
     return 'alerts.duplicateEmail';
   }
   if (DB_INTERNALS_REGEX.test(message)) {
-    return 'errors.databaseConstraint';
+    return (
+      DB_CAUSES.find(([pattern]) => pattern.test(message))?.[1] ??
+      'errors.databaseConstraint'
+    );
   }
-  return message;
+  return (
+    EMPTY_PHRASES.find(([pattern]) => pattern.test(message.trim()))?.[1] ??
+    message
+  );
 }
 
 // DSN / connection-string key=value pairs (PDO `host=`, `dbname=`, `user=`,
@@ -144,7 +224,20 @@ function collectFields(context: unknown): AppErrorField[] {
   return fields;
 }
 
+const STATUS_KEYS: Record<number, string> = {
+  403: 'errors.forbidden',
+  404: 'errors.notFound',
+  413: 'errors.tooLarge',
+  429: 'errors.tooMany',
+  502: 'errors.unavailable',
+  503: 'errors.unavailable',
+  504: 'errors.timeout',
+};
+
 function statusFallbackKey(status: number): string {
+  if (STATUS_KEYS[status]) {
+    return STATUS_KEYS[status];
+  }
   if (status >= 500) {
     return 'errors.http5xx';
   }
@@ -182,9 +275,12 @@ export function normalizeError(
   const timestamp = new Date().toISOString();
 
   if (!(err instanceof HttpErrorResponse)) {
+    // A fault in the interface itself: its text only helps support, and it
+    // stays available under Details.
+    const fault = err instanceof TypeError || err instanceof ReferenceError;
     const message =
       err instanceof Error
-        ? err.message || 'errors.unknown'
+        ? (!fault && err.message) || 'errors.unknown'
         : typeof err === 'string' && err
           ? err
           : 'errors.unknown';
@@ -245,7 +341,7 @@ export function normalizeError(
         code?: unknown;
         context?: unknown;
       };
-      message = friendlyMessage(env.message);
+      message = friendlyMessage(env.message, method);
       if (env.code !== undefined && env.code !== null) {
         code = String(env.code);
       }
@@ -257,9 +353,17 @@ export function normalizeError(
         context = env.context as Record<string, unknown>;
       }
       fields = collectFields(env.context);
+      // "Not all requested records could be created": the record says why.
+      if (fields.length && /^batch error/i.test(env.message)) {
+        message = fields[0].message;
+      }
+      // "Batch Error: Not all requested records..." names no cause.
+      if (fields.length && env.message.startsWith('Batch Error')) {
+        message = fields[0].message;
+      }
     } else if (typeof (body as { message?: unknown }).message === 'string') {
       // Flat variant: { message: '...' }
-      message = friendlyMessage((body as { message: string }).message);
+      message = friendlyMessage((body as { message: string }).message, method);
     }
   }
   // String bodies (proxy/PHP-fatal HTML, plain text), JSON parse wrappers and
@@ -287,6 +391,13 @@ export function normalizeError(
     raw: body ?? err.message,
     error: bridge,
   };
+}
+
+/** What the server says about its own fault belongs under Details. */
+export function headlineOf({ kind, message }: AppError): string {
+  return kind === 'server' && !message.startsWith('errors.')
+    ? 'errors.http5xx'
+    : message;
 }
 
 function rawAsText(raw: unknown, limit = 4096): string {
@@ -408,4 +519,14 @@ export function emptyListWithError(err: unknown): {
   __error: AppError;
 } {
   return { resource: [], meta: { count: 0 }, __error: normalizeError(err) };
+}
+
+/**
+ * Error handling for a resolver that both a list page and forms use. The list
+ * shows a failed load itself; a form that needs the list for a select does not.
+ */
+export function listErrorHandling(
+  route?: ActivatedRouteSnapshot
+): 'toast-off' | 'default' {
+  return route?.routeConfig?.path === '' ? 'toast-off' : 'default';
 }

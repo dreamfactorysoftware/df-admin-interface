@@ -1,4 +1,9 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  TestBed,
+  fakeAsync,
+  tick,
+} from '@angular/core/testing';
 import { createTestBedConfig } from '../../utilities/testbed-config';
 import {
   DfManageTableComponent,
@@ -7,6 +12,7 @@ import {
 import { Component } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 
 interface MockTableDataType {
   id: number;
@@ -124,4 +130,78 @@ describe('DfManageTableComponent', () => {
 
     expect(openSpy).toHaveBeenCalled();
   });
+});
+
+describe('DfManageTableComponent focus', () => {
+  type Row = { id: number; name: string };
+
+  @Component({
+    standalone: true,
+    templateUrl: './df-manage-table.component.html',
+    imports: [...DfManageTableModules],
+  })
+  class ListComponent extends DfManageTableComponent<Row> {
+    override columns = [
+      { columnDef: 'name', header: 'name', cell: (row: Row) => row.name },
+      { columnDef: 'actions' },
+    ];
+    override mapDataToTable = (data: Row[]) => data.map(row => ({ ...row }));
+    override refreshTable = () => this.load(['a', 'b', 'c']);
+    override filterQuery = () => '';
+    load(names: string[]) {
+      this.read(() =>
+        of({ resource: names.map((name, id) => ({ id, name })) })
+      );
+    }
+  }
+
+  let fixture: ComponentFixture<ListComponent>;
+  const buttons = (): HTMLElement[] =>
+    Array.from(
+      fixture.nativeElement.querySelectorAll('.df-row-actions button')
+    );
+
+  /** The list is read again while the button of row `index` has the focus. */
+  function reload(index: number, names: string[]) {
+    buttons()[index].focus();
+    fixture.componentInstance.load(names);
+    fixture.detectChanges();
+    tick();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule(
+      createTestBedConfig(ListComponent, [...DfManageTableModules], {})
+    );
+    fixture = TestBed.createComponent(ListComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    fixture.componentInstance.refreshTable();
+    fixture.detectChanges();
+  });
+
+  afterEach(() => fixture.nativeElement.remove());
+
+  it('goes to the next row after a delete, or to the last one', fakeAsync(() => {
+    reload(1, ['a', 'c']);
+    expect(document.activeElement).toBe(buttons()[1]);
+    reload(1, ['a']);
+    expect(document.activeElement).toBe(buttons()[0]);
+  }));
+
+  it('goes to the create button when the last row is gone', fakeAsync(() => {
+    reload(0, []);
+    expect(document.activeElement?.getAttribute('data-testid')).toBe(
+      'manage-table-create'
+    );
+  }));
+
+  it('stays where it is outside the rows', fakeAsync(() => {
+    const search = fixture.nativeElement.querySelector('input');
+    search.focus();
+    fixture.componentInstance.load(['a']);
+    fixture.detectChanges();
+    tick();
+    expect(document.activeElement).toBe(search);
+  }));
 });

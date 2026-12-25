@@ -1,283 +1,295 @@
-<div>
-  <df-alert
-    [showAlert]="showAlert"
-    [alertType]="alertType"
-    (alertClosed)="showAlert = false">
-    {{ alertMsg | transloco }}
-  </df-alert>
-  <mat-tab-group
-    dynamicHeight
-    mat-stretch-tabs="false"
-    mat-align-tabs="start"
-    (selectedIndexChange)="onTabIndexChange($event)">
-    <mat-tab label="Basic">
-      <h4>{{ 'scheduler.taskOverviewSubtitle' | transloco }}</h4>
-      <form
-        [formGroup]="formGroup"
-        (ngSubmit)="onSubmit()"
-        class="details-section">
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="dynamic-width">
+<mat-tab-group
+  mat-stretch-tabs="false"
+  mat-align-tabs="start"
+  animationDuration="0ms"
+  (selectedIndexChange)="onTabIndexChange($event)">
+  <mat-tab [label]="'scheduler.basicTab' | transloco">
+    <form [formGroup]="formGroup" (ngSubmit)="onSubmit()">
+      <div class="df-form">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'scheduler.form.label.name' | transloco }}</mat-label>
-          <input matInput placeholder="Name" formControlName="name" />
+          <input matInput formControlName="name" required />
+          <mat-error>{{ errorOf('name') | transloco }}</mat-error>
         </mat-form-field>
-        <mat-slide-toggle
-          color="primary"
-          formControlName="active"
-          class="dynamic-width"
-          >{{ 'scheduler.form.label.active' | transloco }}</mat-slide-toggle
-        >
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="full-width">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{
             'scheduler.form.label.description' | transloco
           }}</mat-label>
-          <textarea
-            rows="1"
-            matInput
-            placeholder="Description"
-            formControlName="description"></textarea>
+          <input matInput formControlName="description" />
+          <mat-error>{{ errorOf('description') | transloco }}</mat-error>
         </mat-form-field>
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="dynamic-width">
-          <mat-label>{{
-            'scheduler.form.label.service' | transloco
-          }}</mat-label>
-          <mat-select formControlName="serviceId">
-            <mat-option
-              *ngFor="
-                let service of userServicesDropdownOptions;
-                trackBy: trackById
-              "
-              [value]="service.id">
-              {{ service.name }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field
-          subscriptSizing="dynamic"
-          *ngIf="componentDropdownOptions.length"
-          class="dynamic-width">
-          <mat-label>{{
-            'scheduler.form.label.component' | transloco
-          }}</mat-label>
-          <mat-select formControlName="component">
-            <mat-option
-              *ngFor="
-                let item of componentDropdownOptions;
-                trackBy: trackByValue
-              "
-              [value]="item"
-              >{{ item }}</mat-option
-            >
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="dynamic-width">
-          <mat-label>{{
-            'scheduler.form.label.frequency' | transloco
-          }}</mat-label>
-          <input matInput type="number" formControlName="frequency" />
-        </mat-form-field>
-
-        <!-- Optional "Run As" identity. When set, the scheduled task executes
-             with the app's API key and role, so lookups and permissions resolve
-             like a normal API request. Leave blank for legacy behavior. -->
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="dynamic-width">
-          <mat-label>Run as app (optional)</mat-label>
-          <mat-select formControlName="appId">
-            <mat-option [value]="null">None (session-less)</mat-option>
-            <mat-option *ngFor="let app of runAsApps" [value]="app.id">
-              {{ app.name }}
-            </mat-option>
-          </mat-select>
-          <mat-hint
-            >Runs the task with this app's API key and role so lookups and
-            permissions resolve. Required for scheduled scripts that use lookups
-            or call other services.</mat-hint
-          >
-        </mat-form-field>
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="dynamic-width"
-          *ngIf="formGroup.value.appId">
-          <mat-label>Run as user (optional)</mat-label>
-          <mat-select formControlName="userId">
-            <mat-option [value]="null">App default role</mat-option>
-            <mat-option *ngFor="let user of runAsUsers" [value]="user.id">
-              {{ user.name }}{{ user.email ? ' (' + user.email + ')' : '' }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <ng-container *ngIf="this.formGroup.controls['payload']">
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="dynamic-width">
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{
-              'scheduler.form.label.payload' | transloco
+              'scheduler.form.label.service' | transloco
             }}</mat-label>
-            <textarea rows="1" matInput formControlName="payload"></textarea>
+            <mat-select formControlName="serviceId" required>
+              <mat-option
+                *ngFor="
+                  let service of userServicesDropdownOptions;
+                  trackBy: trackById
+                "
+                [value]="service.id"
+                >{{ service.name }}</mat-option
+              >
+            </mat-select>
+            <mat-error>{{ errorOf('serviceId') | transloco }}</mat-error>
           </mat-form-field>
-        </ng-container>
-        <df-verb-picker
-          class="dynamic-width"
-          formControlName="method"
-          [schema]="{
-            label: 'scheduler.form.label.method' | transloco,
-          }"></df-verb-picker>
-        <div class="full-width action-bar">
-          <button
-            class="cancel-btn"
-            mat-flat-button
-            type="button"
-            (click)="onCancel()">
-            {{ 'cancel' | transloco }}
-          </button>
-          <button class="save-btn" mat-flat-button>
-            {{ 'save' | transloco }}
-          </button>
+          <mat-form-field
+            *ngIf="componentDropdownOptions.length"
+            appearance="outline"
+            subscriptSizing="dynamic">
+            <mat-label>{{
+              'scheduler.form.label.component' | transloco
+            }}</mat-label>
+            <mat-select formControlName="component" required>
+              <mat-option
+                *ngFor="
+                  let item of componentDropdownOptions;
+                  trackBy: trackByValue
+                "
+                [value]="item"
+                >{{ item }}</mat-option
+              >
+            </mat-select>
+            <mat-error>{{ errorOf('component') | transloco }}</mat-error>
+          </mat-form-field>
         </div>
-      </form>
-    </mat-tab>
-    <mat-tab
-      *ngIf="scheduleToEdit && runsSupported"
-      [label]="'scheduler.run.historyTab' | transloco">
-      <div class="details-section run-history">
-        <p *ngIf="runStatus as rs" class="run-summary full-width">
-          {{ 'scheduler.run.lastSuccess' | transloco }}:
-          {{
-            rs.lastSuccess?.finishedAt
-              ? (rs.lastSuccess?.finishedAt | date: 'medium')
-              : ('scheduler.run.none' | transloco)
-          }}
-          &middot;
-          {{ 'scheduler.run.lastFailure' | transloco }}:
-          {{
-            rs.lastFailure?.finishedAt
-              ? (rs.lastFailure?.finishedAt | date: 'medium')
-              : ('scheduler.run.none' | transloco)
-          }}
-        </p>
-        <div
-          *ngIf="runsState === 'error'"
-          class="run-error full-width"
-          role="alert"
-          data-testid="run-error">
-          <p>
-            {{ 'scheduler.run.loadError' | transloco }}
-            {{ runsError | transloco }}
-          </p>
-          <button type="button" mat-stroked-button (click)="loadRuns()">
-            {{ 'retry' | transloco }}
-          </button>
+        <div class="df-form-row">
+          <df-verb-picker
+            formControlName="method"
+            [schema]="{
+              label: 'scheduler.form.label.method' | transloco,
+            }"></df-verb-picker
+          ><mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'scheduler.form.label.frequency' | transloco
+            }}</mat-label>
+            <input
+              matInput
+              type="number"
+              min="1"
+              required
+              formControlName="frequency" />
+            <mat-error>{{ errorOf('frequency') | transloco }}</mat-error>
+          </mat-form-field>
         </div>
-        <div
-          *ngIf="runsState === 'loaded' && !runs.length"
-          class="run-empty full-width"
-          data-testid="run-empty">
-          <p>{{ 'scheduler.run.emptyTitle' | transloco }}</p>
-          <p>
-            {{
-              'scheduler.run.emptyHint'
-                | transloco: { frequency: scheduleToEdit.frequency }
-            }}
-          </p>
+        <mat-form-field
+          *ngIf="formGroup.controls['payload']"
+          appearance="outline"
+          subscriptSizing="dynamic">
+          <mat-label>{{
+            'scheduler.form.label.payload' | transloco
+          }}</mat-label>
+          <textarea
+            class="payload"
+            matInput
+            cdkTextareaAutosize
+            cdkAutosizeMinRows="4"
+            spellcheck="false"
+            formControlName="payload"></textarea>
+          <mat-error>{{ errorOf('payload') | transloco }}</mat-error>
+        </mat-form-field>
+        <div class="df-form-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'scheduler.form.label.appId' | transloco
+            }}</mat-label>
+            <mat-select formControlName="appId">
+              <mat-option [value]="null">{{
+                'scheduler.form.none' | transloco
+              }}</mat-option>
+              <mat-option
+                *ngFor="let app of runAsApps; trackBy: trackById"
+                [value]="app.id"
+                >{{ app.name }}</mat-option
+              >
+            </mat-select>
+            <mat-hint>{{ 'scheduler.form.appHint' | transloco }}</mat-hint
+            ><mat-error>{{ errorOf('appId') | transloco }}</mat-error>
+          </mat-form-field>
+          <mat-form-field
+            *ngIf="formGroup.value.appId"
+            appearance="outline"
+            subscriptSizing="dynamic">
+            <mat-label>{{
+              'scheduler.form.label.userId' | transloco
+            }}</mat-label>
+            <mat-select formControlName="userId">
+              <mat-option [value]="null">{{
+                'scheduler.form.appRole' | transloco
+              }}</mat-option>
+              <mat-option
+                *ngFor="let user of runAsUsers; trackBy: trackById"
+                [value]="user.id"
+                >{{ user.name
+                }}{{ user.email ? ' (' + user.email + ')' : '' }}</mat-option
+              >
+            </mat-select>
+            <mat-error>{{ errorOf('userId') | transloco }}</mat-error>
+          </mat-form-field>
         </div>
-        <table *ngIf="runs.length" class="run-table full-width">
-          <thead>
-            <tr>
-              <th>{{ 'scheduler.run.started' | transloco }}</th>
-              <th>{{ 'scheduler.run.duration' | transloco }}</th>
-              <th>{{ 'scheduler.run.status' | transloco }}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <ng-container *ngFor="let run of pagedRuns; trackBy: trackById">
-              <tr data-testid="run-row">
-                <td>
-                  {{ run.startedAt ? (run.startedAt | date: 'medium') : '-' }}
-                </td>
-                <td [ngSwitch]="run.phase">
-                  <ng-container *ngSwitchCase="'running'">{{
-                    'scheduler.run.inProgress' | transloco
-                  }}</ng-container>
-                  <ng-container *ngSwitchCase="'unfinished'">{{
-                    'scheduler.run.unfinishedNoTime' | transloco
-                  }}</ng-container>
-                  <ng-container *ngSwitchDefault>{{
-                    run.duration === null
-                      ? '-'
-                      : ('scheduler.run.seconds'
-                        | transloco: { seconds: run.duration })
-                  }}</ng-container>
-                </td>
-                <td>{{ run.statusCode ?? '-' }}</td>
-                <td>
-                  <button
-                    type="button"
-                    mat-button
-                    *ngIf="run.output"
-                    [attr.aria-expanded]="expandedRuns.has(run.id)"
-                    (click)="toggleRun(run.id)">
-                    {{
-                      (expandedRuns.has(run.id)
-                        ? 'scheduler.run.hideOutput'
-                        : 'scheduler.run.showOutput'
-                      ) | transloco
-                    }}
-                  </button>
-                </td>
-              </tr>
-              <tr *ngIf="expandedRuns.has(run.id)">
-                <td colspan="4">
-                  <pre class="run-output" data-testid="run-output">{{
-                    run.output
-                  }}</pre>
-                </td>
-              </tr>
-            </ng-container>
-          </tbody>
-        </table>
-        <mat-paginator
-          *ngIf="runs.length > runPageSize"
-          [length]="runs.length"
-          [pageSize]="runPageSize"
-          [pageIndex]="runPage"
-          [hidePageSize]="true"
-          (page)="onRunPage($event)"></mat-paginator>
+        <mat-slide-toggle color="primary" formControlName="active">{{
+          'scheduler.form.label.active' | transloco
+        }}</mat-slide-toggle>
       </div>
-    </mat-tab>
-    <mat-tab label="Log">
-      <div class="details-section">
-        <p>
-          {{ 'scheduler.logs.statusCode' | transloco }}:
-          {{ scheduleToEdit?.taskLogByTaskId?.statusCode }}
-        </p>
-        <df-ace-editor [readonly]="true" [value]="log" class="full-width" />
+      <div class="df-actions">
+        <df-alert
+          *ngIf="alertMsg"
+          [showAlert]="true"
+          alertType="error"
+          (alertClosed)="alertMsg = ''"
+          >{{ alertMsg | transloco }}</df-alert
+        >
+        <button class="save-btn" mat-flat-button color="primary">
+          {{
+            (scheduleToEdit ? 'save' : 'emptyState.scheduler.action')
+              | transloco
+          }}
+        </button>
         <button
+          class="cancel-btn"
+          mat-button
           type="button"
-          mat-flat-button
-          class="schema cancel-btn"
           (click)="onCancel()">
-          {{ 'goBack' | transloco }}
+          {{ 'cancel' | transloco }}
         </button>
       </div>
-    </mat-tab>
-  </mat-tab-group>
-</div>
+    </form>
+  </mat-tab>
+  <mat-tab
+    *ngIf="scheduleToEdit && runsSupported"
+    [label]="'scheduler.run.historyTab' | transloco">
+    <div class="runs">
+      <p *ngIf="runStatus as rs" class="run-summary">
+        {{ 'scheduler.run.lastSuccess' | transloco }}:
+        {{
+          rs.lastSuccess?.finishedAt
+            ? (rs.lastSuccess?.finishedAt | date: 'MMM d, y, HH:mm')
+            : ('scheduler.run.none' | transloco)
+        }}
+        &middot;
+        {{ 'scheduler.run.lastFailure' | transloco }}:
+        {{
+          rs.lastFailure?.finishedAt
+            ? (rs.lastFailure?.finishedAt | date: 'MMM d, y, HH:mm')
+            : ('scheduler.run.none' | transloco)
+        }}
+      </p>
+      <div
+        *ngIf="runsState === 'error'"
+        class="run-error"
+        role="alert"
+        data-testid="run-error">
+        <p>
+          {{ 'scheduler.run.loadError' | transloco }}
+          {{ runsError | transloco }}
+        </p>
+        <button type="button" mat-stroked-button (click)="loadRuns()">
+          {{ 'retry' | transloco }}
+        </button>
+      </div>
+      <div
+        *ngIf="runsState === 'loaded' && !runs.length"
+        class="run-empty"
+        data-testid="run-empty">
+        <p>{{ 'scheduler.run.emptyTitle' | transloco }}</p>
+        <p>
+          {{
+            'scheduler.run.emptyHint'
+              | transloco: { frequency: scheduleToEdit.frequency }
+          }}
+        </p>
+      </div>
+      <table *ngIf="runs.length" class="run-table">
+        <thead>
+          <tr>
+            <th>{{ 'scheduler.run.started' | transloco }}</th>
+            <th>{{ 'scheduler.run.duration' | transloco }}</th>
+            <th>{{ 'scheduler.run.status' | transloco }}</th>
+            <th class="fit"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let run of pagedRuns; trackBy: trackById">
+            <tr data-testid="run-row">
+              <td>
+                {{
+                  run.startedAt
+                    ? (run.startedAt | date: 'MMM d, y, HH:mm')
+                    : '-'
+                }}
+              </td>
+              <td [ngSwitch]="run.phase">
+                <ng-container *ngSwitchCase="'running'">{{
+                  'scheduler.run.inProgress' | transloco
+                }}</ng-container>
+                <ng-container *ngSwitchCase="'unfinished'">{{
+                  'scheduler.run.unfinishedNoTime' | transloco
+                }}</ng-container>
+                <ng-container *ngSwitchDefault>{{
+                  run.duration === null
+                    ? '-'
+                    : ('scheduler.run.seconds'
+                      | transloco: { seconds: run.duration })
+                }}</ng-container>
+              </td>
+              <td>{{ run.statusCode ?? '-' }}</td>
+              <td class="fit">
+                <button
+                  type="button"
+                  mat-stroked-button
+                  *ngIf="run.output"
+                  [attr.aria-expanded]="expandedRuns.has(run.id)"
+                  (click)="toggleRun(run.id)">
+                  {{
+                    (expandedRuns.has(run.id)
+                      ? 'scheduler.run.hideOutput'
+                      : 'scheduler.run.showOutput'
+                    ) | transloco
+                  }}
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="expandedRuns.has(run.id)" class="output">
+              <td colspan="4">
+                <pre class="run-output df-code" data-testid="run-output">{{
+                  run.output
+                }}</pre>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+      <mat-paginator
+        *ngIf="runs.length > runPageSize"
+        [length]="runs.length"
+        [pageSize]="runPageSize"
+        [pageIndex]="runPage"
+        [hidePageSize]="true"
+        (page)="onRunPage($event)"></mat-paginator>
+    </div>
+  </mat-tab>
+
+  <mat-tab [label]="'scheduler.table.header.log' | transloco">
+    <ng-container *ngIf="scheduleToEdit?.taskLogByTaskId as entry; else noLog">
+      <p>
+        {{ 'scheduler.logs.statusCode' | transloco }}:
+        <span class="df-mono">{{ entry.statusCode }}</span>
+      </p>
+      <df-ace-editor [readonly]="true" [value]="log"></df-ace-editor>
+    </ng-container>
+    <ng-template #noLog
+      ><p>{{ 'scheduler.logs.none' | transloco }}</p></ng-template
+    >
+    <div class="df-actions">
+      <button
+        class="cancel-btn"
+        type="button"
+        mat-stroked-button
+        (click)="onCancel()">
+        {{ 'goBack' | transloco }}
+      </button>
+    </div>
+  </mat-tab>
+</mat-tab-group>

@@ -2,24 +2,14 @@
 @use '../dm-controls' as *;
 @include df-dialog-surface;
 @include dm-select;
-@include dm-segmented;
 
 // Two equal segments, so neither choice looks like the default.
 .dm-seg {
   display: flex;
-  width: 100%;
 
   mat-button-toggle {
     flex: 1 1 0;
   }
-}
-
-// Disabled primary in dark/phosphor: faint ink on a raised surface, so it
-// is visibly there but clearly unavailable.
-:host-context(.dark-theme) [mat-flat-button]:disabled {
-  --mdc-filled-button-disabled-container-color: var(--df-surface-2);
-  --mdc-filled-button-disabled-label-text-color: var(--df-text-faint);
-  border: 1px solid var(--df-border-2);
 }
 
 // The dialog opens at a fixed width (560px, less on a small screen), so
@@ -31,13 +21,7 @@
 
 .field {
   display: grid;
-  gap: 6px;
-}
-
-.label {
-  color: var(--df-text-2);
-  font-size: var(--df-font-size-sm);
-  font-weight: var(--df-font-weight-medium);
+  gap: var(--df-space-2);
 }
 
 // Operator, then its terms (or the regex), on one row; stacked on a
@@ -65,9 +49,13 @@
 }
 
 .dm-select {
-  height: 34px;
-  line-height: 32px;
+  height: var(--df-field-height);
+  line-height: 38px;
   width: 100%;
+
+  ::ng-deep .mat-mdc-select-trigger {
+    height: 38px;
+  }
 
   &.op {
     flex: none;
@@ -75,86 +63,68 @@
   }
 }
 
-.input {
-  background: var(--df-surface);
-  border: 1px solid var(--df-border);
+// The regex and the chip field look like the app's text fields.
+.input,
+.terms {
+  background: var(--df-field);
+  border: 1px solid var(--df-border-strong);
   border-radius: var(--df-radius-sm);
-  box-sizing: border-box;
-  color: var(--df-text);
-  font-size: var(--df-font-size-sm);
-  height: 34px;
-  outline: none;
-  padding: 0 var(--df-space-3);
 
-  &:focus {
-    border-color: var(--df-accent);
-    box-shadow: 0 0 0 1px var(--df-accent);
+  &:hover {
+    border-color: var(--df-text);
   }
 
-  &.is-invalid {
-    border-color: var(--df-danger);
-    box-shadow: 0 0 0 1px var(--df-danger);
-  }
-
-  &::placeholder {
-    color: var(--df-text-faint);
+  &:focus,
+  &:focus-within {
+    border-color: var(--df-text);
+    box-shadow: 0 0 0 1px var(--df-text);
   }
 }
 
-// The regex grows to a few rows (autosize) and wraps anywhere, so a long
-// pattern stays readable from its start. Autosize sets the content height,
-// so padding and border go outside it: one row is 18 + 14 + 2 = 34px.
-textarea.input {
-  box-sizing: content-box;
-  display: block;
-  height: 18px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-  padding: 7px var(--df-space-3);
-  resize: none;
+.input.is-invalid,
+.terms.is-invalid,
+.dm-select.is-invalid {
+  border-color: var(--df-danger);
+  box-shadow: 0 0 0 1px var(--df-danger);
 }
 
 .mono {
   font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-sm);
 }
 
-// The chip field looks like the input: chips wrap inside it, and typing
-// never changes its height (the input keeps a fixed width share).
+// The regex grows to a few rows (autosize) and wraps anywhere, so a long
+// pattern stays readable from its start. Autosize sets the content height,
+// so padding and border go outside it: one row is 18 + 20 + 2 = 40px.
+.input {
+  box-sizing: content-box;
+  color: var(--df-text);
+  display: block;
+  height: 18px;
+  line-height: 18px;
+  outline: none;
+  overflow-wrap: anywhere;
+  padding: 10px var(--df-space-3);
+  resize: none;
+}
+
+// Chips wrap inside the field, and typing never changes its height (the
+// input keeps a fixed width share).
 .terms {
   align-items: center;
-  background: var(--df-surface);
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius-sm);
   box-sizing: border-box;
   cursor: text;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 6px;
-  min-height: 34px;
-  padding: 3px var(--df-space-2);
-
-  &:hover {
-    border-color: var(--df-text-faint);
-  }
-
-  &:focus-within {
-    border-color: var(--df-accent);
-    box-shadow: 0 0 0 1px var(--df-accent);
-  }
-
-  &.is-invalid {
-    border-color: var(--df-danger);
-    box-shadow: 0 0 0 1px var(--df-danger);
-  }
+  min-height: var(--df-field-height);
+  padding: 5px var(--df-space-2);
 }
 
 .chip {
   align-items: center;
   background: var(--df-surface-2);
-  border: 1px solid var(--df-border-2);
   border-radius: var(--df-radius-sm);
-  box-sizing: border-box;
-  color: var(--df-text);
   cursor: default;
   display: inline-flex;
   font-family: var(--df-font-mono);
@@ -175,28 +145,21 @@ textarea.input {
   align-items: center;
   background: none;
   border: 0;
-  border-radius: 4px;
-  color: var(--df-text-muted);
+  border-radius: var(--df-radius-sm);
+  color: var(--df-text-2);
   cursor: pointer;
   display: inline-flex;
   flex: none;
-  height: 18px;
+  height: 20px;
   justify-content: center;
   padding: 0;
-  width: 18px;
+  width: 20px;
 
   &:hover {
-    background: var(--df-border-2);
     color: var(--df-text);
   }
 
-  &:focus-visible {
-    box-shadow: var(--df-focus-ring);
-    outline: none;
-  }
-
   mat-icon {
-    font-size: 14px;
     height: 14px;
     width: 14px;
   }
@@ -204,8 +167,7 @@ textarea.input {
 
 // "or" between chips: the sentence says any of them.
 .or {
-  color: var(--df-text-muted);
-  font-size: var(--df-font-size-xs);
+  color: var(--df-text-2);
 }
 
 .term-input {
@@ -213,44 +175,31 @@ textarea.input {
   border: 0;
   color: var(--df-text);
   flex: 1 0 96px;
-  font-size: var(--df-font-size-sm);
   height: 26px;
   min-width: 96px;
-  outline: none;
-  padding: 0 2px;
-
   // The field shows focus (focus-within), not the input inside it.
-  &:focus-visible {
-    box-shadow: none;
-  }
+  outline: none;
+  padding: 0 4px;
+}
 
-  &::placeholder {
-    color: var(--df-text-faint);
-  }
+.input::placeholder,
+.term-input::placeholder {
+  color: var(--df-text-faint);
 }
 
 // Column-name suggestions read like the chips they become.
 .mat-mdc-option.name-option {
   font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-sm);
-  min-height: 36px;
 }
 
+// Fixed height (a count and five ids), so the dialog never jumps while the
+// preview grows or turns invalid.
 .preview {
-  background: var(--df-surface-2);
-  border: 1px solid var(--df-border-2);
-  border-radius: var(--df-radius-sm);
-  font-size: var(--df-font-size-sm);
-  // Fixed height (five ids, or four plus "and N more"), so the dialog never
-  // jumps while the preview grows or turns invalid.
-  box-sizing: border-box;
-  height: 168px;
+  height: 140px;
   overflow: hidden;
-  padding: var(--df-space-3);
 
   strong {
-    color: var(--df-text);
-    font-weight: var(--df-font-weight-heading);
+    font-weight: 400;
   }
 }
 
@@ -259,20 +208,11 @@ textarea.input {
 }
 
 .ids {
+  color: var(--df-text-2);
   display: grid;
+  font-size: var(--df-font-size-xs);
   gap: 2px;
   list-style: none;
   margin: var(--df-space-2) 0 0;
   padding: 0;
-
-  code {
-    color: var(--df-text-2);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-  }
-}
-
-.more {
-  color: var(--df-text-muted);
-  font-size: var(--df-font-size-xs);
 }

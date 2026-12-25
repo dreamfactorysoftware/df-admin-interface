@@ -1,1980 +1,479 @@
-<form
-  [formGroup]="serviceForm"
-  class="details-section"
-  (ngSubmit)="save(false, false)">
-  <ng-container *ngIf="this.isDatabase && !this.edit; else notDatabaseEdit">
-    <mat-stepper linear #stepper>
-      <mat-step errorMessage="Service Type is required." [editable]="true">
-        <ng-template matStepLabel>
-          {{ 'services.controls.serviceType.label' | transloco }}</ng-template
-        >
-        <div class="details-section">
-          <div class="section-header">
-            <h3>
-              Search for your
-              {{ 'services.controls.serviceType.label' | transloco }} to get
-              started
-              <fa-icon
-                class="tool-tip-trigger"
-                matSuffix
-                [icon]="faCircleInfo"
-                [matTooltip]="
-                  'services.controls.serviceType.tooltip' | transloco
-                " />
-            </h3>
-            <div>
-              <button
-                mat-button
-                matStepperNext
-                type="button"
-                class="cancel-btn"
-                [disabled]="serviceForm.get('type')?.value === ''">
-                Next
-              </button>
-            </div>
-          </div>
-          <mat-form-field class="dynamic-width" appearance="outline">
-            <mat-label>Search service types...</mat-label>
-            <input
-              matInput
-              [(ngModel)]="search"
-              placeholder="SQL, AWS, MongoDB, etc."
-              [ngModelOptions]="{ standalone: true }" />
-          </mat-form-field>
-          <div class="full-width">
-            <div class="grid-wrapper grid-col-auto">
-              <label
-                class="radio-card"
-                *ngFor="
-                  let type of filteredServiceTypes;
-                  let i = index;
-                  trackBy: trackByName
-                ">
-                <input
-                  formControlName="type"
-                  type="radio"
-                  [value]="type.name"
-                  (input)="nextStep(stepper)" />
-                <div class="card-content-wrapper" [class]="type.class">
-                  <span class="check-icon"></span>
-                  <div class="card-content">
-                    <img
-                      class="card-icon"
-                      [src]="getBackgroundImage(type.name)"
-                      [alt]="type.label" />
-                    <h4>
-                      {{ type.label }}
-                    </h4>
-                  </div>
-                </div>
-              </label>
-              <label
-                class="radio-card"
-                *ngFor="
-                  let type of notIncludedServices;
-                  let i = index;
-                  trackBy: trackByName
-                ">
-                <input
-                  formControlName="type"
-                  type="radio"
-                  [value]="type.name"
-                  (input)="nextStep(stepper)"
-                  [attr.disabled]="true" />
-                <div class="card-content-wrapper" [class]="type.class">
-                  <span class="check-icon"></span>
-                  <div class="card-content">
-                    <img
-                      class="card-icon"
-                      [src]="getBackgroundImage(type.name)"
-                      [alt]="type.label" />
-                    <h4 class="text-center">
-                      {{ type.label }}
-                    </h4>
-                  </div>
-                </div>
-                <ng-container *ngIf="type.class === 'not-included'">
-                  <button
-                    mat-button
-                    (click)="openDialog(type.label || type.name)"
-                    class="unlock-btn">
-                    Unlock Now
-                  </button>
-                </ng-container>
-              </label>
-            </div>
-          </div>
-          <div>
-            <button
-              mat-button
-              matStepperNext
-              type="button"
-              class="cancel-btn"
-              [disabled]="serviceForm.get('type')?.value === ''">
-              Next
-            </button>
-          </div>
-        </div>
-      </mat-step>
-      <mat-step>
-        <ng-template matStepLabel>Service Details</ng-template>
-        <br />
-        <div class="details-section">
-          <mat-form-field
-            subscriptSizing="dynamic"
-            class="dynamic-width"
-            *ngIf="!subscriptionRequired"
-            appearance="outline">
-            <mat-label>{{
-              'services.controls.namespace.label' | transloco
-            }}</mat-label>
-            <input matInput formControlName="name" />
-            <fa-icon
-              class="tool-tip-trigger"
-              matSuffix
-              [icon]="faCircleInfo"
-              [matTooltip]="
-                'services.controls.namespace.tooltip' | transloco
-              " />
-            <mat-hint>{{
-              'services.controls.namespace.hint' | transloco
-            }}</mat-hint>
-          </mat-form-field>
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="dynamic-width"
-            *ngIf="!subscriptionRequired">
-            <mat-label>{{
-              'services.controls.label.label' | transloco
-            }}</mat-label>
-            <input matInput formControlName="label" />
-            <fa-icon
-              class="tool-tip-trigger"
-              matSuffix
-              [icon]="faCircleInfo"
-              [matTooltip]="'services.controls.label.tooltip' | transloco" />
-          </mat-form-field>
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="full-width"
-            *ngIf="!subscriptionRequired">
-            <mat-label>{{
-              'services.controls.description.label' | transloco
-            }}</mat-label>
-            <textarea
-              rows="1"
-              matInput
-              formControlName="description"></textarea>
-            <fa-icon
-              class="tool-tip-trigger"
-              matSuffix
-              [icon]="faCircleInfo"
-              [matTooltip]="
-                'services.controls.description.tooltip' | transloco
-              " />
-          </mat-form-field>
-          <div class="action-container">
-            <mat-slide-toggle
-              color="primary"
-              formControlName="isActive"
-              *ngIf="!subscriptionRequired"
-              >{{ 'active' | transloco }}</mat-slide-toggle
-            >
-            <div>
-              <button
-                mat-button
-                matStepperPrevious
-                class="cancel-btn"
-                type="button">
-                Back
-              </button>
-              <button
-                mat-button
-                matStepperNext
-                type="button"
-                class="cancel-btn"
-                [disabled]="
-                  serviceForm.get('type')?.value === '' &&
-                  serviceForm.get('description')?.value === ''
-                ">
-                Next
-              </button>
-            </div>
-            <div></div>
-          </div>
-        </div>
-      </mat-step>
-      <mat-step>
-        <ng-template matStepLabel>Service Options</ng-template>
-        <br />
+<df-api-hub
+  *ngIf="!settings; else form"
+  [service]="serviceData"
+  [typeLabel]="typeLabel"
+  [group]="serviceGroup"
+  [isDatabase]="isDatabase"
+  (openSettings)="openSettings()"></df-api-hub>
 
-        <ng-container *ngIf="viewSchema && !subscriptionRequired">
-          <ng-container formGroupName="config">
-            <ng-container *ngIf="!isDatabase || !hasStandardFields">
-              <mat-accordion class="full-width">
-                <div class="details-section">
-                  <ng-container
-                    *ngFor="let item of viewSchema; trackBy: trackByName">
-                    <ng-container
-                      *ngIf="
-                        item.type === 'text' && item.name === 'content';
-                        else dynamic
-                      ">
-                      <ng-container
-                        *ngIf="getConfigControl('storageServiceId')">
-                        <df-script-editor
-                          [type]="getControl('type')"
-                          [storageServiceId]="
-                            getConfigControl('storageServiceId')
-                          "
-                          [storagePath]="getConfigControl('storagePath')"
-                          [content]="getServiceDocByServiceIdControl('content')"
-                          [cache]="serviceData ? serviceData.name : ''"
-                          class="full-width">
-                        </df-script-editor>
-                      </ng-container>
-                    </ng-container>
-                    <ng-template #dynamic>
-                      <df-dynamic-field
-                        *ngIf="
-                          [
-                            'integer',
-                            'password',
-                            'string',
-                            'text',
-                            'picklist',
-                            'multi_picklist',
-                            'boolean',
-                            'file_certificate',
-                            'file_certificate_api',
-                          ].includes(item.type)
-                        "
-                        [schema]="item"
-                        [formControl]="getConfigControl(item.name)"
-                        [class.dynamic-width]="
-                          ['file_certificate', 'file_certificate_api'].indexOf(
-                            item.type
-                          ) === -1
-                        "
-                        [class.full-width]="
-                          ['file_certificate', 'file_certificate_api'].indexOf(
-                            item.type
-                          ) !== -1
-                        "></df-dynamic-field>
-                      <df-array-field
-                        *ngIf="item.type === 'array' || item.type === 'object'"
-                        [schema]="item"
-                        [formControl]="getConfigControl(item.name)"
-                        class="full-width">
-                      </df-array-field>
-                    </ng-template>
-                  </ng-container>
-                </div>
-              </mat-accordion>
-            </ng-container>
-
-            <ng-container *ngIf="isDatabase && hasStandardFields">
-              <div class="details-section basic-fields-section">
-                <ng-container
-                  *ngFor="let item of basicFields; trackBy: trackByName">
-                  <df-dynamic-field
-                    *ngIf="
-                      [
-                        'integer',
-                        'password',
-                        'string',
-                        'text',
-                        'picklist',
-                        'multi_picklist',
-                        'boolean',
-                        'file_certificate',
-                        'file_certificate_api',
-                      ].includes(item.type)
-                    "
-                    [schema]="item"
-                    [formControl]="getConfigControl(item.name)"
-                    [class.dynamic-width]="item.type !== 'file_certificate'"
-                    [class.full-width]="item.type === 'file_certificate'">
-                  </df-dynamic-field>
-                  <df-array-field
-                    *ngIf="item.type === 'array' || item.type === 'object'"
-                    [schema]="item"
-                    [formControl]="getConfigControl(item.name)"
-                    class="full-width">
-                  </df-array-field>
-                </ng-container>
-              </div>
-
-              <div class="advanced-section" *ngIf="showAdvancedOptions">
-                <mat-accordion class="full-width">
-                  <mat-expansion-panel [expanded]="false">
-                    <mat-expansion-panel-header>
-                      {{ 'services.options' | transloco }}
-                    </mat-expansion-panel-header>
-                    <div class="details-section">
-                      <ng-container
-                        *ngFor="
-                          let item of advancedFields;
-                          trackBy: trackByName
-                        ">
-                        <ng-container
-                          *ngIf="
-                            item.type === 'text' && item.name === 'content';
-                            else dynamic
-                          ">
-                          <ng-container
-                            *ngIf="getConfigControl('storageServiceId')">
-                            <df-script-editor
-                              [type]="getControl('type')"
-                              [storageServiceId]="
-                                getConfigControl('storageServiceId')
-                              "
-                              [storagePath]="getConfigControl('storagePath')"
-                              [content]="
-                                getServiceDocByServiceIdControl('content')
-                              "
-                              [cache]="serviceData ? serviceData.name : ''"
-                              class="full-width">
-                            </df-script-editor>
-                          </ng-container>
-                        </ng-container>
-                        <ng-template #dynamic>
-                          <df-dynamic-field
-                            *ngIf="
-                              [
-                                'integer',
-                                'password',
-                                'string',
-                                'text',
-                                'picklist',
-                                'multi_picklist',
-                                'boolean',
-                                'file_certificate',
-                                'file_certificate_api',
-                              ].includes(item.type)
-                            "
-                            [schema]="item"
-                            [formControl]="getConfigControl(item.name)"
-                            [class.dynamic-width]="
-                              item.type !== 'file_certificate' &&
-                              item.type !== 'file_certificate_api'
-                            "
-                            [class.full-width]="
-                              item.type === 'file_certificate' ||
-                              item.type === 'file_certificate_api'
-                            ">
-                          </df-dynamic-field>
-                          <df-array-field
-                            *ngIf="
-                              item.type === 'array' || item.type === 'object'
-                            "
-                            [schema]="item"
-                            [formControl]="getConfigControl(item.name)"
-                            class="full-width">
-                          </df-array-field>
-                        </ng-template>
-                      </ng-container>
-                    </div>
-                  </mat-expansion-panel>
-                </mat-accordion>
-              </div>
-            </ng-container>
-          </ng-container>
-        </ng-container>
-        <!-- First-time user guidance message for database services -->
-        <div
-          class="first-time-guidance"
-          *ngIf="isFirstTimeUser && isDatabase && !subscriptionRequired">
-          <fa-icon [icon]="faCircleInfo" class="guidance-icon"></fa-icon>
-          <p class="guidance-text">
-            {{ 'services.firstTimeGuidance' | transloco }}
-          </p>
-        </div>
-
-        <div class="full-width action-bar" *ngIf="!subscriptionRequired">
-          <button
-            class="cancel-btn"
-            mat-flat-button
-            type="button"
-            (click)="goBack()">
-            {{ 'cancel' | transloco }}
-          </button>
-          <div class="button-group">
-            <!-- For first-time users creating database APIs, only show Security Config button as primary -->
-            <button
-              *ngIf="isFirstTimeUser && isDatabase"
-              mat-flat-button
-              class="save-btn"
-              color="primary"
-              type="button"
-              [disabled]="!serviceForm.valid"
-              (click)="goToSecurityConfig()">
-              {{ 'services.controls.nextSecurityConfig' | transloco }}
-            </button>
-
-            <!-- For experienced users or non-database services, show both buttons -->
-            <button
-              *ngIf="!(isFirstTimeUser && isDatabase)"
-              mat-flat-button
-              class="save-btn secondary-btn"
-              type="button"
-              [disabled]="!serviceForm.valid"
-              (click)="goToSecurityConfig()">
-              {{ 'services.controls.securityConfig' | transloco }}
-            </button>
-            <button
-              *ngIf="!(isFirstTimeUser && isDatabase)"
-              class="save-btn"
-              mat-flat-button
-              color="primary">
-              {{ 'services.controls.createAndTest' | transloco }}
-            </button>
-          </div>
-        </div>
-      </mat-step>
-      <mat-step>
-        <ng-template matStepLabel>Security Configuration</ng-template>
-        <div class="details-section" *ngIf="showSecurityConfig">
-          <df-security-config
-            [serviceName]="serviceForm.get('name')?.value"
-            [serviceId]="currentServiceId"
-            [isDatabase]="isDatabase"
-            [isFirstTimeUser]="isFirstTimeUser"
-            (goBack)="goBack()">
-          </df-security-config>
-        </div>
-        <div class="details-section" *ngIf="!showSecurityConfig">
-          <p>
-            Please complete the previous steps and click "Security Config" to
-            configure security settings.
-          </p>
-          <div class="action-container">
-            <div>
-              <button
-                mat-button
-                matStepperPrevious
-                class="cancel-btn"
-                type="button">
-                Back
-              </button>
-            </div>
-          </div>
-        </div>
-      </mat-step>
-      <ng-template matStepperIcon="edit" let-index="index">
-        <ng-container [ngSwitch]="index">
-          <mat-icon *ngSwitchCase="0">1</mat-icon>
-          <mat-icon *ngSwitchCase="1">2</mat-icon>
-          <mat-icon *ngSwitchCase="2">3</mat-icon>
-          <mat-icon *ngSwitchCase="3">4</mat-icon>
-        </ng-container>
-      </ng-template>
-      <ng-template matStepperIcon="done" let-index="index">
-        <ng-container [ngSwitch]="index">
-          <mat-icon *ngSwitchCase="0">1</mat-icon>
-          <mat-icon *ngSwitchCase="1">2</mat-icon>
-          <mat-icon *ngSwitchCase="2">3</mat-icon>
-          <mat-icon *ngSwitchCase="3">4</mat-icon>
-        </ng-container>
-      </ng-template>
-    </mat-stepper>
-  </ng-container>
-  <ng-template #notDatabaseEdit>
-    <!-- Health: the Services table chip, opened up where you would act on it.
-         Top of the page for every service type, since the pages diverge
-         sharply below this point. Edit only (nothing to score during create)
-         and never for the read-only DreamFactory Platform APIs. -->
+<ng-template #form>
+  <ng-container *ngIf="edit && serviceData?.id">
+    <a
+      *ngIf="hasHub"
+      mat-button
+      class="back"
+      routerLink="."
+      data-testid="settings-back">
+      <mat-icon svgIcon="arrow_back"></mat-icon>
+      {{ serviceData.label || serviceData.name }}
+    </a>
+    <!-- The DreamFactory platform APIs are not role-governed. -->
     <df-service-health-panel
-      *ngIf="edit && serviceData?.id && !isPlatformService"
-      class="service-health-panel"
+      *ngIf="!isPlatformService"
+      class="health"
       [serviceId]="serviceData.id"
       [serviceName]="serviceData.name"
       [serviceGroup]="serviceGroup"
-      [deprecated]="serviceData.deprecated">
+      [active]="serviceData.isActive"
+      [deprecated]="$any(serviceData).deprecated"
+      [connectionOnly]="true"
+      (probed)="onProbed($event)">
     </df-service-health-panel>
+  </ng-container>
 
-    <!-- Live API first, closed: the base URL rides in the header so the
-         card is one click away without pushing the connection form down.
-         Pipeline and Access follow the form (see the end of this template). -->
-    <df-disclosure
-      *ngIf="edit && isDatabase && serviceData"
-      class="service-section"
-      [eyebrow]="'services.overview.eyebrow' | transloco"
-      [title]="'services.overview.title' | transloco"
-      [description]="'services.overview.description' | transloco"
-      [summary]="artifactBaseUrl">
-      <df-artifact-card
-        class="service-overview-card"
-        [serviceName]="serviceData.name"
-        [baseUrl]="artifactBaseUrl"
-        [sampleTable]="artifactSampleTable"
-        [keys]="artifactKeys"
-        (createKey)="onCreateApiKey()">
-      </df-artifact-card>
-    </df-disclosure>
+  <!-- Script engines turned off with DF_SCRIPTING_DISABLE. -->
+  <ng-container *ngIf="isScriptService">
+    <df-alert
+      alertType="error"
+      data-testid="service-save-refused"
+      [showAlert]="!!scriptSaveRefused"
+      (alertClosed)="scriptSaveRefused = null">
+      {{
+        scriptSaveRefused?.engine
+          ? ('services.scriptEngineOff.refused'
+            | transloco: { engine: scriptTypeLabel(scriptSaveRefused?.engine) })
+          : ('services.scriptEngineOff.refusedAll' | transloco)
+      }}
+    </df-alert>
+    <df-alert
+      alertType="warning"
+      data-testid="service-engine-off"
+      [showAlert]="scriptEngineOff || scriptingOff"
+      [dismissible]="false">
+      {{
+        scriptEngineOff
+          ? ('services.scriptEngineOff.edit'
+            | transloco: { engine: scriptTypeLabel(serviceData.type) })
+          : ('services.scriptEngineOff.createNone' | transloco)
+      }}
+    </df-alert>
+    <df-alert
+      alertType="info"
+      data-testid="service-engines-left-out"
+      [showAlert]="!edit && scriptTypesLeftOut && !scriptingOff"
+      [dismissible]="false">
+      {{ 'services.scriptEngineOff.createSome' | transloco }}
+    </df-alert>
+  </ng-container>
 
-    <!-- Script engines turned off with DF_SCRIPTING_DISABLE. -->
-    <ng-container *ngIf="this.isScriptService">
-      <df-alert
-        class="full-width"
-        alertType="error"
-        data-testid="service-save-refused"
-        [showAlert]="!!scriptSaveRefused"
-        (alertClosed)="scriptSaveRefused = null">
-        {{
-          scriptSaveRefused?.engine
-            ? ('services.scriptEngineOff.refused'
-              | transloco
-                : { engine: scriptTypeLabel(scriptSaveRefused?.engine) })
-            : ('services.scriptEngineOff.refusedAll' | transloco)
-        }}
-      </df-alert>
-      <df-alert
-        class="full-width"
-        alertType="warning"
-        data-testid="service-engine-off"
-        [showAlert]="scriptEngineOff || scriptingOff"
-        [dismissible]="false">
-        {{
-          scriptEngineOff
-            ? ('services.scriptEngineOff.edit'
-              | transloco: { engine: scriptTypeLabel(serviceData.type) })
-            : ('services.scriptEngineOff.createNone' | transloco)
-        }}
-      </df-alert>
-      <df-alert
-        class="full-width"
-        alertType="info"
-        data-testid="service-engines-left-out"
-        [showAlert]="!edit && scriptTypesLeftOut && !scriptingOff"
-        [dismissible]="false">
-        {{ 'services.scriptEngineOff.createSome' | transloco }}
-      </df-alert>
-    </ng-container>
-    <mat-form-field
-      subscriptSizing="dynamic"
-      class="dynamic-width"
-      appearance="outline">
-      <mat-label>{{
-        'services.controls.serviceType.label' | transloco
-      }}</mat-label>
-      <mat-select
-        formControlName="type"
-        (selectionChange)="
-          onServiceTypeSelect(getServiceTypeLabel($event.value))
-        ">
-        <mat-option
-          *ngFor="let type of serviceTypes; trackBy: trackByName"
-          [value]="type.name">
-          {{ type.label }}
-        </mat-option>
-      </mat-select>
-      <fa-icon
-        class="tool-tip-trigger"
-        matSuffix
-        [icon]="faCircleInfo"
-        [matTooltip]="'services.controls.serviceType.tooltip' | transloco" />
-    </mat-form-field>
+  <df-sample-offer
+    *ngIf="choosing && isDatabase"
+    (created)="openCreated($event)"></df-sample-offer>
+  <p *ngIf="choosing && pendingPaste" class="note" role="status">
+    {{ 'services.paste.whichType' | transloco }}
+  </p>
+  <df-service-type-picker
+    *ngIf="choosing"
+    [takesConnection]="isDatabase"
+    (pasted)="usePasted($event)"
+    [types]="offeredTypes"
+    [lockedTypes]="lockedTypes"
+    (picked)="chooseType($event)"
+    (lockedPicked)="showPaywall($event)">
+  </df-service-type-picker>
 
-    <mat-form-field
-      subscriptSizing="dynamic"
-      class="dynamic-width"
-      appearance="outline"
-      *ngIf="!subscriptionRequired">
-      <mat-label>{{
-        'services.controls.namespace.label' | transloco
-      }}</mat-label>
-      <input matInput formControlName="name" />
-      <fa-icon
-        class="tool-tip-trigger"
-        matSuffix
-        [icon]="faCircleInfo"
-        [matTooltip]="'services.controls.namespace.tooltip' | transloco" />
-    </mat-form-field>
-
-    <!-- Excel Service Configuration -->
-    <ng-container *ngIf="serviceForm.getRawValue().type === 'excel'">
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Storage Service *</mat-label>
-        <mat-select formControlName="storageServiceId" required>
+  <form
+    *ngIf="!choosing"
+    [formGroup]="serviceForm"
+    [class.spaced]="edit"
+    (ngSubmit)="save()">
+    <div class="df-form">
+      <div class="chosen" *ngIf="usePicker">
+        <span>{{ typeLabel }}</span>
+        <button
+          mat-button
+          type="button"
+          data-testid="service-type-change"
+          (click)="changeType()">
+          {{ 'services.type.change' | transloco }}
+        </button>
+      </div>
+      <div class="tools" *ngIf="canPaste">
+        <df-connection-paste (parsed)="usePasted($event)"></df-connection-paste>
+        <button
+          *ngIf="canAsk"
+          mat-button
+          type="button"
+          data-testid="ask-someone-else"
+          (click)="askSomeoneElse()">
+          {{ 'services.ask.button' | transloco }}
+        </button>
+        <p class="note" role="status" data-testid="connection-pasted">
+          {{
+            pasted
+              ? ('services.paste.done' | transloco: { fields: pasted })
+              : ''
+          }}
+        </p>
+      </div>
+      <mat-form-field
+        *ngIf="!edit && !usePicker && serviceTypes.length > 1"
+        subscriptSizing="dynamic"
+        appearance="outline">
+        <mat-label>{{
+          'services.controls.serviceType.label' | transloco
+        }}</mat-label>
+        <mat-select formControlName="type">
           <mat-option
-            *ngFor="let service of availableFileServices; trackBy: trackById"
-            [value]="service.id">
-            {{ service.label || service.name }}
+            *ngFor="let type of serviceTypes; trackBy: trackByName"
+            [value]="type.name">
+            {{ type.label }}
           </mat-option>
         </mat-select>
+        <mat-error>{{ 'validation.type' | transloco }}</mat-error>
       </mat-form-field>
+
+      <ng-container *ngIf="!subscriptionRequired">
+        <div class="df-form-row">
+          <mat-form-field subscriptSizing="dynamic" appearance="outline">
+            <mat-label>{{
+              'services.controls.namespace.label' | transloco
+            }}</mat-label>
+            <input matInput formControlName="name" autocomplete="off" />
+            <mat-hint>{{ apiPath }}</mat-hint>
+            <mat-error *ngIf="serviceForm.get('name')?.errors as errors">{{
+              (errors['taken']
+                ? 'services.controls.namespace.taken'
+                : 'validation.name'
+              ) | transloco
+            }}</mat-error>
+          </mat-form-field>
+          <ng-container
+            *ngIf="edit"
+            [ngTemplateOutlet]="labelField"></ng-container>
+        </div>
+        <ng-container
+          *ngIf="edit"
+          [ngTemplateOutlet]="aboutFields"></ng-container>
+        <mat-form-field
+          *ngIf="type === 'excel'"
+          subscriptSizing="dynamic"
+          appearance="outline">
+          <mat-label>{{
+            'services.controls.storage.label' | transloco
+          }}</mat-label>
+          <mat-select formControlName="storageServiceId" required>
+            <mat-option
+              *ngFor="let service of availableFileServices; trackBy: trackById"
+              [value]="service.id">
+              {{ service.label || service.name }}
+            </mat-option>
+          </mat-select>
+          <mat-error>{{ 'validation.service' | transloco }}</mat-error>
+        </mat-form-field>
+      </ng-container>
+    </div>
+
+    <ng-container *ngIf="configSchema && !subscriptionRequired">
+      <button
+        *ngIf="showCurlImport"
+        mat-stroked-button
+        type="button"
+        class="curl"
+        data-testid="open-curl-import"
+        (click)="openCurlImport()">
+        {{ 'services.curlImport.button' | transloco }}
+      </button>
+
+      <ng-container
+        *ngTemplateOutlet="
+          fieldList;
+          context: { $implicit: basicFields }
+        "></ng-container>
+
+      <!-- Pickers that stand in for raw id and JSON fields of the AI types. -->
+      <div class="pickers" *ngIf="type === 'ai_chat'">
+        <df-ai-chat-prereqs
+          [selectedConnectionId]="aiServiceId"
+          [selectedRoleId]="aiRoleId"
+          [connectionMissing]="connectionMissing"
+          (selectConnection)="setAiServiceId($event)"
+          (selectRole)="setAiRoleId($event)"></df-ai-chat-prereqs>
+        <df-ai-data-services [form]="serviceForm"></df-ai-data-services>
+        <df-ai-mcp-servers [form]="serviceForm"></df-ai-mcp-servers>
+        <df-role-scope *ngIf="aiRoleId" [roleId]="aiRoleId"></df-role-scope>
+      </div>
+      <div class="pickers" *ngIf="type === 'ai_connection'">
+        <df-ai-test-connection
+          [form]="serviceForm"
+          [serviceId]="edit && serviceData ? serviceData.id : null">
+        </df-ai-test-connection>
+        <df-ai-model-picker
+          [form]="serviceForm"
+          [serviceId]="edit && serviceData ? serviceData.id : null">
+        </df-ai-model-picker>
+        <df-ai-allowed-roles [form]="serviceForm"></df-ai-allowed-roles>
+      </div>
+
+      <ng-container *ngIf="isScriptService">
+        <!-- Its engine is turned off: read only and left out of saves. -->
+        <df-ace-editor
+          *ngIf="scriptEngineOff; else scriptEditor"
+          class="wide"
+          data-testid="service-script-read-only"
+          [value]="content"
+          [mode]="scriptMode"
+          [readonly]="true"></df-ace-editor>
+        <ng-template #scriptEditor>
+          <df-script-editor
+            *ngIf="getConfigControl('storageServiceId')"
+            class="wide"
+            cacheScope="service"
+            [cache]="serviceData?.name ?? ''"
+            [type]="getControl('type')"
+            [content]="getConfigControl('content')"
+            [storageServiceId]="getConfigControl('storageServiceId')"
+            [storagePath]="getConfigControl('storagePath')"
+            [scmRepository]="getConfigControl('scmRepository')"
+            [scmReference]="
+              getConfigControl('scmReference')
+            "></df-script-editor>
+        </ng-template>
+      </ng-container>
+
+      <div class="more">
+        <!-- Outbound OAuth2, only when the type's schema carries the fields.
+             Their controls exist either way, so a closed panel still saves
+             its values. -->
+        <df-disclosure
+          *ngIf="networkBackendAuthFields.length"
+          data-testid="backend-auth-panel"
+          [title]="'services.backendAuth.title' | transloco"
+          [summary]="backendAuthSummaryKey | transloco"
+          [(open)]="backendAuthOpen">
+          <ng-container *ngIf="backendAuthOpen">
+            <p class="note">{{ 'services.backendAuth.hint' | transloco }}</p>
+            <div class="fields">
+              <df-dynamic-field
+                *ngFor="
+                  let item of networkBackendAuthFields;
+                  trackBy: trackByName
+                "
+                [schema]="item"
+                [formControl]="getConfigControl(item.name)"
+                [attr.data-testid]="
+                  'backend-auth-' + item.name
+                "></df-dynamic-field>
+            </div>
+            <p
+              *ngIf="backendAuthMissingLabels as missing"
+              class="note"
+              data-testid="backend-auth-incomplete"
+              role="alert">
+              {{
+                'services.backendAuth.incomplete'
+                  | transloco: { fields: missing }
+              }}
+            </p>
+          </ng-container>
+        </df-disclosure>
+
+        <df-disclosure
+          *ngIf="hasAdvanced"
+          data-testid="advanced"
+          [title]="'services.options' | transloco"
+          [(open)]="advancedOpen">
+          <div class="advanced" *ngIf="advancedOpen">
+            <div class="df-form" *ngIf="!edit">
+              <ng-container [ngTemplateOutlet]="labelField"></ng-container>
+              <ng-container [ngTemplateOutlet]="aboutFields"></ng-container>
+            </div>
+            <div class="definition" *ngIf="isNetworkService || isScriptService">
+              <h3 id="definition">{{ 'services.definition' | transloco }}</h3>
+              <mat-button-toggle-group
+                *ngIf="type !== 'soap'"
+                aria-labelledby="definition"
+                [value]="serviceDefinitionType"
+                (change)="setDefinitionType($event.value)">
+                <mat-button-toggle value="0">JSON</mat-button-toggle>
+                <mat-button-toggle value="1">YAML</mat-button-toggle>
+              </mat-button-toggle-group>
+              <df-file-github
+                *ngIf="isNetworkService; else definitionEditor"
+                [type]="definitionFormat"
+                [content]="getConfigControl('content')"
+                [contentText]="getConfigControl('content').value">
+              </df-file-github>
+              <ng-template #definitionEditor>
+                <df-ace-editor
+                  [formControl]="getServiceDocByServiceIdControl('content')"
+                  [mode]="serviceDefinitionMode"></df-ace-editor>
+              </ng-template>
+            </div>
+            <ng-container
+              *ngTemplateOutlet="
+                fieldList;
+                context: { $implicit: advancedFields }
+              "></ng-container>
+          </div>
+        </df-disclosure>
+
+        <ng-container *ngIf="edit && isDatabase && serviceData?.id">
+          <df-disclosure
+            [title]="'services.pipeline.title' | transloco"
+            [(open)]="pipelineOpen">
+            <df-pipeline-strip
+              *ngIf="pipelineOpen"
+              [serviceId]="serviceData.id"
+              [serviceName]="serviceData.name"
+              [serviceType]="serviceData.type">
+            </df-pipeline-strip>
+          </df-disclosure>
+
+          <df-disclosure
+            data-testid="access-panel"
+            [title]="'services.access.title' | transloco"
+            [summary]="
+              accessCounts
+                ? ('services.access.summary' | transloco: accessCounts)
+                : null
+            "
+            [(open)]="accessOpen">
+            <df-scope-matrix
+              *ngIf="accessOpen"
+              [serviceId]="serviceData.id"
+              (cellClick)="onScopeCellClick($event)">
+            </df-scope-matrix>
+          </df-disclosure>
+        </ng-container>
+      </div>
     </ng-container>
-    <mat-form-field
-      subscriptSizing="dynamic"
-      appearance="outline"
-      class="full-width"
-      *ngIf="!subscriptionRequired">
+
+    <section
+      *ngIf="saveError"
+      class="failed"
+      role="alert"
+      data-testid="service-save-failed">
+      <span class="port" data-st="open"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <div>
+        <p>
+          {{
+            (edit ? 'services.connect.notSaved' : 'services.connect.notCreated')
+              | transloco
+          }}
+          {{
+            (problem
+              ? 'services.connect.problem.' + problem.id
+              : connectionFailed && !saveError.message.startsWith('errors.db')
+                ? 'services.connect.check'
+                : saveError.message
+            ) | transloco
+          }}
+        </p>
+        <df-error-detail [error]="saveError"></df-error-detail>
+      </div>
+      <button
+        *ngIf="connectionFailed"
+        mat-stroked-button
+        type="button"
+        data-testid="service-create-anyway"
+        [attr.aria-disabled]="saving || null"
+        (click)="save(false, false)">
+        {{ 'services.connect.createAnyway' | transloco }}
+      </button>
+    </section>
+
+    <div class="df-actions" *ngIf="!subscriptionRequired">
+      <button
+        mat-flat-button
+        color="primary"
+        type="submit"
+        data-testid="service-save"
+        [attr.aria-disabled]="saving || null">
+        {{
+          (saving
+            ? isDatabase && !edit
+              ? 'services.connect.testing'
+              : 'services.connect.saving'
+            : edit
+              ? 'save'
+              : createLabel
+          ) | transloco
+        }}
+      </button>
+      <button
+        *ngIf="edit"
+        mat-stroked-button
+        type="button"
+        [attr.aria-disabled]="saving || null"
+        (click)="save(true)">
+        {{ 'saveAndClear' | transloco }}
+      </button>
+      <button mat-button type="button" (click)="goBack()">
+        {{ 'cancel' | transloco }}
+      </button>
+      <button
+        *ngIf="hasHub && serviceData.deletable"
+        mat-button
+        type="button"
+        class="delete"
+        data-testid="service-delete"
+        (click)="deleteApi()">
+        {{ 'services.hub.delete' | transloco }}
+      </button>
+    </div>
+  </form>
+
+  <df-paywall
+    *ngIf="!choosing && subscriptionRequired"
+    [serviceName]="typeLabel"></df-paywall>
+</ng-template>
+
+<ng-template #labelField>
+  <ng-container [formGroup]="serviceForm">
+    <mat-form-field subscriptSizing="dynamic" appearance="outline">
       <mat-label>{{ 'services.controls.label.label' | transloco }}</mat-label>
-      <input matInput formControlName="label" />
-      <fa-icon
-        class="tool-tip-trigger"
-        matSuffix
-        [icon]="faCircleInfo"
-        [matTooltip]="'services.controls.label.tooltip' | transloco" />
+      <input matInput formControlName="label" autocomplete="off" />
     </mat-form-field>
-    <mat-form-field
-      subscriptSizing="dynamic"
-      class="full-width"
-      appearance="outline"
-      *ngIf="!subscriptionRequired">
+  </ng-container>
+</ng-template>
+
+<ng-template #aboutFields>
+  <ng-container [formGroup]="serviceForm">
+    <mat-form-field subscriptSizing="dynamic" appearance="outline">
       <mat-label>{{
         'services.controls.description.label' | transloco
       }}</mat-label>
-      <textarea rows="1" matInput formControlName="description"></textarea>
-      <fa-icon
-        class="tool-tip-trigger"
-        matSuffix
-        [icon]="faCircleInfo"
-        [matTooltip]="'services.controls.description.tooltip' | transloco" />
+      <textarea
+        rows="1"
+        matInput
+        cdkTextareaAutosize
+        formControlName="description"></textarea>
     </mat-form-field>
-    <mat-slide-toggle
-      formControlName="isActive"
-      color="primary"
-      *ngIf="!subscriptionRequired"
-      ><span>{{ 'active' | transloco }}</span></mat-slide-toggle
-    >
-    <div class="full-width">
-      <ng-container *ngIf="this.edit">
-        <ng-container *ngIf="this.isDatabase; else notDatabase">
-          <button
-            type="button"
-            mat-flat-button
-            class="save-btn"
-            (click)="gotoSchema()">
-            {{ 'schema' | transloco }}
-          </button>
-          <a
-            *ngIf="serviceData && (semanticAvailable$ | async)"
-            mat-stroked-button
-            class="semantic-jump-btn"
-            data-testid="semantic-jump"
-            [routerLink]="[semanticCatalogPath, serviceData.name]">
-            {{ 'services.semanticCatalog' | transloco }}
-          </a>
-        </ng-container>
-        <ng-template #notDatabase>
-          <button
-            type="button"
-            mat-flat-button
-            class="save-btn"
-            (click)="gotoAPIDocs()">
-            {{ 'apiDocs' | transloco }}
-          </button>
-        </ng-template>
-      </ng-container>
-    </div>
-    <ng-container *ngIf="viewSchema && !subscriptionRequired">
-      <ng-container formGroupName="config">
-        <!-- Network Service Configuration -->
-        <ng-container *ngIf="this.isNetworkService">
-          <!-- Prefill Base URL, parameters and headers from a cURL command -->
-          <div *ngIf="showCurlImport" class="curl-import-action full-width">
-            <button
-              mat-stroked-button
-              type="button"
-              color="primary"
-              data-testid="open-curl-import"
-              (click)="openCurlImport()">
-              <fa-icon [icon]="faFileImport"></fa-icon>
-              <span>{{ 'services.curlImport.button' | transloco }}</span>
-            </button>
-            <span class="curl-import-action__hint">
-              {{ 'services.curlImport.buttonHint' | transloco }}
-            </span>
-          </div>
+    <mat-slide-toggle formControlName="isActive" color="primary">{{
+      'active' | transloco
+    }}</mat-slide-toggle>
+  </ng-container>
+</ng-template>
 
-          <!-- Required Fields (Base URL) - Always visible at the top -->
-          <ng-container
-            *ngFor="let item of networkRequiredFields; trackBy: trackByName">
-            <df-dynamic-field
-              *ngIf="
-                [
-                  'integer',
-                  'password',
-                  'string',
-                  'text',
-                  'picklist',
-                  'multi_picklist',
-                  'boolean',
-                  'file_certificate',
-                  'file_certificate_api',
-                ].includes(item.type)
-              "
-              color="primary"
-              [schema]="item"
-              [formControl]="getConfigControl(item.name)"
-              [class.dynamic-width]="
-                ['file_certificate', 'file_certificate_api'].indexOf(
-                  item.type
-                ) === -1
-              "
-              [class.full-width]="
-                ['file_certificate', 'file_certificate_api'].indexOf(
-                  item.type
-                ) !== -1
-              "></df-dynamic-field>
-          </ng-container>
-
-          <!-- Backend Authentication: outbound OAuth2 (client credentials).
-               Shown only when the service type's config schema carries the
-               fields (df-rws with outbound OAuth2). On any other schema they
-               are not split out and the form is unchanged. The fields are
-               built on open; their controls live in the config group either
-               way, so a closed panel still saves its values. -->
-          <df-disclosure
-            *ngIf="networkBackendAuthFields.length"
-            class="service-section"
-            data-testid="backend-auth-panel"
-            [eyebrow]="'services.backendAuth.eyebrow' | transloco"
-            [title]="'services.backendAuth.title' | transloco"
-            [description]="'services.backendAuth.description' | transloco"
-            [summary]="backendAuthSummaryKey | transloco"
-            [open]="backendAuthOpen"
-            (openChange)="backendAuthOpen = $event">
-            <ng-container *ngIf="backendAuthOpen">
-              <p class="service-section__hint">
-                {{ 'services.backendAuth.hint' | transloco }}
-              </p>
-              <div class="details-section">
-                <df-dynamic-field
-                  *ngFor="
-                    let item of networkBackendAuthFields;
-                    trackBy: trackByName
-                  "
-                  color="primary"
-                  [schema]="item"
-                  [formControl]="getConfigControl(item.name)"
-                  [attr.data-testid]="'backend-auth-' + item.name"
-                  class="dynamic-width"></df-dynamic-field>
-              </div>
-              <p
-                *ngIf="backendAuthMissingLabels as missing"
-                class="backend-auth-incomplete"
-                data-testid="backend-auth-incomplete"
-                role="alert">
-                {{
-                  'services.backendAuth.incomplete'
-                    | transloco: { fields: missing }
-                }}
-              </p>
-            </ng-container>
-          </df-disclosure>
-
-          <!-- Advanced Options Section for Network Services -->
-          <mat-accordion class="full-width">
-            <mat-expansion-panel [expanded]="false">
-              <mat-expansion-panel-header>
-                Advanced Options
-              </mat-expansion-panel-header>
-              <div class="details-section">
-                <!-- Service Definition Section -->
-                <ng-container *ngIf="serviceForm.getRawValue().type !== 'soap'">
-                  <mat-button-toggle-group
-                    aria-label="Service Definition Type"
-                    [(ngModel)]="serviceDefinitionType"
-                    [ngModelOptions]="{ standalone: true }"
-                    (change)="
-                      onServiceDefinitionTypeChange(serviceDefinitionType)
-                    ">
-                    <mat-button-toggle value="0">JSON</mat-button-toggle>
-                    <mat-button-toggle value="1">YAML</mat-button-toggle>
-                  </mat-button-toggle-group>
-                </ng-container>
-                <mat-label class="full-width">Service Definition</mat-label>
-
-                <ng-container *ngIf="serviceForm.getRawValue().type === 'rws'">
-                  <df-file-github
-                    [type]="getControl('type')"
-                    [content]="getConfigControl('content')"
-                    [contentText]="content"
-                    class="full-width">
-                  </df-file-github>
-                </ng-container>
-
-                <ng-container *ngIf="serviceForm.getRawValue().type === 'soap'">
-                  <df-file-github
-                    [type]="getControl('type')"
-                    [content]="getConfigControl('content')"
-                    [contentText]="content"
-                    class="full-width">
-                  </df-file-github>
-                </ng-container>
-
-                <ng-container
-                  *ngIf="
-                    serviceForm.getRawValue().type === 'rest' ||
-                    serviceForm.getRawValue().type === 'http'
-                  ">
-                  <df-ace-editor
-                    class="full-width"
-                    [formControl]="getConfigControl('content')"
-                    [mode]="serviceDefinitionMode">
-                  </df-ace-editor>
-                </ng-container>
-
-                <!-- Other Advanced Fields -->
-                <ng-container
-                  *ngFor="
-                    let item of networkAdvancedFields;
-                    trackBy: trackByName
-                  ">
-                  <df-dynamic-field
-                    *ngIf="
-                      [
-                        'integer',
-                        'password',
-                        'string',
-                        'text',
-                        'picklist',
-                        'multi_picklist',
-                        'boolean',
-                        'file_certificate',
-                        'file_certificate_api',
-                      ].includes(item.type)
-                    "
-                    color="primary"
-                    [schema]="item"
-                    [formControl]="getConfigControl(item.name)"
-                    [class.dynamic-width]="
-                      ['file_certificate', 'file_certificate_api'].indexOf(
-                        item.type
-                      ) === -1
-                    "
-                    [class.full-width]="
-                      ['file_certificate', 'file_certificate_api'].indexOf(
-                        item.type
-                      ) !== -1
-                    "></df-dynamic-field>
-                  <df-array-field
-                    *ngIf="item.type === 'array' || item.type === 'object'"
-                    [schema]="item"
-                    [formControl]="getConfigControl(item.name)"
-                    class="full-width"></df-array-field>
-                </ng-container>
-              </div>
-            </mat-expansion-panel>
-          </mat-accordion>
-        </ng-container>
-
-        <!-- Script service whose engine is turned off: the script is shown
-             read only and left out of saves (see scriptEngineOff). -->
-        <ng-container *ngIf="this.isScriptService && scriptEngineOff">
-          <df-ace-editor
-            class="full-width"
-            data-testid="service-script-read-only"
-            [value]="content"
-            [mode]="scriptMode"
-            [readonly]="true"></df-ace-editor>
-        </ng-container>
-
-        <!-- Script Service Configuration -->
-        <ng-container *ngIf="this.isScriptService && !scriptEngineOff">
-          <!-- Script Content - Always visible -->
-          <ng-container *ngIf="getConfigControl('storageServiceId')">
-            <df-link-service
-              [cache]="
-                serviceForm.get('name')?.value ||
-                (serviceData ? serviceData.name : '')
-              "
-              [cacheScope]="'service'"
-              [storageServiceId]="serviceData ? serviceData.name : 'new'"
-              [storagePath]="getConfigControl('storagePath')"
-              [content]="getConfigControl('content')"
-              [storageServiceIdControl]="getConfigControl('storageServiceId')"
-              [scmRepositoryControl]="getConfigControl('scmRepository')"
-              [scmReferenceControl]="
-                getConfigControl('scmReference')
-              "></df-link-service>
-            <df-script-editor
-              [isScript]="this.isScriptService"
-              [type]="getControl('type')"
-              [storageServiceId]="getConfigControl('storageServiceId')"
-              [storagePath]="getConfigControl('storagePath')"
-              [content]="getConfigControl('content')"
-              [scmRepository]="getConfigControl('scmRepository')"
-              [scmReference]="getConfigControl('scmReference')"
-              [cache]="serviceData ? serviceData.name : ''"
-              [hideScmActions]="true"
-              class="full-width"></df-script-editor>
-          </ng-container>
-
-          <!-- Advanced Options Section for Script Services -->
-          <mat-accordion class="full-width">
-            <mat-expansion-panel [expanded]="false">
-              <mat-expansion-panel-header>
-                Advanced Options
-              </mat-expansion-panel-header>
-              <div class="details-section">
-                <!-- OpenAPI Service Definition Section -->
-                <mat-button-toggle-group
-                  aria-label="Service Definition Type"
-                  [(ngModel)]="serviceDefinitionType"
-                  [ngModelOptions]="{ standalone: true }"
-                  (change)="
-                    onServiceDefinitionTypeChange(serviceDefinitionType)
-                  ">
-                  <mat-button-toggle value="0">JSON</mat-button-toggle>
-                  <mat-button-toggle value="1">YAML</mat-button-toggle>
-                </mat-button-toggle-group>
-                <mat-label class="full-width"
-                  >OpenAPI Service Definition (Optional)</mat-label
-                >
-
-                <df-ace-editor
-                  class="full-width"
-                  [formControl]="getServiceDocByServiceIdControl('content')"
-                  [mode]="serviceDefinitionMode">
-                </df-ace-editor>
-
-                <!-- Other configuration fields if any -->
-                <ng-container
-                  *ngFor="let item of viewSchema; trackBy: trackByName">
-                  <ng-container *ngIf="item.name !== 'content'">
-                    <df-dynamic-field
-                      *ngIf="
-                        [
-                          'integer',
-                          'password',
-                          'string',
-                          'text',
-                          'picklist',
-                          'multi_picklist',
-                          'boolean',
-                          'file_certificate',
-                          'file_certificate_api',
-                        ].includes(item.type)
-                      "
-                      color="primary"
-                      [schema]="item"
-                      [formControl]="getConfigControl(item.name)"
-                      [class.dynamic-width]="
-                        ['file_certificate', 'file_certificate_api'].indexOf(
-                          item.type
-                        ) === -1
-                      "
-                      [class.full-width]="
-                        ['file_certificate', 'file_certificate_api'].indexOf(
-                          item.type
-                        ) !== -1
-                      "></df-dynamic-field>
-                    <df-array-field
-                      *ngIf="item.type === 'array' || item.type === 'object'"
-                      [schema]="item"
-                      [formControl]="getConfigControl(item.name)"
-                      class="full-width"></df-array-field>
-                  </ng-container>
-                </ng-container>
-              </div>
-            </mat-expansion-panel>
-          </mat-accordion>
-        </ng-container>
-
-        <!-- Other Service Types (unchanged) -->
-        <ng-container *ngIf="!this.isNetworkService && !this.isScriptService">
-          <mat-accordion class="full-width">
-            <mat-expansion-panel [expanded]="serviceForm.getRawValue().type">
-              <mat-expansion-panel-header
-                >{{ 'services.options' | transloco }}
-              </mat-expansion-panel-header>
-              <div class="details-section">
-                <!-- AI Chat: pick a connection + role; hides the integer fields below -->
-                <df-ai-chat-prereqs
-                  *ngIf="serviceForm.getRawValue().type === 'ai_chat'"
-                  class="full-width"
-                  [selectedConnectionId]="aiServiceId"
-                  [selectedRoleId]="aiRoleId"
-                  (selectConnection)="setAiServiceId($event)"
-                  (selectRole)="setAiRoleId($event)"></df-ai-chat-prereqs>
-
-                <!-- AI Chat: data services multi-select. Replaces the
-                     auto-rendered default_data_services JSON text field. -->
-                <df-ai-data-services
-                  *ngIf="serviceForm.getRawValue().type === 'ai_chat'"
-                  class="full-width"
-                  [form]="serviceForm"></df-ai-data-services>
-
-                <!-- AI Chat: MCP servers multi-select. Replaces the
-                     auto-rendered mcp_servers JSON text field. -->
-                <df-ai-mcp-servers
-                  *ngIf="serviceForm.getRawValue().type === 'ai_chat'"
-                  class="full-width"
-                  [form]="serviceForm"></df-ai-mcp-servers>
-
-                <!-- AI Connection: validate provider + key without saving first.
-                     `serviceId` lets the backend fall back to the saved api_key
-                     when the form's field is blank — so admins can click Test
-                     without re-typing previously-saved secrets. -->
-                <df-ai-test-connection
-                  *ngIf="serviceForm.getRawValue().type === 'ai_connection'"
-                  class="full-width"
-                  [form]="serviceForm"
-                  [serviceId]="
-                    edit && serviceData ? serviceData.id : null
-                  "></df-ai-test-connection>
-
-                <!-- AI Connection: model picker — fetches available models
-                     from the provider and writes selection to default_model.
-                     Replaces the auto-rendered default_model text field. -->
-                <df-ai-model-picker
-                  *ngIf="serviceForm.getRawValue().type === 'ai_connection'"
-                  class="full-width"
-                  [form]="serviceForm"
-                  [serviceId]="
-                    edit && serviceData ? serviceData.id : null
-                  "></df-ai-model-picker>
-
-                <!-- AI Connection: allowed-roles multi-select. Replaces
-                     the auto-rendered allowed_roles JSON text field.
-                     Required by df-ai-chat session validation. -->
-                <df-ai-allowed-roles
-                  *ngIf="serviceForm.getRawValue().type === 'ai_connection'"
-                  class="full-width"
-                  [form]="serviceForm"></df-ai-allowed-roles>
-
-                <ng-container
-                  *ngIf="
-                    this.isFile &&
-                    serviceForm.getRawValue().type === 'local_file'
-                  ">
-                  <div class="actions full-width">
-                    <input
-                      type="file"
-                      [accept]=""
-                      #fileInput
-                      (change)="excelUpload($event)"
-                      style="display: none" />
-                    <button
-                      type="button"
-                      mat-flat-button
-                      class="save-btn"
-                      (click)="fileInput.click()">
-                      Upload Excel
-                    </button>
-                  </div>
-                  <df-ace-editor
-                    class="full-width"
-                    [formControl]="getConfigControl('excelContent')"
-                    [mode]="excelMode"></df-ace-editor>
-                </ng-container>
-                <ng-container
-                  *ngFor="let item of viewSchema; trackBy: trackByName">
-                  <!-- ai_chat: aiServiceId and aiRoleId picked via prereqs panel above
-                       ai_connection: defaultModel picked via model-picker above
-                       ai_connection: allowedRoles picked via allowed-roles chips above
-                       (df-service-details camelCases the schema names) -->
-                  <ng-container
-                    *ngIf="
-                      !(
-                        serviceForm.getRawValue().type === 'ai_chat' &&
-                        (item.name === 'aiServiceId' ||
-                          item.name === 'aiRoleId' ||
-                          item.name === 'mcpServers' ||
-                          item.name === 'defaultDataServices')
-                      ) &&
-                      !(
-                        serviceForm.getRawValue().type === 'ai_connection' &&
-                        (item.name === 'defaultModel' ||
-                          item.name === 'allowedRoles')
-                      )
-                    ">
-                    <ng-container
-                      *ngIf="
-                        item.type === 'text' && item.name === 'content';
-                        else dynamic
-                      ">
-                      <ng-container
-                        *ngIf="getConfigControl('storageServiceId')">
-                        <df-script-editor
-                          [type]="getControl('type')"
-                          [storageServiceId]="
-                            getConfigControl('storageServiceId')
-                          "
-                          [storagePath]="getConfigControl('storagePath')"
-                          [content]="getServiceDocByServiceIdControl('content')"
-                          [cache]="serviceData ? serviceData.name : ''"
-                          class="full-width"></df-script-editor>
-                      </ng-container>
-                    </ng-container>
-                    <ng-template #dynamic>
-                      <df-dynamic-field
-                        *ngIf="
-                          [
-                            'integer',
-                            'password',
-                            'string',
-                            'text',
-                            'picklist',
-                            'multi_picklist',
-                            'boolean',
-                            'file_certificate',
-                            'file_certificate_api',
-                          ].includes(item.type)
-                        "
-                        color="primary"
-                        [schema]="item"
-                        [formControl]="getConfigControl(item.name)"
-                        [class.dynamic-width]="
-                          ['file_certificate', 'file_certificate_api'].indexOf(
-                            item.type
-                          ) === -1
-                        "
-                        [class.full-width]="
-                          ['file_certificate', 'file_certificate_api'].indexOf(
-                            item.type
-                          ) !== -1
-                        "></df-dynamic-field>
-                      <df-array-field
-                        *ngIf="item.type === 'array' || item.type === 'object'"
-                        [schema]="item"
-                        [formControl]="getConfigControl(item.name)"
-                        class="full-width"></df-array-field>
-                    </ng-template>
-                  </ng-container>
-                </ng-container>
-
-                <!-- AI Chat: show what the AI can see, derived from ai_role_id -->
-                <df-role-scope
-                  *ngIf="
-                    serviceForm.getRawValue().type === 'ai_chat' && aiRoleId
-                  "
-                  class="full-width"
-                  [roleId]="aiRoleId"></df-role-scope>
-              </div>
-            </mat-expansion-panel>
-          </mat-accordion>
-        </ng-container>
-      </ng-container>
+<ng-template #fieldList let-fields>
+  <div class="fields" *ngIf="fields.length">
+    <ng-container *ngFor="let item of fields; trackBy: trackByName">
+      <df-dynamic-field
+        *ngIf="simpleTypes.has(item.type)"
+        [attr.data-field]="item.name"
+        [class.full]="item.type.startsWith('file')"
+        [schema]="item"
+        [class.wrong]="wrongField === item.name"
+        [hint]="(hintFor(item) ?? '' | transloco) || undefined"
+        [formControl]="getConfigControl(item.name)"></df-dynamic-field>
+      <df-array-field
+        *ngIf="item.type === 'array' || item.type === 'object'"
+        class="full"
+        [schema]="item"
+        [formControl]="getConfigControl(item.name)"></df-array-field>
     </ng-container>
-
-    <!-- System API MCP Server: fixed tool catalogue (no per-service panels,
-         no custom tools). Toggles share disabledTools with the mcp type so
-         disabled_tools round-trips through the service config. -->
-    <ng-container *ngIf="isMcp && isSystemMcp && edit">
-      <mat-accordion class="full-width">
-        <mat-expansion-panel [expanded]="true">
-          <mat-expansion-panel-header>
-            Built-in Tools
-          </mat-expansion-panel-header>
-          <div class="mcp-tools-container">
-            <mat-accordion multi>
-              <mat-expansion-panel [expanded]="true">
-                <mat-expansion-panel-header>
-                  <mat-panel-title class="mcp-service-header">
-                    <mat-slide-toggle
-                      color="primary"
-                      [checked]="isAllSystemToolsEnabled()"
-                      (change)="toggleAllSystemTools($event.checked)"
-                      (click)="$event.stopPropagation()">
-                    </mat-slide-toggle>
-                    <span>System API</span>
-                  </mat-panel-title>
-                  <mat-panel-description>
-                    System API &middot; {{ systemMcpTools.length }} tools
-                  </mat-panel-description>
-                </mat-expansion-panel-header>
-                <table class="mcp-services-table full-width">
-                  <thead>
-                    <tr>
-                      <th class="toggle-col"></th>
-                      <th>Tool Name</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      *ngFor="let tool of systemMcpTools; trackBy: trackByName"
-                      [class.disabled-row]="!isToolEnabled(tool.name)">
-                      <td class="toggle-col">
-                        <mat-slide-toggle
-                          color="primary"
-                          [checked]="isToolEnabled(tool.name)"
-                          (change)="toggleTool(tool.name, $event.checked)">
-                        </mat-slide-toggle>
-                      </td>
-                      <td>
-                        <code>{{ tool.name }}</code>
-                      </td>
-                      <td>{{ tool.description }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </mat-expansion-panel>
-            </mat-accordion>
-          </div>
-        </mat-expansion-panel>
-      </mat-accordion>
-    </ng-container>
-
-    <!-- MCP Available Services & Tools -->
-    <ng-container *ngIf="isMcp && !isSystemMcp && edit">
-      <mat-accordion class="full-width">
-        <mat-expansion-panel [expanded]="true">
-          <mat-expansion-panel-header>
-            Built-in Tools
-          </mat-expansion-panel-header>
-          <div class="details-section" *ngIf="!mcpServicesLoaded">
-            <p>Loading services...</p>
-          </div>
-          <div
-            class="details-section"
-            *ngIf="
-              mcpServicesLoaded &&
-              mcpServices.length === 0 &&
-              mcpGlobalTools.length === 0
-            ">
-            <p>No database or file services found.</p>
-          </div>
-          <div *ngIf="mcpServicesLoaded" class="mcp-tools-container">
-            <mat-accordion multi>
-              <!-- Global (cross-service) tools -->
-              <mat-expansion-panel>
-                <mat-expansion-panel-header>
-                  <mat-panel-title class="mcp-service-header">
-                    <mat-slide-toggle
-                      color="primary"
-                      [checked]="isAllGlobalToolsEnabled()"
-                      (change)="toggleAllGlobalTools($event.checked)"
-                      (click)="$event.stopPropagation()">
-                    </mat-slide-toggle>
-                    <span>Global Tools</span>
-                  </mat-panel-title>
-                  <mat-panel-description>
-                    Cross-service &middot; {{ mcpGlobalTools.length }} tools
-                  </mat-panel-description>
-                </mat-expansion-panel-header>
-                <table class="mcp-services-table full-width">
-                  <thead>
-                    <tr>
-                      <th class="toggle-col"></th>
-                      <th>Tool Name</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      *ngFor="let tool of mcpGlobalTools"
-                      [class.disabled-row]="!isToolEnabled(tool.name)">
-                      <td class="toggle-col">
-                        <mat-slide-toggle
-                          color="primary"
-                          [checked]="isToolEnabled(tool.name)"
-                          (change)="toggleTool(tool.name, $event.checked)">
-                        </mat-slide-toggle>
-                      </td>
-                      <td>
-                        <code>{{ tool.name }}</code>
-                      </td>
-                      <td>{{ tool.description }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </mat-expansion-panel>
-
-              <!-- Merged database tools (tool_style = merged) -->
-              <mat-expansion-panel
-                *ngIf="isMergedStyle && dbServices.length > 0"
-                data-testid="merged-db-tools">
-                <mat-expansion-panel-header>
-                  <mat-panel-title class="mcp-service-header">
-                    <span>Database Tools (merged)</span>
-                  </mat-panel-title>
-                  <mat-panel-description>
-                    {{ mergedDbVerbs.length }} tools &middot;
-                    {{ dbServices.length }} databases
-                  </mat-panel-description>
-                </mat-expansion-panel-header>
-                <p class="details-section">
-                  Each verb is registered once and takes a
-                  <code>service</code> argument. Turning a verb off for one
-                  database removes that database from the tool's allowed
-                  services; turning it off everywhere removes the tool.
-                </p>
-                <table class="mcp-services-table full-width">
-                  <thead>
-                    <tr>
-                      <th class="toggle-col"></th>
-                      <th>Tool Name</th>
-                      <th *ngFor="let svc of dbServices; trackBy: trackByName">
-                        <code>{{ svc.name }}</code>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      *ngFor="let verb of mergedDbVerbs; trackBy: trackByName"
-                      [class.disabled-row]="!isVerbEnabledAnywhere(verb.name)">
-                      <td class="toggle-col">
-                        <mat-slide-toggle
-                          color="primary"
-                          [checked]="isVerbEnabledAnywhere(verb.name)"
-                          (change)="
-                            toggleVerbEverywhere(verb.name, $event.checked)
-                          ">
-                        </mat-slide-toggle>
-                      </td>
-                      <td>
-                        <code>{{ verb.name }}</code>
-                      </td>
-                      <td *ngFor="let svc of dbServices; trackBy: trackByName">
-                        <mat-slide-toggle
-                          color="primary"
-                          [checked]="isVerbEnabledFor(verb.name, svc.name)"
-                          (change)="
-                            toggleVerbFor(verb.name, svc.name, $event.checked)
-                          ">
-                        </mat-slide-toggle>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </mat-expansion-panel>
-
-              <!-- Per-service tools (files always; databases only when prefixed) -->
-              <mat-expansion-panel
-                *ngFor="let svc of visibleServices; trackBy: trackByName"
-                [expanded]="svc.expanded">
-                <mat-expansion-panel-header>
-                  <mat-panel-title class="mcp-service-header">
-                    <mat-slide-toggle
-                      color="primary"
-                      [checked]="isServiceEnabled(svc)"
-                      (change)="toggleService(svc, $event.checked)"
-                      (click)="$event.stopPropagation()">
-                    </mat-slide-toggle>
-                    <span>{{ svc.label }}</span>
-                  </mat-panel-title>
-                  <mat-panel-description>
-                    {{ svc.category }} &middot; {{ svc.tools.length }} tools
-                  </mat-panel-description>
-                </mat-expansion-panel-header>
-                <table class="mcp-services-table full-width">
-                  <thead>
-                    <tr>
-                      <th class="toggle-col"></th>
-                      <th>Tool Name</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      *ngFor="let tool of svc.tools; trackBy: trackByName"
-                      [class.disabled-row]="!isToolEnabled(tool.name)">
-                      <td class="toggle-col">
-                        <mat-slide-toggle
-                          color="primary"
-                          [checked]="isToolEnabled(tool.name)"
-                          (change)="toggleTool(tool.name, $event.checked)">
-                        </mat-slide-toggle>
-                      </td>
-                      <td>
-                        <code>{{ tool.name }}</code>
-                      </td>
-                      <td>{{ tool.description }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </mat-expansion-panel>
-            </mat-accordion>
-          </div>
-        </mat-expansion-panel>
-      </mat-accordion>
-    </ng-container>
-
-    <!-- MCP Custom Tools (not available for the System API MCP server) -->
-    <ng-container *ngIf="isMcp && !isSystemMcp && edit">
-      <mat-accordion class="full-width">
-        <mat-expansion-panel [expanded]="customTools.length > 0">
-          <mat-expansion-panel-header>
-            Custom Tools
-          </mat-expansion-panel-header>
-
-          <div class="custom-tools-container">
-            <p class="custom-tools-description">
-              Define custom tools that make HTTP requests to external APIs or
-              execute server-side functions. These tools will be available to
-              MCP clients alongside the built-in DreamFactory tools.
-            </p>
-
-            <div class="custom-tools-actions" *ngIf="editingToolIndex === null">
-              <button mat-flat-button color="primary" (click)="addCustomTool()">
-                <fa-icon [icon]="faPlus" class="btn-icon"></fa-icon>
-                Add Custom Tool
-              </button>
-            </div>
-
-            <!-- Add/Edit Form -->
-            <div
-              class="custom-tool-form"
-              *ngIf="editingToolIndex !== null"
-              [formGroup]="customToolForm">
-              <h4>
-                {{
-                  editingToolIndex === -1
-                    ? 'Add Custom Tool'
-                    : 'Edit Custom Tool'
-                }}
-              </h4>
-
-              <mat-button-toggle-group
-                formControlName="toolType"
-                class="tool-type-toggle">
-                <mat-button-toggle value="api">API</mat-button-toggle>
-                <mat-button-toggle value="function">Function</mat-button-toggle>
-              </mat-button-toggle-group>
-
-              <div class="form-row">
-                <mat-form-field appearance="outline" class="form-field-half">
-                  <mat-label>Tool Name</mat-label>
-                  <input
-                    matInput
-                    formControlName="name"
-                    placeholder="my_tool_name" />
-                  <mat-hint>Letters, numbers, and underscores only</mat-hint>
-                </mat-form-field>
-
-                <mat-form-field
-                  appearance="outline"
-                  class="form-field-quarter"
-                  *ngIf="customToolForm.get('toolType')?.value === 'api'">
-                  <mat-label>HTTP Method</mat-label>
-                  <mat-select formControlName="httpMethod">
-                    <mat-option value="GET">GET</mat-option>
-                    <mat-option value="POST">POST</mat-option>
-                    <mat-option value="PUT">PUT</mat-option>
-                    <mat-option value="PATCH">PATCH</mat-option>
-                    <mat-option value="DELETE">DELETE</mat-option>
-                  </mat-select>
-                </mat-form-field>
-              </div>
-
-              <mat-form-field
-                appearance="outline"
-                class="full-width"
-                *ngIf="customToolForm.get('toolType')?.value === 'api'">
-                <mat-label>URL</mat-label>
-                <input
-                  matInput
-                  formControlName="url"
-                  placeholder="https://api.example.com/endpoint/{id}" />
-                <button
-                  mat-icon-button
-                  matSuffix
-                  type="button"
-                  [matMenuTriggerFor]="urlLookupMenu"
-                  [disabled]="availableLookups.length === 0"
-                  matTooltip="Insert Lookup">
-                  <fa-icon [icon]="faPlus"></fa-icon>
-                </button>
-                <mat-menu #urlLookupMenu="matMenu">
-                  <button
-                    mat-menu-item
-                    *ngFor="
-                      let lookup of availableLookups;
-                      trackBy: trackByName
-                    "
-                    (click)="insertLookup(lookup.name, 'url')">
-                    {{ lookup.name }}
-                  </button>
-                </mat-menu>
-                <mat-hint
-                  >Use &#123;LOOKUP_NAME&#125; for secrets or &#123;param&#125;
-                  for path parameters</mat-hint
-                >
-              </mat-form-field>
-
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Description</mat-label>
-                <textarea
-                  matInput
-                  formControlName="description"
-                  rows="2"
-                  placeholder="Describe what this tool does..."></textarea>
-                <mat-hint>This description is shown to the LLM</mat-hint>
-              </mat-form-field>
-
-              <!-- Parameters -->
-              <div class="parameters-section">
-                <div class="section-header">
-                  <h5>Parameters</h5>
-                  <button
-                    mat-stroked-button
-                    color="primary"
-                    type="button"
-                    (click)="addToolParameter()">
-                    <fa-icon [icon]="faPlus" class="btn-icon"></fa-icon>
-                    Add Parameter
-                  </button>
-                </div>
-
-                <div
-                  class="parameter-cards"
-                  *ngIf="customToolParameters.length > 0"
-                  formArrayName="parameters">
-                  <div
-                    class="parameter-card"
-                    *ngFor="
-                      let param of customToolParameters.controls;
-                      let i = index
-                    "
-                    [formGroupName]="i">
-                    <div class="parameter-card-header">
-                      <span class="parameter-index">#{{ i + 1 }}</span>
-                      <button
-                        mat-icon-button
-                        color="warn"
-                        type="button"
-                        (click)="removeToolParameter(i)"
-                        matTooltip="Remove parameter"
-                        class="parameter-remove-btn">
-                        <fa-icon [icon]="faTrashCan"></fa-icon>
-                      </button>
-                    </div>
-                    <div class="parameter-card-fields">
-                      <mat-form-field
-                        appearance="outline"
-                        class="param-field param-field--name">
-                        <mat-label>Name</mat-label>
-                        <input
-                          matInput
-                          formControlName="name"
-                          placeholder="param_name" />
-                      </mat-form-field>
-
-                      <mat-form-field
-                        appearance="outline"
-                        class="param-field param-field--type">
-                        <mat-label>Type</mat-label>
-                        <mat-select formControlName="type">
-                          <mat-option value="string">string</mat-option>
-                          <mat-option value="number">number</mat-option>
-                          <mat-option value="integer">integer</mat-option>
-                          <mat-option value="boolean">boolean</mat-option>
-                        </mat-select>
-                      </mat-form-field>
-
-                      <mat-form-field
-                        appearance="outline"
-                        class="param-field param-field--location"
-                        *ngIf="customToolForm.get('toolType')?.value === 'api'">
-                        <mat-label>Location</mat-label>
-                        <mat-select formControlName="in">
-                          <mat-option value="query">query</mat-option>
-                          <mat-option value="path">path</mat-option>
-                          <mat-option value="body">body</mat-option>
-                          <mat-option value="header">header</mat-option>
-                        </mat-select>
-                      </mat-form-field>
-
-                      <div class="param-field param-field--required">
-                        <mat-checkbox formControlName="required"
-                          >Required</mat-checkbox
-                        >
-                      </div>
-
-                      <mat-form-field
-                        appearance="outline"
-                        class="param-field param-field--desc">
-                        <mat-label>Description</mat-label>
-                        <input
-                          matInput
-                          formControlName="description"
-                          placeholder="What this parameter does" />
-                      </mat-form-field>
-                    </div>
-                  </div>
-                </div>
-
-                <p
-                  class="no-parameters-hint"
-                  *ngIf="customToolParameters.length === 0">
-                  No parameters yet. Add one to define inputs for this tool.
-                </p>
-              </div>
-
-              <!-- Link to SCM Service (function tools only) -->
-              <div
-                class="scm-link-section"
-                *ngIf="
-                  customToolForm.get('toolType')?.value === 'function' &&
-                  availableScmServices.length > 0
-                "
-                [formGroup]="customToolForm">
-                <mat-expansion-panel
-                  [expanded]="!!customToolForm.get('storageServiceId')?.value">
-                  <mat-expansion-panel-header>
-                    <mat-panel-title>Link to Repository</mat-panel-title>
-                  </mat-expansion-panel-header>
-
-                  <div class="form-row">
-                    <mat-form-field
-                      appearance="outline"
-                      class="form-field-half">
-                      <mat-label>SCM Service</mat-label>
-                      <mat-select formControlName="storageServiceId">
-                        <mat-option [value]="null">None</mat-option>
-                        <mat-option
-                          *ngFor="
-                            let svc of availableScmServices;
-                            trackBy: trackById
-                          "
-                          [value]="svc.id">
-                          {{ svc.label || svc.name }}
-                        </mat-option>
-                      </mat-select>
-                      <mat-hint
-                        >Select a GitHub, GitLab, or Bitbucket service</mat-hint
-                      >
-                    </mat-form-field>
-                  </div>
-
-                  <div
-                    class="form-row"
-                    *ngIf="customToolForm.get('storageServiceId')?.value">
-                    <mat-form-field
-                      appearance="outline"
-                      class="form-field-third">
-                      <mat-label>Repository</mat-label>
-                      <input
-                        matInput
-                        formControlName="scmRepository"
-                        placeholder="my-repo" />
-                    </mat-form-field>
-
-                    <mat-form-field
-                      appearance="outline"
-                      class="form-field-third">
-                      <mat-label>Branch / Tag</mat-label>
-                      <input
-                        matInput
-                        formControlName="scmReference"
-                        placeholder="master" />
-                    </mat-form-field>
-
-                    <mat-form-field
-                      appearance="outline"
-                      class="form-field-third">
-                      <mat-label>File Path</mat-label>
-                      <input
-                        matInput
-                        formControlName="storagePath"
-                        placeholder="scripts/my-tool.js" />
-                    </mat-form-field>
-                  </div>
-
-                  <div
-                    class="scm-actions"
-                    *ngIf="customToolForm.get('storageServiceId')?.value">
-                    <button
-                      mat-flat-button
-                      color="primary"
-                      type="button"
-                      (click)="viewLatestScmContent()">
-                      View Latest
-                    </button>
-                  </div>
-                </mat-expansion-panel>
-              </div>
-
-              <!-- Function editor -->
-              <div
-                class="editor-section"
-                *ngIf="customToolForm.get('toolType')?.value === 'function'">
-                <div class="editor-label-row">
-                  <label class="editor-label"
-                    >Function (JavaScript function body)</label
-                  >
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    [matMenuTriggerFor]="fnLookupMenu"
-                    [disabled]="availableLookups.length === 0">
-                    <fa-icon [icon]="faPlus" class="btn-icon"></fa-icon>
-                    Insert Lookup
-                  </button>
-                  <mat-menu #fnLookupMenu="matMenu">
-                    <button
-                      mat-menu-item
-                      *ngFor="
-                        let lookup of availableLookups;
-                        trackBy: trackByName
-                      "
-                      (click)="insertLookup(lookup.name, 'function')">
-                      {{ lookup.name }}
-                    </button>
-                  </mat-menu>
-                </div>
-                <div class="editor-wrapper">
-                  <df-ace-editor
-                    #functionEditor
-                    formControlName="function"
-                    [mode]="functionEditorMode"
-                    (valueChange)="onFunctionChange($event)">
-                  </df-ace-editor>
-                </div>
-                <span class="editor-hint">
-                  Write a JavaScript function body. Parameters are available as
-                  variables by name. Use <code>secrets.LOOKUP_NAME</code> to
-                  reference lookup values.
-                </span>
-              </div>
-
-              <!-- Headers (API tools only) -->
-              <div
-                class="editor-section"
-                *ngIf="customToolForm.get('toolType')?.value === 'api'">
-                <div class="editor-label-row">
-                  <label class="editor-label">Static Headers (JSON)</label>
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    [matMenuTriggerFor]="hdrLookupMenu"
-                    [disabled]="availableLookups.length === 0">
-                    <fa-icon [icon]="faPlus" class="btn-icon"></fa-icon>
-                    Insert Lookup
-                  </button>
-                  <mat-menu #hdrLookupMenu="matMenu">
-                    <button
-                      mat-menu-item
-                      *ngFor="
-                        let lookup of availableLookups;
-                        trackBy: trackByName
-                      "
-                      (click)="insertLookup(lookup.name, 'headers')">
-                      {{ lookup.name }}
-                    </button>
-                  </mat-menu>
-                </div>
-                <div class="editor-wrapper editor-wrapper--compact">
-                  <df-ace-editor
-                    #headersEditor
-                    formControlName="headers"
-                    [mode]="headersEditorMode"
-                    (valueChange)="onHeadersChange($event)">
-                  </df-ace-editor>
-                </div>
-              </div>
-
-              <div class="form-actions">
-                <button
-                  mat-button
-                  type="button"
-                  (click)="cancelCustomToolEdit()">
-                  Cancel
-                </button>
-                <button
-                  mat-flat-button
-                  color="primary"
-                  type="button"
-                  (click)="saveCustomTool()"
-                  [disabled]="customToolForm.invalid">
-                  {{ editingToolIndex === -1 ? 'Add' : 'Update' }}
-                </button>
-              </div>
-            </div>
-
-            <!-- Custom Tools Table -->
-            <table
-              class="mcp-services-table full-width"
-              *ngIf="customTools.length > 0">
-              <thead>
-                <tr>
-                  <th class="toggle-col"></th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Method / URL</th>
-                  <th>Description</th>
-                  <th class="action-col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  *ngFor="let tool of customTools; let i = index"
-                  [class.disabled-row]="!tool.enabled">
-                  <td class="toggle-col">
-                    <mat-slide-toggle
-                      color="primary"
-                      [checked]="tool.enabled"
-                      (change)="toggleCustomTool(i, $event.checked)">
-                    </mat-slide-toggle>
-                  </td>
-                  <td>
-                    <code>{{ tool.name }}</code>
-                  </td>
-                  <td>
-                    <code>{{ (tool.toolType || 'api').toUpperCase() }}</code>
-                  </td>
-                  <td class="url-cell">
-                    <ng-container *ngIf="(tool.toolType || 'api') === 'api'">
-                      <code>{{ tool.httpMethod }}</code> {{ tool.url }}
-                    </ng-container>
-                    <ng-container *ngIf="tool.toolType === 'function'">
-                      <em *ngIf="!tool.storageServiceId">Function</em>
-                      <em *ngIf="tool.storageServiceId"
-                        >SCM: {{ tool.scmRepository }}/{{
-                          tool.storagePath
-                        }}</em
-                      >
-                    </ng-container>
-                  </td>
-                  <td>{{ tool.description }}</td>
-                  <td class="action-col">
-                    <div class="action-buttons">
-                      <button
-                        mat-icon-button
-                        (click)="editCustomTool(i)"
-                        [disabled]="editingToolIndex !== null"
-                        matTooltip="Edit tool">
-                        <fa-icon [icon]="faPenToSquare"></fa-icon>
-                      </button>
-                      <button
-                        mat-icon-button
-                        color="warn"
-                        (click)="deleteCustomTool(i)"
-                        [disabled]="editingToolIndex !== null"
-                        matTooltip="Delete tool">
-                        <fa-icon [icon]="faTrashCan"></fa-icon>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-
-            <p
-              *ngIf="customTools.length === 0 && editingToolIndex === null"
-              class="no-tools-message">
-              No custom tools defined. Click "Add Custom Tool" to create one.
-            </p>
-          </div>
-        </mat-expansion-panel>
-      </mat-accordion>
-    </ng-container>
-
-    <!-- Pipeline and Access after the form, closed. Access can be hundreds
-         of role rows on a real instance; its header says how many of them
-         reach this service so the matrix only renders on request. -->
-    <ng-container *ngIf="edit && isDatabase && serviceData?.id">
-      <df-disclosure
-        class="service-section"
-        [eyebrow]="'services.pipeline.eyebrow' | transloco"
-        [title]="'services.pipeline.title' | transloco"
-        [description]="'services.pipeline.description' | transloco">
-        <p class="service-section__hint">
-          {{ 'services.pipeline.hint' | transloco }}
-        </p>
-        <df-pipeline-strip
-          [serviceId]="serviceData.id"
-          [serviceName]="serviceData.name"
-          [serviceType]="serviceData.type">
-        </df-pipeline-strip>
-      </df-disclosure>
-
-      <df-disclosure
-        class="service-section"
-        data-testid="access-panel"
-        [eyebrow]="'services.access.eyebrow' | transloco"
-        [title]="'services.access.title' | transloco"
-        [description]="'services.access.description' | transloco"
-        [summary]="
-          accessCounts
-            ? ('services.access.summary' | transloco: accessCounts)
-            : null
-        ">
-        <p class="service-section__hint">
-          {{ 'services.access.hint' | transloco }}
-        </p>
-        <df-scope-matrix
-          [serviceId]="serviceData.id"
-          (cellClick)="onScopeCellClick($event)">
-        </df-scope-matrix>
-      </df-disclosure>
-    </ng-container>
-
-    <div class="full-width action-bar" *ngIf="!subscriptionRequired">
-      <button
-        mat-flat-button
-        class="cancel-btn"
-        type="button"
-        (click)="goBack()">
-        {{ 'cancel' | transloco }}
-      </button>
-      <ng-container *ngIf="this.edit">
-        <!-- <mat-button-toggle-group
-          [(ngModel)]="clearCache"
-          [ngModelOptions]="{ standalone: true }"
-          appearance="legacy">
-          <mat-button-toggle
-            [value]="true"
-            mat-flat-button
-            class="save-btn"
-            color="primary"
-            (click)="save()">
-            {{ 'saveAndClear' | transloco }}</mat-button-toggle
-          >
-        </mat-button-toggle-group> -->
-        <button
-          [value]="true"
-          mat-flat-button
-          class="save-btn"
-          color="primary"
-          (click)="save(true, false)">
-          {{ 'saveAndClear' | transloco }}
-        </button>
-        <button
-          [value]="true"
-          mat-flat-button
-          class="save-btn"
-          color="primary"
-          (click)="save(true, true)">
-          {{ 'saveAndContinue' | transloco }}
-        </button>
-      </ng-container>
-      <button mat-flat-button class="save-btn" color="primary">
-        {{ 'save' | transloco }}
-      </button>
-    </div>
-  </ng-template>
-</form>
-<df-paywall
-  *ngIf="subscriptionRequired"
-  [serviceName]="selectedServiceTypeLable || 'Unable to fetch service name'">
-</df-paywall>
-
-<ng-template #unsavedToolDialog>
-  <h1 mat-dialog-title>Unsaved custom tool</h1>
-  <div mat-dialog-content>
-    You have unsaved changes in the custom tool editor. Saving the service now
-    will discard those changes unless you add/update the tool first.
-  </div>
-  <div mat-dialog-actions align="end">
-    <button
-      mat-flat-button
-      type="button"
-      (click)="closeUnsavedToolDialog('cancel')">
-      Keep editing
-    </button>
-    <button
-      mat-flat-button
-      color="warn"
-      type="button"
-      (click)="closeUnsavedToolDialog('discard')">
-      Discard tool changes
-    </button>
-    <button
-      mat-flat-button
-      color="primary"
-      cdkFocusInitial
-      type="button"
-      (click)="closeUnsavedToolDialog('save')">
-      Add/Update tool, then save
-    </button>
   </div>
 </ng-template>

@@ -1,143 +1,151 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   OnInit,
   ViewChild,
+  computed,
   inject,
+  signal,
 } from '@angular/core';
-import { NgFor, NgIf } from '@angular/common';
+import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { A11yModule } from '@angular/cdk/a11y';
 import { OverlayRef } from '@angular/cdk/overlay';
-import { ListKeyManager } from '@angular/cdk/a11y';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faArrowRight,
-  faBolt,
-  faBook,
-  faDatabase,
-  faKey,
-  faMagnifyingGlass,
-  faPlug,
-  faUserShield,
-} from '@fortawesome/free-solid-svg-icons';
-import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { debounceTime } from 'rxjs';
-import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import {
-  ActionRegistryService,
-  PaletteGroup,
-  PaletteItem,
-  PaletteKind,
-} from '../../services/action-registry.service';
+import { tap } from 'rxjs';
+import { PaletteActionsService } from './palette-actions.service';
+import { PaletteEntry, closest, search, visitAddress } from './palette-index';
+import { PaletteRecordsService } from './palette-records.service';
+import { DOCS_URL } from './palette-words';
 
-/**
- * Cmd/Ctrl-K command palette (spec move 5). Extends the df-search-dialog idea
- * - fuzzy index over real objects + verbs - but rides a CDK Overlay with a
- * ListKeyManager for keyboard-first nav. The shell binds the global key and
- * hands over the OverlayRef so the palette can close itself.
- */
-@UntilDestroy()
+const MAX_RECENT = 6;
+
+interface Group {
+  /** Without one the list needs no heading: the results of a search. */
+  labelKey?: string;
+  items: PaletteEntry[];
+}
+
+/** Ctrl/Cmd-K: pages, records and actions by any name people have for them. */
 @Component({
   selector: 'df-command-palette',
   templateUrl: './df-command-palette.component.html',
   styleUrls: ['./df-command-palette.component.scss'],
   standalone: true,
-  imports: [ReactiveFormsModule, NgFor, NgIf, TranslocoPipe, FontAwesomeModule],
+  imports: [
+    A11yModule,
+    ReactiveFormsModule,
+    NgFor,
+    NgIf,
+    NgTemplateOutlet,
+    MatIconModule,
+    TranslocoPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DfCommandPaletteComponent implements OnInit {
-  private registry = inject(ActionRegistryService);
   private router = inject(Router);
+  private records = inject(PaletteRecordsService);
+  private actions = inject(PaletteActionsService);
 
-  /** Set by the opener service right after the portal attaches. */
+  /** Set by the opener right after the portal attaches. */
   overlayRef?: OverlayRef;
-  /** Route in view when the palette opened - drives the empty state. */
+  /** Addresses opened before, newest first. */
+  recent: string[] = [];
+  /** Page in view when the search opened. */
   currentUrl = '/';
+  readonly docsUrl = DOCS_URL;
 
   @ViewChild('searchInput', { static: true })
   searchInput!: ElementRef<HTMLInputElement>;
   @ViewChild('list') list?: ElementRef<HTMLElement>;
 
-  search = new FormControl('', { nonNullable: true });
-  groups: PaletteGroup[] = [];
-  /** Flat, in-render-order list backing the ListKeyManager. */
-  private flat: PaletteItem[] = [];
-  private keyManager!: ListKeyManager<PaletteItem>;
+  readonly search = new FormControl('', { nonNullable: true });
+  readonly text = toSignal(
+    this.search.valueChanges.pipe(tap(() => this.picked.set(null))),
+    { initialValue: '' }
+  );
 
-  /** True while showing recents / suggestions (no query typed). */
-  emptyState = true;
+  private entries = computed(() => [
+    ...this.actions.pages(),
+    ...this.records.entries(),
+    ...this.actions.actions(),
+  ]);
+  private found = computed(() => {
+    const text = this.text();
+    return search(
+      this.entries().filter(({ fill }) => !fill || !text.startsWith(fill)),
+      text
+    );
+  });
+  readonly nothing = computed(
+    () => !!this.text().trim() && !this.found().length
+  );
+  readonly groups = computed<Group[]>(() => {
+    const groups: Group[] = !this.text().trim()
+      ? [
+          { labelKey: 'recent', items: this.recentEntries() },
+          { labelKey: 'suggested', items: this.actions.suggested() },
+        ]
+      : this.nothing()
+        ? [{ labelKey: 'closest', items: closest(this.entries(), this.text()) }]
+        : [{ items: this.found() }];
+    return groups.filter(group => group.items.length);
+  });
 
-  faMagnifyingGlass = faMagnifyingGlass;
-  faArrowRight = faArrowRight;
-
-  private readonly kindIcon: Record<PaletteKind, IconDefinition> = {
-    action: faBolt,
-    service: faDatabase,
-    role: faUserShield,
-    key: faKey,
-    mcp: faPlug,
-    doc: faBook,
-  };
+  private flat = computed(() => this.groups().flatMap(group => group.items));
+  /** Moved to with the arrows or the mouse; else the first one counts. */
+  private picked = signal<string | null>(null);
+  readonly active = computed<PaletteEntry | undefined>(
+    () => this.flat().find(item => item.id === this.picked()) ?? this.flat()[0]
+  );
 
   ngOnInit(): void {
-    // Re-pull objects each open so a service created a moment ago is findable;
-    // paint the empty state immediately from cache so there's no blank frame.
-    this.render(this.registry.emptyState(this.currentUrl), true);
-    this.registry
-      .refresh()
-      .pipe(untilDestroyed(this))
-      .subscribe(() => {
-        if (this.emptyState) {
-          this.render(this.registry.emptyState(this.currentUrl), true);
-        } else {
-          this.render(this.registry.query(this.search.value), false);
-        }
-      });
-
-    this.search.valueChanges
-      .pipe(debounceTime(90), untilDestroyed(this))
-      .subscribe(value => {
-        const term = value.trim();
-        if (!term) {
-          this.render(this.registry.emptyState(this.currentUrl), true);
-        } else {
-          this.render(this.registry.query(term), false);
-        }
-      });
-
-    queueMicrotask(() => this.searchInput?.nativeElement.focus());
-  }
-
-  private render(groups: PaletteGroup[], isEmptyState: boolean): void {
-    this.groups = groups;
-    this.emptyState = isEmptyState;
-    this.flat = groups.flatMap(g => g.items);
-    this.keyManager = new ListKeyManager<PaletteItem>(this.flat).withWrap();
-    if (this.flat.length) {
-      this.keyManager.setActiveItem(0);
+    this.records.refresh();
+    queueMicrotask(() => this.searchInput.nativeElement.focus());
+    // Tables are many: read once somebody looks for something, or was at one.
+    if (this.recent.some(address => address.includes('table='))) {
+      this.records.readTables();
     }
+    this.search.valueChanges.subscribe(
+      text => text.trim().length > 1 && this.records.readTables()
+    );
   }
 
-  icon(kind: PaletteKind): IconDefinition {
-    return this.kindIcon[kind];
+  private recentEntries(): PaletteEntry[] {
+    const known = new Map(
+      [...this.actions.pages(), ...this.records.entries()]
+        .filter(entry => entry.kind !== 'column')
+        .map(entry => [this.address(entry), entry])
+    );
+    const current = visitAddress(this.currentUrl);
+    return this.recent
+      .filter(address => address !== current && address !== '/home')
+      .map(address => known.get(address))
+      .filter((entry): entry is PaletteEntry => !!entry)
+      .slice(0, MAX_RECENT);
   }
 
-  isActive(item: PaletteItem): boolean {
-    return this.keyManager?.activeItem === item;
+  private address({ path, query }: PaletteEntry): string {
+    return query ? `${path}?${new URLSearchParams(query)}` : (path ?? '');
   }
 
   onKeydown(event: KeyboardEvent): void {
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowUp':
-        this.keyManager.onKeydown(event);
-        this.scrollActiveIntoView();
+        event.preventDefault();
+        this.move(event.key === 'ArrowDown' ? 1 : -1);
         break;
       case 'Enter':
-        event.preventDefault();
-        if (this.keyManager.activeItem) {
-          this.run(this.keyManager.activeItem);
+        if (event.target === this.searchInput.nativeElement) {
+          event.preventDefault();
+          const active = this.active();
+          if (active) this.run(active);
         }
         break;
       case 'Escape':
@@ -147,25 +155,44 @@ export class DfCommandPaletteComponent implements OnInit {
     }
   }
 
-  run(item: PaletteItem): void {
-    this.registry.pushRecent(item);
-    this.router.navigateByUrl(item.path);
+  private move(step: 1 | -1): void {
+    const items = this.flat();
+    const active = this.active();
+    if (!active) return;
+    const next =
+      items[(items.indexOf(active) + step + items.length) % items.length];
+    this.pick(next);
+    this.list?.nativeElement
+      .querySelector(`[id="${this.optionId(next)}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }
+
+  pick(item: PaletteEntry): void {
+    this.picked.set(item.id);
+  }
+
+  run(item: PaletteEntry): void {
+    if (item.fill) {
+      this.search.setValue(item.fill);
+      this.searchInput.nativeElement.focus();
+      return;
+    }
     this.close();
+    if (item.run) {
+      item.run();
+    } else {
+      void this.router.navigate([item.path], { queryParams: item.query });
+    }
   }
 
   close(): void {
     this.overlayRef?.dispose();
   }
 
-  trackByGroup = (_: number, g: PaletteGroup) => g.kind + g.labelKey;
-  trackByItem = (_: number, i: PaletteItem) => i.id;
-
-  private scrollActiveIntoView(): void {
-    queueMicrotask(() => {
-      const el = this.list?.nativeElement.querySelector<HTMLElement>(
-        '.palette-option.active'
-      );
-      el?.scrollIntoView({ block: 'nearest' });
-    });
+  optionId(item: PaletteEntry): string {
+    return `palette-${item.id}`;
   }
+
+  trackByGroup = (_: number, group: Group) => group.labelKey;
+  trackByItem = (_: number, item: PaletteEntry) => item.id;
 }

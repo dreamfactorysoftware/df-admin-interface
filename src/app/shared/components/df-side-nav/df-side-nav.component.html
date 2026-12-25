@@ -1,28 +1,75 @@
 <div
   class="app-container"
-  [class.small]="isSmallScreen | async"
+  [class.small]="small"
   [class.logged-in]="isLoggedIn$ | async">
   <ng-container *ngIf="isLoggedIn$ | async">
-    <mat-toolbar class="tool-bar">
-      <div class="button-wrapper">
-        <button
-          mat-icon-button
-          (click)="sideNav.toggle()"
-          [attr.aria-label]="'toggleNav' | transloco"
-          class="toggle-icon">
-          <fa-icon [icon]="faBars" class="toggle-icon"></fa-icon>
-        </button>
-      </div>
-      <nav class="topbar-breadcrumbs" aria-label="Breadcrumb">
+    <div
+      class="strip license-expired"
+      role="alert"
+      *ngIf="
+        ((licenseCheck$ | async)?.msg === 'Expired' ||
+          (licenseCheck$ | async)?.msg === 'Unknown') &&
+        (trial$ | async) === null
+      ">
+      <span class="port" data-st="open" aria-hidden="true"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <span>
+        {{ 'licenseExpired.header' | transloco }}
+        {{ 'licenseExpired.subHeader' | transloco }}
+      </span>
+    </div>
+    <div
+      class="strip app-role-missing"
+      role="alert"
+      *ngIf="noAdminAppRole$ | async">
+      <span class="port" data-st="open" aria-hidden="true"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <span>
+        <span>{{ 'appRoleMissing.header' | transloco }}</span>
+        <span>{{ 'appRoleMissing.subHeader' | transloco }}</span>
+      </span>
+    </div>
+  </ng-container>
+  <div class="shell" [class.nav-open]="navOpen && !small">
+    <mat-toolbar class="tool-bar" *ngIf="isLoggedIn$ | async">
+      <button
+        mat-icon-button
+        class="toggle-icon"
+        (click)="navOpen = !navOpen"
+        [attr.aria-label]="'toggleNav' | transloco"
+        [attr.aria-expanded]="navOpen">
+        <mat-icon svgIcon="menu"></mat-icon>
+      </button>
+      <a
+        class="bar-logo"
+        *ngIf="small || !navOpen"
+        routerLink="/"
+        aria-label="DreamFactory">
+        <df-logo [markOnly]="small"></df-logo>
+      </a>
+      <nav
+        class="topbar-breadcrumbs"
+        [attr.aria-label]="'shell.breadcrumb' | transloco">
         <ng-container *ngFor="let breadcrumb of breadCrumbs; index as i">
           <ng-container *ngIf="breadcrumb.path; else currentTop">
-            <a [routerLink]="breadcrumb.path" class="breadcrumb-link">
-              <ng-component
-                *ngTemplateOutlet="topCrumbLabel"></ng-component> </a
-          ></ng-container>
+            <a
+              [routerLink]="'/' + breadcrumb.path"
+              class="breadcrumb-link"
+              [class.parent]="i === breadCrumbs.length - 2">
+              <ng-container *ngTemplateOutlet="topCrumbLabel"></ng-container>
+            </a>
+          </ng-container>
+          <!-- The page title is the current crumb, so it is only announced. -->
           <ng-template #currentTop>
-            <span class="breadcrumb-current">
-              <ng-component *ngTemplateOutlet="topCrumbLabel"></ng-component>
+            <span
+              class="breadcrumb-current"
+              [class.cdk-visually-hidden]="i === breadCrumbs.length - 1"
+              [attr.aria-current]="
+                i === breadCrumbs.length - 1 ? 'page' : null
+              ">
+              <ng-container *ngTemplateOutlet="topCrumbLabel"></ng-container>
             </span>
           </ng-template>
           <ng-template #topCrumbLabel>
@@ -31,208 +78,274 @@
             </ng-container>
             <ng-template #topLabel>
               <span>{{
-                breadcrumb.path ? breadcrumb.label : currentCrumbLabel
+                breadcrumb.path ? linkCrumbLabel(breadcrumb) : currentCrumbLabel
               }}</span>
             </ng-template>
           </ng-template>
-          <span class="breadcrumb-sep" *ngIf="i !== breadCrumbs.length - 1"
+          <span
+            class="breadcrumb-sep"
+            aria-hidden="true"
+            *ngIf="i < breadCrumbs.length - 2"
             >/</span
           >
         </ng-container>
       </nav>
       <span class="spacer"></span>
+      <df-setup-meter
+        [class.beside-crumb]="breadCrumbs.length > 1"></df-setup-meter>
       <button
         type="button"
         class="cmdk-btn"
         (click)="handleSearchClick()"
-        aria-label="Search">
-        <fa-icon [icon]="faMagnifyingGlass" class="cmdk-icon"></fa-icon>
-        <span class="cmdk-label">Search</span>
-        <span class="cmdk-kbd">Ctrl K</span>
+        aria-keyshortcuts="Control+K Meta+K"
+        [attr.aria-label]="'shell.search' | transloco">
+        <mat-icon svgIcon="search"></mat-icon>
+        <span class="cmdk-label">{{ 'shell.search' | transloco }}</span>
+        <kbd>{{ searchKeys }}</kbd>
       </button>
-      <ng-container *ngIf="availableLanguages.length > 1">
-        <button
-          mat-icon-button
-          [matMenuTriggerFor]="langMenu"
-          [attr.aria-label]="'language' | transloco">
-          <fa-icon [icon]="faLanguage"></fa-icon>
-        </button>
-        <mat-menu #langMenu="matMenu">
-          <button
-            mat-menu-item
-            *ngFor="let lang of availableLanguages"
-            (click)="handleLanguageChange(lang)">
-            {{ 'languages.' + lang | transloco }}
-          </button>
-        </mat-menu>
-      </ng-container>
-      <df-theme-toggle></df-theme-toggle>
-      <button mat-button [matMenuTriggerFor]="profileMenu" class="profile-icon">
-        <fa-icon [icon]="faUser"></fa-icon> {{ (userData$ | async)?.name }}
+      <button
+        type="button"
+        class="masked-chip"
+        *ngIf="presentation.on$ | async"
+        (click)="presentation.set(false)"
+        [attr.aria-label]="'presentation.turnOff' | transloco">
+        <mat-icon svgIcon="visibility_off"></mat-icon>
+        <span>{{ 'presentation.on' | transloco }}</span>
       </button>
-      <mat-menu #profileMenu="matMenu">
+      <button
+        mat-icon-button
+        class="profile-icon"
+        [matMenuTriggerFor]="profileMenu"
+        [attr.aria-label]="'shell.account' | transloco">
+        <mat-icon svgIcon="person"></mat-icon>
+      </button>
+      <mat-menu #profileMenu="matMenu" xPosition="before" class="account-menu">
+        <div class="account-name" *ngIf="userData$ | async as user">
+          {{ user.name }}
+          <span *ngIf="user.email !== user.name">{{ user.email }}</span>
+        </div>
         <button mat-menu-item routerLink="profile">
           {{ 'nav.profile.header' | transloco }}
+        </button>
+        <ng-container *ngIf="availableLanguages.length > 1">
+          <button mat-menu-item [matMenuTriggerFor]="langMenu">
+            {{ 'language' | transloco }}
+          </button>
+        </ng-container>
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+        <div class="account-controls" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="account-switch"
+            data-testid="presentation-toggle"
+            [attr.aria-pressed]="presentation.on$ | async"
+            (click)="presentation.toggle()">
+            <span>{{ 'presentation.toggle' | transloco }}</span>
+            <mat-icon
+              [svgIcon]="
+                (presentation.on$ | async) ? 'visibility_off' : 'visibility'
+              "></mat-icon>
+          </button>
+          <df-theme-toggle></df-theme-toggle>
+        </div>
+        <button
+          mat-menu-item
+          *ngIf="setup.hidden()"
+          (click)="setup.setHidden(false)">
+          {{ 'setup.show' | transloco }}
         </button>
         <button mat-menu-item (click)="logout()">
           {{ 'nav.logout.header' | transloco }}
         </button>
       </mat-menu>
+      <mat-menu #langMenu="matMenu">
+        <button
+          mat-menu-item
+          *ngFor="let lang of availableLanguages"
+          (click)="handleLanguageChange(lang)">
+          {{ 'languages.' + lang | transloco }}
+        </button>
+      </mat-menu>
     </mat-toolbar>
-    <div
-      class="license-expired"
-      *ngIf="
-        ((licenseCheck$ | async)?.msg === 'Expired' ||
-          (licenseCheck$ | async)?.msg === 'Unknown') &&
-        (trial$ | async) === null
-      ">
-      <span
-        >{{ 'licenseExpired.header' | transloco }}
-        {{ 'licenseExpired.subHeader' | transloco }}</span
-      >
-    </div>
-    <div class="app-role-missing" role="alert" *ngIf="noAdminAppRole$ | async">
-      <span>{{ 'appRoleMissing.header' | transloco }}</span>
-      <span>{{ 'appRoleMissing.subHeader' | transloco }}</span>
-    </div>
-  </ng-container>
-  <mat-sidenav-container class="sidenav-container" autosize>
-    <mat-sidenav
-      #sideNav
-      [disableClose]="(isSmallScreen | async) === false"
-      [opened]="(isSmallScreen | async) === false"
-      class="sidenav"
-      [mode]="(isSmallScreen | async) ? 'over' : 'side'">
-      <ng-container *ngIf="(isLoggedIn$ | async) === false">
-        <div class="login-side-container">
-          <div class="image-container">
-            <div class="image-wrapper">
-              <img src="assets/img/Server-Stack.gif" alt="Self Hosted" />
-              <h3>Self Hosted</h3>
-            </div>
-            <div class="image-wrapper">
-              <img src="assets/img/API.gif" alt="API Generation" />
-              <h3>
-                Database & Network<br />
-                API Generation
-              </h3>
-            </div>
-            <div class="image-wrapper">
-              <img src="assets/img/Browser.gif" alt="Api Security" />
-              <h3>API Security</h3>
-            </div>
-            <div class="image-wrapper">
-              <img src="assets/img/Tools.gif" alt="API Scripting" />
-              <h3>API Scripting</h3>
-            </div>
-          </div>
-        </div>
-      </ng-container>
-      <ng-container *ngIf="isLoggedIn$ | async">
-        <div class="shell-brand">
-          <a routerLink="/" class="shell-brand-link" aria-label="Home">
-            <img
-              class="shell-brand-logo"
-              src="assets/img/logo.png"
-              alt="DreamFactory" />
-          </a>
-        </div>
-        <mat-nav-list class="shell-nav">
-          <ng-container
-            *ngFor="let group of navGroups; trackBy: trackByGroupLabel">
-            <div class="shell-group-label" *ngIf="group.label">
-              {{ group.label | transloco }}
-            </div>
-            <ng-container
-              *ngTemplateOutlet="
-                navList;
-                context: { $implicit: group.items }
-              "></ng-container>
-          </ng-container>
-        </mat-nav-list>
-      </ng-container>
-    </mat-sidenav>
-    <mat-sidenav-content class="sidenav-content">
-      <div class="content-wrapper">
+    <mat-sidenav-container class="sidenav-container">
+      <mat-sidenav
+        class="sidenav"
+        [disableClose]="!small"
+        [mode]="small ? 'over' : 'side'"
+        [(opened)]="navOpen"
+        (openedChange)="showCurrent()">
         <ng-container *ngIf="isLoggedIn$ | async">
-          <div
-            class="banner"
-            *ngIf="(hasError$ | async) === false && currentCrumb">
-            <h1 class="page-header">
-              <ng-container *ngIf="pageLabelOverride; else crumbTitle">
-                {{ pageLabelOverride }}
+          <a
+            routerLink="/"
+            class="shell-brand"
+            [attr.aria-label]="'nav.home.nav' | transloco">
+            <df-logo></df-logo>
+          </a>
+          <nav
+            class="shell-nav"
+            #navEntries
+            [attr.aria-label]="'shell.nav' | transloco">
+            <ng-container
+              *ngFor="let item of navList.nav(); trackBy: trackByNavPath">
+              <ng-container
+                *ngIf="!item.subRoutes; else section"
+                [ngTemplateOutlet]="leaf"
+                [ngTemplateOutletContext]="{ $implicit: item, top: true }">
               </ng-container>
-              <ng-template #crumbTitle>
-                <ng-container
-                  *ngIf="currentCrumb!.translationKey; else pageTitleLabel">
-                  {{ currentCrumb!.translationKey | transloco }}
-                </ng-container>
-                <ng-template #pageTitleLabel>{{
-                  currentCrumb!.label
-                }}</ng-template>
+              <ng-template #section>
+                <button
+                  type="button"
+                  class="nav-section"
+                  [attr.data-testid]="navGroupTestId(item.path)"
+                  [attr.aria-expanded]="isOpen(item)"
+                  [class.active]="item.path === activeSection"
+                  [class.current]="isExactly(item)"
+                  (click)="toggleSection(item)">
+                  <span class="nav-text">{{
+                    navLabel(item.path) | transloco
+                  }}</span>
+                  <ng-container
+                    *ngIf="!isOpen(item)"
+                    [ngTemplateOutlet]="mark"
+                    [ngTemplateOutletContext]="{ $implicit: item }">
+                  </ng-container>
+                  <mat-icon class="chevron" svgIcon="chevron_right"></mat-icon>
+                </button>
+                <div class="nav-children" [hidden]="!isOpen(item)">
+                  <ng-container
+                    *ngFor="
+                      let child of item.subRoutes;
+                      trackBy: trackByNavPath
+                    ">
+                    <ng-container
+                      *ngIf="!child.subRoutes; else nested"
+                      [ngTemplateOutlet]="leaf"
+                      [ngTemplateOutletContext]="{ $implicit: child }">
+                    </ng-container>
+                    <ng-template #nested>
+                      <div class="nav-parent">
+                        <a
+                          class="nav-item"
+                          [routerLink]="navLink(child)"
+                          [attr.data-testid]="navGroupTestId(child.path)"
+                          [attr.aria-current]="isExactly(child) ? 'page' : null"
+                          [class.active]="
+                            isExactly(child) ||
+                            (isActive(child) && !isOpen(child))
+                          "
+                          (click)="handleNavClick(child)">
+                          <span class="nav-text">{{
+                            navLabel(child.path) | transloco
+                          }}</span>
+                          <ng-container
+                            *ngIf="!isOpen(child)"
+                            [ngTemplateOutlet]="mark"
+                            [ngTemplateOutletContext]="{ $implicit: child }">
+                          </ng-container>
+                        </a>
+                        <button
+                          type="button"
+                          class="nav-expand"
+                          [attr.aria-expanded]="isOpen(child)"
+                          [attr.aria-label]="'shell.apiTypes' | transloco"
+                          (click)="setOpen(child, !isOpen(child))">
+                          <mat-icon
+                            class="chevron"
+                            svgIcon="chevron_right"></mat-icon>
+                        </button>
+                      </div>
+                      <div class="nav-nested" [hidden]="!isOpen(child)">
+                        <ng-container
+                          *ngFor="
+                            let grandchild of child.subRoutes;
+                            trackBy: trackByNavPath
+                          "
+                          [ngTemplateOutlet]="leaf"
+                          [ngTemplateOutletContext]="{ $implicit: grandchild }">
+                        </ng-container>
+                      </div>
+                    </ng-template>
+                  </ng-container>
+                </div>
               </ng-template>
-            </h1>
-          </div>
+            </ng-container>
+          </nav>
         </ng-container>
-        <div class="main" [class.no-error]="(hasError$ | async) === false">
-          <ng-content></ng-content>
+      </mat-sidenav>
+      <mat-sidenav-content class="sidenav-content">
+        <div class="content-wrapper">
+          <ng-container *ngIf="isLoggedIn$ | async; else signedOut">
+            <div
+              class="banner"
+              *ngIf="
+                (hasError$ | async) === false && currentCrumb && !ownsHeading
+              ">
+              <h1 class="page-header">
+                <ng-container *ngIf="pageLabelOverride; else crumbTitle">
+                  {{ pageLabelOverride }}
+                </ng-container>
+                <ng-template #crumbTitle>
+                  <ng-container
+                    *ngIf="currentCrumb!.translationKey; else pageTitleLabel">
+                    {{ currentCrumb!.translationKey | transloco }}
+                  </ng-container>
+                  <ng-template #pageTitleLabel>{{
+                    currentCrumb!.label
+                  }}</ng-template>
+                </ng-template>
+              </h1>
+            </div>
+          </ng-container>
+          <ng-template #signedOut>
+            <df-auth-panel class="auth-panel"></df-auth-panel>
+          </ng-template>
+          <main
+            class="main"
+            [class.no-error]="(hasError$ | async) === false"
+            id="main"
+            tabindex="-1">
+            <ng-content></ng-content>
+          </main>
         </div>
-      </div>
-    </mat-sidenav-content>
-  </mat-sidenav-container>
+      </mat-sidenav-content>
+    </mat-sidenav-container>
+  </div>
 </div>
 
-<ng-template #navList let-items>
-  <ng-container *ngFor="let item of items; trackBy: trackByNavPath">
-    <div mat-list-item *ngIf="!item.subRoutes; else subRoutes">
-      <!--
-        Leaf nav items are <a routerLink> instead of <button (click)>.
-        This gives us proper browser affordances (middle-click / ctrl-click
-        to open in a new tab, URL preview on hover, copy link address,
-        screen reader "link" semantics) and a stable data-testid hook for
-        automation. handleNavClick() still fires on click to clear any
-        route-error banner; router navigation goes through [routerLink].
-      -->
-      <a
-        mat-flat-button
-        class="nav-item"
-        [routerLink]="navLink(item)"
-        [attr.data-testid]="navTestId(item.path)"
-        [class.active]="isActive(item)"
-        [class.commercial-feature]="isFeatureLocked(item.path, licenseType)"
-        [class.ai-nav-item]="item.path === '/ai'"
-        (click)="handleNavClick(item)">
-        <span class="nav-item">
-          <ng-container *ngIf="item?.icon">
-            <img [src]="item.icon" [alt]="item.path" />
-          </ng-container>
-          {{ navLabel(item.labelPath || item.path) | transloco }}
-        </span>
-      </a>
-    </div>
-    <ng-template #subRoutes>
-      <mat-expansion-panel
-        class="expansion-panel"
-        [class.mat-elevation-z0]="true"
-        [expanded]="isActive(item)">
-        <mat-expansion-panel-header
-          class="parent-route"
-          [attr.data-testid]="navGroupTestId(item.path)"
-          (click)="handleNavClick(item)">
-          <span class="nav-item">
-            <ng-container *ngIf="item?.icon">
-              <img [src]="item.icon" [alt]="item.path" /> </ng-container
-            >{{ navLabel(item.labelPath || item.path) | transloco }}
-          </span>
-        </mat-expansion-panel-header>
-        <mat-nav-list>
-          <ng-container
-            *ngTemplateOutlet="
-              navList;
-              context: { $implicit: item.subRoutes }
-            "></ng-container>
-        </mat-nav-list>
-      </mat-expansion-panel>
-    </ng-template>
-  </ng-container>
+<!--
+  Leaves are links, so middle-click, copy link and the screen reader "link"
+  role all work, and data-testid gives automation a stable hook.
+-->
+<ng-template #leaf let-item let-top="top">
+  <a
+    class="nav-item"
+    [class.top]="top"
+    [routerLink]="navLink(item)"
+    [attr.data-testid]="navTestId(item.path)"
+    [attr.aria-current]="isActive(item) ? 'page' : null"
+    [class.active]="isActive(item)"
+    [class.commercial-feature]="isFeatureLocked(item.path, licenseType)"
+    (click)="handleNavClick(item)">
+    <span class="nav-text">{{
+      navLabel(item.labelPath || item.path) | transloco
+    }}</span>
+    <mat-icon
+      *ngIf="isFeatureLocked(item.path, licenseType)"
+      class="lock"
+      svgIcon="lock"
+      [attr.aria-label]="'shell.locked' | transloco"
+      role="img"></mat-icon>
+    <ng-container
+      [ngTemplateOutlet]="mark"
+      [ngTemplateOutletContext]="{ $implicit: item }"></ng-container>
+  </a>
+</ng-template>
+
+<ng-template #mark let-item>
+  <span
+    class="nav-mark"
+    *ngIf="navList.marks().get(item.path) as state"
+    [attr.data-mark]="state"
+    role="img"
+    [attr.aria-label]="'shell.mark.' + state | transloco"></span>
 </ng-template>

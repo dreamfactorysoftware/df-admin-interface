@@ -1,90 +1,84 @@
-<ng-container name="user-details-section" [formGroup]="rootForm">
-  <ng-container formGroupName="profileDetailsGroup">
-    <mat-form-field appearance="outline">
-      <mat-label
-        >{{ 'userManagement.controls.username.altLabel' | transloco
-        }}{{
-          !isRequired('profileDetailsGroup.username')
-            ? ' ' + ('userManagement.controls.username.optional' | transloco)
-            : ''
-        }}</mat-label
-      >
-      <input matInput type="text" formControlName="username" />
-      <mat-error
-        *ngIf="
-          rootForm.get('profileDetailsGroup.username')?.errors?.['required']
-        ">
-        {{ 'userManagement.controls.username.errors.required' | transloco }}
-      </mat-error>
-      <mat-error
-        *ngIf="
-          rootForm.get('profileDetailsGroup.username')?.errors?.['minlength']
-        ">
-        {{ 'userManagement.controls.username.errors.minLength' | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field appearance="outline">
-      <mat-label>
-        {{ 'userManagement.controls.email.label' | transloco }}</mat-label
-      >
-      <input matInput type="email" formControlName="email" />
-      <mat-error
-        *ngIf="
-          rootForm.get('profileDetailsGroup.email')?.errors?.['email'] &&
-          !rootForm.get('profileDetailsGroup.email')?.errors?.['required']
-        ">
-        {{ 'userManagement.controls.email.errors.invalid' | transloco }}
-      </mat-error>
-      <mat-error
-        *ngIf="
-          !rootForm.get('profileDetailsGroup.email')?.errors?.['email'] &&
-          rootForm.get('profileDetailsGroup.email')?.errors?.['required']
-        ">
-        {{ 'userManagement.controls.email.errors.required' | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field appearance="outline">
-      <mat-label>
-        {{ 'userManagement.controls.firstName.label' | transloco }}</mat-label
-      >
-      <input matInput type="text" formControlName="firstName" />
-      <mat-error
-        *ngIf="
-          rootForm.get('profileDetailsGroup.firstName')?.errors?.['required']
-        ">
-        {{ 'userManagement.controls.firstName.errors.required' | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field appearance="outline">
-      <mat-label>{{
-        'userManagement.controls.lastName.label' | transloco
-      }}</mat-label>
-      <input matInput formControlName="lastName" />
-      <mat-error
-        *ngIf="
-          rootForm.get('profileDetailsGroup.lastName')?.errors?.['required']
-        ">
-        {{ 'userManagement.controls.lastName.errors.required' | transloco }}
-      </mat-error>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline">
-      <mat-label>{{
-        'userManagement.controls.displayName.label' | transloco
-      }}</mat-label>
-      <input matInput formControlName="name" />
-      <mat-error
-        *ngIf="rootForm.get('profileDetailsGroup.name')?.errors?.['required']">
-        {{ 'userManagement.controls.displayName.errors.required' | transloco }}
-      </mat-error>
-    </mat-form-field>
-    <mat-form-field
-      appearance="outline"
-      *ngIf="controlExists('profileDetailsGroup.phone')">
-      <mat-label>{{
-        'userManagement.controls.phone.label' | transloco
-      }}</mat-label>
-      <input matInput formControlName="phone" />
-    </mat-form-field>
-  </ng-container>
+<ng-container [formGroup]="rootForm">
+  <div class="df-form" formGroupName="profileDetailsGroup">
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{
+          'userManagement.controls.email.label' | transloco
+        }}</mat-label>
+        <input
+          matInput
+          type="email"
+          formControlName="email"
+          autocomplete="email" />
+        <mat-error>{{ errorOf('email') | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{
+          'userManagement.controls.username.label' | transloco
+        }}</mat-label>
+        <input
+          matInput
+          type="username"
+          formControlName="username"
+          autocomplete="username" />
+        <mat-hint
+          *ngIf="
+            !isRequired('profileDetailsGroup.username') &&
+            !rootForm.value.profileDetailsGroup.username
+          "
+          >{{
+            'userManagement.controls.username.optional' | transloco
+          }}</mat-hint
+        >
+        <mat-error>{{ errorOf('username') | transloco }}</mat-error>
+      </mat-form-field>
+    </div>
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{
+          'userManagement.controls.firstName.label' | transloco
+        }}</mat-label>
+        <input
+          matInput
+          type="text"
+          formControlName="firstName"
+          autocomplete="given-name" />
+        <mat-error>{{ errorOf('firstName') | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{
+          'userManagement.controls.lastName.label' | transloco
+        }}</mat-label>
+        <input
+          matInput
+          type="text"
+          formControlName="lastName"
+          autocomplete="family-name" />
+        <mat-error>{{ errorOf('lastName') | transloco }}</mat-error>
+      </mat-form-field>
+    </div>
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{
+          'userManagement.controls.displayName.label' | transloco
+        }}</mat-label>
+        <input
+          matInput
+          type="text"
+          formControlName="name"
+          autocomplete="name" />
+        <mat-error>{{ errorOf('name') | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field
+        *ngIf="controlExists('profileDetailsGroup.phone')"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-label>{{
+          'userManagement.controls.phone.label' | transloco
+        }}</mat-label>
+        <input matInput type="tel" formControlName="phone" autocomplete="tel" />
+        <mat-error>{{ errorOf('phone') | transloco }}</mat-error>
+      </mat-form-field>
+    </div>
+  </div>
 </ng-container>

@@ -1,4 +1,5 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Clipboard } from '@angular/cdk/clipboard';
+import { Component, Inject, OnInit, inject } from '@angular/core';
 import {
   FormBuilder,
   FormControl,
@@ -7,14 +8,15 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { BASE_URL } from 'src/app/shared/constants/urls';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { AsyncPipe, NgIf, NgTemplateOutlet } from '@angular/common';
+import { NgIf } from '@angular/common';
 import { DfFieldsTableComponent } from './df-fields-table.component';
 import { DfRelationshipsTableComponent } from './df-relationships-table.component';
-import { DfBreakpointService } from '../../shared/services/df-breakpoint.service';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -23,7 +25,41 @@ import { UntilDestroy } from '@ngneat/until-destroy';
 import { AceEditorMode } from 'src/app/shared/types/scripts';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { TableDetailsType } from './df-table-details.types';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { fieldError, showSaveErrors } from '../../adf-config/form-errors';
+
+/** Every new table starts with this field. */
+const ID_FIELD = {
+  alias: null,
+  name: 'id',
+  label: 'Id',
+  description: null,
+  native: [],
+  type: 'id',
+  dbType: null,
+  length: null,
+  precision: null,
+  scale: null,
+  default: null,
+  required: false,
+  allowNull: false,
+  fixedLength: false,
+  supportsMultibyte: false,
+  autoIncrement: true,
+  isPrimaryKey: false,
+  isUnique: false,
+  isIndex: false,
+  isForeignKey: false,
+  refTable: null,
+  refField: null,
+  refOnUpdate: null,
+  refOnDelete: null,
+  picklist: null,
+  validation: null,
+  dbFunction: null,
+  isVirtual: false,
+  isAggregate: false,
+};
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -33,6 +69,7 @@ import { DfThemeService } from 'src/app/shared/services/df-theme.service';
   standalone: true,
   imports: [
     MatButtonModule,
+    RouterLink,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
@@ -40,13 +77,12 @@ import { DfThemeService } from 'src/app/shared/services/df-theme.service';
     NgIf,
     DfFieldsTableComponent,
     DfRelationshipsTableComponent,
-    AsyncPipe,
     MatTabsModule,
-    NgTemplateOutlet,
+    DfAlertComponent,
     DfAceEditorComponent,
   ],
 })
-export class DfTableDetailsComponent implements OnInit {
+export class DfTableDetailsComponent implements OnInit, HasUnsavedChanges {
   tableDetailsForm: FormGroup;
   access: number;
   primaryKey: string[];
@@ -56,15 +92,16 @@ export class DfTableDetailsComponent implements OnInit {
   tableRelated: [];
   jsonData = new FormControl();
   AceEditorMode = AceEditorMode;
+  alertMsg = '';
+  copied = false;
+  private clipboard = inject(Clipboard);
 
   constructor(
     @Inject(BASE_SERVICE_TOKEN)
     private crudService: DfBaseCrudService,
     private fb: FormBuilder,
     private activatedRoute: ActivatedRoute,
-    public breakpointService: DfBreakpointService,
-    private router: Router,
-    private themeService: DfThemeService
+    private router: Router
   ) {
     this.tableDetailsForm = this.fb.group({
       name: ['', Validators.required],
@@ -74,13 +111,20 @@ export class DfTableDetailsComponent implements OnInit {
       description: [null],
     });
   }
-  isDarkMode = this.themeService.darkMode$;
+
+  errorOf = (name: string) => fieldError(this.tableDetailsForm.controls[name]);
 
   ngOnInit(): void {
     this.activatedRoute.data.subscribe(data => {
       this.dbName = this.activatedRoute.snapshot.params['name'];
       this.type = data['type'];
-      this.jsonData.setValue(JSON.stringify(data['data'], null, 2));
+      this.jsonData.setValue(
+        JSON.stringify(
+          data['data'] ?? { name: '', label: '', field: [ID_FIELD] },
+          null,
+          2
+        )
+      );
 
       if (this.type === 'edit') {
         this.tableDetailsForm.patchValue({
@@ -96,9 +140,29 @@ export class DfTableDetailsComponent implements OnInit {
         this.tableRelated = data['data'].related;
         this.access = data['data'].access;
         this.primaryKey = data['data'].primaryKey;
-        console.log(data['data']);
       }
     });
+  }
+
+  /** The address that reads the rows of this table. */
+  get address(): string {
+    const { name } = this.tableDetailsForm.getRawValue();
+    return `${window.location.origin}${BASE_URL}/${
+      this.dbName
+    }/_table/${encodeURIComponent(name)}`;
+  }
+
+  copyAddress(): void {
+    this.copied = this.clipboard.copy(this.address);
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.tableDetailsForm.dirty || this.jsonData.dirty;
+  }
+
+  private saved(): void {
+    this.tableDetailsForm.markAsPristine();
+    this.jsonData.markAsPristine();
   }
 
   goBack() {
@@ -107,85 +171,70 @@ export class DfTableDetailsComponent implements OnInit {
     });
   }
 
-  save(value?: string) {
-    let data;
-    if (value) {
-      try {
-        data = JSON.parse(value);
-      } catch (e) {
-        return;
-      }
-    } else {
-      if (this.tableDetailsForm.invalid) return;
-      data = this.tableDetailsForm.value;
-      data.field = [
-        {
-          alias: null,
-          name: 'id',
-          label: 'Id',
-          description: null,
-          native: [],
-          type: 'id',
-          dbType: null,
-          length: null,
-          precision: null,
-          scale: null,
-          default: null,
-          required: false,
-          allowNull: false,
-          fixedLength: false,
-          supportsMultibyte: false,
-          autoIncrement: true,
-          isPrimaryKey: false,
-          isUnique: false,
-          isIndex: false,
-          isForeignKey: false,
-          refTable: null,
-          refField: null,
-          refOnUpdate: null,
-          refOnDelete: null,
-          picklist: null,
-          validation: null,
-          dbFunction: null,
-          isVirtual: false,
-          isAggregate: false,
-        },
-      ];
+  save() {
+    if (this.tableDetailsForm.invalid) {
+      this.tableDetailsForm.markAllAsTouched();
+      return;
     }
+    this.send(
+      this.type === 'edit'
+        ? {
+            ...this.tableDetailsForm.getRawValue(),
+            access: this.access,
+            primary_key: this.primaryKey,
+          }
+        : { ...this.tableDetailsForm.value, field: [ID_FIELD] }
+    );
+  }
 
-    if (this.type === 'create') {
-      const payload = {
-        resource: [data],
-      };
+  saveJson() {
+    try {
+      // The fields of the other tab are not on screen, so no message goes there.
+      this.send(JSON.parse(this.jsonData.value), new FormGroup({}));
+    } catch {
+      this.alertMsg = 'schema.notJson';
+    }
+  }
 
+  private send(table: unknown, form = this.tableDetailsForm) {
+    this.alertMsg = '';
+    const error = (err: unknown) => (this.alertMsg = showSaveErrors(form, err));
+    if (this.type === 'edit') {
+      const name = this.tableDetailsForm.getRawValue().name;
+      this.crudService
+        .patch(`${this.dbName}/_schema/${name}`, table, {
+          errorHandling: 'toast-off',
+          snackbarSuccess: 'schema.alerts.updateSuccess',
+        })
+        .subscribe({
+          next: () => {
+            this.saved();
+            this.goBack();
+          },
+          error,
+        });
+    } else {
       this.crudService
         .create<GenericListResponse<TableDetailsType>>(
-          payload,
+          { resource: [table] },
           {
+            errorHandling: 'toast-off',
             snackbarSuccess: 'schema.alerts.createSuccess',
             fields: '*',
           },
           `${this.dbName}/_schema`
         )
-        .subscribe(res => {
-          this.router.navigate(['../', res.resource[0].name], {
-            relativeTo: this.activatedRoute,
-          });
-        });
-    } else if (this.type === 'edit') {
-      const tableName = this.tableDetailsForm.get('name')?.value;
-      const formValues = this.tableDetailsForm.getRawValue();
-      const data = {
-        ...formValues,
-        access: this.access,
-        primary_key: this.primaryKey,
-      };
-      this.crudService
-        .patch(`${this.dbName}/_schema/${tableName}`, data, {
-          snackbarSuccess: 'schema.alerts.updateSuccess',
-        })
-        .subscribe(() => {
-          this.goBack();
+        .subscribe({
+          next: res => {
+            this.saved();
+            this.router.navigate(['/api-connections/data-explorer'], {
+              queryParams: {
+                service: this.dbName,
+                table: res.resource[0].name,
+              },
+            });
+          },
+          error,
         });
     }
   }

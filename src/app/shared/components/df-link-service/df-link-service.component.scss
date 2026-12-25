@@ -1,186 +1,62 @@
-.lnik-service-accordion {
-  padding: 16px 0;
+:host {
+  display: block;
 }
 
-.mat-column-actions {
-  max-width: 10%;
+h3 {
+  margin: 16px 0 0;
+  font-size: var(--df-font-size-lg);
 }
-.mat-column-private {
-  max-width: 10%;
+p {
+  margin: 0;
+  color: var(--df-text-2);
 }
-.mat-mdc-cell {
-  padding: 8px;
-}
-
-.form-field-gap {
-  margin-top: 10px;
-  margin-bottom: 10px;
+[role='alert'] {
+  color: var(--df-danger);
 }
 
-.link-service-explorer {
-  border: 1px solid var(--df-border);
-  border-radius: 4px;
-  margin-top: 10px;
-  margin-bottom: 10px;
-  padding: 8px;
+.crumbs {
+  margin-left: -12px;
 }
-
-.link-service-breadcrumb {
+.buttons {
   display: flex;
-  flex-wrap: wrap;
+  gap: 8px;
+}
+.with-button {
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 2px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--df-border-2);
-
-  .link-service-crumb {
-    min-width: 0;
-    padding: 0 8px;
-  }
-
-  .link-service-crumb-sep {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    opacity: 0.6;
-  }
+  gap: 8px;
 }
 
-.link-service-selected {
+/* Long folders scroll here, not the page. */
+ul {
+  max-height: 320px;
+  overflow: auto;
+}
+li button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  margin: 6px 0;
-  background: var(--df-surface-2);
-  border-radius: 4px;
-  font-family: monospace;
-  font-size: 12px;
-  word-break: break-all;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 
-  mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
+  &:hover,
+  &[aria-current] {
+    background: var(--df-hover);
   }
-}
-
-.link-service-list {
-  display: flex;
-  flex-direction: column;
-  max-height: 260px;
-  overflow-y: auto;
-
-  .link-service-item {
-    justify-content: flex-start;
-    text-align: left;
-    padding: 4px 8px;
-    min-height: 32px;
-
-    mat-icon {
-      margin-right: 8px;
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-    }
+  &:focus-visible {
+    outline-offset: -2px;
   }
-}
-
-.link-service-empty,
-.link-service-error {
-  padding: 8px;
-  font-size: 12px;
-  opacity: 0.7;
-}
-
-.link-service-error {
-  color: #c62828;
-  opacity: 1;
-}
-
-.link-service-loading {
-  display: flex;
-  justify-content: center;
-  padding: 12px;
-}
-
-.link-service-webhook {
-  margin-top: 16px;
-  padding: 12px;
-  /* 0.2 alpha is deliberately stronger than --df-border (0.12/0.1); keep
-     original values so the dashed emphasis border stays visible */
-  border: 1px dashed rgba(0, 0, 0, 0.2);
-  border-radius: 4px;
-
-  :host-context(.dark-theme) & {
-    border-color: rgba(255, 255, 255, 0.2);
-  }
-
-  .webhook-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 500;
-    margin-bottom: 4px;
-
-    mat-icon {
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-    }
-  }
-
-  .webhook-help {
-    margin: 0 0 12px;
-    font-size: 12px;
-    opacity: 0.8;
-  }
-
-  .webhook-url-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    .webhook-url-field {
-      flex: 1;
-    }
-  }
-
-  .webhook-key-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-
-    .webhook-key-field {
-      flex: 1;
-    }
-
-    .webhook-generate-btn {
-      margin-top: 4px;
-      min-width: 120px;
-
-      mat-spinner {
-        margin-right: 6px;
-      }
-    }
-  }
-
-  .webhook-key-error {
-    color: #c62828;
-  }
-
-  .webhook-details {
-    display: block;
-    margin-top: 8px;
-    font-size: 11px;
-    opacity: 0.7;
-
-    code {
-      background: var(--df-surface-2);
-      padding: 0 4px;
-      border-radius: 3px;
-      font-size: 11px;
-    }
+  .mat-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--df-text-2);
   }
 }

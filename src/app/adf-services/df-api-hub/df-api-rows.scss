@@ -1,0 +1,84 @@
+/* Rows of "Who can call it" and "Protection": light, name, words, action. */
+:host {
+  display: block;
+}
+li,
+.empty {
+  display: grid;
+  align-items: center;
+  gap: 4px 16px;
+  box-sizing: border-box;
+  min-height: 56px;
+  margin: 0;
+  padding: 6px 8px 6px 16px;
+}
+.caller {
+  grid-template-columns:
+    18px minmax(120px, 220px) minmax(0, 1fr)
+    120px 240px 40px;
+}
+.guard {
+  grid-template-columns: 18px minmax(120px, 220px) minmax(0, 1fr) auto;
+}
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.agents {
+  grid-column: 3 / -1;
+}
+.name {
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+a.name:hover {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+.quiet {
+  color: var(--df-text-2);
+}
+.use {
+  font-variant-numeric: tabular-nums;
+}
+.menu {
+  justify-self: end;
+}
+.more {
+  margin-top: 8px;
+}
+
+/* The words move under the name; light and menu keep the edges. */
+@media (max-width: 960px) {
+  .caller,
+  .guard {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    padding-block: 10px;
+
+    > * {
+      grid-column: 2;
+    }
+    > .port {
+      grid-column: 1;
+    }
+    > .menu,
+    > .action {
+      grid-row: 1 / span 2;
+      grid-column: 3;
+    }
+    > :empty {
+      display: none;
+    }
+  }
+  .guard > .action {
+    grid-row: auto;
+    grid-column: 2;
+    justify-self: start;
+    /* Its text starts where the words above it do. */
+    &:not(.mat-mdc-outlined-button) {
+      margin-left: calc(-1 * var(--df-btn-pad, 10px));
+    }
+  }
+}

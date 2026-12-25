@@ -8,6 +8,7 @@ import {
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { DataExplorerService } from 'src/app/adf-data-explorer/services/data-explorer.service';
 import { DfAaTryComponent } from './df-aa-try.component';
 import { DfAauthApiService } from '../aauth-api.service';
 import { AauthStore, POLL_MS } from '../aauth.store';
@@ -78,6 +79,13 @@ describe('DfAaTryComponent', () => {
       imports: [DfAaTryComponent, aauthTransloco(), NoopAnimationsModule],
       providers: [
         AauthStore,
+        {
+          provide: DataExplorerService,
+          useValue: {
+            getDatabaseServices: () => of([{ name: 'sales' }]),
+            getSchema: () => of([{ name: 'orders' }]),
+          },
+        },
         { provide: DfAauthApiService, useValue: api },
         {
           provide: DfSnackbarService,
@@ -103,10 +111,12 @@ describe('DfAaTryComponent', () => {
     expect(q('aa-try-body')).toBeTruthy();
   });
 
-  it('cannot send while AAuth is off', () => {
+  it('cannot send while AAuth is off, and says so', () => {
+    expect(q('aa-try-off')).toBeNull();
     store.overview = overview({ enabled: false });
     fixture.detectChanges();
     expect((q('aa-try-send') as HTMLButtonElement).disabled).toBe(true);
+    expect(q('aa-try-off')?.textContent).toContain('Enable AAuth');
   });
 
   it('waits for approval: big code, Approve opens the consent page, polls every 2 s', fakeAsync(() => {
@@ -185,12 +195,10 @@ describe('DfAaTryComponent', () => {
       Array.from(qa('aa-lanes')[0].querySelectorAll('.lane-name')).map(e =>
         e.textContent?.trim()
       )
-    ).toEqual(['Agent', 'API', 'Person Server']);
+    ).toEqual(['Agent', 'API', 'Person server']);
     const strips = Array.from(qa('aa-lane')) as HTMLElement[];
     expect(strips.map(s => s.dataset['lane'])).toEqual(['agent', 'api']);
     expect(strips.map(s => s.dataset['tone'])).toEqual(['neutral', 'warning']);
-    // The Playground agent shows DreamFactory's gear on step 1 only.
-    expect(qa('aa-agent-mark').length).toBe(1);
     expect(q('aa-lanes-idle')).toBeNull();
   });
 

@@ -1,50 +1,63 @@
-@use '@angular/material' as mat;
-@use 'src/theme' as theme;
-$red-palette: mat.define-palette(mat.$red-palette);
+/* One canvas: sidebar, top bar and page share the page colour and are told
+   apart by hairlines. The top bar floats over the content column so that
+   mat-sidenav-content stays the only scroll container. */
+$nav-width: 236px;
+$bar-height: 52px;
 
-// ============================================================
-// App shell, stream 8 "departure" direction.
-// Sidebar: always dark (var(--df-shell-*), theme-invariant).
-// Top bar + content canvas: follow the light/dark theme via
-// the global --df-* tokens. No hardcoded palette values here
-// except the logged-out marketing panel's brand navy.
-// ============================================================
+:host {
+  display: contents;
+}
 
 .app-container {
-  // 100% of <body>. When the sticky trial banner is on screen it publishes
-  // its rendered height as --df-trial-banner-height on <html>; subtract it
-  // so banner + shell fit the viewport exactly (no second scrollbar, no
-  // clipped bottom row). Falls back to the plain 100% on non-trial installs.
+  /* The trial banner publishes its height; the shell shrinks by the same. */
   height: calc(100% - var(--df-trial-banner-height, 0px));
   width: 100%;
   display: flex;
   flex-direction: column;
 }
+.shell {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
 
-/* ---------------- Top bar ---------------- */
-
+/* ---- top bar ---- */
 .mat-toolbar.tool-bar {
-  background-color: var(--df-surface);
-  border-bottom: 1px solid var(--df-border-2);
-  padding: 0 12px 0 6px;
-  height: 52px;
-  min-height: 52px;
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  width: auto;
+  height: $bar-height;
+  min-height: $bar-height;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 1.3rem;
+  gap: 8px;
+  padding: 0 24px 0 12px;
+  background: var(--df-bg);
+  border-bottom: 1px solid var(--df-shell-border);
+  font: 400 var(--df-font-size-sm) var(--df-font);
+  letter-spacing: normal;
 
-  .button-wrapper {
-    display: flex;
-    align-items: center;
+  .nav-open & {
+    left: $nav-width;
   }
-
-  .toggle-icon {
-    color: var(--df-text-muted);
-    font-size: 1.4rem;
+  .small & {
+    padding: 0 8px;
   }
 }
 
+.bar-logo {
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  height: 44px;
+  margin-right: 12px;
+  color: var(--df-text);
+
+  df-logo {
+    height: 20px;
+  }
+}
 .topbar-breadcrumbs {
   display: flex;
   align-items: center;
@@ -52,476 +65,383 @@ $red-palette: mat.define-palette(mat.$red-palette);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  font-size: 1.3rem;
+  color: var(--df-text-2);
+}
+.breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  text-decoration: none;
 
-  .breadcrumb-link {
-    color: var(--df-text-muted);
-    text-decoration: none;
-    border-radius: 4px;
-
-    &:hover {
-      color: var(--df-text);
-    }
-  }
-
-  .breadcrumb-current {
+  &:hover {
     color: var(--df-text);
-    font-weight: 600;
-  }
-
-  .breadcrumb-sep {
-    color: var(--df-text-faint);
-    user-select: none;
   }
 }
+/* No room for the whole path: the page above, cut with an ellipsis. */
+.small .breadcrumb-link {
+  display: none;
 
-// Command-palette-style search affordance (opens the existing search dialog).
+  &.parent {
+    display: block;
+    min-width: 44px;
+    line-height: 44px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+/* A phone has room for the way back or for the goal. */
+.small .beside-crumb {
+  --goal-display: none;
+}
+.small .breadcrumb-sep {
+  display: none;
+}
+.breadcrumb-sep {
+  color: var(--df-text-faint);
+  user-select: none;
+}
+
 .cmdk-btn {
   display: flex;
   align-items: center;
   gap: 8px;
   height: 32px;
-  min-width: 200px;
-  padding: 0 10px;
+  padding: 0 6px 0 10px;
   border: 1px solid var(--df-border);
   border-radius: var(--df-radius-sm);
-  background-color: var(--df-surface-2);
-  color: var(--df-text-muted) !important;
-  font-family: inherit;
-  font-size: 1.25rem;
+  background: none;
+  color: var(--df-text-2);
+  font: inherit;
   cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    color 0.15s ease;
 
-  &:hover,
-  &:focus-visible {
-    border-color: var(--df-accent);
-    color: var(--df-text-2) !important;
+  &:hover {
+    border-color: var(--df-border-strong);
+    color: var(--df-text);
   }
-
-  .cmdk-icon {
-    font-size: 1.2rem;
+  .mat-icon {
+    width: 16px;
+    height: 16px;
   }
-
   .cmdk-label {
-    flex: 1 1 auto;
+    min-width: 72px;
     text-align: left;
   }
-
-  .cmdk-kbd {
-    font-size: 1rem;
-    line-height: 1;
-    padding: 3px 5px;
+  kbd {
+    padding: 2px 5px;
     border: 1px solid var(--df-border);
-    border-radius: 4px;
-    background-color: var(--df-surface);
-    color: var(--df-text-faint) !important;
-    letter-spacing: 0.03em;
+    border-radius: var(--df-radius-sm);
+    font-size: var(--df-font-size-2xs);
+    line-height: 1.3;
   }
-}
+  .small & {
+    flex: none;
+    width: var(--df-control-height);
+    height: var(--df-control-height);
+    padding: 0;
+    justify-content: center;
+    border-color: transparent;
 
-.profile-icon {
-  color: var(--df-text-2);
-}
-
-.app-container.small {
-  .mat-toolbar {
-    gap: 6px;
-    height: 52px;
-    min-height: 52px;
-    overflow: hidden;
-    padding: 0 8px;
-
-    .button-wrapper {
-      min-width: 0;
-    }
-
-    .topbar-breadcrumbs {
+    .cmdk-label,
+    kbd {
       display: none;
     }
-
-    .cmdk-btn {
-      min-width: 0;
-
-      .cmdk-label,
-      .cmdk-kbd {
-        display: none;
-      }
-    }
-
-    .spacer {
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-
-    .profile-icon {
-      flex: 0 0 40px;
-      min-width: 40px;
-      overflow: hidden;
-      padding: 0 8px;
-
-      ::ng-deep .mdc-button__label {
-        align-items: center;
-        display: flex;
-        overflow: hidden;
-        width: 20px;
-      }
-    }
   }
 }
 
-/* ---------------- Sidebar ---------------- */
-
-.sidenav-container {
-  background-color: var(--df-bg);
-  flex: 1 1 auto;
-
-  .sidenav {
-    // Logged-out marketing panel keeps the brand navy.
-    background-color: #0f0761;
-    min-width: 40%;
-    border: none;
-    border-right: 1px solid var(--df-shell-border);
-    transition: min-width 0.2s ease-out;
-    max-width: 450px;
-
-    .login-side-container {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      height: 100%;
-      .image-container {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        flex-wrap: wrap;
-        text-align: center;
-        gap: 8px;
-        width: 100%;
-        .image-wrapper {
-          width: calc(40% - 8px);
-          padding: 10px;
-
-          img {
-            width: 60%;
-            height: auto;
-          }
-
-          h3 {
-            color: #fff;
-          }
-        }
-      }
-    }
-
-    .small & {
-      min-width: 0;
-    }
-    // Logged-in shell: slim, always dark, fixed width.
-    .logged-in & {
-      background-color: var(--df-shell-bg);
-      width: 248px;
-      min-width: 248px;
-      max-width: 248px;
-    }
-    .logged-in.small & {
-      width: 272px;
-      min-width: 272px;
-      max-width: 272px;
-    }
-
-    .shell-brand {
-      display: flex;
-      align-items: center;
-      height: 52px;
-      padding: 0 18px;
-      border-bottom: 1px solid var(--df-shell-border);
-
-      .shell-brand-link {
-        display: flex;
-        align-items: center;
-      }
-
-      .shell-brand-logo {
-        height: 20px;
-        width: auto;
-        display: block;
-      }
-
-      // This file @uses src/theme, so theme.scss's light-theme
-      // `.shell-brand-logo { filter: brightness(0) }` is re-emitted here with
-      // this component's encapsulation attribute. That copy is injected after
-      // the global stylesheet and beats theme.scss's global `.dark-theme`
-      // override, leaving a black wordmark on the dark sidebar. Restate the
-      // dark ink here; phosphor below comes later and still wins.
-      :host-context(.dark-theme) & .shell-brand-logo {
-        filter: brightness(0) invert(1);
-        opacity: 0.9;
-      }
-
-      // Wordmark goes 16-bit green in phosphor (item 18): tint to the
-      // phosphor glyph color and render chunky. Reduced height + pixelated
-      // upscale gives the raster wordmark hard pixel edges.
-      :host-context(.phosphor-theme) & .shell-brand-logo {
-        height: 13px;
-        filter: brightness(0) invert(1) sepia(1) saturate(4) hue-rotate(70deg)
-          brightness(1.1);
-        image-rendering: pixelated;
-        transform: scale(1.5);
-        transform-origin: left center;
-      }
-    }
-
-    .shell-nav {
-      padding: 8px 0 16px;
-    }
-
-    .shell-group-label {
-      padding: 18px 18px 6px;
-      font-size: 1.05rem;
-      font-weight: 600;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: var(--df-shell-text-muted);
-      user-select: none;
-    }
-
-    .parent-route {
-      font-size: 1.35rem;
-      font-weight: 500;
-      height: 36px;
-      margin: 1px 10px;
-      padding: 0 8px;
-      gap: 4px;
-      border-radius: var(--df-radius-sm);
-      background: transparent !important;
-      color: var(--df-shell-text-2);
-
-      &:hover {
-        background: var(--df-shell-hover) !important;
-      }
-    }
-
-    .expansion-panel,
-    ::ng-deep .mat-expansion-panel {
-      background: transparent !important;
-      color: var(--df-shell-text-2);
-    }
-
-    // Tree line for nested items, Linear-style.
-    ::ng-deep .mat-expansion-panel-body {
-      padding: 2px 0 4px 10px !important;
-      margin-left: 20px;
-      border-left: 1px solid var(--df-shell-border);
-      background: transparent !important;
-    }
-
-    ::ng-deep .mat-expansion-indicator::after {
-      color: var(--df-shell-text-muted);
-    }
-
-    .nav-item {
-      height: 34px;
-      width: 100%;
-      font-size: 1.35rem;
-      font-weight: 500;
-      border-radius: var(--df-radius-sm);
-      justify-content: flex-start;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--df-shell-text-2) !important;
-      letter-spacing: 0;
-
-      img {
-        width: 17px;
-        height: 17px;
-        // Icon artwork follows the shell: dark glyphs on the light rail,
-        // crisp white on the dark rail, phosphor green in phosphor.
-        filter: brightness(0);
-        opacity: 0.72;
-      }
-      :host-context(.dark-theme) & img {
-        filter: brightness(0) invert(1);
-      }
-      :host-context(.phosphor-theme) & img {
-        filter: brightness(0) invert(1) sepia(1) saturate(4) hue-rotate(70deg)
-          brightness(1.1);
-        // 16-bit pixel icons (item 18): paint the source small, then
-        // nearest-neighbor upscale so the glyph reads as chunky green
-        // pixels. Reduced-size-scaled-up is what forces even vector art to
-        // rasterize coarse; image-rendering keeps the upscale hard-edged.
-        // Phosphor-only, so the slight box change never touches other themes.
-        width: 10px;
-        height: 10px;
-        image-rendering: pixelated;
-        transform: scale(1.6);
-        transform-origin: center;
-      }
-
-      ::ng-deep .mat-mdc-button-touch-target {
-        background-color: transparent;
-      }
-    }
-
-    a.nav-item {
-      background-color: transparent;
-      margin: 1px 10px;
-      width: calc(100% - 20px);
-      padding: 0 8px;
-
-      &:hover {
-        background-color: var(--df-shell-hover);
-      }
-
-      &.active {
-        background-color: var(--df-shell-active-bg) !important;
-        color: var(--df-shell-text) !important;
-        box-shadow: inset 2px 0 0 var(--df-shell-accent);
-
-        img {
-          opacity: 1;
-        }
-
-        ::ng-deep .mat-mdc-button-touch-target {
-          background-color: transparent !important;
-        }
-      }
-
-      &.commercial-feature {
-        opacity: 0.7;
-        position: relative;
-
-        &::after {
-          content: '';
-          background-image: url('~src/assets/img/lock-icon.svg');
-          background-size: contain;
-          background-repeat: no-repeat;
-          filter: brightness(0);
-          :host-context(.dark-theme) & {
-            filter: brightness(0) invert(1);
-          }
-          width: 13px;
-          height: 13px;
-          position: absolute;
-          right: 10px;
-          top: 50%;
-          transform: translateY(-50%);
-          opacity: 0.55;
-        }
-
-        &:hover {
-          opacity: 1;
-
-          &::after {
-            opacity: 0.8;
-          }
-        }
-      }
-    }
-  }
-
-  /* ---------------- Content canvas ---------------- */
-
-  .sidenav-content {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: 0;
-    background: var(--df-bg);
-
-    .content-wrapper {
-      height: 100%;
-      // Include the 20/28px padding in the 100% height so the content pane
-      // does not overflow its scroll container (was pushing every page ~48px
-      // past the fold, clipping the bottom row).
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      padding: 20px 28px 28px;
-      background-color: transparent;
-      border: none;
-    }
-
-    .banner {
-      flex-shrink: 0;
-      width: 100%;
-      padding: 2px 2px 16px;
-      background-color: transparent;
-
-      .page-header {
-        margin: 0;
-        padding: 0;
-        font-size: 2.2rem;
-        font-weight: 650;
-        letter-spacing: -0.02em;
-        line-height: 1.2;
-        color: var(--df-text);
-      }
-    }
-
-    .main {
-      flex-grow: 1;
-
-      &.no-error {
-        .logged-in & {
-          margin-top: 0;
-          padding: 20px 24px;
-          background-color: var(--df-surface);
-          border: 1px solid var(--df-border-2);
-          border-radius: var(--df-radius);
-        }
-        .logged-in.small & {
-          margin: 0;
-          padding: 16px;
-        }
-      }
-    }
-  }
-}
-
-.small {
-  ::ng-deep {
-    .mat-expansion-panel-header {
-      padding: 0 8px;
-    }
-  }
-}
-
-::ng-deep {
-  .mat-expansion-panel-body {
-    overflow-x: auto;
-  }
-}
-
-.license-expired {
-  display: flex;
-  flex-direction: column;
-  background-color: mat.get-color-from-palette($red-palette, 600);
-  color: white;
-  border-radius: 0;
-  justify-content: center;
+.masked-chip {
+  display: inline-flex;
   align-items: center;
-  font-size: 16px;
-  padding: 16px;
-}
-
-.app-role-missing {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--df-radius-sm);
   background: var(--df-warning-soft);
-  border-bottom: 1px solid var(--df-warning-border);
   color: var(--df-warning);
-  justify-content: center;
-  align-items: center;
-  text-align: center;
-  font-size: 15px;
-  padding: 12px 16px;
+  font: 500 var(--df-font-size-xs) var(--df-font);
+  cursor: pointer;
+  white-space: nowrap;
+
+  .mat-icon {
+    width: 16px;
+    height: 16px;
+  }
+  .small & {
+    min-width: var(--df-control-height);
+    height: var(--df-control-height);
+    justify-content: center;
+
+    span {
+      display: none;
+    }
+  }
 }
 
-.breadcrumb-link {
-  color: inherit;
+/* The account menu renders in an overlay; its content keeps this scope. */
+.account-name {
+  padding: 8px 16px 12px;
+  border-bottom: 1px solid var(--df-border-2);
+  margin-bottom: 4px;
+
+  span {
+    display: block;
+    color: var(--df-text-2);
+    font-size: var(--df-font-size-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.account-controls {
+  display: grid;
+  gap: 8px;
+  padding: 4px 16px 12px;
+  border-bottom: 1px solid var(--df-border-2);
+  margin-bottom: 4px;
+}
+.account-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: max(36px, var(--df-control-height));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--df-text);
+  font: 400 var(--df-font-size-sm) var(--df-font);
+  cursor: pointer;
+
+  .mat-icon {
+    width: 18px;
+    height: 18px;
+    color: var(--df-text-2);
+  }
+  &[aria-pressed='true'] .mat-icon {
+    color: var(--df-warning);
+  }
+}
+
+/* ---- sidebar ---- */
+.sidenav-container {
+  height: 100%;
+  background: var(--df-bg);
+}
+.mat-drawer.sidenav {
+  width: $nav-width;
+  background: var(--df-shell-bg);
+  border-right: 1px solid var(--df-shell-border);
+  border-radius: 0;
+
+  .small & {
+    width: min(300px, 86vw);
+  }
+}
+.shell-brand {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: $bar-height;
+  padding: 0 20px;
+  background: var(--df-shell-bg);
   text-decoration: none;
+
+  df-logo {
+    height: 21px;
+  }
+}
+.shell-nav {
+  padding: 8px 10px 32px;
+}
+
+.nav-item,
+.nav-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 4px 10px 4px 24px;
+  border: 0;
+  border-radius: var(--df-radius-sm);
+  background: none;
+  color: var(--df-shell-text-2);
+  font: 400 var(--df-font-size-sm) / 1.3 var(--df-font);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--df-shell-hover);
+    color: var(--df-shell-text);
+  }
+}
+.nav-section,
+.nav-item.top {
+  min-height: 34px;
+  padding-left: 10px;
+  color: var(--df-shell-text);
+}
+.nav-item.active,
+.nav-section.current,
+.nav-section.active[aria-expanded='false'] {
+  background: var(--df-shell-active-bg);
+  color: var(--df-shell-text);
+}
+.nav-text {
+  flex: 1;
+  min-width: 0;
+}
+.nav-children {
+  padding-bottom: 8px;
+}
+.nav-children[hidden],
+.nav-nested[hidden] {
+  display: none;
+}
+.nav-parent {
+  position: relative;
+
+  .nav-item {
+    padding-right: 36px;
+  }
+}
+.nav-expand {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--df-radius-sm);
+  background: none;
+  cursor: pointer;
+}
+.chevron.mat-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--df-shell-text-muted);
+  transition: transform var(--df-duration-fast) var(--df-ease-standard);
+
+  [aria-expanded='true'] > & {
+    transform: rotate(90deg);
+  }
+}
+.nav-item .lock {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--df-shell-text-muted);
+}
+.nav-nested .nav-item {
+  padding-left: 38px;
+}
+.small {
+  .nav-item,
+  .nav-section {
+    min-height: 44px;
+  }
+  .nav-expand {
+    width: 44px;
+  }
+}
+
+/* Orange: needs a person now. A hollow circle: available, not used yet. */
+.nav-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+
+  &[data-mark='needs'] {
+    background: var(--df-led-open);
+  }
+  &[data-mark='new'] {
+    border: 1px solid var(--df-shell-text-muted);
+  }
+}
+
+/* ---- content ---- */
+.mat-drawer-content.sidenav-content {
+  overflow-y: auto;
+  background: var(--df-bg);
+
+  .logged-in & {
+    height: calc(100% - #{$bar-height});
+    margin-top: $bar-height;
+  }
+}
+.content-wrapper {
+  box-sizing: border-box;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+
+  .logged-in & {
+    max-width: 1560px;
+    padding: 28px 32px 48px;
+  }
+  .logged-in.small & {
+    padding: 20px 16px 40px;
+  }
+}
+.banner {
+  flex: none;
+  padding-bottom: 20px;
+}
+.page-header {
+  margin: 0;
+  font-size: var(--df-font-size-2xl);
+  line-height: var(--df-lh-tight);
+  overflow-wrap: anywhere;
+
+  .small & {
+    font-size: 26px;
+  }
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  /* Focused by the skip link only. */
+  outline: none;
+}
+
+/* ---- signed out ---- */
+.app-container:not(.logged-in) {
+  .sidenav-content,
+  .content-wrapper {
+    height: 100%;
+  }
+  .content-wrapper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .main {
+    display: grid;
+    align-content: center;
+    padding: 24px;
+  }
+  &.small .content-wrapper {
+    display: flex;
+    min-height: 100%;
+    height: auto;
+  }
+}
+
+/* ---- strips ---- */
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--df-danger-border);
+  background: var(--df-danger-soft);
 }

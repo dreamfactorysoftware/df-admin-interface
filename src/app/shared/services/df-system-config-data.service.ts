@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import {
   BehaviorSubject,
@@ -65,10 +65,11 @@ export class DfSystemConfigDataService {
     this.systemSubject.next(data);
   }
 
-  fetchEnvironmentData() {
+  fetchEnvironmentData(context?: HttpContext) {
     return this.http
       .get<Environment>(URLS.ENVIRONMENT, {
         headers: SHOW_LOADING_HEADER,
+        context,
       })
       .pipe(
         tap(environment => (this.environment = environment)),

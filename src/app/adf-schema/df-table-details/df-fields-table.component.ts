@@ -2,6 +2,7 @@ import { Component, Inject } from '@angular/core';
 import {
   DfManageTableComponent,
   DfManageTableModules,
+  IN_PLACE,
 } from '../../shared/components/df-manage-table/df-manage-table.component';
 import { FieldsRow, TableField } from './df-table-details.types';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -13,7 +14,7 @@ import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { Actions } from 'src/app/shared/types/table';
+import { GenericListResponse } from 'src/app/shared/types/generic-http';
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-fields-table',
@@ -48,20 +49,15 @@ export class DfFieldsTableComponent extends DfManageTableComponent<FieldsRow> {
     this.dbName = this._activatedRoute.snapshot.params['name'];
   }
 
-  override actions: Actions<FieldsRow> = {
-    default: {
-      label: 'view',
-      function: (row: FieldsRow) => {
-        this.router.navigate([ROUTES.FIELDS, row.name], {
-          relativeTo: this._activatedRoute,
-        });
-      },
-      ariaLabel: {
-        key: 'view',
-      },
-    },
-    additional: this.actions.additional,
-  };
+  override emptyStateMessage = 'schema.noFields';
+  override emptyStateActionLabel = 'schema.addField';
+
+  private yes = (value: boolean): string =>
+    value ? this._translateService.translate('yes') : '';
+
+  protected override compactColumns = ['type'];
+
+  protected override rowLink = (row: FieldsRow) => [ROUTES.FIELDS, row.name];
 
   override columns = [
     {
@@ -82,22 +78,23 @@ export class DfFieldsTableComponent extends DfManageTableComponent<FieldsRow> {
     {
       columnDef: 'virtual',
       header: 'schema.virtual',
-      cell: (row: FieldsRow) => row.isVirtual,
+      cell: (row: FieldsRow) => this.yes(row.isVirtual),
     },
     {
       columnDef: 'aggregate',
       header: 'schema.aggregate',
-      cell: (row: FieldsRow) => row.isAggregate,
+      cell: (row: FieldsRow) => this.yes(row.isAggregate),
     },
     {
       columnDef: 'required',
       header: 'schema.required',
-      cell: (row: FieldsRow) => row.required,
+      cell: (row: FieldsRow) => this.yes(row.required),
     },
     {
       columnDef: 'constraints',
       header: 'schema.constraints',
-      cell: (row: FieldsRow) => row.constraints,
+      cell: (row: FieldsRow) =>
+        row.constraints && this._translateService.translate(row.constraints),
     },
     {
       columnDef: 'actions',
@@ -130,6 +127,9 @@ export class DfFieldsTableComponent extends DfManageTableComponent<FieldsRow> {
 
   filterQuery = getFilterQuery();
 
+  protected override deleteNote = (row: FieldsRow) =>
+    row.isVirtual ? undefined : 'deleteNote.field';
+
   override createRow(): void {
     this.router.navigate([ROUTES.FIELDS, ROUTES.CREATE], {
       relativeTo: this._activatedRoute,
@@ -138,17 +138,18 @@ export class DfFieldsTableComponent extends DfManageTableComponent<FieldsRow> {
 
   override deleteRow(row: FieldsRow): void {
     this.crudService
-      .delete(`${this.dbName}/_schema/${this.tableName}/_field/${row.name}`)
-      .subscribe(() => {
-        this.refreshTable();
-      });
+      .delete(`${this.dbName}/_schema/${this.tableName}/_field/${row.name}`, {
+        snackbarSuccess: 'schema.field.deleteSuccess',
+      })
+      .subscribe(() => this.refreshTable());
   }
 
   refreshTable(): void {
-    this.crudService
-      .get(`${this.dbName}/_schema/${this.tableName}/_field`)
-      .subscribe((data: any) => {
-        this.dataSource.data = this.mapDataToTable(data.resource);
-      });
+    this.read(() =>
+      this.crudService.get<GenericListResponse<unknown>>(
+        `${this.dbName}/_schema/${this.tableName}/_field`,
+        IN_PLACE
+      )
+    );
   }
 }

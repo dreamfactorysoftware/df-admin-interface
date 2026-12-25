@@ -1,66 +1,90 @@
+import { Clipboard } from '@angular/cdk/clipboard';
+import { TextFieldModule } from '@angular/cdk/text-field';
+import {
+  CurrencyPipe,
+  DecimalPipe,
+  NgFor,
+  NgIf,
+  NgTemplateOutlet,
+} from '@angular/common';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Inject,
   OnInit,
   ViewChild,
+  inject,
 } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
-  Validators,
   ReactiveFormsModule,
+  Validators,
 } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AppPayload, AppType } from '../../shared/types/apps';
-import {
-  APP_SERVICE_TOKEN,
-  LIMIT_SERVICE_TOKEN,
-} from 'src/app/shared/constants/tokens';
-import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
-
-import { MatSelectModule } from '@angular/material/select';
-import { MatRadioModule } from '@angular/material/radio';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatOptionModule } from '@angular/material/core';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { NgIf, NgFor, AsyncPipe } from '@angular/common';
-import { MatInputModule } from '@angular/material/input';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import {
-  faCircleInfo,
-  faMagnifyingGlass,
-  faCopy,
-  faRefresh,
-} from '@fortawesome/free-solid-svg-icons';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { generateApiKey } from 'src/app/shared/utilities/hash';
-import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
-import { catchError, of, throwError } from 'rxjs';
 import {
-  applyServerErrorsToForm,
-  normalizeError,
-} from 'src/app/shared/utilities/app-error';
-import { AlertType } from 'src/app/shared/components/df-alert/df-alert.component';
-import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
-import { RoleType } from 'src/app/shared/types/role';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
-import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+  catchError,
+  filter,
+  map,
+  of,
+  switchMap,
+  throwError,
+  finalize,
+} from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { UsageService, n } from 'src/app/adf-ai-usage/services/usage.service';
+import {
+  AlertType,
+  DfAlertComponent,
+} from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
+import {
+  DfAccessWordsComponent,
+  RoleAccess,
+} from 'src/app/shared/components/df-scope-map/df-access-words.component';
 import {
   DfScopeMapComponent,
   ScopeMapSummary,
 } from 'src/app/shared/components/df-scope-map/df-scope-map.component';
-import { DecimalPipe, CurrencyPipe } from '@angular/common';
+import {
+  APP_SERVICE_TOKEN,
+  LIMIT_SERVICE_TOKEN,
+  SERVICES_SERVICE_TOKEN,
+  SERVICE_TYPE_SERVICE_TOKEN,
+} from 'src/app/shared/constants/tokens';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
+import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { DfScopeService } from 'src/app/shared/services/df-scope.service';
+import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import {
+  GenericCreateResponse,
+  GenericListResponse,
+} from 'src/app/shared/types/generic-http';
 import { LimitType } from 'src/app/shared/types/limit';
-import { UsageService, n } from 'src/app/adf-ai-usage/services/usage.service';
-import { GenericListResponse } from 'src/app/shared/types/generic-http';
+import { RoleType } from 'src/app/shared/types/role';
 import { ROUTES } from 'src/app/shared/types/routes';
-import { DfSecretComponent } from 'src/app/shared/components/df-secret/df-secret.component';
+import { Service, ServiceType } from 'src/app/shared/types/service';
+import {
+  applyServerErrorsToForm,
+  normalizeError,
+} from 'src/app/shared/utilities/app-error';
+import { isBuiltIn } from 'src/app/shared/utilities/built-in-key';
+import { generateApiKey } from 'src/app/shared/utilities/hash';
+import { AppPayload, AppType } from '../../shared/types/apps';
+import { DfKeyPanelComponent } from '../df-key-panel/df-key-panel.component';
+import { DfKeyStateComponent } from '../df-key-state/df-key-state.component';
 
 /** One rate limit governing this key's role, resolved to a live meter. */
 interface RoleLimitMeter {
@@ -79,38 +103,43 @@ interface KeyUsage {
   spend: number;
   requests: number;
 }
-@UntilDestroy({ checkProperties: true })
+
 @Component({
   selector: 'df-app-details',
   templateUrl: './df-app-details.component.html',
   styleUrls: ['./df-app-details.component.scss'],
   standalone: true,
   imports: [
-    DfSecretComponent,
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    NgIf,
-    MatAutocompleteModule,
+    MatDialogModule,
+    CurrencyPipe,
+    DecimalPipe,
     NgFor,
-    MatOptionModule,
-    MatSlideToggleModule,
-    MatCardModule,
+    NgIf,
+    NgTemplateOutlet,
+    ReactiveFormsModule,
+    RouterLink,
+    TextFieldModule,
+    MatAutocompleteModule,
     MatButtonModule,
-    FontAwesomeModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
     MatRadioModule,
     MatSelectModule,
+    MatSlideToggleModule,
     TranslocoPipe,
-    MatTooltipModule,
     DfAlertComponent,
-    AsyncPipe,
+    DfDisclosureComponent,
+    DfAccessWordsComponent,
+    DfKeyPanelComponent,
+    DfKeyStateComponent,
     DfScopeMapComponent,
-    DecimalPipe,
-    CurrencyPipe,
-    RouterLink,
   ],
 })
-export class DfAppDetailsComponent implements OnInit {
+export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
+  readonly isBuiltIn = isBuiltIn;
+  private destroyRef = inject(DestroyRef);
+  @ViewChild('nameInput') private nameInput?: ElementRef<HTMLInputElement>;
   @ViewChild('rolesInput') rolesInput: ElementRef<HTMLInputElement>;
   appForm: FormGroup;
   roles: RoleType[] = [];
@@ -119,26 +148,39 @@ export class DfAppDetailsComponent implements OnInit {
   trackById = (_: number, item: { id: number }): number => item.id;
   editApp: AppType;
   urlOrigin: string;
-  faCopy = faCopy;
-  faCircleInfo = faCircleInfo;
-  faMagnifyingGlass = faMagnifyingGlass;
-  faRefresh = faRefresh;
+  /** File services an app can be stored on. Loaded when that is chosen. */
+  fileServices: Service[] = [];
+  /** Hosting is rarely used with a key; it opens when set, or when it has a
+   *  field to correct. */
+  hostingOpen = false;
   alertMsg = '';
   showAlert = false;
   alertType: AlertType = 'error';
 
-  // ---- Access & metering (all real, all live) ---------------------------
-  /** Role currently selected in the form. Drives the scope-map preview and the
-   *  rate-limit read-out, updating live as the user picks a different role. */
+  /** The role picked in the form, not the saved one: reach and limits follow
+   *  the choice. */
   selectedRoleId: number | null = null;
-  /** "What this key can reach" starts closed; the header carries its size. */
-  reachOpen = false;
   reachSummary: ScopeMapSummary | null = null;
-  /** Rate limits that govern the selected role, resolved to live meters. */
+  /** What that role allows, in words. */
+  access: RoleAccess | null = null;
+  /** Counts up when the role may have changed on the server. */
+  version = 0;
+  /** A GET the key can make. */
+  sample: string | null = null;
+  saving = false;
+  /** What the form said when it was opened or saved. */
+  private untouched = '';
   roleLimits: RoleLimitMeter[] = [];
-  /** This key's 30-day usage, or null when it has driven no traffic. */
+  /** 30 days of AI usage, or null when there was none. */
   keyUsage: KeyUsage | null = null;
-  limitsRoute = ['/', ROUTES.API_SECURITY, ROUTES.RATE_LIMITING];
+  readonly limitsRoute = `/${ROUTES.API_SECURITY}/${ROUTES.RATE_LIMITING}`;
+  readonly rolesRoute = `/${ROUTES.API_CONNECTIONS}/${ROUTES.ROLE_BASED_ACCESS}`;
+  readonly createRoleRoute = [
+    '/',
+    ROUTES.API_CONNECTIONS,
+    ROUTES.ROLE_BASED_ACCESS,
+    ROUTES.CREATE,
+  ];
   private allLimits: LimitType[] = [];
 
   constructor(
@@ -148,11 +190,16 @@ export class DfAppDetailsComponent implements OnInit {
     @Inject(LIMIT_SERVICE_TOKEN)
     private limitService: DfBaseCrudService,
     private usageService: UsageService,
-    private systemConfigDataService: DfSystemConfigDataService,
     private activatedRoute: ActivatedRoute,
     private router: Router,
-    private themeService: DfThemeService,
-    private snackbarService: DfSnackbarService
+    private snackbarService: DfSnackbarService,
+    @Inject(SERVICES_SERVICE_TOKEN)
+    private servicesService: DfBaseCrudService,
+    @Inject(SERVICE_TYPE_SERVICE_TOKEN)
+    private serviceTypeService: DfBaseCrudService,
+    private scopeService: DfScopeService,
+    private clipboard: Clipboard,
+    private dialog: MatDialog
   ) {
     this.urlOrigin = window.location.origin;
 
@@ -160,15 +207,15 @@ export class DfAppDetailsComponent implements OnInit {
       name: ['', Validators.required],
       description: [''],
       defaultRole: [null],
-      active: [false],
+      active: [true],
       appLocation: ['0'], // "type" property
-      storageServiceId: [3], // type 2
-      storageContainer: ['applications'], // type 2
-      path: [''], // type 1, 2,
+      storageServiceId: [null], // type 1
+      storageContainer: ['applications'], // type 1
+      path: [''], // type 1, 3
       url: [''], // type 2
     });
   }
-  isDarkMode = this.themeService.darkMode$;
+
   ngOnInit(): void {
     this.activatedRoute.data.subscribe(({ roles, appData }) => {
       this.roles = roles.resource || [];
@@ -190,34 +237,95 @@ export class DfAppDetailsComponent implements OnInit {
       });
     }
 
-    this.appForm.controls['appLocation'].valueChanges.subscribe(value => {
-      const pathControl = this.appForm.get('path');
-      const urlControl = this.appForm.get('url');
+    this.appForm.controls['appLocation'].valueChanges.subscribe(value =>
+      this.onLocationChange(value)
+    );
+    this.hostingOpen = this.appForm.value.appLocation !== '0';
+    if (this.appForm.value.appLocation === '1') this.loadFileServices();
 
-      if (value === '2') {
-        pathControl?.clearValidators();
-        urlControl?.setValidators([Validators.required]);
-      } else if (value === '3') {
-        pathControl?.setValidators([Validators.required]);
-        urlControl?.clearValidators();
-      }
-
-      pathControl?.updateValueAndValidity();
-      urlControl?.updateValueAndValidity();
-    });
-
-    this.appForm.controls['storageServiceId'].updateValueAndValidity();
-
-    // Metering wiring: seed from the saved role, then track the form so the
-    // scope-map preview and rate-limit read-out follow the pending selection.
     this.selectedRoleId = this.editApp?.roleId ?? null;
     this.appForm.controls['defaultRole'].valueChanges.subscribe(
       (role: RoleType | null) => {
         this.selectedRoleId = role?.id ?? null;
+        this.access = null;
         this.recomputeRoleLimits();
       }
     );
+    this.untouched = this.state();
+    if (!this.editApp) {
+      this.preselectRole();
+      // After the page has moved the focus.
+      setTimeout(() => this.nameInput?.nativeElement.focus());
+    }
     this.loadMetering();
+    // Search asks for it, also while this page is open.
+    this.activatedRoute.queryParamMap
+      ?.pipe(
+        filter(query => !!this.editApp && query.has('replace')),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => {
+        // A dialog closes when the address changes, so that comes first.
+        void this.router
+          .navigate([], {
+            relativeTo: this.activatedRoute,
+            queryParams: { replace: null },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          })
+          .then(() => {
+            if (!isBuiltIn(this.editApp)) this.refreshApiKey();
+          });
+      });
+  }
+
+  /** Setup links open this form for one role. An id that is not a role changes
+   *  nothing. */
+  private preselectRole(): void {
+    const id = Number(
+      this.activatedRoute.snapshot?.queryParamMap?.get('role') ?? NaN
+    );
+    const role = this.roles.find(option => option.id === id);
+    if (role) this.appForm.patchValue({ defaultRole: role, appLocation: '0' });
+  }
+
+  /** Only the fields of the chosen location have to be filled in. */
+  private onLocationChange(value: string): void {
+    const { path, url, storageServiceId } = this.appForm.controls;
+    path.setValidators(value === '3' ? [Validators.required] : null);
+    url.setValidators(value === '2' ? [Validators.required] : null);
+    storageServiceId.setValidators(
+      value === '1' ? [Validators.required] : null
+    );
+    [path, url, storageServiceId].forEach(control =>
+      control.updateValueAndValidity()
+    );
+    if (value === '1') this.loadFileServices();
+  }
+
+  private loadFileServices(): void {
+    if (this.fileServices.length) return;
+    this.serviceTypeService
+      .getAll<GenericListResponse<ServiceType>>({
+        fields: 'name',
+        additionalParams: [{ key: 'group', value: 'File' }],
+      })
+      .pipe(
+        switchMap(types =>
+          this.servicesService.getAll<GenericListResponse<Service>>({
+            fields: 'id,name,label',
+            sort: 'name',
+            filter: `type in ("${types.resource.map(t => t.name).join('","')}")`,
+          })
+        )
+      )
+      .subscribe(({ resource }) => {
+        this.fileServices = resource;
+        const storage = this.appForm.controls['storageServiceId'];
+        if (storage.value === null && resource.length) {
+          storage.setValue(resource[0].id);
+        }
+      });
   }
 
   /** Pull the two real metering sources once: the rate-limit list (for the
@@ -228,6 +336,7 @@ export class DfAppDetailsComponent implements OnInit {
       .getAll<GenericListResponse<LimitType>>({
         limit: 0,
         related: 'limit_cache_by_limit_id',
+        errorHandling: 'silent',
       })
       .pipe(
         catchError(() =>
@@ -310,41 +419,23 @@ export class DfAppDetailsComponent implements OnInit {
     return role && role.name ? role.name : '';
   }
 
-  getAppLocationUrl(): string {
-    return `${this.urlOrigin}/
-    ${
-      this.appForm.value.appLocation === '1' &&
-      this.appForm.value.storageServiceId === 3
-        ? 'file/'
-        : ''
-    }
-    ${
-      this.appForm.value.appLocation === '1' &&
-      this.appForm.value.storageServiceId === 4
-        ? 'log/'
-        : ''
-    }
-    ${
-      this.appForm.value.appLocation === '1'
-        ? this.appForm.value.storageContainer + '/'
-        : ''
-    }
-    ${this.appForm.value.path}`.replaceAll(/\s/g, '');
-  }
-
-  copyApiKey() {
-    navigator.clipboard
-      .writeText(this.editApp.apiKey)
-      .then()
-      .catch(error => console.error(error));
+  /** Where the app opens; the server builds its launch URL the same way. */
+  get appUrl(): string {
+    const { appLocation, storageServiceId, storageContainer, path } =
+      this.appForm.value;
+    const service = this.fileServices.find(({ id }) => id === storageServiceId);
+    const parts =
+      appLocation === '1' ? [service?.name, storageContainer, path] : [path];
+    return [this.urlOrigin, ...parts]
+      .filter(Boolean)
+      .map(part => part.replace(/^\/+|\/+$/g, ''))
+      .join('/');
   }
 
   copyAppUrl() {
-    const url = this.getAppLocationUrl();
-    navigator.clipboard
-      .writeText(url)
-      .then()
-      .catch(error => console.error(error));
+    if (this.clipboard.copy(this.appUrl)) {
+      this.snackbarService.openSnackBar('apps.key.urlCopied', 'success');
+    }
   }
 
   triggerAlert(type: AlertType, msg: string) {
@@ -353,22 +444,64 @@ export class DfAppDetailsComponent implements OnInit {
     this.showAlert = true;
   }
 
+  /** What a save would send, to tell whether anything was changed. */
+  private state(): string {
+    const { defaultRole, description, ...rest } = this.appForm.getRawValue();
+    return JSON.stringify({
+      ...rest,
+      role: defaultRole?.id ?? null,
+      description: description ?? '',
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.state() !== this.untouched;
+  }
+
+  /** Reads the key again after a change on the server. What is typed into the
+   *  form stays. */
+  reload(): void {
+    this.scopeService.refresh();
+    this.appsService
+      .get<AppType>(this.editApp.id, {
+        related: 'role_by_role_id',
+        fields: '*',
+        showSpinner: false,
+        errorHandling: 'silent',
+      })
+      .subscribe({
+        next: app => {
+          this.editApp = app;
+          this.version++;
+        },
+        error: () => undefined,
+      });
+  }
+
   goBack() {
     this.router.navigate(['../'], { relativeTo: this.activatedRoute });
   }
 
   save() {
+    if (this.saving) return;
     if (this.appForm.invalid) {
+      this.appForm.markAllAsTouched();
+      const { path, url, storageServiceId } = this.appForm.controls;
+      if (path.invalid || url.invalid || storageServiceId.invalid) {
+        this.hostingOpen = true;
+      }
       return;
     }
-    const payload: AppPayload = {
+    this.showAlert = false;
+    const payload: Partial<AppPayload> = {
       name: this.appForm.value.name,
       description: this.appForm.value.description,
       type: this.appForm.value.appLocation,
       role_id: this.appForm.value.defaultRole
         ? this.appForm.value.defaultRole.id
         : null,
-      is_active: this.appForm.value.active,
+      // A saved key is stopped and started by its own button.
+      ...(this.editApp ? {} : { is_active: this.appForm.value.active }),
       url:
         this.appForm.value.appLocation === '2' ? this.appForm.value.url : null,
       storage_service_id:
@@ -385,59 +518,86 @@ export class DfAppDetailsComponent implements OnInit {
           ? this.appForm.value.path
           : null,
     };
+    this.saving = true;
     if (this.editApp) {
       this.appsService
         .update(this.editApp.id, payload, {
+          errorHandling: 'toast-off',
           snackbarSuccess: 'apps.updateSuccess',
         })
         .pipe(
-          catchError(err => {
-            const e = normalizeError(err);
-            this.triggerAlert('error', e.message);
-            return throwError(() => e);
-          })
+          catchError(err => this.showErrors(err)),
+          finalize(() => (this.saving = false))
         )
         .subscribe(() => {
-          this.goBack();
+          this.untouched = this.state();
+          const { name } = this.appForm.value;
+          this.snackbarService.setPageLabel(this.router.url, name, name);
+          this.reload();
         });
     } else {
       this.appsService
-        .create(
+        .create<GenericCreateResponse>(
           { resource: [payload] },
           {
+            errorHandling: 'toast-off',
             snackbarSuccess: 'apps.createSuccess',
             fields: '*',
             related: 'role_by_role_id',
           }
         )
         .pipe(
-          catchError(err => {
-            const e = normalizeError(err);
-            const leftovers = applyServerErrorsToForm(this.appForm, e);
-            this.triggerAlert(
-              'error',
-              leftovers.length ? leftovers.join(' ') : e.message
-            );
-            return throwError(() => e);
-          })
+          catchError(err => this.showErrors(err)),
+          finalize(() => (this.saving = false))
         )
-        .subscribe(() => {
-          this.goBack();
+        .subscribe(response => {
+          this.untouched = this.state();
+          this.scopeService.refresh();
+          // The key is on the page of the new record.
+          this.router.navigate(['../', response.resource[0].id], {
+            relativeTo: this.activatedRoute,
+          });
         });
     }
   }
 
-  get disableKeyRefresh(): boolean {
-    return this.editApp.createdById === null;
+  /** At the field where one can be named, next to the save button otherwise. */
+  private showErrors(err: unknown) {
+    const e = normalizeError(err);
+    const rest = applyServerErrorsToForm(this.appForm, e);
+    if (rest.length || !e.fields.length) {
+      this.triggerAlert('error', rest.length ? rest.join('\n') : e.message);
+    }
+    return throwError(() => e);
   }
 
-  async refreshApiKey() {
-    const newKey = await generateApiKey(
-      this.systemConfigDataService.environment.server.host,
-      this.appForm.getRawValue().name
-    );
-    this.appsService
-      .update(this.editApp.id, { apiKey: newKey })
-      .subscribe(() => (this.editApp.apiKey = newKey));
+  refreshApiKey() {
+    this.dialog
+      .open(DfConfirmDialogComponent, {
+        data: {
+          title: 'apps.key.replaceTitle',
+          message: this.editApp.isActive
+            ? 'apps.key.replaceMessage'
+            : 'apps.key.replaceStopped',
+          confirm: 'apps.key.replace',
+          item: this.editApp.name,
+          destructive: true,
+        },
+      })
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() => {
+          const apiKey = generateApiKey();
+          return this.appsService
+            .update(
+              this.editApp.id,
+              { apiKey },
+              { snackbarSuccess: 'apps.key.replaced' }
+            )
+            .pipe(map(() => apiKey));
+        })
+      )
+      .subscribe(apiKey => (this.editApp = { ...this.editApp, apiKey }));
   }
 }

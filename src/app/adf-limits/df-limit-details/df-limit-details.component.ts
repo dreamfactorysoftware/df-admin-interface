@@ -6,11 +6,17 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
-import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { catchError, take, throwError } from 'rxjs';
+import {
+  applyServerErrorsToForm,
+  normalizeError,
+} from 'src/app/shared/utilities/app-error';
+import { fieldError } from '../../adf-config/form-errors';
 import { RoleType } from 'src/app/shared/types/role';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
 import { AlertType } from 'src/app/shared/components/df-alert/df-alert.component';
 
+import { LIMIT_TYPES } from '../types';
 import {
   LimitType,
   CreateLimitPayload,
@@ -23,27 +29,41 @@ import { MatOptionModule } from '@angular/material/core';
 import { NgFor, NgIf } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
+import { TextFieldModule } from '@angular/cdk/text-field';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.component';
 import { LIMIT_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { DfVerbPickerComponent } from 'src/app/shared/components/df-verb-picker/df-verb-picker.component';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import {
   GenericCreateResponse,
   GenericUpdateResponse,
 } from 'src/app/shared/types/generic-http';
 import { Service } from 'src/app/shared/types/service';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
-import { AsyncPipe } from '@angular/common';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+
+type Target = 'serviceId' | 'roleId' | 'userId' | 'endpoint';
+
+/** What each limit type needs to know besides the rate. */
+const TARGETS: Record<string, Target[]> = {
+  instance: [],
+  'instance.user': ['userId'],
+  'instance.each_user': [],
+  'instance.service': ['serviceId'],
+  'instance.role': ['roleId'],
+  'instance.user.service': ['serviceId', 'userId'],
+  'instance.each_user.service': ['serviceId'],
+  'instance.service.endpoint': ['serviceId', 'endpoint'],
+  'instance.user.service.endpoint': ['serviceId', 'endpoint', 'userId'],
+  'instance.each_user.service.endpoint': ['serviceId', 'endpoint'],
+};
+const ALL_TARGETS: Target[] = ['serviceId', 'roleId', 'userId', 'endpoint'];
 
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-limit',
   templateUrl: './df-limit-details.component.html',
-  styleUrls: ['./df-limit-details.component.scss'],
   standalone: true,
   imports: [
     DfAlertComponent,
@@ -57,14 +77,21 @@ import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
     MatSlideToggleModule,
     MatButtonModule,
     TranslocoPipe,
-    DfVerbPickerComponent,
-    AsyncPipe,
+    TextFieldModule,
   ],
 })
-export class DfLimitDetailsComponent implements OnInit {
-  formGroup: FormGroup;
+export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
+  readonly limitTypes = LIMIT_TYPES;
+  readonly limitPeriods = [
+    { value: 'minute', label: 'limits.limitPeriods.minute' },
+    { value: 'hour', label: 'limits.limitPeriods.hour' },
+    { value: 'day', label: 'limits.limitPeriods.day' },
+    { value: '7-day', label: 'limits.limitPeriods.week' },
+    { value: '30-day', label: 'limits.limitPeriods.30Days' },
+  ];
+  readonly verbs = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
-  isEditMode = false;
+  formGroup: FormGroup;
 
   limitTypeToEdit: LimitType | null = null;
 
@@ -73,6 +100,7 @@ export class DfLimitDetailsComponent implements OnInit {
   serviceDropdownOptions: Service[] = [];
 
   trackById = (_: number, item: { id: number }): number => item.id;
+  trackByValue = (_: number, item: { value: string }): string => item.value;
 
   alertMsg = '';
   showAlert = false;
@@ -87,132 +115,170 @@ export class DfLimitDetailsComponent implements OnInit {
     private activatedRoute: ActivatedRoute,
     private translateService: TranslocoService,
     private formBuilder: FormBuilder,
-    private themeService: DfThemeService,
     private snackbarService: DfSnackbarService
   ) {
     this.formGroup = this.formBuilder.group({
       limitName: ['', Validators.required],
       description: [''],
       limitType: ['instance', Validators.required],
-      serviceId: [],
-      roleId: [],
-      userId: [],
-      endpoint: [],
-      limitRate: [null, Validators.required],
+      limitRate: [
+        null,
+        [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)],
+      ],
       limitPeriod: ['minute', Validators.required],
-      verb: [],
+      verb: [null],
       active: [true],
     });
   }
-  isDarkMode = this.themeService.darkMode$;
 
   ngOnInit(): void {
-    this.activatedRoute.data.subscribe(resp => {
-      this.type = resp['type'];
-      if (resp['type'] === 'edit') {
-        this.limitTypeToEdit = resp['data'] as LimitType;
-        this.snackbarService.setSnackbarLastEle(
-          this.limitTypeToEdit.name,
-          true
-        );
-        this.formGroup.patchValue({
-          limitName: this.limitTypeToEdit.name,
-          limitType: this.limitTypeToEdit.type,
-          serviceId: this.limitTypeToEdit.serviceId,
-          roleId: this.limitTypeToEdit.roleId,
-          userId: this.limitTypeToEdit.userId,
-          limitRate: this.limitTypeToEdit.rate,
-          limitPeriod: this.limitTypeToEdit.period,
-          active: this.limitTypeToEdit.isActive,
-          description: this.limitTypeToEdit.description,
-          endpoint: this.limitTypeToEdit.endpoint,
-          verb: this.limitTypeToEdit.verb,
-        });
-
-        if (!this.formGroup.value.serviceId) this.removeFormField('serviceId');
-
-        if (!this.formGroup.value.roleId) this.removeFormField('roleId');
-
-        if (!this.formGroup.value.userId) this.removeFormField('userId');
-
-        if (!this.formGroup.value.endpoint) this.removeFormField('endpoint');
+    this.formGroup.controls['limitType'].valueChanges.subscribe(type =>
+      this.showTargets(type)
+    );
+    this.activatedRoute.data.subscribe(
+      ({ data, type, services, users, roles }) => {
+        this.type = type;
+        this.serviceDropdownOptions = services.resource;
+        this.userDropdownOptions = users.resource;
+        this.roleDropdownOptions = roles.resource;
+        if (type === 'edit') {
+          this.edit(data as LimitType);
+        } else {
+          this.preselectService();
+          this.preselectRole();
+        }
       }
-    });
+    );
+  }
 
-    if (this.type === 'create') {
-      this.removeFormField();
-      this.renderCorrectHiddenFields('instance');
-    }
-
-    this.activatedRoute.data.subscribe(data => {
-      this.serviceDropdownOptions = data['services'].resource;
-    });
-
-    this.activatedRoute.data.subscribe(data => {
-      this.userDropdownOptions = data['users'].resource;
-    });
-
-    this.activatedRoute.data.subscribe(data => {
-      this.roleDropdownOptions = data['roles'].resource;
-    });
-
-    this.formGroup.get('limitType')?.valueChanges.subscribe(data => {
-      if (data) {
-        this.removeFormField();
-        this.renderCorrectHiddenFields(data);
-      }
+  private edit(limit: LimitType): void {
+    this.limitTypeToEdit = limit;
+    this.snackbarService.setSnackbarLastEle(limit.name, true);
+    // The type first: it decides which of the other fields exist.
+    this.formGroup.patchValue({ limitType: limit.type });
+    this.formGroup.patchValue({
+      limitName: limit.name,
+      serviceId: limit.serviceId,
+      roleId: limit.roleId,
+      userId: limit.userId,
+      limitRate: limit.rate,
+      // One limit answers with the number of the first period, a list with
+      // its name.
+      limitPeriod: limit.period || 'minute',
+      active: limit.isActive,
+      description: limit.description,
+      endpoint: limit.endpoint,
+      verb: limit.verb || null,
     });
   }
 
+  /** Setup links open this form for one service (?service=<id>). */
+  private preselectService(): void {
+    const id = Number(
+      this.activatedRoute.snapshot?.queryParamMap?.get('service')
+    );
+    const service = this.serviceDropdownOptions.find(s => s.id === id);
+    if (!service) return;
+    this.formGroup.patchValue({ limitType: 'instance.service' });
+    this.formGroup.patchValue({
+      serviceId: service.id,
+      limitRate: 1000,
+      limitPeriod: 'minute',
+    });
+    this.translateService
+      .selectTranslate('suggestedLimitName', {
+        service: service.label || service.name,
+      })
+      .pipe(take(1))
+      .subscribe(limitName => this.formGroup.patchValue({ limitName }));
+  }
+
+  /** The pages of a key and of a role open it for one role (?role=<id>). */
+  private preselectRole(): void {
+    const id = Number(this.activatedRoute.snapshot?.queryParamMap?.get('role'));
+    const role = this.roleDropdownOptions?.find(option => option.id === id);
+    if (!role) return;
+    this.formGroup.patchValue({ limitType: 'instance.role' });
+    this.formGroup.patchValue({
+      roleId: role.id,
+      limitRate: 1000,
+      limitPeriod: 'minute',
+    });
+    this.translateService
+      .selectTranslate('suggestedLimitName', { service: role.name })
+      .pipe(take(1))
+      .subscribe(limitName => this.formGroup.patchValue({ limitName }));
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.formGroup.dirty;
+  }
+
+  /** The select reads the text of an option once, before texts have loaded. */
+  labelOf(options: { value: string; label: string }[], name: string): string {
+    const value = this.formGroup.controls[name].value;
+    return options.find(option => option.value === value)?.label ?? value;
+  }
+
+  /** The message under a field; only read while the field is invalid. */
+  errorOf(name: string): string {
+    const control = this.formGroup.controls[name];
+    return name === 'limitRate' && control?.invalid
+      ? 'limits.wholeNumber'
+      : fieldError(control);
+  }
+
   onSubmit() {
-    if (this.formGroup.valid) {
-      this.showAlert = false;
-      if (this.type === 'create') {
-        const payload = this.assembleLimitPayload() as CreateLimitPayload;
-
-        this.limitService
-          .create<GenericCreateResponse>({ resource: [payload] })
-          .pipe(
-            catchError(err => {
-              const e = normalizeError(err);
-              this.alertMsg = this.translateService.translate(e.message);
-              this.showAlert = true;
-              return throwError(() => e);
-            })
-          )
-          .subscribe(res => {
-            this.router.navigate(['../', res.resource[0].id], {
-              relativeTo: this.activatedRoute,
-            });
-          });
-      } else if (this.type === 'edit') {
-        // edit mode
-        const payload = this.assembleLimitPayload() as UpdateLimitPayload;
-
-        this.limitService
-          .update<GenericUpdateResponse, UpdateLimitPayload>(
-            payload.id,
-            payload
-          )
-          .pipe(
-            catchError(err => {
-              const e = normalizeError(err);
-              this.alertMsg = this.translateService.translate(e.message);
-              this.showAlert = true;
-              return throwError(() => e);
-            })
-          )
-          .subscribe(res => {
-            this.router.navigate(['../', res.id], {
-              relativeTo: this.activatedRoute,
-            });
-          });
-      }
-    } else {
+    if (this.formGroup.invalid) {
       this.formGroup.markAllAsTouched();
-      this.alertMsg = this.translateService.translate('limits.invalidForm');
+      return;
+    }
+    this.showAlert = false;
+    if (this.type === 'edit') {
+      const payload = this.assembleLimitPayload() as UpdateLimitPayload;
+      this.limitService
+        .update<GenericUpdateResponse, UpdateLimitPayload>(
+          payload.id,
+          payload,
+          {
+            errorHandling: 'toast-off',
+            snackbarSuccess: 'limits.updateSuccessMessage',
+          }
+        )
+        .pipe(catchError(err => this.showErrors(err)))
+        .subscribe(() => {
+          this.formGroup.markAsPristine();
+          this.onCancel();
+        });
+    } else {
+      const payload = this.assembleLimitPayload() as CreateLimitPayload;
+      this.limitService
+        .create<GenericCreateResponse>(
+          { resource: [payload] },
+          {
+            errorHandling: 'toast-off',
+            snackbarSuccess: 'limits.createSuccessMessage',
+          }
+        )
+        .pipe(catchError(err => this.showErrors(err)))
+        .subscribe(res => {
+          this.formGroup.markAsPristine();
+          this.router.navigate(['../', res.resource[0].id], {
+            relativeTo: this.activatedRoute,
+          });
+        });
+    }
+  }
+
+  /** At the field where one can be named, above the form otherwise. */
+  private showErrors(err: unknown) {
+    const e = normalizeError(err);
+    const rest = applyServerErrorsToForm(this.formGroup, e);
+    if (rest.length || !e.fields.length) {
+      this.alertMsg = rest.length ? rest.join('\n') : e.message;
       this.showAlert = true;
     }
+    return throwError(() => e);
   }
 
   onCancel(): void {
@@ -252,83 +318,17 @@ export class DfLimitDetailsComponent implements OnInit {
     }
   }
 
-  private renderCorrectHiddenFields(data: string): void {
-    switch (data) {
-      case 'instance':
-      case 'instance.each_user':
-        break;
-
-      case 'instance.user.service':
+  private showTargets(type: string): void {
+    const needed = TARGETS[type] ?? [];
+    ALL_TARGETS.forEach(name => {
+      if (!needed.includes(name)) {
+        this.formGroup.removeControl(name);
+      } else if (!this.formGroup.contains(name)) {
         this.formGroup.addControl(
-          'serviceId',
-          this.formBuilder.control('', [Validators.required])
+          name,
+          this.formBuilder.control('', Validators.required)
         );
-        this.formGroup.addControl(
-          'userId',
-          this.formBuilder.control('', [Validators.required])
-        );
-        break;
-
-      case 'instance.each_user.service':
-      case 'instance.service':
-        this.formGroup.addControl(
-          'serviceId',
-          this.formBuilder.control('', [Validators.required])
-        );
-        break;
-
-      case 'instance.role':
-        this.formGroup.addControl(
-          'roleId',
-          this.formBuilder.control('', [Validators.required])
-        );
-        break;
-
-      case 'instance.user':
-        this.formGroup.addControl(
-          'userId',
-          this.formBuilder.control('', [Validators.required])
-        );
-        break;
-
-      case 'instance.user.service.endpoint':
-        this.formGroup.addControl(
-          'userId',
-          this.formBuilder.control('', [Validators.required])
-        );
-        this.formGroup.addControl(
-          'serviceId',
-          this.formBuilder.control('', [Validators.required])
-        );
-        this.formGroup.addControl(
-          'endpoint',
-          this.formBuilder.control('', [Validators.required])
-        );
-        break;
-
-      case 'instance.service.endpoint':
-      case 'instance.each_user.service.endpoint':
-        this.formGroup.addControl(
-          'serviceId',
-          this.formBuilder.control('', [Validators.required])
-        );
-        this.formGroup.addControl(
-          'endpoint',
-          this.formBuilder.control('', [Validators.required])
-        );
-        break;
-
-      default:
-        this.removeFormField();
-    }
-  }
-
-  private removeFormField(fieldName?: string): void {
-    if (!fieldName) {
-      this.formGroup.removeControl('serviceId');
-      this.formGroup.removeControl('roleId');
-      this.formGroup.removeControl('userId');
-      this.formGroup.removeControl('endpoint');
-    } else this.formGroup.removeControl(fieldName);
+      }
+    });
   }
 }

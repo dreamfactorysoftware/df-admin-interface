@@ -1,29 +1,35 @@
-import { Component, Inject, Injectable, Injector, inject } from '@angular/core';
+import {
+  Component,
+  Inject,
+  Injectable,
+  Injector,
+  ViewEncapsulation,
+  inject,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import {
   MAT_SNACK_BAR_DATA,
   MatSnackBar,
   MatSnackBarRef,
 } from '@angular/material/snack-bar';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faCheckCircle, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { TranslocoPipe } from '@ngneat/transloco';
 
 export interface UndoToastData {
   message: string;
   action: string;
 }
 
-/**
- * The app's success toast with one action (Undo). Same surface as
- * df-snackbar, whose stylesheet it reuses, so it reads as the same toast.
- */
+/** The app's success toast (df-snackbar) with one action, Undo. */
 @Component({
   selector: 'df-dm-undo-toast',
   standalone: true,
-  imports: [MatButtonModule, FontAwesomeModule],
+  imports: [MatButtonModule, MatIconModule, TranslocoPipe],
   template: `
     <div class="alert-container success">
-      <fa-icon class="alert-icon" [icon]="icon" aria-hidden="true"></fa-icon>
+      <span class="port" data-st="ok" aria-hidden="true"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
       <span class="alert-message" role="status">{{ data.message }}</span>
       <button
         mat-button
@@ -32,16 +38,20 @@ export interface UndoToastData {
         data-testid="dm-undo">
         {{ data.action }}
       </button>
-      <button mat-icon-button type="button" (click)="ref.dismiss()">
-        <fa-icon [icon]="close"></fa-icon>
+      <button
+        mat-icon-button
+        type="button"
+        [attr.aria-label]="'alerts.close' | transloco"
+        (click)="ref.dismiss()">
+        <mat-icon svgIcon="close"></mat-icon>
       </button>
     </div>
   `,
-  styleUrls: ['../../shared/components/df-snackbar/df-snackbar.component.scss'],
+  styleUrls: ['./df-dm-undo-toast.component.scss'],
+  // The toast has its own surface, so Material's container around it has to go.
+  encapsulation: ViewEncapsulation.None,
 })
 export class DfDmUndoToastComponent {
-  readonly icon = faCheckCircle;
-  readonly close = faXmark;
   constructor(
     public ref: MatSnackBarRef<DfDmUndoToastComponent>,
     @Inject(MAT_SNACK_BAR_DATA) public data: UndoToastData
@@ -55,17 +65,27 @@ export class DfDmUndoToastComponent {
 @Injectable({ providedIn: 'root' })
 export class DmUndoToastService {
   private injector = inject(Injector);
+  private ref?: MatSnackBarRef<DfDmUndoToastComponent>;
+
+  /** What it offers to undo changed since. */
+  close(): void {
+    this.ref?.dismiss();
+    this.ref = undefined;
+  }
 
   open(message: string, action: string, onUndo: () => void): void {
-    this.injector
+    const ref = this.injector
       .get(MatSnackBar)
       .openFromComponent(DfDmUndoToastComponent, {
         duration: 8000,
         horizontalPosition: 'left',
         verticalPosition: 'bottom',
         data: { message, action },
-      })
-      .onAction()
-      .subscribe(onUndo);
+      });
+    this.ref = ref;
+    ref.onAction().subscribe(onUndo);
+    ref.afterDismissed().subscribe(() => {
+      if (this.ref === ref) this.ref = undefined;
+    });
   }
 }

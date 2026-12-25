@@ -1,7 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { TranslocoTestingModule } from '@ngneat/transloco';
+import { of, throwError, Subject } from 'rxjs';
 import {
   SERVICES_SERVICE_TOKEN,
   SERVICE_TYPE_SERVICE_TOKEN,
@@ -14,6 +16,9 @@ import {
   readOnlyKeys,
   toBackendServices,
 } from '../mcp-effective';
+import { DfMcpAccessApiService } from '../mcp-access-api.service';
+import { McpAgentApiService } from '../mcp-agent-api.service';
+import { McpContextService } from '../mcp-context.service';
 import { DfMcpCreateComponent } from './df-mcp-create.component';
 
 const TYPE_ROWS = [
@@ -74,8 +79,44 @@ describe('DfMcpCreateComponent', () => {
   let cmp: DfMcpCreateComponent;
 
   const snackbar = { openSnackBar: jest.fn() };
-  const router = { navigate: jest.fn() };
-  const route = {};
+  const router = {
+    navigate: jest.fn(),
+    // What a link in the page asks for.
+    events: of(),
+    createUrlTree: jest.fn(),
+    serializeUrl: jest.fn(() => '/'),
+  };
+  const route: Record<string, any> = {};
+  const ROLES = [
+    {
+      id: 1,
+      name: 'Claims analyst',
+      isActive: true,
+      rows: [{ id: 11, serviceId: 1, component: '*', verbMask: 1 }],
+    },
+    { id: 2, name: 'Underwriting', isActive: true, rows: [] },
+  ];
+  const accessApi = {
+    roles: jest.fn(() => of(ROLES)),
+    patchRoleAccess: jest.fn(() => of({})),
+    createRole: jest.fn(() => of(77)),
+    createAppKey: jest.fn(() => of('k3y')),
+  };
+  const agentApi = {
+    maskingOn: jest.fn(() => of(false)),
+    tables: jest.fn((apis: string[]) =>
+      of(new Map(apis.map(api => [api, ['invoices', 'people']])))
+    ),
+  };
+  const contexts = {
+    personal: jest.fn((apis: Array<{ name: string }>) =>
+      of(
+        apis
+          .filter(a => a.name === 'billing')
+          .map(a => ({ api: a.name, table: 'people', columns: ['email'] }))
+      )
+    ),
+  };
   const serviceTypeService = {
     getAll: jest.fn(() => of({ resource: TYPE_ROWS })),
   };
@@ -90,8 +131,13 @@ describe('DfMcpCreateComponent', () => {
     serviceTypeService.getAll.mockReturnValue(of({ resource: TYPE_ROWS }));
     servicesService.getAll.mockReturnValue(of({ resource: SERVICE_ROWS }));
     servicesService.create.mockReturnValue(of({ resource: [{ id: 9 }] }));
+    accessApi.patchRoleAccess.mockReturnValue(of({}));
+    delete route['snapshot'];
     await TestBed.configureTestingModule({
-      imports: [DfMcpCreateComponent],
+      imports: [
+        DfMcpCreateComponent,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+      ],
       providers: [
         provideNoopAnimations(),
         { provide: DfSnackbarService, useValue: snackbar },
@@ -99,13 +145,30 @@ describe('DfMcpCreateComponent', () => {
         { provide: ActivatedRoute, useValue: route },
         { provide: SERVICE_TYPE_SERVICE_TOKEN, useValue: serviceTypeService },
         { provide: SERVICES_SERVICE_TOKEN, useValue: servicesService },
+        { provide: DfMcpAccessApiService, useValue: accessApi },
+        { provide: McpAgentApiService, useValue: agentApi },
+        { provide: McpContextService, useValue: contexts },
       ],
     }).compileComponents();
+    render();
+  });
 
+  function render(): void {
     fixture = TestBed.createComponent(DfMcpCreateComponent);
     cmp = fixture.componentInstance;
     fixture.detectChanges();
-  });
+  }
+
+  /** Clicks the control inside a Material host (toggle, checkbox). */
+  function press(id: string): void {
+    (byTestId(id)!.querySelector('button, input') as HTMLElement).click();
+    fixture.detectChanges();
+  }
+
+  function submit(): void {
+    (byTestId('mcp-create-submit') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  }
 
   function el(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -131,15 +194,11 @@ describe('DfMcpCreateComponent', () => {
   }
 
   describe('consequence math (real simulation through effectiveTools)', () => {
-    it('zero selected: global tools only, with the bold empty warning', () => {
+    it('zero selected: says that there is no data', () => {
       const b = expectedBreakdown([], 'ro');
       expect(consequence()).toBe(
-        `Agents will get global tools only (${b.globalTools}) — no data ` +
-          'access. Empty never means every service.'
+        `No API picked: agents get ${b.globalTools} general tools and no data.`
       );
-      expect(
-        byTestId('mcp-create-consequence')!.querySelector('b')!.textContent
-      ).toContain('Empty never means every service.');
     });
 
     it('read-only selection: totals from the shared math, write tools off', () => {
@@ -172,8 +231,7 @@ describe('DfMcpCreateComponent', () => {
       cmp.toggle('billing');
       cmp.toggle('hr');
       cmp.toggle('reports');
-      (byTestId('mcp-create-access-rw') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      press('mcp-create-access-rw');
 
       const b = expectedBreakdown(['billing', 'hr', 'reports'], 'rw');
       expect(b.total).toBe(32);
@@ -184,13 +242,10 @@ describe('DfMcpCreateComponent', () => {
       expect(consequence()).not.toContain('Write tools are off.');
     });
 
-    it('All databases (read-only) preset selects every db, read-only', () => {
-      (byTestId('mcp-create-access-rw') as HTMLButtonElement).click();
-      (byTestId('mcp-create-preset-alldb') as HTMLButtonElement).click();
-      fixture.detectChanges();
+    it('the Databases checkbox selects every database, read-only', () => {
+      press('mcp-create-preset-alldb');
 
       expect([...cmp.selected].sort()).toEqual(['billing', 'hr']);
-      expect(cmp.access).toBe('ro');
       const b = expectedBreakdown(['billing', 'hr'], 'ro');
       expect(consequence()).toContain(`Agents will get ${b.total} tools:`);
       expect(consequence()).toContain('Write tools are off.');
@@ -207,9 +262,6 @@ describe('DfMcpCreateComponent', () => {
       expect(textOf(byTestId('mcp-create-url-preview'))).toContain(
         `${window.location.origin}/mcp/myservice`
       );
-      expect(textOf(byTestId('mcp-create-url-preview'))).toContain(
-        'the name is the URL'
-      );
 
       setName('Data_Warehouse 2');
       expect(cmp.name).toBe('data_warehouse2');
@@ -217,26 +269,22 @@ describe('DfMcpCreateComponent', () => {
       expect(cmp.label).toBe('Data Warehouse2');
     });
 
-    it('flags a taken name inline and disables Create server', () => {
+    it('flags a taken name inline and does not create', () => {
       setName('billing');
       expect(el().textContent).toContain(
-        'A service named billing already exists.'
+        'A service named billing already exists'
       );
-      expect(
-        (byTestId('mcp-create-submit') as HTMLButtonElement).disabled
-      ).toBe(true);
+      submit();
+      expect(servicesService.create).not.toHaveBeenCalled();
 
       setName('billing2');
       expect(el().textContent).not.toContain('already exists');
-      expect(
-        (byTestId('mcp-create-submit') as HTMLButtonElement).disabled
-      ).toBe(false);
     });
 
-    it('empty name disables Create server', () => {
-      expect(
-        (byTestId('mcp-create-submit') as HTMLButtonElement).disabled
-      ).toBe(true);
+    it('asks for the name on submit', () => {
+      submit();
+      expect(servicesService.create).not.toHaveBeenCalled();
+      expect(el().querySelector('mat-error')?.textContent).toBe('Enter a name');
     });
   });
 
@@ -304,7 +352,7 @@ describe('DfMcpCreateComponent', () => {
               toolStyle: 'merged',
               lazyMode: 'auto',
               allowApiKeyAuth: false,
-              allowWrites: true,
+              allowWrites: false,
               requireRoleAccess: true,
             },
           },
@@ -318,16 +366,18 @@ describe('DfMcpCreateComponent', () => {
 
     it('surfaces the server message on failure and stays put', () => {
       servicesService.create.mockReturnValue(
-        throwError(() => ({
-          error: { error: { message: 'Name is reserved.' } },
-        })) as any
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { error: { message: 'Name is reserved.' } },
+            })
+        )
       );
       setName('analytics');
-      (byTestId('mcp-create-submit') as HTMLButtonElement).click();
-      expect(snackbar.openSnackBar).toHaveBeenCalledWith(
-        'Name is reserved.',
-        'error'
-      );
+      submit();
+      expect(textOf(byTestId('mcp-create-failed'))).not.toBe('');
+      expect(cmp.name).toBe('analytics');
       expect(router.navigate).not.toHaveBeenCalled();
       expect(cmp.saving).toBe(false);
     });
@@ -335,8 +385,11 @@ describe('DfMcpCreateComponent', () => {
 
   describe('system_mcp type', () => {
     beforeEach(() => {
-      (byTestId('mcp-create-type-system') as HTMLButtonElement).click();
+      (
+        byTestId('mcp-create-advanced')!.querySelector('button') as HTMLElement
+      ).click();
       fixture.detectChanges();
+      press('mcp-create-type-system');
     });
 
     it('skips the exposure UI entirely (fixed scope)', () => {
@@ -346,13 +399,12 @@ describe('DfMcpCreateComponent', () => {
       expect(byTestId('mcp-create-access-rw')).toBeNull();
     });
 
-    it('states the catalog-derived tool consequence, without the empty warning', () => {
+    it('states the catalog-derived tool consequence', () => {
       expect(consequence()).toBe(
         `Agents will get the ${SYSTEM_MCP_TOOLS.length} System API admin tools.`
       );
       // Pin the current catalog size so a catalog change surfaces here too.
       expect(SYSTEM_MCP_TOOLS.length).toBe(18);
-      expect(consequence()).not.toContain('Empty never means every service.');
     });
 
     it('creates with type system_mcp and only require_role_access', () => {
@@ -366,6 +418,166 @@ describe('DfMcpCreateComponent', () => {
         queryParams: { created: 1 },
       });
     });
+  });
+
+  describe('?service= preselects an API', () => {
+    const open = (service: string) => {
+      route['snapshot'] = { queryParamMap: new Map([['service', service]]) };
+      render();
+    };
+
+    it('selects it, suggests a free name and leaves without a question', () => {
+      open('billing');
+      expect([...cmp.selected]).toEqual(['billing']);
+      expect(cmp.name).toBe('billing_mcp');
+      expect(
+        (byTestId('mcp-create-submit') as HTMLButtonElement).disabled
+      ).toBe(false);
+      expect(cmp.hasUnsavedChanges()).toBe(false);
+      cmp.toggle('hr');
+      expect(cmp.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('waits for the list before it can create or state a result', () => {
+      const list = new Subject<{ resource: typeof SERVICE_ROWS }>();
+      servicesService.getAll.mockReturnValue(list);
+      open('billing');
+      setName('early');
+      expect(cmp.canSubmit()).toBe(false);
+      expect(byTestId('mcp-create-consequence')).toBeNull();
+
+      list.next({ resource: SERVICE_ROWS });
+      list.complete();
+      fixture.detectChanges();
+      expect(cmp.canSubmit()).toBe(true);
+      expect(cmp.name).toBe('early');
+      expect([...cmp.selected]).toEqual(['billing']);
+    });
+
+    it('says so when that API cannot be served', () => {
+      open('warehouse');
+      expect(cmp.selected.size).toBe(0);
+      expect(textOf(el())).toContain('warehouse cannot be served over MCP.');
+    });
+  });
+
+  describe('who can connect', () => {
+    it('grants the picked roles on the new server, then opens it', () => {
+      setName('analytics');
+      press('mcp-create-role-2');
+      submit();
+      expect(accessApi.patchRoleAccess).toHaveBeenCalledTimes(1);
+      expect(accessApi.patchRoleAccess).toHaveBeenCalledWith(2, [
+        expect.objectContaining({ service_id: 9, component: '*' }),
+      ]);
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['../', 9],
+        expect.objectContaining({ queryParams: { created: 1 } })
+      );
+    });
+
+    it('opens the server even when a grant fails, and names the role', () => {
+      accessApi.patchRoleAccess.mockReturnValue(
+        throwError(() => new Error('no')) as any
+      );
+      setName('analytics');
+      press('mcp-create-role-1');
+      submit();
+      expect(snackbar.openSnackBar).toHaveBeenCalledWith(
+        expect.stringContaining('Claims analyst cannot connect yet'),
+        'error'
+      );
+      expect(router.navigate).toHaveBeenCalled();
+    });
+
+    it('everyone: opens the server and grants nothing', () => {
+      setName('analytics');
+      press('mcp-create-role-2');
+      press('mcp-create-who-everyone');
+      submit();
+      const body = (servicesService.create as jest.Mock).mock.calls[0][0];
+      expect(body.resource[0].config.requireRoleAccess).toBe(false);
+      expect(accessApi.patchRoleAccess).not.toHaveBeenCalled();
+    });
+
+    it('says what each role can do on the selected APIs', () => {
+      const words = (role: number) =>
+        cmp.roleDoes[role].map(d => [d.api, d.words.key]);
+      cmp.toggle('billing');
+      expect(words(1)).toEqual([['', 'access.words.readsAll']]);
+      cmp.toggle('hr');
+      expect(words(1)).toEqual([
+        ['Billing', 'access.words.readsAll'],
+        ['HR', 'access.words.none'],
+      ]);
+      expect(words(2).map(([, key]) => key)).toEqual([
+        'access.words.none',
+        'access.words.none',
+      ]);
+    });
+  });
+
+  describe('a read-only role along with the server', () => {
+    it('reads the picked APIs without personal data and gets a key', () => {
+      cmp.toggle('billing');
+      press('mcp-create-new-role');
+      expect(cmp.newRoleName).toBe('Billing MCP reader');
+      expect(textOf(byTestId('mcp-create-reach'))).toMatch(
+        /^Claude can read 1 table with \d+ tools\. It cannot change anything\.$/
+      );
+      submit();
+      const body = (servicesService.create as jest.Mock).mock.calls[0][0];
+      expect(body.resource[0].config.allowApiKeyAuth).toBe(true);
+      const [name, , rows] = accessApi.createRole.mock.calls[0] as unknown as [
+        string,
+        string,
+        any[],
+      ];
+      expect(name).toBe('Billing MCP reader');
+      expect(rows.map(r => [r.service_id, r.component, r.verb_mask])).toEqual([
+        [1, '_table/', 1],
+        [1, '_table/invoices/*', 1],
+        [1, '_schema/invoices/*', 1],
+        [1, '_spec', 1],
+        [9, '*', 1],
+      ]);
+      expect(accessApi.createAppKey).toHaveBeenCalledWith(name, 77);
+    });
+
+    it('says which personal data it reads when nothing is left out', () => {
+      cmp.toggle('billing');
+      fixture.detectChanges();
+      // Nobody chosen: an administrator reads all of it.
+      expect(byTestId('mcp-personal')).toBeTruthy();
+      press('mcp-create-new-role');
+      expect(byTestId('mcp-personal')).toBeNull();
+      press('mcp-create-leave-personal');
+      expect(textOf(byTestId('mcp-personal'))).toContain(
+        'people holds personal data (email), readable in full.'
+      );
+    });
+  });
+
+  describe('writing', () => {
+    it('stays off for the whole server when it is read-only', () => {
+      const saved = () =>
+        (servicesService.create as jest.Mock).mock.calls.at(-1)[0].resource[0]
+          .config.allowWrites;
+      setName('one');
+      submit();
+      expect(saved()).toBe(false);
+      press('mcp-create-access-rw');
+      submit();
+      expect(saved()).toBe(true);
+    });
+  });
+
+  it('takes its name from the first API until one is typed', () => {
+    cmp.toggle('billing');
+    expect(cmp.name).toBe('billing_mcp');
+    setName('mine');
+    cmp.toggle('hr');
+    expect(cmp.name).toBe('mine');
   });
 
   describe('clone', () => {
@@ -386,15 +598,19 @@ describe('DfMcpCreateComponent', () => {
       expect([...cmp.selected]).toEqual(['billing']);
       expect(cmp.toolStyle).toBe('prefixed');
       expect(cmp.cloneApplied).toBe(true);
+      (
+        byTestId('mcp-create-advanced')!.querySelector('button') as HTMLElement
+      ).click();
+      fixture.detectChanges();
       expect(textOf(el())).toContain('Cloned from Warehouse');
       // Untouched access keeps the cloned curation verbatim.
       expect(cmp.compiledDisabledTools()).toEqual(
         new Set(['billing_create_records'])
       );
 
-      // Explicit Read-only click recompiles from the selection instead.
-      (byTestId('mcp-create-access-ro') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      // An explicit access choice recompiles from the selection instead.
+      press('mcp-create-access-rw');
+      press('mcp-create-access-ro');
       expect(cmp.compiledDisabledTools()).toEqual(
         new Set(readOnlyKeys(billingSvc))
       );

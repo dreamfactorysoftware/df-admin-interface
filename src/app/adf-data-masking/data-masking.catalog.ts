@@ -246,7 +246,6 @@ export interface BaselineDef {
   id: string;
   /** The framework, as admins say it. */
   name: string;
-  icon: string;
   /**
    * Longest admin grant the baseline allows, in hours. Mirrors the
    * baseline definitions' apply.grant_max_hours in df-masking.
@@ -255,16 +254,15 @@ export interface BaselineDef {
 }
 
 export const BASELINES: BaselineDef[] = [
-  { id: 'hipaa', name: 'HIPAA', icon: 'health_and_safety', grantMaxHours: 8 },
-  { id: 'pci_dss', name: 'PCI DSS', icon: 'credit_card', grantMaxHours: 8 },
-  { id: 'glba', name: 'GLBA', icon: 'account_balance', grantMaxHours: 24 },
-  { id: 'cjis', name: 'CJIS', icon: 'gavel', grantMaxHours: 8 },
-  { id: 'gdpr', name: 'GDPR', icon: 'privacy_tip', grantMaxHours: 24 },
-  { id: 'soc2', name: 'SOC 2', icon: 'verified_user', grantMaxHours: 24 },
+  { id: 'hipaa', name: 'HIPAA', grantMaxHours: 8 },
+  { id: 'pci_dss', name: 'PCI DSS', grantMaxHours: 8 },
+  { id: 'glba', name: 'GLBA', grantMaxHours: 24 },
+  { id: 'cjis', name: 'CJIS', grantMaxHours: 8 },
+  { id: 'gdpr', name: 'GDPR', grantMaxHours: 24 },
+  { id: 'soc2', name: 'SOC 2', grantMaxHours: 24 },
   {
     id: 'iso27001',
     name: 'ISO 27001',
-    icon: 'workspace_premium',
     grantMaxHours: 24,
   },
 ];

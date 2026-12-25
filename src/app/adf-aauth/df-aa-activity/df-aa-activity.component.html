@@ -1,6 +1,6 @@
-<div class="toolbar bar">
+<div class="toolbar">
   <div
-    class="filters"
+    class="filters df-segments"
     role="group"
     [attr.aria-label]="'aauth.activity.filter' | transloco"
     data-testid="aa-activity-filters">
@@ -17,11 +17,10 @@
   </div>
   <!-- Phones: the four filters do not fit one line, so one compact select. -->
   <mat-select
-    class="filter-select"
+    class="dm-select filter-select"
     [value]="store.activityFilter"
     (valueChange)="setFilter($event)"
     [aria-label]="'aauth.activity.filter' | transloco"
-    [panelWidth]="null"
     data-testid="aa-activity-filter-select">
     <mat-option *ngFor="let f of filters" [value]="f">{{
       'aauth.activity.filters.' + f | transloco
@@ -30,21 +29,15 @@
   <button
     mat-stroked-button
     type="button"
-    class="refresh"
     (click)="store.loadActivity()"
     [disabled]="store.activityRefreshing"
-    [attr.aria-label]="'aauth.activity.refresh' | transloco"
     data-testid="aa-activity-refresh">
-    <mat-icon>refresh</mat-icon>
-    <span class="refresh-label">{{
-      'aauth.activity.refresh' | transloco
-    }}</span>
+    {{ 'aauth.activity.refresh' | transloco }}
   </button>
 </div>
 
 <df-empty-state
   *ngIf="store.failed.has('activity') && !store.activity; else loadingOrBody"
-  icon="cloud_off"
   [title]="'aauth.empty.sliceFailed' | transloco"
   [actionLabel]="'aauth.retry' | transloco"
   (action)="store.loadActivity()"></df-empty-state>
@@ -102,14 +95,12 @@
           [class.blank]="!r.agentName && !r.agentId"
           [title]="r.agentId || ''">
           <ng-container *ngIf="r.agentName || r.agentId; else dash">
-            <df-aa-agent-mark
-              size="sm"
-              [agentId]="r.agentId"
-              [name]="r.agentName"
-              [issuer]="issuer"></df-aa-agent-mark>
             <span class="who-name" [class.mono]="!r.agentName">{{
               r.agentName || r.agentId
             }}</span>
+            <df-aa-agent-mark
+              [agentId]="r.agentId"
+              [issuer]="issuer"></df-aa-agent-mark>
           </ng-container>
         </span>
         <span
@@ -128,14 +119,14 @@
           role="cell"
           class="cell request mono nowrap"
           [title]="r.method + ' ' + r.path"
-          ><span class="method">{{ r.method }}</span> {{ r.path }}</span
+          >{{ r.method }} {{ r.path }}</span
         >
         <span role="cell" class="cell result">
           <df-badge
             [variant]="variant(r.outcome)"
             [label]="'aauth.activity.outcome.' + r.outcome | transloco"
             data-testid="aa-activity-outcome"></df-badge>
-          <span class="status mono df-numeric">{{ r.status }}</span>
+          <span class="status mono">{{ r.status }}</span>
         </span>
         <span
           role="cell"
@@ -167,14 +158,12 @@
 <ng-template #empty>
   <df-empty-state
     *ngIf="store.activityFilter === 'all'; else emptyFiltered"
-    icon="history"
     [title]="'aauth.activity.empty' | transloco"
-    [actionLabel]="'aauth.tabs.try' | transloco"
+    [actionLabel]="store.canTry ? ('aauth.tabs.try' | transloco) : undefined"
     (action)="openTab('try')"
     data-testid="aa-activity-empty"></df-empty-state>
   <ng-template #emptyFiltered>
     <df-empty-state
-      icon="filter_alt_off"
       [title]="'aauth.activity.emptyFor.' + store.activityFilter | transloco"
       [actionLabel]="'aauth.activity.showAll' | transloco"
       (action)="setFilter('all')"
@@ -182,4 +171,4 @@
   </ng-template>
 </ng-template>
 
-<ng-template #dash><span class="dash" aria-hidden="true">—</span></ng-template>
+<ng-template #dash><span class="dash" aria-hidden="true">–</span></ng-template>

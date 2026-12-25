@@ -3,18 +3,20 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DfApiDocsComponent, absolutizeServers } from './df-api-docs.component';
 import { createTestBedConfig } from 'src/app/shared/utilities/testbed-config';
 import { mockApiDocsData } from './test-utilities/df-api-docs.mock';
-import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 const snackBarStub = {
   provide: MatSnackBar,
-  useValue: { open: jest.fn(), dismiss: jest.fn() },
+  useValue: {
+    open: jest.fn(),
+    openFromComponent: jest.fn(),
+    dismiss: jest.fn(),
+  },
 };
 
 describe('DfApiDocsComponent', () => {
   let component: DfApiDocsComponent;
   let fixture: ComponentFixture<DfApiDocsComponent>;
-  let router: Router;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -39,8 +41,6 @@ describe('DfApiDocsComponent', () => {
       // cleanup rather than in their own body.
       teardown: { destroyAfterEach: false },
     });
-
-    router = TestBed.inject(Router);
 
     fixture = TestBed.createComponent(DfApiDocsComponent);
     component = fixture.componentInstance;
@@ -90,12 +90,75 @@ describe('DfApiDocsComponent', () => {
     });
   });
 
-  it('should navigate away to api docs table successfully when the back button is clicked', () => {
-    const navigateSpy = jest.spyOn(router, 'navigate');
+  it('opens on the records of a table and prepares reads only', () => {
+    component.apiDocJson = {
+      info: { title: 't', group: 'Database' },
+      paths: {
+        '/': { get: {} },
+        '/_table/{table_name}': {
+          parameters: [{ name: 'table_name', in: 'path', required: true }],
+          get: { parameters: [{ name: 'limit', in: 'query' }] },
+          delete: {},
+        },
+      },
+    } as unknown as typeof component.apiDocJson;
+    component['buildOperations']();
 
-    component.goBackToList();
+    expect(component.selectedOp?.id).toBe('GET /_table/{table_name}');
+    expect(component.selectedOp?.parameters.map(p => p.name)).toEqual([
+      'table_name',
+      'limit',
+    ]);
 
-    expect(navigateSpy).toHaveBeenCalled();
+    const token = component.pathTokens[0];
+    component['setOptions'](token, ['order items', 'users']);
+    expect(component.effectivePath).toBe('/_table/order%20items');
+
+    const remove = component.groups[0].operations.find(
+      op => op.method === 'DELETE'
+    );
+    component.selectOperation(remove as NonNullable<typeof remove>);
+    component['setOptions'](component.pathTokens[0], ['order items']);
+    expect(component.effectivePath).toBe('/_table/{table_name}');
+  });
+
+  it('lists rows first, then procedures, the schema and the root', () => {
+    const get = { get: {} };
+    component.apiDocJson = {
+      info: { title: 't', group: 'Database' },
+      paths: {
+        '/': get,
+        '/_schema': get,
+        '/_func': get,
+        '/_table': get,
+        '/_proc': get,
+        '/other': get,
+      },
+    } as unknown as typeof component.apiDocJson;
+    component['buildOperations']();
+    expect(component.groups.map(group => group.tag)).toEqual([
+      '_table',
+      '_proc',
+      '_func',
+      '_schema',
+      'other',
+      '/',
+    ]);
+  });
+
+  it('starts on a table that a key can read', () => {
+    const rows = [
+      {
+        service: 'db',
+        component: '_table/orders',
+        verbMask: 1,
+        requestorMask: 1,
+      },
+    ];
+    const pick = (keys: unknown[]) =>
+      component['keyedTable'](['customers', 'orders'], keys as never);
+    expect(pick([{ rows }])).toBe('orders');
+    expect(pick([])).toBeUndefined();
   });
 
   it('exposes an absolute service base url for the try-it console', () => {

@@ -1,0 +1,208 @@
+/* ============================================================
+   Design tokens. The only place colours are defined.
+   Light on :root, dark on .dark-theme, phosphor on top of dark.
+   DfThemeService sets the classes on <body>.
+
+   Colour rule: the interface is ink on paper. Colour means a state:
+   green = allowed/live, orange = open/denied, amber = activity or a
+   warning. The muted category tints only mark API methods, chart series
+   and object types.
+   ============================================================ */
+:root {
+  /* text */
+  --df-text: #141414;
+  --df-text-2: #5c5c59;
+  --df-text-muted: #5c5c59;
+  --df-text-faint: #666662;
+
+  /* surfaces */
+  --df-bg: #f0f0ef; /* page */
+  --df-surface: #fafafa; /* cards, tables */
+  --df-surface-2: #e9e9e7; /* wells, code chips, tracks */
+  --df-field: #ffffff; /* inputs, menus, dialogs */
+  --df-hover: rgba(20, 20, 20, 0.045);
+  --df-code-bg: #141414; /* code panels are black in every theme */
+  --df-code-text: #f0f0ef;
+
+  /* hairlines */
+  --df-border: #d4d4d0;
+  --df-border-2: #e4e4e0;
+  --df-border-strong: #898984; /* inputs: 3:1 on every surface */
+
+  /* ink as accent */
+  --df-accent: #141414;
+  --df-accent-strong: #141414;
+  --df-accent-hover: #34342f;
+  --df-accent-contrast: #ffffff;
+  --df-accent-soft: rgba(20, 20, 20, 0.07);
+
+  /* states: text shades pass AA, the led shades are for lights only */
+  --df-success: #0a773b;
+  --df-success-border: rgba(15, 157, 79, 0.4);
+  --df-danger: #bf380a;
+  --df-danger-soft: rgba(255, 79, 18, 0.09);
+  --df-danger-border: rgba(255, 79, 18, 0.45);
+  --df-warning: #86611a;
+  --df-warning-soft: rgba(224, 177, 42, 0.16);
+  --df-warning-border: rgba(168, 123, 34, 0.5);
+  --df-led-on: #17b35c;
+  --df-led-open: #ff4f12;
+  --df-led-busy: #e0b12a;
+  --df-led-off: #b9b9b4;
+  --df-led-housing: #dcdcd8;
+
+  /* shell */
+  --df-shell-bg: #f0f0ef;
+  --df-shell-border: #d4d4d0;
+  --df-shell-text: #141414;
+  --df-shell-text-2: #5c5c59;
+  --df-shell-text-muted: #6b6b67;
+  --df-shell-hover: rgba(20, 20, 20, 0.045);
+  --df-shell-active-bg: rgba(20, 20, 20, 0.08);
+
+  /* categories: brand accent sets (accent on tint) */
+  --df-tint-build-fg: #3d5a7a;
+  --df-tint-system-fg: #7a5714;
+  --df-tint-ai-fg: #1f6b4a;
+  --df-tint-docs-fg: #5f5888;
+
+  /* HTTP methods */
+  --df-verb-get: #3d5a7a;
+  --df-verb-post: #1f6b4a;
+  --df-verb-put: #7a5714;
+  --df-verb-patch: #5f5888;
+  --df-verb-delete: #bf380a;
+
+  /* data masking tiers */
+  --df-mask-restricted: #141414;
+  --df-mask-identity: #a34632;
+  --df-mask-quasi: #3d5a7a;
+  --df-mask-free-text: #2c7471;
+  --df-mask-clear: var(--df-border);
+
+  /* JSON on the black code panel */
+  --df-json-key: #ffffff;
+  --df-json-string: #a9c9b6;
+  --df-json-number: #dcc48f;
+  --df-json-literal: #adbfd2;
+  --df-json-punct: #8f8f8a;
+
+  /* type */
+  --df-font: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --df-font-mono:
+    'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --df-font-size-2xs: 11px; /* mono labels */
+  --df-font-size-xs: 12px; /* buttons, meta */
+  --df-font-size-sm: 14px; /* body, table cells, fields */
+  --df-font-size-md: 15px;
+  --df-font-size-lg: 18px; /* card titles */
+  --df-font-size-xl: 22px; /* values, section titles */
+  --df-font-size-2xl: 32px; /* page title */
+  --df-lh-tight: 1.15;
+  --df-lh-base: 1.45;
+  --df-font-weight-medium: 500;
+  --df-tracking-tight: -0.02em;
+  --df-tracking-eyebrow: 0.05em;
+
+  /* space: 4px base */
+  --df-space-1: 4px;
+  --df-space-2: 8px;
+  --df-space-3: 12px;
+  --df-space-4: 16px;
+  --df-space-5: 24px;
+  --df-space-6: 32px;
+  --df-space-8: 48px;
+  --df-row-height: 44px;
+  --df-field-height: 40px;
+  --df-control-height: 34px;
+
+  /* shape: flat, hairline, nearly square */
+  --df-radius: 4px;
+  --df-radius-sm: 2px;
+  --df-shadow-overlay: 0 12px 32px rgba(20, 20, 20, 0.14);
+
+  /* motion */
+  --df-duration-fast: 100ms;
+  --df-duration-standard: 180ms;
+  --df-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --df-ease-emphasized: cubic-bezier(0.6, 0, 0.2, 1);
+
+  --df-skeleton-bg: rgba(20, 20, 20, 0.07);
+}
+
+.dark-theme {
+  color-scheme: dark;
+  --df-text: #ffffff;
+  --df-text-2: #a9a9a4;
+  --df-text-muted: #a9a9a4;
+  --df-text-faint: #9e9e99;
+  --df-bg: #141414;
+  --df-surface: #1e1e1c;
+  --df-surface-2: #262624;
+  --df-field: #1a1a18;
+  --df-hover: rgba(255, 255, 255, 0.05);
+  --df-code-bg: #0c0c0b;
+  --df-code-text: #f0f0ef;
+  --df-border: #34342f;
+  --df-border-2: #2a2a27;
+  --df-border-strong: #6e6e69;
+  --df-accent: #ffffff;
+  --df-accent-strong: #ffffff;
+  --df-accent-hover: #d4d4d0;
+  --df-accent-contrast: #141414;
+  --df-accent-soft: rgba(255, 255, 255, 0.1);
+  --df-success: #3ddc84;
+  --df-success-border: rgba(61, 220, 132, 0.4);
+  --df-danger: #ff7a4a;
+  --df-danger-soft: rgba(255, 79, 18, 0.14);
+  --df-danger-border: rgba(255, 79, 18, 0.5);
+  --df-warning: #e0b12a;
+  --df-warning-soft: rgba(224, 177, 42, 0.13);
+  --df-warning-border: rgba(224, 177, 42, 0.4);
+  --df-led-on: #3ddc84;
+  --df-led-off: #4a4a45;
+  --df-led-housing: #2e2e2b;
+  --df-shell-bg: #141414;
+  --df-shell-border: #34342f;
+  --df-shell-text: #ffffff;
+  --df-shell-text-2: #a9a9a4;
+  --df-shell-text-muted: #8f8f8a;
+  --df-shell-hover: rgba(255, 255, 255, 0.05);
+  --df-shell-active-bg: rgba(255, 255, 255, 0.1);
+  --df-tint-build-fg: #adbfd2;
+  --df-tint-system-fg: #dcc48f;
+  --df-tint-ai-fg: #a9c9b6;
+  --df-tint-docs-fg: #bcb7d4;
+  --df-verb-get: #adbfd2;
+  --df-verb-post: #a9c9b6;
+  --df-verb-put: #dcc48f;
+  --df-verb-patch: #bcb7d4;
+  --df-verb-delete: #ff7a4a;
+  --df-mask-restricted: #ffffff;
+  --df-mask-identity: #dfb3a4;
+  --df-mask-quasi: #adbfd2;
+  --df-mask-free-text: #a3cbc8;
+  --df-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --df-skeleton-bg: rgba(255, 255, 255, 0.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --df-duration-fast: 0.01ms;
+    --df-duration-standard: 0.01ms;
+  }
+}
+
+/* Fingers need 44px. Every control takes its height from these two. */
+@media (pointer: coarse), (max-width: 599px) {
+  :root {
+    --df-field-height: 44px;
+    --df-control-height: 44px;
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --df-font-size-2xl: 26px;
+  }
+}

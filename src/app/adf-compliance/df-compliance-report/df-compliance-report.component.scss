@@ -1,0 +1,181 @@
+@use '../../adf-data-masking/dm-controls' as *;
+
+.bar {
+  display: flex;
+  gap: var(--df-space-2);
+  justify-content: space-between;
+  margin-bottom: var(--df-space-5);
+}
+
+.page {
+  max-width: 880px;
+}
+
+.title {
+  font-size: var(--df-font-size-2xl);
+  line-height: 1.2;
+  margin: 0 0 var(--df-space-2);
+}
+
+.scope {
+  color: var(--df-text-2);
+  margin: 0 0 var(--df-space-5);
+  max-width: 72ch;
+}
+
+.facts {
+  display: grid;
+  gap: var(--df-space-1) var(--df-space-4);
+  grid-template-columns: 128px minmax(0, 1fr);
+  margin: 0;
+
+  dt {
+    color: var(--df-text-2);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+section {
+  margin-top: var(--df-space-6);
+}
+
+h3 {
+  break-after: avoid;
+  font-size: var(--df-font-size-lg);
+  margin: 0 0 var(--df-space-2);
+}
+
+p {
+  margin: 0 0 var(--df-space-3);
+  max-width: 76ch;
+}
+
+table {
+  border-collapse: collapse;
+  border-top: 1px solid var(--df-border);
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--df-border);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  padding: var(--df-space-2) var(--df-space-3) var(--df-space-2) 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  @include dm-head;
+}
+
+tr {
+  break-inside: avoid;
+}
+
+.checks {
+  .state {
+    white-space: nowrap;
+    width: 136px;
+
+    .port {
+      margin-right: var(--df-space-2);
+      vertical-align: 1px;
+    }
+  }
+
+  .refs {
+    width: 200px;
+
+    span {
+      display: block;
+    }
+  }
+}
+
+.unchecked th {
+  width: 30%;
+}
+
+// Room to write a result by hand.
+.manual th:last-child {
+  width: 40%;
+}
+
+.muted,
+.refs {
+  color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
+}
+
+.muted,
+.manual .refs {
+  display: block;
+}
+
+@media (max-width: 760px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+
+    dd {
+      margin-bottom: var(--df-space-2);
+    }
+  }
+
+  section {
+    overflow-x: auto;
+  }
+
+  table {
+    min-width: 520px;
+  }
+}
+
+// On paper: only the copy under the body (see beforePrint).
+@media screen {
+  ::ng-deep .cp-sheet {
+    display: none;
+  }
+}
+
+@media print {
+  ::ng-deep body.cp-printing {
+    > *:not(.cp-sheet) {
+      display: none !important;
+    }
+
+    print-color-adjust: exact;
+  }
+
+  ::ng-deep html:has(body.cp-printing),
+  ::ng-deep body.cp-printing {
+    background: none;
+    height: auto;
+    overflow: visible;
+  }
+
+  .page {
+    max-width: none;
+  }
+
+  .facts {
+    grid-template-columns: 128px minmax(0, 1fr);
+  }
+
+  section {
+    overflow: visible;
+  }
+
+  table {
+    min-width: 0;
+  }
+
+  @page {
+    margin: 16mm;
+  }
+}

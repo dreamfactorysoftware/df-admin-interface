@@ -1,336 +1,265 @@
-<div class="schema-contracts-page">
-  <header class="page-header">
-    <h1>Schema Contracts</h1>
-    <p class="subhead">
-      Lock the public-API shape of a SQL service. Drift is computed against the
-      live database whenever this page is opened.
-    </p>
-  </header>
+<df-empty-state
+  *ngIf="sqlServices && !sqlServices.length; else page"
+  [title]="'schemaContracts.noServices' | transloco"
+  [actionLabel]="'schemaContracts.connect' | transloco"
+  (action)="connect()"></df-empty-state>
 
-  <mat-card class="picker-card">
-    <mat-card-content>
-      <mat-form-field appearance="outline" class="service-picker">
-        <mat-label>SQL service</mat-label>
-        <mat-select
-          [formControl]="serviceControl"
-          (selectionChange)="onServiceChange()">
-          <mat-option *ngFor="let svc of sqlServices" [value]="svc.name">
-            {{ svc.label || svc.name }} <small>({{ svc.type }})</small>
-          </mat-option>
-        </mat-select>
-        <mat-progress-spinner
-          *ngIf="loadingServices"
-          matSuffix
-          diameter="18"
-          mode="indeterminate"></mat-progress-spinner>
-      </mat-form-field>
-
+<ng-template #page>
+  <div class="bar">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'schemaContracts.service' | transloco }}</mat-label>
+      <mat-select
+        [formControl]="serviceControl"
+        (selectionChange)="refreshTables()">
+        <mat-option
+          *ngFor="let svc of sqlServices; trackBy: trackByName"
+          [value]="svc.name">
+          {{ svc.label || svc.name }}
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
+    <ng-container *ngIf="serviceControl.value">
       <button
-        mat-button
-        (click)="refreshTables()"
-        [disabled]="!serviceControl.value || loadingTables">
-        <mat-icon>refresh</mat-icon>
-        Refresh
+        *ngIf="serviceSummary && serviceSummary.mode !== 'none'"
+        mat-flat-button
+        color="primary"
+        type="button"
+        [disabled]="busyAction"
+        (click)="promote()">
+        {{ 'schemaContracts.promote' | transloco }}
       </button>
-    </mat-card-content>
-  </mat-card>
+      <button mat-stroked-button type="button" (click)="refreshTables()">
+        {{ 'schemaContracts.checkAgain' | transloco }}
+      </button>
+    </ng-container>
+  </div>
 
-  <mat-card class="config-card" *ngIf="serviceControl.value && serviceSummary">
-    <mat-card-content>
-      <div class="config-row">
-        <mat-form-field appearance="outline" class="mode-picker">
-          <mat-label>Mode</mat-label>
-          <mat-select
-            [(ngModel)]="pendingMode"
-            (selectionChange)="onConfigEdit()">
-            <mat-option value="none">
-              none <small>— no contract</small>
-            </mat-option>
-            <mat-option value="auto">
-              auto <small>— promote additive drift automatically</small>
-            </mat-option>
-            <mat-option value="strict">
-              strict <small>— every change needs manual promotion</small>
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
+  <p class="note" *ngIf="!serviceControl.value">
+    {{ 'schemaContracts.pick' | transloco }}
+  </p>
+  <df-alert
+    *ngIf="loadError"
+    [showAlert]="true"
+    [dismissible]="false"
+    alertType="error"
+    >{{
+      'schemaContracts.loadFailed' | transloco: { message: loadError }
+    }}</df-alert
+  >
 
-        <mat-form-field
-          appearance="outline"
-          class="enforcement-picker"
-          *ngIf="pendingMode !== 'none'">
-          <mat-label>Runtime enforcement</mat-label>
-          <mat-select
-            [(ngModel)]="pendingEnforcement"
-            (selectionChange)="onConfigEdit()">
-            <mat-option value="off">
-              off <small>— contract is docs/drift only</small>
-            </mat-option>
-            <mat-option value="shape_response">
-              shape_response
-              <small>— hide non-contract fields in responses</small>
-            </mat-option>
-            <mat-option value="strict">
-              strict
-              <small>— shape responses + reject non-contract writes</small>
-            </mat-option>
-          </mat-select>
-          <mat-hint>applies live to locked tables</mat-hint>
-        </mat-form-field>
+  <ng-container *ngIf="tablesResponse as res">
+    <ul class="facts">
+      <li>
+        {{
+          'schemaContracts.summary.tables'
+            | transloco: { n: res.summary.tablesTotal }
+        }}
+      </li>
+      <li>
+        {{
+          'schemaContracts.summary.locked'
+            | transloco: { n: res.summary.tablesLocked }
+        }}
+      </li>
+      <li *ngIf="res.summary.tablesWithDrift">
+        {{
+          'schemaContracts.summary.drift'
+            | transloco: { n: res.summary.tablesWithDrift }
+        }}
+      </li>
+      <li *ngIf="res.summary.tablesWithBreaking">
+        {{
+          'schemaContracts.summary.breaking'
+            | transloco: { n: res.summary.tablesWithBreaking }
+        }}
+      </li>
+      <li *ngIf="serviceSummary?.snapshotCounts?.archived as n">
+        {{ 'schemaContracts.summary.archived' | transloco: { n } }}
+      </li>
+      <li *ngIf="serviceSummary?.latestPromotion as last">
+        {{
+          'schemaContracts.summary.last'
+            | transloco: { date: last | date: 'mediumDate' }
+        }}
+      </li>
+    </ul>
 
-        <mat-form-field
-          appearance="outline"
-          class="retention-input"
-          *ngIf="pendingMode !== 'none'">
-          <mat-label>Retention (snapshots per table)</mat-label>
-          <input
-            matInput
-            type="number"
-            min="0"
-            [(ngModel)]="pendingRetention"
-            (input)="onConfigEdit()"
-            placeholder="keep all" />
-          <mat-hint>blank = keep all forever</mat-hint>
-        </mat-form-field>
+    <df-alert
+      *ngIf="res.describeError"
+      [showAlert]="true"
+      [dismissible]="false"
+      alertType="warning">
+      {{ 'schemaContracts.describeFailed' | transloco }}
+      <details>
+        <summary>{{ 'errors.details' | transloco }}</summary>
+        {{ res.describeError }}
+      </details>
+    </df-alert>
 
-        <button
-          mat-stroked-button
-          color="primary"
-          (click)="saveConfig()"
-          [disabled]="!configDirty || busyAction">
-          Save config
+    <div class="df-list">
+      <table mat-table [dataSource]="res.tables" [trackBy]="trackByName">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ 'schemaContracts.table' | transloco }}
+          </th>
+          <td mat-cell *matCellDef="let row">{{ row.name }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="drift">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ 'schemaContracts.drift' | transloco }}
+          </th>
+          <td mat-cell *matCellDef="let row">
+            <df-badge
+              [variant]="row.light"
+              [label]="
+                'schemaContracts.state.' + row.state | transloco
+              "></df-badge>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="version">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ 'schemaContracts.version' | transloco }}
+          </th>
+          <td mat-cell *matCellDef="let row">{{ row.snapshot?.version }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let row" class="actions">
+            <button
+              *ngIf="!row.locked"
+              mat-stroked-button
+              type="button"
+              [disabled]="busyAction"
+              [attr.aria-label]="
+                'schemaContracts.lockName' | transloco: { name: row.name }
+              "
+              (click)="lock(row.name)">
+              {{ 'schemaContracts.lock' | transloco }}
+            </button>
+            <button
+              *ngIf="row.drift?.hasDrift"
+              mat-stroked-button
+              type="button"
+              [attr.aria-label]="
+                'schemaContracts.showDriftName' | transloco: { name: row.name }
+              "
+              (click)="viewDiff(row, 'diff')">
+              {{ 'schemaContracts.showDrift' | transloco }}
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              [matMenuTriggerFor]="rowMenu"
+              [matMenuTriggerData]="{ row }"
+              [attr.aria-label]="
+                'schemaContracts.actionsFor' | transloco: { name: row.name }
+              ">
+              <mat-icon svgIcon="more_vert"></mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        <tr class="no-data-row" *matNoDataRow>
+          <td [attr.colspan]="displayedColumns.length">
+            {{ 'schemaContracts.noTables' | transloco }}
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <mat-menu #rowMenu="matMenu">
+      <ng-template matMenuContent let-row="row">
+        <button mat-menu-item (click)="viewDiff(row, 'test')">
+          {{ 'schemaContracts.preview' | transloco }}
         </button>
-      </div>
-
-      <mat-divider></mat-divider>
-
-      <div class="action-row">
-        <button
-          mat-stroked-button
-          color="primary"
-          (click)="promote()"
-          [disabled]="busyAction || serviceSummary.mode === 'none'"
-          matTooltip="Compute drift across the service and auto-promote or queue for review per mode">
-          <mat-icon>auto_awesome</mat-icon>
-          Auto-promote
+        <button *ngIf="row.locked" mat-menu-item (click)="lock(row.name)">
+          {{ 'schemaContracts.lockAgain' | transloco }}
         </button>
-
-        <button
-          mat-button
-          color="warn"
-          (click)="unlockService()"
-          [disabled]="
-            busyAction ||
-            (serviceSummary.snapshotCounts.active === 0 &&
-              serviceSummary.mode === 'none')
-          "
-          matTooltip="Archive every active snapshot and clear the service config">
-          <mat-icon>lock_open</mat-icon>
-          Unlock service
+        <button mat-menu-item (click)="viewOpenApi(row)">
+          {{ 'schemaContracts.openapi' | transloco }}
         </button>
-      </div>
-    </mat-card-content>
-  </mat-card>
-
-  <ng-container *ngIf="tablesResponse">
-    <mat-card class="summary-card">
-      <mat-card-content>
-        <div class="summary-grid">
-          <div class="summary-cell">
-            <span class="value">{{ tablesResponse.summary.tablesTotal }}</span>
-            <span class="label">Total tables</span>
-          </div>
-          <div class="summary-cell">
-            <span class="value">{{ tablesResponse.summary.tablesLocked }}</span>
-            <span class="label">Locked</span>
-          </div>
-          <div class="summary-cell">
-            <span class="value">{{
-              tablesResponse.summary.tablesWithDrift
-            }}</span>
-            <span class="label">With drift</span>
-          </div>
-          <div
-            class="summary-cell breaking"
-            *ngIf="tablesResponse.summary.tablesWithBreaking > 0">
-            <span class="value">{{
-              tablesResponse.summary.tablesWithBreaking
-            }}</span>
-            <span class="label">Breaking</span>
-          </div>
-          <div class="summary-cell">
-            <span class="value">{{ tablesResponse.mode }}</span>
-            <span class="label">Mode</span>
-          </div>
-
-          <ng-container *ngIf="serviceSummary">
-            <div
-              class="summary-cell"
-              *ngIf="serviceSummary.runtimeEnforcement !== 'off'">
-              <span class="value enforcement">{{
-                serviceSummary.runtimeEnforcement
-              }}</span>
-              <span class="label">Enforcement</span>
-            </div>
-          </ng-container>
-
-          <ng-container *ngIf="serviceSummary">
-            <div
-              class="summary-cell"
-              *ngIf="serviceSummary.snapshotCounts.archived > 0">
-              <span class="value">{{
-                serviceSummary.snapshotCounts.archived
-              }}</span>
-              <span class="label">Archived</span>
-            </div>
-            <div
-              class="summary-cell"
-              *ngIf="serviceSummary.archiveRetentionCount !== null">
-              <span class="value">{{
-                serviceSummary.archiveRetentionCount
-              }}</span>
-              <span class="label">Retention</span>
-            </div>
-            <div class="summary-cell" *ngIf="serviceSummary.latestPromotion">
-              <span class="value date">{{
-                serviceSummary.latestPromotion | date: 'mediumDate'
-              }}</span>
-              <span class="label">Latest lock</span>
-            </div>
-          </ng-container>
-        </div>
-
-        <div *ngIf="tablesResponse.describeError" class="describe-error">
-          <mat-icon>error_outline</mat-icon>
-          Live describe failed: {{ tablesResponse.describeError }}
-          (snapshot data still shown)
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="table-card">
-      <mat-card-content>
-        <table
-          mat-table
-          [dataSource]="tablesResponse.tables"
-          class="contract-table">
-          <ng-container matColumnDef="name">
-            <th mat-header-cell *matHeaderCellDef>Table</th>
-            <td mat-cell *matCellDef="let row">
-              <div class="table-name">
-                <strong>{{ row.name }}</strong>
-                <small *ngIf="row.schema">{{ row.schema }}</small>
-              </div>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="locked">
-            <th mat-header-cell *matHeaderCellDef>Lock</th>
-            <td mat-cell *matCellDef="let row">
-              <ng-container *ngIf="row.locked; else unlocked">
-                <mat-icon class="lock-icon">lock</mat-icon>
-                v{{ row.snapshot?.version }}
-              </ng-container>
-              <ng-template #unlocked>
-                <mat-icon class="lock-icon muted">lock_open</mat-icon>
-                <span class="muted">—</span>
-              </ng-template>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="drift">
-            <th mat-header-cell *matHeaderCellDef>Drift</th>
-            <td mat-cell *matCellDef="let row">
-              <span
-                class="badge"
-                [ngClass]="'badge-' + driftBadge(row).color"
-                [matTooltip]="
-                  row.drift
-                    ? 'breaking: ' +
-                      row.drift.summary.breakingCount +
-                      ' • potentially: ' +
-                      row.drift.summary.potentiallyBreakingCount +
-                      ' • additive: ' +
-                      row.drift.summary.additiveCount +
-                      ' • cosmetic: ' +
-                      row.drift.summary.cosmeticCount
-                    : ''
-                ">
-                {{ driftBadge(row).label }}
-              </span>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef class="actions-col">
-              Actions
-            </th>
-            <td mat-cell *matCellDef="let row" class="actions-col">
-              <button
-                mat-stroked-button
-                color="primary"
-                (click)="lock(row)"
-                [disabled]="busyAction">
-                {{ row.locked ? 'Re-lock' : 'Lock' }}
-              </button>
-
-              <button
-                mat-button
-                (click)="viewDiff(row)"
-                [disabled]="!row.locked || busyAction">
-                View drift
-              </button>
-
-              <button
-                mat-icon-button
-                [matMenuTriggerFor]="rowMenu"
-                [disabled]="busyAction"
-                matTooltip="More actions"
-                aria-label="More actions">
-                <mat-icon>more_vert</mat-icon>
-              </button>
-
-              <mat-menu #rowMenu="matMenu">
-                <button mat-menu-item (click)="test(row)">
-                  <mat-icon>science</mat-icon>
-                  <span>Test (preview lock)</span>
-                </button>
-                <button mat-menu-item (click)="viewOpenApi(row)">
-                  <mat-icon>data_object</mat-icon>
-                  <span>OpenAPI schema</span>
-                </button>
-                <button
-                  mat-menu-item
-                  (click)="viewHistory(row)"
-                  [disabled]="!row.locked">
-                  <mat-icon>history</mat-icon>
-                  <span>History</span>
-                </button>
-                <button
-                  mat-menu-item
-                  (click)="unlock(row)"
-                  [disabled]="!row.locked">
-                  <mat-icon color="warn">lock_open</mat-icon>
-                  <span>Unlock</span>
-                </button>
-              </mat-menu>
-            </td>
-          </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-        </table>
-
-        <div *ngIf="loadingTables" class="loading-overlay">
-          <mat-progress-spinner
-            diameter="32"
-            mode="indeterminate"></mat-progress-spinner>
-        </div>
-      </mat-card-content>
-    </mat-card>
+        <button mat-menu-item (click)="viewHistory(row)">
+          {{ 'schemaContracts.history' | transloco }}
+        </button>
+        <button *ngIf="row.locked" mat-menu-item (click)="unlock(row)">
+          {{ 'schemaContracts.unlock' | transloco }}
+        </button>
+      </ng-template>
+    </mat-menu>
   </ng-container>
 
-  <div *ngIf="!serviceControl.value && !loadingServices" class="empty-state">
-    Pick a SQL service above to see its tables and contract status.
-  </div>
-</div>
+  <section class="df-section" *ngIf="serviceSummary as summary">
+    <h2>
+      {{
+        'schemaContracts.settings.heading'
+          | transloco: { name: summary.service }
+      }}
+    </h2>
+    <form [formGroup]="rules" (ngSubmit)="saveConfig()">
+      <div class="df-form">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{
+            'schemaContracts.settings.mode' | transloco
+          }}</mat-label>
+          <mat-select formControlName="mode">
+            <mat-option *ngFor="let mode of modes" [value]="mode">
+              {{ 'schemaContracts.settings.modes.' + mode | transloco }}
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+        <div class="df-form-row" *ngIf="rules.value.mode !== 'none'">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'schemaContracts.settings.enforcement' | transloco
+            }}</mat-label>
+            <mat-select formControlName="runtimeEnforcement">
+              <mat-option *ngFor="let option of enforcements" [value]="option">
+                {{
+                  'schemaContracts.settings.enforcements.' + option | transloco
+                }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{
+              'schemaContracts.settings.retention' | transloco
+            }}</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              formControlName="archiveRetentionCount" />
+            <mat-hint>{{
+              'schemaContracts.settings.retentionHint' | transloco
+            }}</mat-hint>
+            <mat-error>{{
+              'schemaContracts.settings.retentionError' | transloco
+            }}</mat-error>
+          </mat-form-field>
+        </div>
+      </div>
+      <div class="actions">
+        <button
+          mat-flat-button
+          color="primary"
+          [disabled]="rules.pristine || busyAction">
+          {{ 'save' | transloco }}
+        </button>
+        <button
+          *ngIf="summary.snapshotCounts.active || summary.mode !== 'none'"
+          mat-stroked-button
+          type="button"
+          color="warn"
+          [disabled]="busyAction"
+          (click)="unlockService()">
+          {{ 'schemaContracts.settings.unlockAll' | transloco }}
+        </button>
+      </div>
+    </form>
+  </section>
+</ng-template>

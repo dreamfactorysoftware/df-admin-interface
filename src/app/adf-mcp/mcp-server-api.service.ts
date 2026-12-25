@@ -10,7 +10,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
 import { BASE_URL } from 'src/app/shared/constants/urls';
-import { silent } from 'src/app/shared/utilities/http-contexts';
+import { VERBATIM_KEYS, silent } from 'src/app/shared/utilities/http-contexts';
 import {
   McpHealth,
   ServerCatalog,
@@ -42,7 +42,8 @@ export class McpServerApiService {
         .post<any>(
           `${BASE_URL}/${serviceName}/rpc`,
           { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
-          { context: silent() }
+          // The names of the arguments are the server's own.
+          { context: silent().set(VERBATIM_KEYS, true) }
         )
         .pipe(
           map(res => serverCatalogFromToolsList(res?.result?.tools ?? [])),

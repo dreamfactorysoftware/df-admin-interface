@@ -3,6 +3,8 @@ import { Injectable } from '@angular/core';
 import { URLS } from 'src/app/shared/constants/urls';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { SHOW_LOADING_HEADER } from 'src/app/shared/constants/http-headers';
+import { toastOff } from 'src/app/shared/utilities/http-contexts';
+import { tap } from 'rxjs';
 import { UserProfile } from '../../shared/types/user';
 
 @Injectable()
@@ -25,8 +27,19 @@ export class DfProfileService {
   }
 
   saveProfile(profile: UserProfile) {
-    return this.http.put<UserProfile>(this.url, profile, {
-      headers: SHOW_LOADING_HEADER,
-    });
+    return this.http
+      .put<UserProfile & { sessionToken?: string }>(this.url, profile, {
+        headers: SHOW_LOADING_HEADER,
+        context: toastOff(),
+      })
+      .pipe(
+        tap(({ sessionToken }) => {
+          // A new email address ends the old session; the server sends the
+          // next one along.
+          if (sessionToken) {
+            this.userDataService.token = sessionToken;
+          }
+        })
+      );
   }
 }

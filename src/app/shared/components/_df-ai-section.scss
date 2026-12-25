@@ -1,0 +1,48 @@
+// One block of the AI connection and chat service forms: title, count or
+// link, at most one line about the consequence, then the picker.
+:host {
+  display: block;
+}
+.ai-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+
+  h2 {
+    margin: 0;
+    font-size: var(--df-font-size-xl);
+    line-height: 1.2;
+  }
+  span {
+    color: var(--df-text-2);
+    font-size: var(--df-font-size-xs);
+  }
+  a {
+    margin-left: auto;
+  }
+  @media (pointer: coarse), (max-width: 599px) {
+    a {
+      position: relative;
+
+      &::before {
+        position: absolute;
+        inset: -12px 0;
+        content: '';
+      }
+    }
+  }
+}
+.ai-note {
+  margin: 0 0 8px;
+  color: var(--df-text-2);
+  font-size: var(--df-font-size-xs);
+
+  &.warn {
+    color: var(--df-warning);
+  }
+  &.bad {
+    color: var(--df-danger);
+  }
+}

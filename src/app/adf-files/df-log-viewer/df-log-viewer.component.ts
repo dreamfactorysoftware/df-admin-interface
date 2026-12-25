@@ -1,8 +1,17 @@
-import { NgIf } from '@angular/common';
-import { Component, Inject, OnInit, ViewChild } from '@angular/core';
+import { NgFor, NgIf } from '@angular/common';
+import {
+  AfterViewInit,
+  Component,
+  Inject,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { EMPTY, catchError, filter, switchMap, timer } from 'rxjs';
@@ -10,56 +19,67 @@ import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { readAsText } from 'src/app/shared/utilities/file';
 import { DfAceEditorComponent } from 'src/app/shared/components/df-ace-editor/df-ace-editor.component';
+import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
+import { DfDatePipe } from 'src/app/shared/pipes/df-date.pipe';
+import { LogEntry, LogGroup, parseLog } from './log-entries';
 
 const POLL_MS = 5000;
+const PAGE = 100;
 
+/** A log as entries, newest first, or any other file as plain text. */
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-log-viewer',
   templateUrl: './df-log-viewer.component.html',
-  // Departure chrome only (tokens, hairline frame, corner scale);
-  // the live-tail behavior below is untouched.
-  styles: [
-    `
-      .log-toolbar {
-        align-items: center;
-        padding: 0 0 12px;
-      }
-
-      .log-editor {
-        display: block;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius-sm);
-        overflow: hidden;
-      }
-    `,
-  ],
+  styleUrls: ['./df-log-viewer.component.scss'],
   standalone: true,
   imports: [
-    DfAceEditorComponent,
+    NgFor,
     NgIf,
+    FormsModule,
     MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
     MatSlideToggleModule,
     TranslocoPipe,
+    DfAceEditorComponent,
+    DfDatePipe,
+    DfEmptyStateComponent,
   ],
 })
-export class DfLogViewerComponent implements OnInit {
+export class DfLogViewerComponent implements OnInit, AfterViewInit {
   content: string;
   live = true;
+  /** The file as it is, oldest entry first. */
+  plain = false;
+
+  entries: LogEntry[] = [];
+  /** After level and search; `shown` is what is on the page so far. */
+  matching: LogEntry[] = [];
+  shown: LogEntry[] = [];
+  readonly groups: Array<LogGroup | 'all'> = [
+    'all',
+    'error',
+    'warning',
+    'info',
+  ];
+  counts: Record<string, number> = {};
+  group: LogGroup | 'all' = 'all';
+  text = '';
+  private limit = PAGE;
 
   @ViewChild(DfAceEditorComponent) editor: DfAceEditorComponent;
 
   constructor(
-    private router: Router,
     private activatedRoute: ActivatedRoute,
     @Inject(BASE_SERVICE_TOKEN) private crudService: DfBaseCrudService
   ) {
-    this.activatedRoute.data.subscribe(({ data }) => (this.content = data));
+    this.activatedRoute.data.subscribe(({ data }) => this.show(data));
   }
 
   ngOnInit(): void {
     // tail -f: poll while live, follow the bottom on new content.
-    // ponytail: whole-file refetch every poll; switch to a ranged/tail API if
+    // Whole-file refetch every poll; switch to a ranged/tail API if
     // log sizes ever make this heavy.
     timer(POLL_MS, POLL_MS)
       .pipe(
@@ -69,7 +89,7 @@ export class DfLogViewerComponent implements OnInit {
       )
       .subscribe(text => {
         if (text !== this.content) {
-          this.content = text;
+          this.show(text);
           queueMicrotask(() => this.editor?.scrollToBottom());
         }
       });
@@ -88,6 +108,55 @@ export class DfLogViewerComponent implements OnInit {
     }
   }
 
+  setGroup(group: LogGroup | 'all'): void {
+    this.group = group;
+    this.filter();
+  }
+
+  setPlain(plain: boolean): void {
+    this.plain = plain;
+    if (plain) {
+      setTimeout(() => this.editor?.scrollToBottom());
+    }
+  }
+
+  clear(): void {
+    this.group = 'all';
+    this.text = '';
+    this.filter();
+  }
+
+  filter(): void {
+    this.limit = PAGE;
+    this.apply();
+  }
+
+  more(): void {
+    this.limit += PAGE;
+    this.apply();
+  }
+
+  trackEntry = (_: number, e: LogEntry): number => e.id;
+  trackGroup = (_: number, g: string): string => g;
+
+  private show(content: string): void {
+    this.content = content;
+    this.entries = parseLog(content);
+    this.counts = { all: this.entries.length, error: 0, warning: 0, info: 0 };
+    this.entries.forEach(e => this.counts[e.group]++);
+    this.apply();
+  }
+
+  private apply(): void {
+    const text = this.text.trim().toLowerCase();
+    this.matching = this.entries.filter(
+      e =>
+        (this.group === 'all' || e.group === this.group) &&
+        (!text || `${e.message} ${e.details}`.toLowerCase().includes(text))
+    );
+    this.shown = this.matching.slice(0, this.limit);
+  }
+
   private fetchLog() {
     const entity = this.activatedRoute.snapshot.paramMap.get('entity') ?? '';
     const type = this.activatedRoute.snapshot.data['type'];
@@ -101,9 +170,5 @@ export class DfLogViewerComponent implements OnInit {
         // A transient poll failure keeps the last content; next tick retries.
         catchError(() => EMPTY)
       );
-  }
-
-  goBack() {
-    this.router.navigate(['../../'], { relativeTo: this.activatedRoute });
   }
 }

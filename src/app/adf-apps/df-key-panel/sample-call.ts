@@ -1,0 +1,55 @@
+/** The access rows of a role, as far as a sample call needs them. */
+export interface SampleGrant {
+  serviceId: number | null;
+  component: string | null;
+  verbMask: number;
+  requestorMask: number;
+}
+
+export interface SampleService {
+  id: number;
+  name: string;
+  type: string;
+  isActive?: boolean;
+}
+
+/** Services that answer a plain GET with nothing useful, or not at all. */
+const POOR_EXAMPLE = /^(system|user|swagger|mcp|agents|ai_.*|.*_email)$/;
+
+/** A path to call for a grant, and how good an example it makes (lower is
+ *  better): rows of a table, then a list of tables, then anything else. */
+function sampleFor(component: string): { path: string; rank: number } | null {
+  // `_table/claims/*` also covers `_table/claims`, `*` the service itself.
+  const path = component.replace(/(^|\/)\*$/, '').replace(/\/$/, '');
+  if (/[*{]/.test(path)) return null;
+  if (/^_table\/[^/]+$/.test(path)) return { path: `${path}?limit=5`, rank: 0 };
+  if (path === '_table') return { path, rank: 1 };
+  return { path, rank: path.startsWith('_') ? 3 : 2 };
+}
+
+/** A GET a key with these grants can make, below /api/v2. Null when the role
+ *  reads nothing. */
+export function sampleCall(
+  grants: SampleGrant[],
+  services: SampleService[]
+): string | null {
+  let best: { call: string; rank: number } | null = null;
+  for (const grant of grants) {
+    // The key calls over the API, not from a script.
+    if (!(grant.verbMask & 1) || !(grant.requestorMask & 1)) continue;
+    const sample = sampleFor(grant.component ?? '');
+    if (!sample) continue;
+    for (const service of services) {
+      if (service.isActive === false) continue;
+      // No service on a grant means every service.
+      if (grant.serviceId && grant.serviceId !== service.id) continue;
+      const rank = sample.rank + (POOR_EXAMPLE.test(service.type) ? 10 : 0);
+      if (best && best.rank <= rank) continue;
+      best = {
+        call: encodeURI([service.name, sample.path].filter(Boolean).join('/')),
+        rank,
+      };
+    }
+  }
+  return best?.call ?? null;
+}

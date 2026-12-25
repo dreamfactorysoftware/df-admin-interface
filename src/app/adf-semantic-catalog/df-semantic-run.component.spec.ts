@@ -74,6 +74,8 @@ describe('DfSemanticRunComponent', () => {
     fixture.nativeElement.querySelector(`[data-testid="semantic-run${id}"]`);
   const text = (el: Element | null) =>
     el?.textContent?.replace(/\s+/g, ' ').trim();
+  const icon = (el: Element | null) =>
+    el?.querySelector('mat-icon')?.getAttribute('data-mat-icon-name');
   const inputs = () =>
     Array.from(
       fixture.nativeElement.querySelectorAll(
@@ -139,7 +141,8 @@ describe('DfSemanticRunComponent', () => {
     expect(api.request).toHaveBeenCalledWith('claims', { id: 1 }, {});
     expect(api.run).toHaveBeenCalledWith(req);
     expect(text(q('-single'))).toBe('139,199,400 US cents');
-    expect(text(button())).toBe('play_arrow');
+    expect(text(button())).toBe('');
+    expect(icon(button())).toBe('refresh');
     expect(button().getAttribute('aria-label')).toBe('Run');
     expect(q('-table')).toBeNull();
     expect(announce).toHaveBeenCalledWith('139,199,400 US cents');
@@ -228,7 +231,7 @@ describe('DfSemanticRunComponent', () => {
         masking: { filter: [], sort: ['ssn'], more: 2 },
       });
       expect(notes()).toEqual([
-        'A filter Data Masking could not check matched no rows · Not sorted or grouped by masked columns: ssn · +2 more',
+        'A filter data masking could not check matched no rows · Not sorted or grouped by masked columns: ssn · +2 more',
       ]);
     });
   });
@@ -575,7 +578,7 @@ describe('DfSemanticRunComponent', () => {
         '?filter=outcome%20%3D%20%27won%27%20and%20%28a%20%3C%201%29&limit=10'
     );
     expect(announce).toHaveBeenLastCalledWith('Copied');
-    expect(text(q('-copy'))).toBe('check');
+    expect(icon(q('-copy'))).toBe('check');
     expect(q('-copy')!.getAttribute('aria-label')).toBe('Copy request');
   });
 });

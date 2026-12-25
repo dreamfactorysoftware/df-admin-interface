@@ -1,6 +1,7 @@
 @use '../aa-grid' as *;
+@use '../../adf-data-masking/dm-controls' as *;
 @include aa-grid;
-@include aa-who;
+@include dm-row-button('revoke');
 
 :host {
   display: block;
@@ -9,22 +10,11 @@
 .row {
   grid-template-columns:
     minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.2fr)
-    110px 88px;
+    110px 72px;
 }
 
-.name {
-  font-weight: var(--df-font-weight-medium);
-}
-
-// Outranks the platform's dark re-ink of unthemed outlined buttons.
-.revoke.mat-mdc-outlined-button {
-  --mdc-outlined-button-container-height: 30px;
-  --mdc-outlined-button-label-text-color: var(--df-danger);
-  --mdc-outlined-button-outline-color: var(--df-danger-border);
-}
-
-// Phones: the person and Revoke lead; the agent (with its tile), the
-// resource and the scopes follow, then when it was given.
+// Phones: the person and Revoke lead; the agent, the resource and the
+// scopes follow, then when it was given.
 @media (max-width: 600px) {
   .row:not(.head) {
     grid-template-areas:
@@ -33,7 +23,6 @@
       'resource resource'
       'scopes scopes'
       'created created';
-    row-gap: 2px;
 
     > .cell {
       grid-column: auto;
@@ -49,13 +38,6 @@
 
     > .who {
       grid-area: who;
-      margin-top: var(--df-space-1);
-    }
-
-    > .resource,
-    > .scopes,
-    > .created {
-      padding-left: calc(24px + var(--df-space-2));
     }
 
     > .resource {

@@ -37,8 +37,11 @@ export class DfComplianceApiService {
       .pipe(map(r => r?.resource ?? []));
   }
 
-  get(id: string): Observable<BaselineDetail> {
-    return this.http.get<BaselineDetail>(this.url(id));
+  get(id: string, quiet = false): Observable<BaselineDetail> {
+    return this.http.get<BaselineDetail>(
+      this.url(id),
+      quiet ? { context: silent() } : {}
+    );
   }
 
   /**
@@ -70,10 +73,10 @@ export class DfComplianceApiService {
   }
 
   /**
-   * The evidence report, verbatim. Read as text, not as a blob: the case
+   * The server's evidence report as it sends it. Read as text, not as a blob: the case
    * interceptor camelCases every application/json body it sees, and a Blob
-   * run through it comes back as `{}`. Text passes through untouched, so
-   * the saved file is byte-for-byte what the server sent.
+   * run through it comes back as `{}`. Text passes through untouched,
+   * with the names of its fields as they are.
    */
   report(id: string, format: ReportFormat): Observable<string> {
     return this.http.get(this.url(id, '/report'), {

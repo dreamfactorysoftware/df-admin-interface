@@ -1,61 +1,80 @@
-<div class="palette" (keydown)="onKeydown($event)">
+<div
+  class="palette"
+  cdkTrapFocus
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-label]="'commandPalette.placeholder' | transloco"
+  (keydown)="onKeydown($event)">
   <div class="palette-search">
-    <fa-icon class="palette-search__icon" [icon]="faMagnifyingGlass"></fa-icon>
+    <mat-icon svgIcon="search"></mat-icon>
     <input
       #searchInput
       type="text"
       class="palette-search__input"
+      role="combobox"
+      aria-expanded="true"
+      aria-autocomplete="list"
+      aria-controls="palette-list"
       autocomplete="off"
       spellcheck="false"
+      [attr.aria-label]="'commandPalette.placeholder' | transloco"
+      [attr.aria-activedescendant]="active() ? optionId(active()!) : null"
       [formControl]="search"
-      [attr.placeholder]="'commandPalette.placeholder' | transloco" />
-    <kbd class="palette-search__hint">esc</kbd>
+      [placeholder]="'commandPalette.placeholder' | transloco" />
+    <button
+      type="button"
+      class="palette-search__close"
+      [attr.aria-label]="'close' | transloco"
+      (click)="close()">
+      <mat-icon svgIcon="close"></mat-icon>
+    </button>
   </div>
 
-  <div #list class="palette-list" role="listbox">
-    <ng-container *ngIf="groups.length; else noResults">
+  <div class="palette-list" #list>
+    <div class="palette-none" role="status">
+      <p *ngIf="nothing()">
+        {{ 'commandPalette.noResults' | transloco: { text: text().trim() } }}
+      </p>
+    </div>
+    <div id="palette-list" role="listbox">
       <div
-        *ngFor="let group of groups; trackBy: trackByGroup"
-        class="palette-group">
-        <div class="palette-group__label">{{ group.labelKey | transloco }}</div>
+        *ngFor="let group of groups(); trackBy: trackByGroup"
+        class="palette-group"
+        role="group"
+        [attr.aria-label]="
+          'commandPalette.groups.' + (group.labelKey || 'results') | transloco
+        ">
+        <div
+          *ngIf="group.labelKey"
+          class="palette-group__label"
+          aria-hidden="true">
+          {{ 'commandPalette.groups.' + group.labelKey | transloco }}
+        </div>
         <button
           *ngFor="let item of group.items; trackBy: trackByItem"
           type="button"
           role="option"
+          tabindex="-1"
           class="palette-option"
-          [class.active]="isActive(item)"
-          [attr.aria-selected]="isActive(item)"
+          [id]="optionId(item)"
+          [class.active]="item === active()"
+          [attr.aria-selected]="item === active()"
+          (mousemove)="pick(item)"
           (click)="run(item)">
-          <fa-icon
-            class="palette-option__icon"
-            [class]="'palette-option__icon--' + item.kind"
-            [icon]="icon(item.kind)"></fa-icon>
-          <span class="palette-option__text">
-            <span class="palette-option__label">{{ item.label }}</span>
-            <span class="palette-option__sub" *ngIf="item.sublabel">{{
-              item.sublabel
-            }}</span>
-          </span>
-          <fa-icon class="palette-option__go" [icon]="faArrowRight"></fa-icon>
+          <span class="palette-option__label">{{ item.label }}</span>
+          <span class="palette-option__sub" *ngIf="item.type">{{
+            item.type
+          }}</span>
         </button>
       </div>
-    </ng-container>
-
-    <ng-template #noResults>
-      <div class="palette-none">
-        {{ 'commandPalette.noResults' | transloco }}
-      </div>
-    </ng-template>
-  </div>
-
-  <div class="palette-foot">
-    <span class="palette-foot__group">
-      <kbd>&uarr;</kbd><kbd>&darr;</kbd>
-      {{ 'commandPalette.foot.navigate' | transloco }}
-    </span>
-    <span class="palette-foot__group">
-      <kbd>&crarr;</kbd>
-      {{ 'commandPalette.foot.select' | transloco }}
-    </span>
+    </div>
+    <a
+      *ngIf="nothing()"
+      class="palette-docs"
+      [href]="docsUrl"
+      target="_blank"
+      rel="noopener"
+      >{{ 'commandPalette.docs' | transloco }}</a
+    >
   </div>
 </div>

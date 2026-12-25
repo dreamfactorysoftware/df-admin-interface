@@ -2,14 +2,13 @@
   class="df-usage"
   data-testid="access-usage-cell"
   [class.df-usage--muted]="view.muted"
+  tabindex="0"
   [matTooltip]="tooltip"
   matTooltipClass="df-usage-tooltip">
   <ng-container *ngIf="view.warning">
-    <fa-icon
-      class="df-usage__warning"
-      data-testid="access-usage-warning"
-      aria-hidden="true"
-      [icon]="faTriangleExclamation"></fa-icon>
+    <span class="port" data-testid="access-usage-warning" aria-hidden="true"
+      ><i class="lk"></i><i class="ac"></i
+    ></span>
     <span class="cdk-visually-hidden">{{
       'accessUsage.disabledButAttempted' | transloco
     }}</span>

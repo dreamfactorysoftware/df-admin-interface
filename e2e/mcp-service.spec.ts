@@ -87,6 +87,18 @@ async function openToolsTab(page: Page): Promise<void> {
   });
 }
 
+/** Tool naming, delivery, housekeeping and the full config are under Advanced. */
+async function openAdvancedSettings(page: Page): Promise<void> {
+  const header = page
+    .getByTestId('mcp-settings-advanced')
+    .locator('.disclosure__header')
+    .first();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') {
+    await header.click();
+  }
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
 function headerToolsLiveChip(page: Page): Locator {
   return page.locator('.mcp-head').getByRole('button', { name: /tools live/ });
 }
@@ -141,7 +153,7 @@ test.describe('MCP editor — Connect tab', () => {
 
     // Probe: live 401 renders as the positive reachability state.
     await expect(page.getByTestId('mcp-probe-chip')).toHaveText(
-      /✓ Reachable — auth enforced/,
+      /Reachable — auth enforced/,
       { timeout: 15_000 }
     );
 
@@ -190,8 +202,10 @@ test.describe('MCP editor — Connect tab', () => {
     );
     expect(await panel.textContent()).not.toMatch(/[0-9a-f]{32}/);
 
-    // The OAuth card renders credentials from config with the secret masked.
+    // For a client that cannot register itself: the credentials from config,
+    // with the secret masked.
     const oauthCard = page.getByTestId('mcp-oauth-card');
+    await oauthCard.getByRole('button', { name: /by hand/ }).click();
     await expect(oauthCard).toContainText(snapshot.config.oauth_client_id);
     expect(await oauthCard.textContent()).not.toContain(
       snapshot.config.oauth_client_secret
@@ -304,20 +318,21 @@ test.describe('MCP editor — Settings tab (discard only)', () => {
   test('tool-naming radio reflects the stored value with the honest subnote', async ({
     page,
   }) => {
+    await openAdvancedSettings(page);
     const stored = snapshot.config.tool_style; // null | 'prefixed' | 'merged'
     const prefixedRadio = page.getByTestId('mcp-toolstyle-prefixed');
     const mergedRadio = page.getByTestId('mcp-toolstyle-merged');
     if (stored === 'merged') {
       await expect(mergedRadio.locator('input')).toBeChecked();
       await expect(mergedRadio).toContainText(
-        'Matches the recommended default.'
+        'Shared by all services, such as get_tables (recommended)'
       );
     } else {
       // null renders as prefixed — labeled server default, never "Auto".
       await expect(prefixedRadio.locator('input')).toBeChecked();
       if (stored === null) {
         await expect(prefixedRadio).toContainText(
-          'Server default (per-service names).'
+          /One set per service.*\(server default\)/s
         );
       }
     }
@@ -347,6 +362,7 @@ test.describe('MCP editor — Settings tab (discard only)', () => {
   test('full-config viewer masks the secret; housekeeping renders', async ({
     page,
   }) => {
+    await openAdvancedSettings(page);
     const fullConfig = page.getByTestId('mcp-fullconfig');
     await expect(fullConfig).toBeVisible();
     const json = JSON.parse((await fullConfig.textContent()) ?? '{}');
@@ -427,6 +443,7 @@ test.describe('system_mcp variant', () => {
     // Settings: nothing to consolidate — no Tool naming radio.
     await page.getByTestId('mcp-tab-settings').click();
     await expect(page.getByTestId('mcp-settings-tab')).toBeVisible();
+    await openAdvancedSettings(page);
     await expect(page.getByTestId('mcp-toolstyle-merged')).toHaveCount(0);
     await expect(page.getByTestId('mcp-toolstyle-prefixed')).toHaveCount(0);
     // Catalog delivery still exists for system servers.
@@ -478,7 +495,7 @@ test.describe('legacy regression guard', () => {
 
   test('a non-MCP service still gets the legacy editor', async ({ page }) => {
     await page.goto(
-      `/dreamfactory/dist/#/api-connections/api-types/database/${fx.dbId}`
+      `/dreamfactory/dist/#/api-connections/api-types/database/${fx.dbId}?view=settings`
     );
     const legacy = page.locator('df-service-details');
     await expect(legacy).toBeVisible({ timeout: 15_000 });

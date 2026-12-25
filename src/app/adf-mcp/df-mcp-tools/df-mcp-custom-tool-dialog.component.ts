@@ -18,6 +18,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
@@ -25,10 +26,9 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { AGGREGATOR_TOOLS, GLOBAL_TOOLS, verbsFor } from '../mcp-catalog';
-import { dbVerbs, emittedDbToolName, toolKey } from '../mcp-effective';
+import { dbVerbs, emittedDbToolName } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
 
 export interface McpCustomToolDialogData {
@@ -71,158 +71,129 @@ export function emittedNameSet(
     CommonModule,
     ReactiveFormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatRadioModule,
     MatSelectModule,
   ],
   template: `
-    <div class="mcp-ct-dialog" data-testid="mcp-custom-dialog">
-      <h2>{{ data.tool ? 'Edit custom tool' : 'Add custom tool' }}</h2>
-      <form [formGroup]="form" (ngSubmit)="save()">
-        <div class="mcp-ct-type">
-          <span class="mcp-ct-type-label">Tool type:</span>
-          <mat-radio-group formControlName="toolType">
-            <mat-radio-button value="api">API endpoint</mat-radio-button>
-            <mat-radio-button value="function"
-              >Server-side function</mat-radio-button
+    <form
+      [formGroup]="form"
+      (ngSubmit)="save()"
+      data-testid="mcp-custom-dialog">
+      <h2 mat-dialog-title>{{ title }}</h2>
+      <div mat-dialog-content>
+        <div class="df-form">
+          <mat-button-toggle-group
+            formControlName="toolType"
+            aria-label="Kind of tool">
+            <mat-button-toggle value="api">Calls a URL</mat-button-toggle>
+            <mat-button-toggle value="function"
+              >Runs a function</mat-button-toggle
             >
-          </mat-radio-group>
-        </div>
+          </mat-button-toggle-group>
 
-        <mat-form-field appearance="outline" class="mcp-ct-field">
-          <mat-label>Name</mat-label>
-          <input
-            matInput
-            formControlName="name"
-            data-testid="mcp-custom-name" />
-          <mat-error *ngIf="form.controls['name'].hasError('required')">
-            A name is required.
-          </mat-error>
-          <mat-error *ngIf="form.controls['name'].hasError('pattern')">
-            Letters, numbers and underscores only.
-          </mat-error>
-          <mat-error *ngIf="form.controls['name'].hasError('collision')">
-            A tool named {{ form.controls['name'].value }} already exists.
-            Choose another name.
-          </mat-error>
-        </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Name</mat-label>
+            <input
+              matInput
+              formControlName="name"
+              data-testid="mcp-custom-name" />
+            <mat-error *ngIf="form.controls['name'].hasError('required')">
+              Enter a name
+            </mat-error>
+            <mat-error *ngIf="form.controls['name'].hasError('pattern')">
+              Letters, numbers and underscores only.
+            </mat-error>
+            <mat-error *ngIf="form.controls['name'].hasError('collision')">
+              A tool named {{ form.controls['name'].value }} already exists
+            </mat-error>
+          </mat-form-field>
 
-        <mat-form-field appearance="outline" class="mcp-ct-field">
-          <mat-label>Description</mat-label>
-          <input matInput formControlName="description" />
-        </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Description</mat-label>
+            <input matInput formControlName="description" />
+            <mat-hint>Agents choose tools by this text.</mat-hint>
+          </mat-form-field>
 
-        <ng-container *ngIf="form.controls['toolType'].value === 'api'">
-          <div class="mcp-ct-api-row">
-            <mat-form-field appearance="outline" class="mcp-ct-method">
-              <mat-label>Method</mat-label>
-              <mat-select formControlName="httpMethod">
-                <mat-option *ngFor="let m of methods" [value]="m">{{
-                  m
-                }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-            <mat-form-field appearance="outline" class="mcp-ct-url">
-              <mat-label>URL</mat-label>
-              <input matInput formControlName="url" placeholder="https://…" />
-              <mat-error *ngIf="form.controls['url'].hasError('required')">
-                A URL is required for an API tool.
+          <ng-container *ngIf="form.controls['toolType'].value === 'api'">
+            <div class="mcp-ct-api">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Method</mat-label>
+                <mat-select formControlName="httpMethod">
+                  <mat-option *ngFor="let m of methods" [value]="m">{{
+                    m
+                  }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>URL</mat-label>
+                <input matInput formControlName="url" placeholder="https://…" />
+                <mat-error *ngIf="form.controls['url'].hasError('required')">
+                  Enter the URL to call
+                </mat-error>
+              </mat-form-field>
+            </div>
+
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Parameters (JSON)</mat-label>
+              <textarea
+                matInput
+                class="df-mono"
+                formControlName="parameters"
+                rows="3"></textarea>
+              <mat-error *ngIf="form.controls['parameters'].hasError('json')">
+                Not valid JSON.
               </mat-error>
             </mat-form-field>
-          </div>
 
-          <mat-form-field appearance="outline" class="mcp-ct-field">
-            <mat-label>Parameters (JSON, optional)</mat-label>
-            <textarea matInput formControlName="parameters" rows="3"></textarea>
-            <mat-error *ngIf="form.controls['parameters'].hasError('json')">
-              Not valid JSON.
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Headers (JSON)</mat-label>
+              <textarea
+                matInput
+                class="df-mono"
+                formControlName="headers"
+                rows="3"></textarea>
+              <mat-error *ngIf="form.controls['headers'].hasError('json')">
+                Not valid JSON.
+              </mat-error>
+            </mat-form-field>
+          </ng-container>
+
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            *ngIf="form.controls['toolType'].value === 'function'">
+            <mat-label>Function code</mat-label>
+            <textarea
+              matInput
+              class="df-mono"
+              formControlName="functionCode"
+              rows="10"></textarea>
+            <mat-error
+              *ngIf="form.controls['functionCode'].hasError('required')">
+              Enter the function code
             </mat-error>
           </mat-form-field>
-
-          <mat-form-field appearance="outline" class="mcp-ct-field">
-            <mat-label>Headers (JSON, optional)</mat-label>
-            <textarea matInput formControlName="headers" rows="3"></textarea>
-            <mat-error *ngIf="form.controls['headers'].hasError('json')">
-              Not valid JSON.
-            </mat-error>
-          </mat-form-field>
-        </ng-container>
-
-        <mat-form-field
-          appearance="outline"
-          class="mcp-ct-field"
-          *ngIf="form.controls['toolType'].value === 'function'">
-          <mat-label>Function code</mat-label>
-          <textarea matInput formControlName="functionCode" rows="8"></textarea>
-          <mat-error *ngIf="form.controls['functionCode'].hasError('required')">
-            Function code is required for a function tool.
-          </mat-error>
-        </mat-form-field>
-
-        <div class="mcp-ct-actions">
-          <button mat-button type="button" (click)="dialogRef.close()">
-            Cancel
-          </button>
-          <button
-            mat-flat-button
-            color="primary"
-            type="submit"
-            data-testid="mcp-custom-save">
-            {{ data.tool ? 'Save tool' : 'Add tool' }}
-          </button>
         </div>
-      </form>
-    </div>
+      </div>
+
+      <div mat-dialog-actions align="end">
+        <button mat-button type="button" (click)="dialogRef.close()">
+          Cancel
+        </button>
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          data-testid="mcp-custom-save">
+          {{ data.tool ? 'Save tool' : 'Add tool' }}
+        </button>
+      </div>
+    </form>
   `,
-  styles: [
-    `
-      .mcp-ct-dialog {
-        padding: 18px 20px 14px;
-        font-family: Inter, 'Helvetica Neue', sans-serif;
-        min-width: 320px;
-        max-width: 520px;
-      }
-      h2 {
-        margin: 0 0 12px;
-        font-size: 16px;
-        font-weight: 700;
-      }
-      .mcp-ct-type {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-bottom: 12px;
-        font-size: 13px;
-      }
-      .mcp-ct-type-label {
-        font-weight: 600;
-      }
-      .mcp-ct-field {
-        width: 100%;
-      }
-      .mcp-ct-api-row {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      .mcp-ct-method {
-        width: 130px;
-      }
-      .mcp-ct-url {
-        flex: 1;
-        min-width: 180px;
-      }
-      .mcp-ct-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-top: 4px;
-      }
-    `,
-  ],
+  styleUrls: ['./df-mcp-dialog.scss'],
 })
 export class DfMcpCustomToolDialogComponent implements OnInit {
   readonly methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -234,6 +205,10 @@ export class DfMcpCustomToolDialogComponent implements OnInit {
     @Inject(MAT_DIALOG_DATA) public data: McpCustomToolDialogData,
     private fb: FormBuilder
   ) {}
+
+  get title(): string {
+    return this.data.tool ? 'Edit custom tool' : 'Add custom tool';
+  }
 
   ngOnInit(): void {
     const t = this.data.tool;

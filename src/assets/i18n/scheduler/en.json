@@ -7,9 +7,16 @@
       "service": "Service",
       "component": "Component",
       "method": "Method",
-      "frequency": "Frequency (defined in minutes)",
-      "payload": "Payload (JSON)"
-    }
+      "frequency": "Frequency (minutes)",
+      "payload": "Payload (JSON)",
+      "appId": "Run as app",
+      "userId": "Run as user"
+    },
+    "none": "None",
+    "appRole": "Default role of the app",
+    "appHint": "Scripts that use lookups or call other services need one.",
+    "notJson": "This is not valid JSON.",
+    "minFrequency": "Enter 1 or more"
   },
   "table": {
     "header": {
@@ -20,7 +27,7 @@
       "service": "Service",
       "component": "Component",
       "method": "Method",
-      "frequency": "Frequency",
+      "frequency": "Every",
       "lastRun": "Last run",
       "log": "Log"
     }
@@ -48,18 +55,19 @@
     "emptyHint": "It runs every {{frequency}} minute(s) while it is active. Runs appear here after the first one."
   },
   "logs": {
-    "title": "Scheduler Task Log",
-    "subtitle": "This interface displays the scheduler task error log.",
-    "statusCode": "Status Code",
-    "error": "Error"
+    "statusCode": "Status code",
+    "none": "Nothing logged."
   },
-  "logPageTitle": "Scheduler Task Log",
-  "logPageSubtitle": "This interface displays the scheduler task error log.",
-  "taskOverview": "Scheduler Task Overview",
-  "taskOverviewSubtitle": "Scheduler task provide a way to schedule requests to the platform.",
   "alerts": {
-    "createdSuccess": "Scheduled task created",
-    "updateSuccess": "Scheduled task updated",
-    "deleteSuccess": "Scheduled task deleted"
+    "createdSuccess": "Task created",
+    "updateSuccess": "Task saved",
+    "deleteSuccess": "Task deleted"
+  },
+  "basicTab": "Basic",
+  "every": {
+    "minutes": "{{n}} min",
+    "hours": "{{n}} h",
+    "day": "1 day",
+    "days": "{{n}} days"
   }
 }

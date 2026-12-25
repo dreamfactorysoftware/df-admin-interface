@@ -1,85 +1,70 @@
-<mat-card>
-  <mat-card-header *ngIf="this.schema.items !== 'string'"
-    >{{ schema.label
-    }}<fa-icon
+<fieldset>
+  <legend>
+    {{ schema.label }}
+    <df-field-info
       *ngIf="schema.description"
-      class="tool-tip-trigger"
-      matSuffix
-      [icon]="faCircleInfo"
-      [matTooltip]="schema.description"
-  /></mat-card-header>
-  <table mat-table [dataSource]="dataSource">
-    <ng-container
-      *ngIf="this.schema.items === 'string'; else dynamic"
-      [matColumnDef]="schema.name">
-      <th mat-header-cell *matHeaderCellDef>
-        {{ schema.label
-        }}<fa-icon
-          *ngIf="schema.description"
-          class="tool-tip-trigger"
-          matSuffix
-          [icon]="faCircleInfo"
-          [matTooltip]="schema.description" />
-      </th>
-      <td mat-cell *matCellDef="let row; let i = index">
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="full-width">
-          <input
-            matInput
-            [formControl]="controls[i]"
-            type="text"
-            [attr.aria-label]="schema.label" />
-        </mat-form-field>
-      </td>
-    </ng-container>
-    <ng-template #dynamic>
-      <ng-container *ngFor="let schema of schemas" [matColumnDef]="schema.name">
-        <th mat-header-cell *matHeaderCellDef>
-          {{ schema.label }}
-        </th>
-        <td mat-cell *matCellDef="let row; let i = index">
-          <ng-container [formGroup]="getFormGroup(i)">
-            <df-verb-picker
-              *ngIf="schema.type === 'verb_mask'"
-              type="number"
-              [formControlName]="schema.name"
-              [schema]="schema"
-              class="full-width"></df-verb-picker>
-            <df-dynamic-field
-              *ngIf="schema.type !== 'verb_mask'"
-              [showLabel]="false"
-              [schema]="schema"
-              [formControlName]="schema.name"
-              class="full-width"></df-dynamic-field>
+      [label]="schema.label"
+      [text]="schema.description"></df-field-info>
+  </legend>
+  <div class="scroll" *ngIf="fieldArray.length">
+    <table [style.min-width.px]="isList ? null : schemas.length * 112">
+      <thead *ngIf="!isList">
+        <tr>
+          <th *ngFor="let column of schemas; trackBy: trackByName" scope="col">
+            {{ column.label }}
+          </th>
+          <th class="remove" scope="col">
+            <span class="cdk-visually-hidden">{{ 'delete' | transloco }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of fieldArray.controls; let i = index">
+          <td *ngIf="isList">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input
+                matInput
+                [formControl]="controls[i]"
+                type="text"
+                [attr.aria-label]="schema.label" />
+            </mat-form-field>
+          </td>
+          <ng-container *ngIf="!isList" [formGroup]="getFormGroup(i)">
+            <td *ngFor="let column of schemas; trackBy: trackByName">
+              <df-verb-picker
+                *ngIf="column.type === 'verb_mask'; else field"
+                type="number"
+                [showLabel]="false"
+                [formControlName]="column.name"
+                [schema]="column"></df-verb-picker>
+              <ng-template #field>
+                <df-dynamic-field
+                  [showLabel]="false"
+                  [schema]="column"
+                  [formControlName]="column.name"></df-dynamic-field>
+              </ng-template>
+            </td>
           </ng-container>
-        </td>
-      </ng-container>
-    </ng-template>
-    <ng-container matColumnDef="actions" stickyEnd>
-      <th mat-header-cell *matHeaderCellDef>
-        <button
-          type="button"
-          mat-mini-fab
-          color="primary"
-          (click)="add()"
-          [attr.aria-label]="'newEntry' | transloco">
-          <fa-icon [icon]="faPlus" size="lg"></fa-icon>
-        </button>
-      </th>
-      <td mat-cell *matCellDef="let row; let i = index">
-        <button
-          type="button"
-          class="remove-btn"
-          mat-mini-fab
-          (click)="remove(i)"
-          [attr.aria-label]="'deleteRow' | transloco: { id: i }">
-          <fa-icon [icon]="faTrashCan" size="lg"></fa-icon>
-        </button>
-      </td>
-    </ng-container>
-    <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-    <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-  </table>
-</mat-card>
+          <td class="remove">
+            <button
+              type="button"
+              mat-icon-button
+              (click)="remove(i)"
+              [disabled]="fieldArray.disabled"
+              [attr.aria-label]="'deleteRow' | transloco: { id: i + 1 }">
+              <mat-icon svgIcon="delete"></mat-icon>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <button
+    type="button"
+    mat-stroked-button
+    (click)="add()"
+    [disabled]="fieldArray.disabled"
+    [attr.aria-label]="'addTo' | transloco: { label: schema.label }">
+    {{ 'add' | transloco }}
+  </button>
+</fieldset>

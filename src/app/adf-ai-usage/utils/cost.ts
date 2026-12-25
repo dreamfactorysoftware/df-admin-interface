@@ -161,3 +161,9 @@ export function formatUSD(value: number): string {
   }
   return (value < 1 ? USD_4DP : USD_2DP).format(value);
 }
+
+/** A price per 1K tokens. Rates sit well below a cent, so three significant
+ *  digits instead of formatUSD's "<$0.01". */
+export function formatRate(value: number): string {
+  return Number.isFinite(value) ? '$' + parseFloat(value.toPrecision(3)) : '–';
+}

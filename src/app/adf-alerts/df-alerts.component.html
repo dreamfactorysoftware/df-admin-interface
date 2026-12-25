@@ -1,0 +1,449 @@
+<div *ngIf="loading && !loaded" class="alerts__loading">
+  <mat-spinner diameter="32"></mat-spinner>
+</div>
+
+<div *ngIf="loadError as e" class="alerts__error" role="alert">
+  <div class="alerts__head">
+    <span>Alerts could not be loaded.</span>
+    <button mat-stroked-button type="button" (click)="refresh()">
+      Try again
+    </button>
+  </div>
+  <df-error-detail [error]="e"></df-error-detail>
+</div>
+
+<ng-container *ngIf="loaded">
+  <section class="df-section alerts__channels">
+    <div class="alerts__head">
+      <h2>Where to send</h2>
+      <button
+        *ngIf="!channelDraft"
+        mat-stroked-button
+        type="button"
+        (click)="openChannel()">
+        Create channel
+      </button>
+    </div>
+    <ng-container
+      *ngIf="channelDraft && !channelDraft.replaces"
+      [ngTemplateOutlet]="channelForm"></ng-container>
+    <p *ngIf="!channels.length && !channelDraft" class="alerts__quiet">
+      No channel yet
+    </p>
+    <ul *ngIf="channels.length" class="df-list">
+      <li *ngFor="let c of channels; trackBy: trackChannel">
+        <div class="alerts__channel">
+          <span class="port" aria-hidden="true" [attr.data-st]="c.light"
+            ><i class="lk"></i><i class="ac"></i
+          ></span>
+          <span class="alerts__channel-name"
+            >{{ c.channel.name }}
+            <span class="alerts__quiet">{{ c.type }}</span></span
+          >
+          <span class="alerts__quiet alerts__target">{{ c.state }}</span>
+          <span
+            class="alerts__result"
+            role="status"
+            [class.alerts__result--failed]="
+              testResult[c.channel.id] && !testResult[c.channel.id].ok
+            "
+            >{{ testResult[c.channel.id]?.text }}</span
+          >
+          <button
+            *ngIf="c.ready"
+            mat-stroked-button
+            type="button"
+            [disabled]="testing[c.channel.id]"
+            [attr.aria-label]="'Send a test to ' + c.channel.name"
+            (click)="testChannel(c.channel)">
+            Send test
+          </button>
+          <button
+            *ngIf="c.light === 'open' && !channelDraft && c.channel.is_active"
+            mat-flat-button
+            color="primary"
+            type="button"
+            [attr.aria-label]="'Set up ' + c.channel.name"
+            (click)="openChannel(c)">
+            Set up
+          </button>
+        </div>
+        <ng-container
+          *ngIf="channelDraft && channelDraft.replaces === c"
+          [ngTemplateOutlet]="channelForm"></ng-container>
+      </li>
+    </ul>
+  </section>
+
+  <section class="df-section alerts__rules">
+    <div class="alerts__head">
+      <h2>What to watch</h2>
+      <button
+        *ngIf="channels.length && !ruleDraft"
+        mat-stroked-button
+        type="button"
+        (click)="openRule()">
+        Create rule
+      </button>
+    </div>
+    <p *ngIf="ruleError && !ruleDraft" class="alerts__warn" role="alert">
+      {{ ruleError | transloco }}
+    </p>
+    <p *ngIf="allBlocked" class="alerts__warn">
+      Nothing is sent until {{ allBlocked }} is set up.
+    </p>
+    <ng-container
+      *ngIf="ruleDraft && ruleDraft.id === null"
+      [ngTemplateOutlet]="ruleForm"></ng-container>
+    <p *ngIf="!rules.length && !ruleDraft" class="alerts__quiet">
+      {{
+        channels.length
+          ? 'No rule yet, so no change sends an alert'
+          : 'Add a channel first'
+      }}
+    </p>
+    <div *ngIf="rules.length" class="alerts__table alerts__table--rules">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">On</th>
+            <th scope="col">Rule</th>
+            <th scope="col">When</th>
+            <th scope="col">Send to</th>
+            <th scope="col">Severity</th>
+            <th scope="col">Limit</th>
+            <th scope="col">
+              <span class="cdk-visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let r of rules; trackBy: trackRule">
+            <tr *ngIf="ruleDraft?.id !== r.rule.id">
+              <td>
+                <mat-slide-toggle
+                  [checked]="r.rule.is_active"
+                  [aria-label]="r.rule.name + ' on'"
+                  (change)="toggleRule(r.rule, $event)"></mat-slide-toggle>
+              </td>
+              <th scope="row">{{ r.rule.name }}</th>
+              <td>{{ r.event }}</td>
+              <td>
+                {{ r.rule.channel }}
+                <span *ngIf="r.blocked && !allBlocked" class="alerts__warn"
+                  >not set up</span
+                >
+              </td>
+              <td>{{ r.severity }}</td>
+              <td>{{ r.limit }}</td>
+              <td class="alerts__actions">
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'Edit ' + r.rule.name"
+                  (click)="openRule(r.rule)">
+                  <mat-icon svgIcon="edit"></mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'Delete ' + r.rule.name"
+                  (click)="removeRule(r.rule)">
+                  <mat-icon svgIcon="delete"></mat-icon>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="ruleDraft?.id === r.rule.id" class="alerts__edit">
+              <td colspan="7">
+                <ng-container [ngTemplateOutlet]="ruleForm"></ng-container>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="df-section alerts__log">
+    <div class="alerts__head">
+      <h2>What was sent</h2>
+      <div class="alerts__filters">
+        <ng-container *ngIf="log.length">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Status</mat-label>
+            <mat-select
+              [(ngModel)]="filterStatus"
+              (ngModelChange)="applyFilter()">
+              <mat-option value="all">All</mat-option>
+              <mat-option
+                *ngFor="let s of states; trackBy: trackEntry"
+                [value]="s[0]"
+                >{{ s[1][0] }}</mat-option
+              >
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Find event or name</mat-label>
+            <input
+              matInput
+              [(ngModel)]="filterText"
+              (ngModelChange)="applyFilter()" />
+          </mat-form-field>
+        </ng-container>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Refresh"
+          [disabled]="loading"
+          (click)="refresh()">
+          <mat-icon svgIcon="refresh"></mat-icon>
+        </button>
+      </div>
+    </div>
+    <p *ngIf="!shownLog.length" class="alerts__quiet">
+      {{ log.length ? 'No alert matches these filters' : 'No alerts yet' }}
+    </p>
+    <div *ngIf="shownLog.length" class="alerts__table alerts__table--log">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Event</th>
+            <th scope="col">Name</th>
+            <th scope="col">Channel</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let l of shownLog; trackBy: trackLog">
+            <td class="alerts__time">
+              {{ l.row.created_at | date: 'MMM d, y, HH:mm' }}
+            </td>
+            <td>
+              {{ l.event }}
+              <span *ngIf="l.count > 1" class="alerts__quiet"
+                >{{ l.count }} times</span
+              >
+              <span class="alerts__quiet alerts__narrow">{{
+                l.row.created_at | date: 'MMM d, y, HH:mm'
+              }}</span>
+            </td>
+            <td>{{ l.subject }}</td>
+            <td>{{ l.channel }}</td>
+            <td>
+              <span class="port" aria-hidden="true" [attr.data-st]="l.light"
+                ><i class="lk"></i><i class="ac"></i
+              ></span>
+              {{ l.state }}
+              <span
+                *ngIf="l.reason"
+                class="alerts__quiet"
+                [class.alerts__wide]="l.row.status !== 'failed'"
+                >{{ l.reason }}</span
+              >
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <mat-paginator
+      *ngIf="logCount > pageSize"
+      [length]="logCount"
+      [pageIndex]="logPage"
+      [pageSize]="pageSize"
+      [hidePageSize]="true"
+      (page)="applyFilter($event.pageIndex)"></mat-paginator>
+  </section>
+</ng-container>
+
+<ng-template #channelForm>
+  <form
+    *ngIf="channelDraft as d"
+    #form="ngForm"
+    class="df-form alerts__form"
+    novalidate
+    (ngSubmit)="saveChannel(form)">
+    <p *ngIf="d.replaces" class="alerts__quiet">
+      Saved as a new channel. The {{ d.replaces.rules }}
+      {{ d.replaces.rules === 1 ? 'rule that sends' : 'rules that send' }} to
+      {{ d.replaces.channel.name }} will use it.
+    </p>
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Name</mat-label>
+        <input
+          matInput
+          name="channelName"
+          required
+          [errorStateMatcher]="whenUsed"
+          [(ngModel)]="d.name" />
+        <mat-error>Enter a name</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Type</mat-label>
+        <mat-select name="channelType" [(ngModel)]="d.type">
+          <mat-option
+            *ngFor="let t of types; trackBy: trackType"
+            [value]="t.value"
+            >{{ t.label }}</mat-option
+          >
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <mat-form-field
+      floatLabel="always"
+      appearance="outline"
+      subscriptSizing="dynamic">
+      <mat-label>{{ typeOf(d).field }}</mat-label>
+      <input
+        matInput
+        type="url"
+        name="channelUrl"
+        required
+        pattern="\s*https?://\S+\s*"
+        [placeholder]="typeOf(d).example"
+        [errorStateMatcher]="whenUsed"
+        [(ngModel)]="d.url" />
+      <mat-hint *ngIf="typeOf(d).hint as hint">{{ hint }}</mat-hint>
+      <mat-error>Enter the full URL, starting with https://</mat-error>
+    </mat-form-field>
+    <p *ngIf="refusesText(d)" class="alerts__warn" role="status">
+      This address does not take text messages. Use the URL of a Custom Event
+      Transformer integration.
+    </p>
+    <p *ngIf="channelError" class="alerts__failed" role="alert">
+      {{ channelError | transloco }}
+    </p>
+    <div class="alerts__buttons">
+      <button mat-flat-button color="primary" type="submit" [disabled]="saving">
+        {{ d.replaces ? 'Set up channel' : 'Create channel' }}
+      </button>
+      <button mat-button type="button" (click)="channelDraft = null">
+        Cancel
+      </button>
+    </div>
+  </form>
+</ng-template>
+
+<ng-template #ruleForm>
+  <form
+    *ngIf="ruleDraft as d"
+    #form="ngForm"
+    class="df-form alerts__form"
+    novalidate
+    (ngSubmit)="saveRule(form)">
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Name</mat-label>
+        <input
+          matInput
+          name="ruleName"
+          required
+          [errorStateMatcher]="whenUsed"
+          [(ngModel)]="d.value.name" />
+        <mat-error>Enter a name</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>When</mat-label>
+        <mat-select
+          name="ruleEvent"
+          [ngModel]="d.choice"
+          (ngModelChange)="onEvent(d, $event)">
+          <mat-option
+            *ngFor="let e of events; trackBy: trackEvent"
+            [value]="e.pattern"
+            >{{ e.label }}</mat-option
+          >
+          <mat-option [value]="CUSTOM">Custom pattern</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <mat-form-field
+      *ngIf="d.choice === CUSTOM"
+      appearance="outline"
+      subscriptSizing="dynamic">
+      <mat-label>Event pattern</mat-label>
+      <input
+        matInput
+        name="rulePattern"
+        required
+        placeholder="system.*"
+        [errorStateMatcher]="whenUsed"
+        [(ngModel)]="d.value.event_pattern"
+        (ngModelChange)="showCovered($event)" />
+      <mat-hint>* stands for any part of the event name</mat-hint>
+      <mat-error>Enter an event name or pattern, such as system.*</mat-error>
+    </mat-form-field>
+    <p
+      *ngIf="d.choice === CUSTOM || d.value.event_pattern.endsWith('*')"
+      class="alerts__quiet"
+      aria-live="polite">
+      {{ covers }}
+    </p>
+    <p class="alerts__quiet">
+      Refused calls, errors and changes of keys send no alert.
+      <a routerLink="/activity">See them in Activity</a>
+    </p>
+    <div class="df-form-row">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Send to</mat-label>
+        <mat-select
+          name="ruleChannel"
+          required
+          [(ngModel)]="d.value.channel_id">
+          <mat-option
+            *ngFor="let c of channels; trackBy: trackChannel"
+            [value]="c.channel.id"
+            >{{ c.channel.name
+            }}{{ c.ready ? '' : ' (not set up)' }}</mat-option
+          >
+        </mat-select>
+        <mat-error>Choose a channel</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Severity</mat-label>
+        <mat-select name="ruleSeverity" [(ngModel)]="d.value.severity">
+          <mat-option
+            *ngFor="let s of severities; trackBy: trackEntry"
+            [value]="s[0]"
+            >{{ s[1] }}</mat-option
+          >
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <df-disclosure title="Advanced" [open]="d.advanced">
+      <div class="df-form">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Seconds between two alerts</mat-label>
+          <input
+            matInput
+            type="number"
+            min="0"
+            name="ruleLimit"
+            [(ngModel)]="d.value.rate_limit_seconds" />
+          <mat-hint>0 sends every alert</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Message, empty for the default</mat-label>
+          <textarea
+            matInput
+            rows="2"
+            name="ruleMessage"
+            [(ngModel)]="d.value.template_message"></textarea>
+          <mat-hint class="df-mono">{{ variables }}</mat-hint>
+        </mat-form-field>
+      </div>
+    </df-disclosure>
+    <p *ngIf="ruleError" class="alerts__failed" role="alert">
+      {{ ruleError | transloco }}
+    </p>
+    <div class="alerts__buttons">
+      <button mat-flat-button color="primary" type="submit" [disabled]="saving">
+        {{ d.id === null ? 'Create rule' : 'Save' }}
+      </button>
+      <button mat-button type="button" (click)="ruleDraft = null">
+        Cancel
+      </button>
+    </div>
+  </form>
+</ng-template>

@@ -1,0 +1,321 @@
+/* Points Material's custom properties at the design tokens, so one set of
+   rules serves light, dark and phosphor. No theme-specific blocks here. */
+
+body {
+  --mdc-theme-surface: var(--df-field);
+  --mdc-theme-text-primary-on-background: var(--df-text);
+  --mdc-theme-error: var(--df-danger);
+
+  /* text fields */
+  --mdc-outlined-text-field-caret-color: var(--df-text);
+  --mdc-outlined-text-field-input-text-color: var(--df-text);
+  --mdc-outlined-text-field-input-text-placeholder-color: var(--df-text-faint);
+  --mdc-outlined-text-field-label-text-color: var(--df-text-2);
+  --mdc-outlined-text-field-focus-label-text-color: var(--df-text);
+  --mdc-outlined-text-field-outline-color: var(--df-border-strong);
+  --mdc-outlined-text-field-hover-outline-color: var(--df-text);
+  --mdc-outlined-text-field-focus-outline-color: var(--df-text);
+  --mdc-outlined-text-field-disabled-input-text-color: var(--df-text-faint);
+  --mdc-outlined-text-field-disabled-label-text-color: var(--df-text-faint);
+  --mdc-outlined-text-field-disabled-outline-color: var(--df-border);
+  --mdc-outlined-text-field-error-caret-color: var(--df-danger);
+  --mdc-outlined-text-field-error-label-text-color: var(--df-danger);
+  --mdc-outlined-text-field-error-focus-label-text-color: var(--df-danger);
+  --mdc-outlined-text-field-error-outline-color: var(--df-danger);
+  --mdc-outlined-text-field-error-hover-outline-color: var(--df-danger);
+  --mdc-outlined-text-field-error-focus-outline-color: var(--df-danger);
+  --mdc-outlined-text-field-container-shape: var(--df-radius-sm);
+  --mdc-filled-text-field-container-color: var(--df-field);
+  --mdc-filled-text-field-input-text-color: var(--df-text);
+  --mdc-filled-text-field-label-text-color: var(--df-text-2);
+  --mdc-filled-text-field-focus-label-text-color: var(--df-text);
+  --mdc-filled-text-field-active-indicator-color: var(--df-border-strong);
+  --mdc-filled-text-field-focus-active-indicator-color: var(--df-text);
+  --mdc-filled-text-field-caret-color: var(--df-text);
+  --mat-form-field-disabled-input-text-placeholder-color: var(--df-text-faint);
+  --mat-form-field-container-text-color: var(--df-text);
+
+  /* selects, menus, options */
+  --mat-select-panel-background-color: var(--df-field);
+  --mat-select-enabled-trigger-text-color: var(--df-text);
+  --mat-select-disabled-trigger-text-color: var(--df-text-faint);
+  --mat-select-placeholder-text-color: var(--df-text-faint);
+  --mat-select-enabled-arrow-color: var(--df-text-2);
+  --mat-select-disabled-arrow-color: var(--df-text-faint);
+  --mat-select-focused-arrow-color: var(--df-text);
+  --mat-select-invalid-arrow-color: var(--df-danger);
+  --mat-autocomplete-background-color: var(--df-field);
+  --mat-menu-container-color: var(--df-field);
+  --mat-menu-container-shape: var(--df-radius);
+  --mat-menu-item-label-text-color: var(--df-text);
+  --mat-menu-item-icon-color: var(--df-text-2);
+  --mat-menu-item-hover-state-layer-color: var(--df-hover);
+  --mat-menu-item-focus-state-layer-color: var(--df-hover);
+  --mat-option-label-text-color: var(--df-text);
+  --mat-option-selected-state-label-text-color: var(--df-text);
+  --mat-option-selected-state-layer-color: var(--df-accent-soft);
+  --mat-option-hover-state-layer-color: var(--df-hover);
+  --mat-option-focus-state-layer-color: var(--df-hover);
+  --mat-optgroup-label-text-color: var(--df-text-2);
+
+  /* tables and paging */
+  --mat-table-background-color: transparent;
+  --mat-table-header-headline-color: var(--df-text-2);
+  --mat-table-row-item-label-text-color: var(--df-text);
+  --mat-table-row-item-outline-color: var(--df-border-2);
+  --mat-paginator-container-background-color: transparent;
+  --mat-paginator-container-text-color: var(--df-text-2);
+  --mat-paginator-enabled-icon-color: var(--df-text);
+  --mat-paginator-disabled-icon-color: var(--df-led-off);
+
+  /* structure */
+  --mat-toolbar-container-background-color: var(--df-bg);
+  --mat-toolbar-container-text-color: var(--df-text);
+  --mat-sidenav-container-background-color: var(--df-bg);
+  --mat-sidenav-container-text-color: var(--df-text);
+  --mat-sidenav-container-divider-color: var(--df-shell-border);
+  --mat-sidenav-content-background-color: var(--df-bg);
+  --mat-sidenav-content-text-color: var(--df-text);
+  --mat-sidenav-scrim-color: rgba(20, 20, 20, 0.5);
+  --mat-divider-color: var(--df-border-2);
+  --mat-icon-color: inherit;
+
+  /* segmented controls */
+  --mat-standard-button-toggle-shape: var(--df-radius-sm);
+  --mat-standard-button-toggle-background-color: var(--df-field);
+  --mat-standard-button-toggle-text-color: var(--df-text-2);
+  --mat-standard-button-toggle-state-layer-color: var(--df-text);
+  --mat-standard-button-toggle-selected-state-background-color: var(
+    --df-accent
+  );
+  --mat-standard-button-toggle-selected-state-text-color: var(
+    --df-accent-contrast
+  );
+  --mat-standard-button-toggle-divider-color: var(--df-border);
+  --mat-standard-button-toggle-disabled-state-background-color: var(
+    --df-surface-2
+  );
+  --mat-standard-button-toggle-disabled-state-text-color: var(--df-text-faint);
+  --mat-standard-button-toggle-disabled-selected-state-background-color: var(
+    --df-surface-2
+  );
+  --mat-standard-button-toggle-disabled-selected-state-text-color: var(
+    --df-text-faint
+  );
+}
+
+/* Properties Material declares on the component element, not on html. */
+.mat-mdc-card {
+  --mdc-elevated-card-container-color: var(--df-surface);
+  --mdc-elevated-card-container-elevation: none;
+  --mdc-elevated-card-container-shape: var(--df-radius);
+  --mdc-outlined-card-container-color: var(--df-surface);
+  --mdc-outlined-card-outline-color: var(--df-border);
+  --mdc-outlined-card-container-shape: var(--df-radius);
+  --mat-card-subtitle-text-color: var(--df-text-2);
+}
+.mat-mdc-dialog-container {
+  --mdc-dialog-container-color: var(--df-field);
+  --mdc-dialog-container-shape: var(--df-radius);
+  --mdc-dialog-container-elevation: none;
+  --mdc-dialog-subhead-color: var(--df-text);
+  --mdc-dialog-supporting-text-color: var(--df-text);
+}
+.mat-mdc-tooltip {
+  --mdc-plain-tooltip-container-color: #141414;
+  --mdc-plain-tooltip-container-shape: var(--df-radius-sm);
+  --mdc-plain-tooltip-supporting-text-color: #ffffff;
+}
+.mat-mdc-snack-bar-container {
+  --mdc-snackbar-container-color: transparent;
+}
+.mat-mdc-progress-bar,
+.mat-mdc-progress-bar.mat-accent {
+  --mdc-linear-progress-active-indicator-color: var(--df-text);
+  --mdc-linear-progress-track-color: var(--df-border-2);
+}
+.mat-mdc-progress-bar.mat-warn {
+  --mdc-linear-progress-active-indicator-color: var(--df-danger);
+  --mdc-linear-progress-track-color: var(--df-danger-soft);
+}
+.mat-mdc-progress-spinner,
+.mat-mdc-progress-spinner.mat-accent {
+  --mdc-circular-progress-active-indicator-color: var(--df-text);
+}
+.mat-mdc-standard-chip,
+.mat-mdc-standard-chip.mat-primary.mat-mdc-chip-highlighted,
+.mat-mdc-standard-chip.mat-accent.mat-mdc-chip-highlighted {
+  --mdc-chip-container-shape-radius: var(--df-radius-sm);
+  --mdc-chip-elevated-container-color: var(--df-surface-2);
+  --mdc-chip-label-text-color: var(--df-text);
+  --mdc-chip-focus-state-layer-color: var(--df-text);
+  --mdc-chip-with-icon-icon-color: var(--df-text-2);
+  --mdc-chip-with-trailing-icon-trailing-icon-color: var(--df-text-2);
+}
+.mat-mdc-standard-chip.mat-mdc-chip-selected.mat-primary,
+.mat-mdc-standard-chip.mat-mdc-chip-selected.mat-accent {
+  --mdc-chip-elevated-container-color: var(--df-accent);
+  --mdc-chip-label-text-color: var(--df-accent-contrast);
+  --mdc-chip-with-icon-selected-icon-color: var(--df-accent-contrast);
+}
+
+.mat-mdc-slide-toggle,
+.mat-mdc-slide-toggle.mat-primary,
+.mat-mdc-slide-toggle.mat-accent {
+  --mdc-switch-selected-handle-color: var(--df-accent-contrast);
+  --mdc-switch-selected-hover-handle-color: var(--df-accent-contrast);
+  --mdc-switch-selected-focus-handle-color: var(--df-accent-contrast);
+  --mdc-switch-selected-pressed-handle-color: var(--df-accent-contrast);
+  --mdc-switch-selected-track-color: var(--df-accent);
+  --mdc-switch-selected-hover-track-color: var(--df-accent);
+  --mdc-switch-selected-focus-track-color: var(--df-accent);
+  --mdc-switch-selected-pressed-track-color: var(--df-accent);
+  --mdc-switch-selected-hover-state-layer-color: var(--df-accent);
+  --mdc-switch-selected-focus-state-layer-color: var(--df-accent);
+  --mdc-switch-selected-pressed-state-layer-color: var(--df-accent);
+  --mdc-switch-unselected-handle-color: var(--df-field);
+  --mdc-switch-unselected-hover-handle-color: var(--df-field);
+  --mdc-switch-unselected-focus-handle-color: var(--df-field);
+  --mdc-switch-unselected-pressed-handle-color: var(--df-field);
+  --mdc-switch-unselected-track-color: var(--df-border-strong);
+  --mdc-switch-unselected-hover-track-color: var(--df-text-faint);
+  --mdc-switch-unselected-focus-track-color: var(--df-text-faint);
+  --mdc-switch-unselected-pressed-track-color: var(--df-text-faint);
+  --mdc-switch-disabled-selected-handle-color: var(--df-bg);
+  --mdc-switch-disabled-unselected-handle-color: var(--df-bg);
+  --mdc-switch-disabled-selected-track-color: var(--df-text);
+  --mdc-switch-disabled-unselected-track-color: var(--df-border-strong);
+  --mdc-switch-handle-surface-color: transparent;
+  --mdc-switch-handle-elevation: none;
+  --mdc-form-field-label-text-color: var(--df-text);
+}
+
+/* Material sets the sizes on the switch, not on the host. */
+.mat-mdc-slide-toggle .mdc-switch {
+  --mdc-switch-track-height: 20px;
+  --mdc-switch-track-shape: 10px;
+  --mdc-switch-handle-width: 14px;
+  --mdc-switch-handle-height: 14px;
+  --mdc-switch-handle-shape: 7px;
+  --mdc-switch-disabled-track-opacity: 0.45;
+  --mdc-switch-disabled-handle-opacity: 1;
+}
+
+.mat-mdc-radio-button,
+.mat-mdc-radio-button.mat-primary,
+.mat-mdc-radio-button.mat-accent {
+  --mat-radio-disabled-label-color: var(--df-text-2);
+  --mdc-radio-selected-icon-color: var(--df-text);
+  --mdc-radio-selected-hover-icon-color: var(--df-text);
+  --mdc-radio-selected-focus-icon-color: var(--df-text);
+  --mdc-radio-selected-pressed-icon-color: var(--df-text);
+  --mdc-radio-unselected-icon-color: var(--df-border-strong);
+  --mdc-radio-unselected-hover-icon-color: var(--df-text);
+  --mdc-radio-unselected-focus-icon-color: var(--df-text);
+  --mdc-radio-unselected-pressed-icon-color: var(--df-text);
+  --mdc-radio-disabled-selected-icon-color: var(--df-text-faint);
+  --mdc-radio-disabled-unselected-icon-color: var(--df-text-faint);
+  --mat-radio-ripple-color: var(--df-text);
+  --mat-radio-checked-ripple-color: var(--df-text);
+}
+
+html .mat-mdc-checkbox,
+html .mat-mdc-checkbox.mat-primary,
+html .mat-mdc-checkbox.mat-accent,
+html .mat-mdc-list-option {
+  --mdc-checkbox-selected-icon-color: var(--df-accent);
+  --mdc-checkbox-selected-hover-icon-color: var(--df-accent);
+  --mdc-checkbox-selected-focus-icon-color: var(--df-accent);
+  --mdc-checkbox-selected-pressed-icon-color: var(--df-accent);
+  --mdc-checkbox-selected-checkmark-color: var(--df-accent-contrast);
+  --mdc-checkbox-unselected-icon-color: var(--df-border-strong);
+  --mdc-checkbox-unselected-hover-icon-color: var(--df-text);
+  --mdc-checkbox-unselected-focus-icon-color: var(--df-text);
+  --mdc-checkbox-unselected-pressed-icon-color: var(--df-text);
+  --mdc-checkbox-disabled-selected-icon-color: var(--df-text-faint);
+  --mdc-checkbox-disabled-unselected-icon-color: var(--df-text-faint);
+  --mdc-checkbox-selected-hover-state-layer-color: var(--df-text);
+  --mdc-checkbox-selected-focus-state-layer-color: var(--df-text);
+  --mdc-checkbox-unselected-hover-state-layer-color: var(--df-text);
+  --mdc-checkbox-unselected-focus-state-layer-color: var(--df-text);
+}
+
+.mat-mdc-tab-group,
+.mat-mdc-tab-nav-bar,
+.mat-mdc-tab-group.mat-accent {
+  --mdc-tab-indicator-active-indicator-color: var(--df-text);
+  --mat-tab-header-active-focus-indicator-color: var(--df-text);
+  --mat-tab-header-active-hover-indicator-color: var(--df-text);
+  --mat-tab-header-active-label-text-color: var(--df-text);
+  --mat-tab-header-active-focus-label-text-color: var(--df-text);
+  --mat-tab-header-active-hover-label-text-color: var(--df-text);
+  --mat-tab-header-inactive-label-text-color: var(--df-text-2);
+  --mat-tab-header-inactive-focus-label-text-color: var(--df-text);
+  --mat-tab-header-inactive-hover-label-text-color: var(--df-text);
+  --mat-tab-header-pagination-icon-color: var(--df-text);
+}
+
+/* ---- buttons ----
+   primary   mat-flat-button color="primary"   ink, white label
+   secondary mat-stroked-button / plain flat   white, ink outline
+   quiet     mat-button                        label only
+   danger    color="warn"                                                */
+.mat-mdc-unelevated-button.mat-primary,
+.mat-mdc-unelevated-button.mat-accent {
+  --mdc-filled-button-container-color: var(--df-accent);
+  --mdc-filled-button-label-text-color: var(--df-accent-contrast);
+}
+.mat-mdc-unelevated-button.mat-unthemed {
+  --mdc-filled-button-container-color: var(--df-field);
+  --mdc-filled-button-label-text-color: var(--df-text);
+}
+.mat-mdc-unelevated-button.mat-warn {
+  --mdc-filled-button-container-color: var(--df-danger);
+  --mdc-filled-button-label-text-color: var(--df-bg);
+}
+.mat-mdc-outlined-button {
+  --mdc-outlined-button-outline-color: var(--df-text);
+}
+.mat-mdc-outlined-button.mat-unthemed,
+.mat-mdc-outlined-button.mat-primary,
+.mat-mdc-outlined-button.mat-accent {
+  --mdc-outlined-button-label-text-color: var(--df-text);
+}
+.mat-mdc-outlined-button.mat-warn {
+  --mdc-outlined-button-label-text-color: var(--df-danger);
+  --mdc-outlined-button-outline-color: var(--df-danger);
+}
+.mat-mdc-button.mat-unthemed,
+.mat-mdc-button.mat-primary,
+.mat-mdc-button.mat-accent {
+  --mdc-text-button-label-text-color: var(--df-text);
+}
+.mat-mdc-button.mat-warn {
+  --mdc-text-button-label-text-color: var(--df-danger);
+}
+.mat-mdc-button[disabled][disabled],
+.mat-mdc-outlined-button[disabled][disabled],
+.mat-mdc-unelevated-button[disabled][disabled] {
+  --mdc-text-button-disabled-label-text-color: var(--df-text-faint);
+  --mdc-text-button-label-text-color: var(--df-text-faint);
+  --mdc-outlined-button-disabled-label-text-color: var(--df-text-faint);
+  --mdc-outlined-button-label-text-color: var(--df-text-faint);
+  --mdc-outlined-button-disabled-outline-color: var(--df-border);
+  --mdc-outlined-button-outline-color: var(--df-border);
+  --mdc-filled-button-disabled-container-color: var(--df-surface-2);
+  --mdc-filled-button-container-color: var(--df-surface-2);
+  --mdc-filled-button-disabled-label-text-color: var(--df-text-faint);
+  --mdc-filled-button-label-text-color: var(--df-text-faint);
+}
+.mat-mdc-icon-button,
+.mat-mdc-icon-button.mat-primary,
+.mat-mdc-icon-button.mat-accent {
+  --mdc-icon-button-icon-color: var(--df-text-2);
+}
+.mat-mdc-icon-button.mat-warn {
+  --mdc-icon-button-icon-color: var(--df-danger);
+}
+.mat-mdc-icon-button[disabled][disabled] {
+  --mdc-icon-button-icon-color: var(--df-text-faint);
+  --mdc-icon-button-disabled-icon-color: var(--df-text-faint);
+}

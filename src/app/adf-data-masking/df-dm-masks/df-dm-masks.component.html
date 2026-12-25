@@ -1,6 +1,5 @@
 <df-empty-state
   *ngIf="store.failed.has('masks') && !store.masks; else loadingOrBody"
-  icon="cloud_off"
   [title]="'dataMasking.empty.sliceFailed' | transloco"
   [actionLabel]="'dataMasking.retry' | transloco"
   (action)="store.loadMasks()"></df-empty-state>
@@ -18,13 +17,7 @@
       class="tier"
       [ngClass]="'dm-tier-' + g.tier">
       <h2 class="tier-head">
-        <span class="dot" aria-hidden="true"></span>
-        <mat-icon
-          *ngIf="g.tier === 'restricted'"
-          class="lock"
-          aria-hidden="true"
-          >lock</mat-icon
-        >
+        <span class="dm-mark" aria-hidden="true"></span>
         {{ 'dataMasking.tiers.' + g.tier | transloco }}
       </h2>
       <div class="row" *ngFor="let m of g.rows; trackBy: trackMask">
@@ -51,22 +44,26 @@
         <span class="examples">
           <span class="example" *ngIf="example(m) as ex">
             <span class="before" [attr.title]="ex.before">{{ ex.before }}</span>
-            <mat-icon class="arrow" aria-hidden="true">arrow_forward</mat-icon>
+            <mat-icon
+              class="arrow"
+              aria-hidden="true"
+              svgIcon="arrow_forward"></mat-icon>
             <df-masked-value
               [value]="ex.after"
-              [format]="m.format"
-              [tier]="g.tier"></df-masked-value>
+              [format]="m.format"></df-masked-value>
           </span>
           <span
             class="example"
             *ngIf="numericExample(m) as n"
             data-testid="dm-numeric-example">
             <span class="before">{{ n }}</span>
-            <mat-icon class="arrow" aria-hidden="true">arrow_forward</mat-icon>
+            <mat-icon
+              class="arrow"
+              aria-hidden="true"
+              svgIcon="arrow_forward"></mat-icon>
             <df-masked-value
               [value]="null"
-              [format]="m.format"
-              [tier]="g.tier"></df-masked-value>
+              [format]="m.format"></df-masked-value>
           </span>
         </span>
       </div>

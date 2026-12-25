@@ -1,5 +1,5 @@
 /**
- * Access section of the Tools rail: which roles can use this MCP server
+ * Access section of the Tools tab: which roles can use this MCP server
  * (granted flag, requests, denied and last seen from mcp-access, joined
  * with the real role rows and any API key bound to the role), a one-click
  * Grant for roles seen without one, and the access editor dialog to create
@@ -10,24 +10,26 @@ import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { forkJoin } from 'rxjs';
+import { describeAccess } from 'src/app/shared/access/access-words';
+import {
+  TranslatableText,
+  parseDfDate,
+} from 'src/app/shared/utilities/access-usage';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
-import {
-  AccessEditorMode,
-  cfgFlag,
-  serverGrantRows,
-  specsFor,
-} from '../mcp-access';
+import { AccessEditorMode, serverGrantRows, specsFor } from '../mcp-access';
 import {
   DfMcpAccessApiService,
   McpAccess,
   McpApp,
   McpRole,
 } from '../mcp-access-api.service';
+import { McpContextService, savedApis } from '../mcp-context.service';
 import { McpBackendService } from '../mcp-effective';
+import { rowsThroughServer, toAccessRows } from '../mcp-reach';
 import { McpEditorStore } from '../mcp-store';
 import {
   DfMcpAccessEditorComponent,
@@ -41,7 +43,7 @@ export interface AccessListRow {
   granted: boolean;
   requests: number;
   denied: number;
-  lastSeen: string | null;
+  lastSeen: Date | null;
   keyName: string | null;
   /** False for ids mcp-access still reports but that were deleted ("#14"). */
   exists: boolean;
@@ -67,7 +69,7 @@ export function buildAccessRows(
       granted: !!r.granted,
       requests: r.requests ?? 0,
       denied: r.denied ?? 0,
-      lastSeen: r.last_seen ?? null,
+      lastSeen: parseDfDate(r.last_seen),
       keyName: keyOf(r.role_id),
       exists: roles.some(x => x.id === r.role_id),
     });
@@ -91,6 +93,12 @@ export function buildAccessRows(
   );
 }
 
+interface RoleDoes {
+  /** Empty when the server has one API: the words say enough then. */
+  api: string;
+  words: TranslatableText;
+}
+
 @Component({
   selector: 'df-mcp-access',
   standalone: true,
@@ -98,8 +106,8 @@ export function buildAccessRows(
     CommonModule,
     MatButtonModule,
     MatDialogModule,
-    MatTooltipModule,
     RouterLink,
+    TranslocoPipe,
   ],
   templateUrl: './df-mcp-access.component.html',
   styleUrls: ['./df-mcp-access.component.scss'],
@@ -114,12 +122,15 @@ export class DfMcpAccessComponent implements OnChanges {
   apps: McpApp[] = [];
   rows: AccessListRow[] = [];
   granting: number | null = null;
+  /** Role -> what it can do through this server, per API. */
+  does: Record<number, RoleDoes[]> = {};
   readonly trackByRole = (_: number, r: AccessListRow): number => r.roleId;
 
   constructor(
     private api: DfMcpAccessApiService,
     private dialog: MatDialog,
-    private snackbar: DfSnackbarService
+    private snackbar: DfSnackbarService,
+    private contexts: McpContextService
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -140,6 +151,28 @@ export class DfMcpAccessComponent implements OnChanges {
       this.apps = apps;
       this.rows = buildAccessRows(id, access, roles, apps);
       this.loading = false;
+      this.describe();
+    });
+  }
+
+  private describe(): void {
+    const { store } = this;
+    if (store.isSystemMcp) return;
+    this.contexts.load(store).subscribe(({ tables }) => {
+      const apis = savedApis(store);
+      const names = new Map(apis.map(a => [a.id as number, a.name]));
+      this.does = {};
+      for (const role of this.roles) {
+        const rows = toAccessRows(role.rows, names);
+        this.does[role.id] = apis.map(api => ({
+          api: apis.length > 1 ? api.label || api.name : '',
+          words: describeAccess(
+            rowsThroughServer(rows, store.savedCfg, api),
+            api.name,
+            tables.get(api.name) ?? []
+          ),
+        }));
+      }
     });
   }
 
@@ -148,24 +181,17 @@ export class DfMcpAccessComponent implements OnChanges {
   }
 
   get seen(): AccessListRow[] {
-    return this.rows.filter(r => !r.granted);
+    // There is nothing to grant to a role that was deleted.
+    return this.rows.filter(r => !r.granted && r.exists);
   }
 
   /** Whether the daemon gates connections on a role grant. */
   get requireRoleAccess(): boolean {
-    return (
-      this.access?.require_role_access ??
-      cfgFlag(
-        this.store.cfg.rest,
-        'require_role_access',
-        'requireRoleAccess',
-        false
-      )
-    );
+    return this.access?.require_role_access ?? this.store.cfg.requireRoleAccess;
   }
 
   get allowWrites(): boolean {
-    return cfgFlag(this.store.cfg.rest, 'allow_writes', 'allowWrites', true);
+    return this.store.cfg.allowWrites;
   }
 
   /** Exposed services the role can be granted (need a service id). */
@@ -190,6 +216,7 @@ export class DfMcpAccessComponent implements OnChanges {
           `${row.name} can now connect to this server.`,
           'success'
         );
+        this.contexts.load(this.store, true);
         this.load();
       },
       error: err => {
@@ -205,6 +232,7 @@ export class DfMcpAccessComponent implements OnChanges {
       mode,
       backends: this.backends(),
       allowWrites: this.allowWrites,
+      readAll: mode === 'create',
       roles: this.roles,
       role: row ? this.roles.find(r => r.id === row.roleId) : undefined,
       grantedIds: new Set(this.granted.map(r => r.roleId)),
@@ -220,6 +248,7 @@ export class DfMcpAccessComponent implements OnChanges {
       .afterClosed()
       .subscribe(saved => {
         if (!saved) return;
+        this.contexts.load(this.store, true);
         this.store.touch(); // Connect may now show a created key
         this.load();
       });

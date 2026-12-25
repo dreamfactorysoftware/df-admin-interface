@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 import {
   Component,
   EventEmitter,
@@ -10,13 +10,7 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faCircleCheck,
-  faMagnifyingGlass,
-  faXmark,
-} from '@fortawesome/free-solid-svg-icons';
+import { MatIconModule } from '@angular/material/icon';
 import { Observable, Subject, Subscription, of } from 'rxjs';
 import {
   catchError,
@@ -30,49 +24,38 @@ export type PickerId = number | string;
 
 export interface PickerItem {
   id: PickerId;
-  /** Chip text. Hosts pass the unique name here, not a display label. */
   label: string;
-  /** Shown as the chip's tooltip. */
+  /** The API name, when `label` is a display label that others may share. */
+  code?: string;
+  /** Shown as the row's tooltip. */
   hint?: string;
-  /** Extra text the search also matches, e.g. a service's display label. */
+  /** Extra text the search also matches. */
   keywords?: string;
 }
 
 /**
- * df-picker-list — a chip picker that stays the same size however many
- * records the instance has.
+ * Pick any number of records from a list that stays the same size however many
+ * there are: it scrolls inside a fixed height, renders `pageSize` rows at a
+ * time, and gets a search box once it is long. When the host could only load
+ * part of the collection (`truncated`), the search also asks the server.
  *
- * The df-ai-* pickers used to fetch a whole collection and render one chip
- * per record straight into the form, so a page with a few hundred roles grew
- * by thousands of pixels. This component bounds the picker three ways:
+ * `single` lists take one answer: round marks and radio semantics, and arrow
+ * keys move between the rows.
  *
- *  - the chip list scrolls inside a fixed max-height;
- *  - only `pageSize` chips are in the DOM at a time ("Show N more" renders
- *    the next page), so a 1,000-row collection does not cost 1,000 nodes;
- *  - a search box narrows the list in place. When the host could only load
- *    part of the collection (`truncated`), the search also goes to the
- *    server through `remoteSearch`, so a record past the load cap can still
- *    be found and picked.
- *
- * Items that were selected when the list was loaded (or re-queried) sit at
- * the top; toggling a chip never moves it, so nothing jumps under the cursor.
- *
- * The search box is hidden for short lists so a picker with a handful of
- * options reads exactly as it did before.
+ * Rows that were selected when the list was loaded or searched come first;
+ * toggling a row never moves it.
  */
 @Component({
   selector: 'df-picker-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, FontAwesomeModule],
+  imports: [NgFor, NgIf, FormsModule, MatIconModule],
   template: `
     <div class="picker" [attr.data-testid]="testId">
       <label
         *ngIf="searchable"
         class="picker__search"
         [attr.data-testid]="testId + '-search'">
-        <fa-icon
-          [icon]="faMagnifyingGlass"
-          class="picker__search-icon"></fa-icon>
+        <mat-icon svgIcon="search"></mat-icon>
         <input
           type="search"
           autocomplete="off"
@@ -86,7 +69,7 @@ export interface PickerItem {
           class="picker__clear"
           aria-label="Clear search"
           (click)="onQuery('')">
-          <fa-icon [icon]="faXmark"></fa-icon>
+          <mat-icon svgIcon="close"></mat-icon>
         </button>
       </label>
 
@@ -103,29 +86,43 @@ export interface PickerItem {
         *ngIf="!loading && visible.length > 0"
         class="picker__list"
         [class.picker__list--bounded]="searchable"
+        [attr.role]="single ? 'radiogroup' : null"
+        [attr.aria-label]="single ? noun : null"
         [attr.data-testid]="testId + '-list'">
-        <li *ngFor="let it of visible; trackBy: trackById">
+        <li
+          *ngFor="let it of visible; let i = index; trackBy: trackById"
+          [attr.role]="single ? 'presentation' : null">
           <button
             type="button"
             class="picker__chip"
-            [class.picker__chip--selected]="isSelected(it.id)"
-            [attr.aria-pressed]="isSelected(it.id)"
+            [attr.role]="single ? 'radio' : null"
+            [attr.aria-checked]="single ? isSelected(it.id) : null"
+            [attr.aria-pressed]="single ? null : isSelected(it.id)"
+            [attr.tabindex]="single && i !== tabStop ? -1 : null"
             [attr.title]="it.hint || null"
             [attr.data-testid]="testId + '-item'"
             [attr.data-id]="it.id"
+            (keydown)="onArrow($event)"
             (click)="toggle.emit(it.id)">
-            <fa-icon
-              *ngIf="isSelected(it.id)"
-              [icon]="faCircleCheck"
-              class="picker__check"></fa-icon>
+            <span
+              class="picker__box"
+              [class.picker__box--round]="single"
+              aria-hidden="true">
+              <mat-icon
+                *ngIf="!single && isSelected(it.id)"
+                svgIcon="check"></mat-icon>
+            </span>
             <span class="picker__label">{{ it.label }}</span>
+            <code *ngIf="it.code" class="picker__code">{{ it.code }}</code>
           </button>
-          <a
-            *ngIf="itemLink && itemLinkLabel"
-            [routerLink]="itemLink(it)"
+          <button
+            *ngIf="itemAction"
+            type="button"
             class="picker__link"
-            >{{ itemLinkLabel }}</a
-          >
+            [attr.aria-label]="itemAction + ': ' + it.label"
+            (click)="itemActionClick.emit(it)">
+            {{ itemAction }}
+          </button>
         </li>
         <li *ngIf="hiddenCount > 0" class="picker__more">
           <button
@@ -150,183 +147,182 @@ export interface PickerItem {
   `,
   styles: [
     `
-      /* Token-only chrome, so light, dark and phosphor themes come free and
-         the picker reads as one product with the other df-ai-* surfaces. */
       .picker {
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+      }
+      .picker__search {
         display: flex;
-        flex-direction: column;
-        gap: 0.625rem;
-        font-size: 1.4rem;
-        color: var(--df-text);
-
-        &__search {
-          display: flex;
-          align-items: center;
-          gap: 0.625rem;
-          max-width: 36rem;
-          padding: 0 0.875rem;
-          min-height: 38px;
-          background: var(--df-surface);
-          border: 1px solid var(--df-border);
-          border-radius: var(--df-radius-sm);
-          cursor: text;
-
-          &:focus-within {
-            border-color: var(--df-accent);
-          }
-
-          input {
-            flex: 1;
-            min-width: 0;
-            border: 0;
-            background: transparent;
-            font: inherit;
-            color: inherit;
-            outline: none;
-
-            &::placeholder {
-              color: var(--df-text-muted);
-            }
-            &::-webkit-search-cancel-button {
-              display: none;
-            }
-          }
-        }
-
-        &__search-icon {
-          color: var(--df-text-muted);
-        }
-
-        &__clear {
-          display: inline-flex;
-          padding: 0.25rem;
-          border: 0;
-          background: transparent;
-          color: var(--df-text-muted);
-          cursor: pointer;
-          font-size: inherit;
-
-          &:hover {
-            color: var(--df-text);
-          }
-        }
-
-        &__status,
-        &__muted {
-          margin: 0;
-          font-size: 1.3rem;
-          color: var(--df-text-muted);
-        }
-
-        &__muted {
-          font-style: italic;
-        }
-
-        &__list {
-          list-style: none;
-          margin: 0;
-          padding: 0;
-          display: flex;
-          flex-wrap: wrap;
-          align-content: flex-start;
-          gap: 0.625rem 0.75rem;
-
-          li {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.625rem;
-          }
-
-          /* The bound that keeps the page the same height at 10 or 1,000
-             records. The scroll area is the memorable part of this picker;
-             everything else stays quiet. */
-          &--bounded {
-            max-height: 264px;
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            padding: 0.75rem;
-            background: var(--df-surface);
-            border: 1px solid var(--df-border-2);
-            border-radius: var(--df-radius-sm);
-          }
-        }
-
-        &__chip {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.5rem;
-          padding: 0.5rem 1rem;
-          background: var(--df-surface);
-          border: 1px solid var(--df-border);
-          border-radius: var(--df-radius-sm);
-          font: inherit;
-          font-size: 1.4rem;
-          color: inherit;
-          cursor: pointer;
-          transition:
-            border-color 120ms ease,
-            background 120ms ease;
-
-          &:hover {
-            border-color: var(--df-accent);
-            background: var(--df-hover);
-          }
-
-          &:focus-visible {
-            outline: 2px solid var(--df-accent);
-            outline-offset: 2px;
-          }
-
-          &--selected {
-            border-color: var(--df-accent);
-            background: var(--df-accent-soft);
-            color: var(--df-text);
-          }
-        }
-
-        &__check {
-          color: var(--df-accent);
-        }
-
-        &__label {
-          font-weight: 500;
-        }
-
-        &__link {
-          font-size: 1.2rem;
-          color: var(--df-text-muted);
-          text-decoration: none;
-
-          &:hover {
-            color: var(--df-accent);
-            text-decoration: underline;
-          }
-        }
-
-        &__more {
-          flex-basis: 100%;
-        }
-
-        &__more-btn {
-          padding: 0.5rem 1rem;
-          border: 1px dashed var(--df-border);
-          border-radius: var(--df-radius-sm);
-          background: transparent;
-          font: inherit;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-          cursor: pointer;
-
-          &:hover {
-            border-color: var(--df-accent);
-            color: var(--df-text);
-          }
-        }
+        align-items: center;
+        gap: 8px;
+        max-width: 360px;
+        height: var(--df-field-height);
+        padding: 0 12px;
+        box-sizing: border-box;
+        border: 1px solid var(--df-border-strong);
+        border-radius: var(--df-radius-sm);
+        background: var(--df-field);
+        cursor: text;
+      }
+      .picker__search:focus-within {
+        border-color: var(--df-text);
+        box-shadow: inset 0 0 0 1px var(--df-text);
+      }
+      .mat-icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+      }
+      .picker__search .mat-icon {
+        color: var(--df-text-2);
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+      }
+      input::placeholder {
+        color: var(--df-text-faint);
+      }
+      input::-webkit-search-cancel-button {
+        display: none;
+      }
+      button {
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .picker__clear {
+        display: inline-flex;
+        padding: 4px;
+      }
+      .picker__status,
+      .picker__muted {
+        margin: 0;
+        color: var(--df-text-2);
+        font-size: var(--df-font-size-xs);
       }
 
-      @media (prefers-reduced-motion: reduce) {
-        .picker__chip {
-          transition: none;
+      /* One surface of toggle rows, as many columns as fit. */
+      .picker__list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        margin: 0;
+        padding: 4px;
+        list-style: none;
+        border: 1px solid var(--df-border);
+        border-radius: var(--df-radius);
+        background: var(--df-surface);
+      }
+      /* Keeps the page the same height at 10 or 1,000 records. */
+      .picker__list--bounded {
+        max-height: 264px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .picker__chip {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        min-height: 36px;
+        padding: 0 8px;
+        border-radius: var(--df-radius-sm);
+        text-align: left;
+      }
+      .picker__chip:hover {
+        background: var(--df-hover);
+      }
+      .picker__chip:focus-visible {
+        outline-offset: -2px;
+      }
+      .picker__box {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        box-sizing: border-box;
+        border: 1px solid var(--df-border-strong);
+        border-radius: var(--df-radius-sm);
+        background: var(--df-field);
+      }
+      .picker__box .mat-icon {
+        width: 12px;
+        height: 12px;
+      }
+      .picker__chip[aria-pressed='true'] .picker__box {
+        border-color: var(--df-accent);
+        background: var(--df-accent);
+        color: var(--df-accent-contrast);
+      }
+      .picker__box--round {
+        border-radius: 50%;
+      }
+      .picker__chip[aria-checked='true'] .picker__box {
+        border: 5px solid var(--df-accent);
+      }
+      .picker__label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .picker__code {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin-left: auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--df-text-2);
+      }
+      .picker__link {
+        flex: none;
+        padding-right: 8px;
+        color: var(--df-text-2);
+        font-size: var(--df-font-size-xs);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .picker__more {
+        grid-column: 1 / -1;
+      }
+      .picker__more-btn {
+        min-height: 36px;
+        padding: 0 8px;
+        color: var(--df-text-2);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      @media (pointer: coarse), (max-width: 599px) {
+        .picker__chip,
+        .picker__more-btn {
+          min-height: 44px;
+        }
+        .picker__link {
+          min-width: 44px;
+          line-height: 44px;
+          box-sizing: border-box;
+        }
+        .picker__clear {
+          padding: 14px;
+          margin-right: -12px;
         }
       }
     `,
@@ -337,6 +333,8 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
   @Input({ required: true }) items: PickerItem[] = [];
   /** Ids currently picked. The host owns the selection; `toggle` asks it to change. */
   @Input() selected: PickerId[] = [];
+  /** One answer instead of any number. */
+  @Input() single = false;
   @Input() loading = false;
   /** Plural noun for copy: "roles", "data services". */
   @Input() noun = 'items';
@@ -345,26 +343,21 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
   @Input() truncated = false;
   /** Server-side search used while `truncated`; returns matching items. */
   @Input() remoteSearch?: (query: string) => Observable<PickerItem[]>;
-  /** Chips rendered per page; "Show N more" adds another page. */
+  /** Rows rendered per page; "Show N more" adds another page. */
   @Input() pageSize = 60;
   /** Lists at or under this size render without a search box. */
   @Input() searchThreshold = 12;
-  @Input() searchPlaceholder?: string;
-  /** Optional secondary link after each chip (e.g. "what can this role see?"). */
-  @Input() itemLink?: (item: PickerItem) => unknown[];
-  @Input() itemLinkLabel = '';
+  /** Optional second button after each row, such as "Reach" for a role. */
+  @Input() itemAction = '';
   @Input() testId = 'picker';
 
   @Output() toggle = new EventEmitter<PickerId>();
+  @Output() itemActionClick = new EventEmitter<PickerItem>();
 
   query = '';
   searching = false;
   visible: PickerItem[] = [];
   hiddenCount = 0;
-
-  faMagnifyingGlass = faMagnifyingGlass;
-  faXmark = faXmark;
-  faCircleCheck = faCircleCheck;
 
   private shown = 0;
   private pinned = new Set<PickerId>();
@@ -413,7 +406,7 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   get placeholder(): string {
-    return this.searchPlaceholder ?? `Search ${this.noun}…`;
+    return `Search ${this.noun}…`;
   }
 
   get nextPage(): number {
@@ -441,6 +434,33 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
     return this.selected.includes(id);
   }
 
+  /** The one row Tab stops at in a `single` list. */
+  get tabStop(): number {
+    return Math.max(
+      0,
+      this.visible.findIndex(it => this.isSelected(it.id))
+    );
+  }
+
+  /** Arrow keys choose the next row, as in any group of radio buttons. */
+  onArrow(event: KeyboardEvent): void {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+      event.key
+    ];
+    if (!this.single || !step) return;
+    const row = event.currentTarget as HTMLButtonElement;
+    const rows = Array.from(
+      row
+        .closest('ul')
+        ?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []
+    );
+    const at = rows.indexOf(row);
+    event.preventDefault();
+    const next = rows[(at + step + rows.length) % rows.length];
+    next.focus();
+    next.click();
+  }
+
   onQuery(q: string): void {
     this.query = q ?? '';
     this.shown = this.pageSize;
@@ -459,7 +479,7 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
     return it.id;
   }
 
-  /** Snapshot the selection so selected chips lead the list without moving on toggle. */
+  /** Snapshot the selection so selected rows lead the list without moving on toggle. */
   private pin(): void {
     this.pinned = new Set(this.selected);
   }
@@ -471,6 +491,7 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
       ? source.filter(
           it =>
             it.label.toLowerCase().includes(q) ||
+            (it.code ?? '').toLowerCase().includes(q) ||
             (it.keywords ?? '').toLowerCase().includes(q)
         )
       : source;

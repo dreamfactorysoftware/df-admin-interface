@@ -4,6 +4,9 @@ import { createTestBedConfig } from 'src/app/shared/utilities/testbed-config';
 import { DfAuthService } from '../services/df-auth.service';
 import { DfLoginComponent } from './df-login.component';
 import { of, throwError } from 'rxjs';
+import { DfSessionService } from 'src/app/shared/services/df-session.service';
+import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
+import { UserSession } from 'src/app/shared/types/user';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PopupOverlayService } from 'src/app/shared/components/df-popup/popup-overlay.service';
 
@@ -17,6 +20,7 @@ describe('DfLoginComponent - email login', () => {
         DfLoginComponent,
         [
           DfAuthService,
+          { provide: DfSessionService, useValue: { startOver: jest.fn() } },
           {
             provide: DfSystemConfigDataService,
             useValue: {
@@ -63,6 +67,56 @@ describe('DfLoginComponent - email login', () => {
 
     expect(loginSpy).toHaveBeenCalled();
   });
+  it('puts the cursor in the first field after a session ended', async () => {
+    document.body.append(fixture.nativeElement);
+    const opened = async () => {
+      component.ngAfterViewInit();
+      await new Promise(resolve => setTimeout(resolve));
+    };
+    await opened();
+    expect(document.activeElement).toBe(document.body);
+    history.replaceState({ sessionEnded: true }, '');
+    await opened();
+    expect(document.activeElement?.getAttribute('formcontrolname')).toBe(
+      'email'
+    );
+    history.replaceState(null, '');
+  });
+
+  it('says that the session ended until a login fails', () => {
+    history.replaceState({ sessionEnded: true }, '');
+    component.ngOnInit();
+    fixture.detectChanges();
+    const alert = () => fixture.nativeElement.querySelector('.alert-container');
+    expect(alert().className).toContain('info');
+    expect(component.showAlert).toBe(true);
+    expect(component.alertMsg).toBe('');
+    jest
+      .spyOn(DfAuthService.prototype, 'login')
+      .mockReturnValue(throwError(() => new Error('Not this one.')));
+    component.loginForm.patchValue({ email: 'a@b.co', password: 'test' });
+    component.login();
+    fixture.detectChanges();
+    expect(alert().className).toContain('error');
+    expect(component.alertMsg).toBe('Not this one.');
+    history.replaceState(null, '');
+  });
+
+  it('starts over when someone else logs in in this tab', () => {
+    TestBed.inject(DfUserDataService).lastUserId = 7;
+    component = TestBed.createComponent(DfLoginComponent).componentInstance;
+    component.ngOnInit();
+    const login = jest.spyOn(DfAuthService.prototype, 'login');
+    const { startOver } = TestBed.inject(DfSessionService);
+    component.loginForm.patchValue({ email: 'a@b.co', password: 'test' });
+    login.mockReturnValue(of({ id: 7 } as UserSession));
+    component.login();
+    expect(startOver).not.toHaveBeenCalled();
+    login.mockReturnValue(of({ id: 8 } as UserSession));
+    component.login();
+    expect(startOver).toHaveBeenCalled();
+  });
+
   it('user login is unsuccessful given the form inputs have incorrect credentials using email and the login button is clicked', () => {
     const loginSpy = jest.spyOn(DfAuthService.prototype, 'login');
 
@@ -110,6 +164,7 @@ describe('DfLoginComponent - username login', () => {
         DfLoginComponent,
         [
           DfAuthService,
+          { provide: DfSessionService, useValue: { startOver: jest.fn() } },
           {
             provide: DfSystemConfigDataService,
             useValue: {

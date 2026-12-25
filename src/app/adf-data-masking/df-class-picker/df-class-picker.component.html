@@ -8,13 +8,14 @@
   [attr.tabindex]="tabIndex"
   [matMenuTriggerFor]="menu"
   data-testid="dm-class-chip">
-  <mat-icon *ngIf="tier === 'restricted'" class="chip-lock" aria-hidden="true"
-    >lock</mat-icon
-  >
+  <span *ngIf="verdict !== 'clear'" class="dm-mark" aria-hidden="true"></span>
   <span class="chip-label" [attr.title]="label">{{
     labelKey | transloco
   }}</span>
-  <mat-icon class="chip-caret" aria-hidden="true">expand_more</mat-icon>
+  <mat-icon
+    class="chip-caret"
+    aria-hidden="true"
+    svgIcon="expand_more"></mat-icon>
 </button>
 
 <!-- Items render only when the menu opens: a wide table has one picker
@@ -26,7 +27,7 @@
         class="menu-group"
         [ngClass]="'dm-tier-' + g.tier"
         role="presentation">
-        <span class="menu-dot" aria-hidden="true"></span>
+        <span class="dm-mark" aria-hidden="true"></span>
         {{ 'dataMasking.tiers.' + g.tier | transloco }}
       </div>
       <button
@@ -41,8 +42,7 @@
             *ngIf="verdict !== 'clear' && c.id === cls"
             class="menu-check"
             aria-hidden="true"
-            >check</mat-icon
-          >
+            svgIcon="check"></mat-icon>
         </span>
       </button>
     </ng-container>
@@ -50,17 +50,16 @@
     <button
       mat-menu-item
       type="button"
-      [class.is-current]="verdict === 'clear'"
+      [class.is-current]="verdict === 'clear' && !unchecked"
       data-testid="dm-class-none"
       (click)="choose(null)">
       <span class="menu-item">
         {{ 'dataMasking.notSensitive' | transloco }}
         <mat-icon
-          *ngIf="verdict === 'clear'"
+          *ngIf="verdict === 'clear' && !unchecked"
           class="menu-check"
           aria-hidden="true"
-          >check</mat-icon
-        >
+          svgIcon="check"></mat-icon>
       </span>
     </button>
   </ng-template>

@@ -1,32 +1,22 @@
 <df-manage-users-table>
   <ng-container topActions>
     <input
+      #fileInput
       type="file"
       accept=".csv, application/json, .xml"
-      #fileInput
-      (change)="uploadUserList($event)"
-      style="display: none" />
-    <button
-      class="save-btn"
-      mat-mini-fab
-      color="primary"
-      [attr.aria-label]="'importList' | transloco"
-      (click)="fileInput.click()">
-      <fa-icon [icon]="faUpload" size="xl"></fa-icon>
+      hidden
+      (change)="uploadUserList($event)" />
+    <button mat-stroked-button type="button" (click)="fileInput.click()">
+      {{ 'importList' | transloco }}
     </button>
-    <button
-      class="save-btn"
-      mat-mini-fab
-      color="primary"
-      [attr.aria-label]="'exportList' | transloco"
-      [matMenuTriggerFor]="exportMenu">
-      <fa-icon [icon]="faDownload" size="xl"></fa-icon>
+    <button mat-stroked-button type="button" [matMenuTriggerFor]="exportMenu">
+      {{ 'exportList' | transloco }}
     </button>
-
     <mat-menu #exportMenu="matMenu">
       <button
         *ngFor="let exportType of exportTypes"
         mat-menu-item
+        type="button"
         (click)="downLoadUserList(exportType)">
         {{ exportType | uppercase }}
       </button>

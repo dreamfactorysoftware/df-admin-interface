@@ -2,9 +2,9 @@
   class="admins-visibility"
   *ngIf="canChangeVisibility"
   data-testid="admins-visibility">
-  <h3 id="admins-visibility-label">
-    {{ 'admins.visibility.title' | transloco }}
-  </h3>
+  <span id="admins-visibility-label">{{
+    'admins.visibility.title' | transloco
+  }}</span>
   <mat-radio-group
     aria-labelledby="admins-visibility-label"
     [value]="visibleToNonRoot"
@@ -17,9 +17,6 @@
       'admins.visibility.allAdmins' | transloco
     }}</mat-radio-button>
   </mat-radio-group>
-  <p class="admins-visibility-hint">
-    {{ 'admins.visibility.hint' | transloco }}
-  </p>
 </section>
 <p class="admins-read-only" *ngIf="!canManage" data-testid="admins-read-only">
   {{ 'admins.visibility.readOnly' | transloco }}
@@ -28,33 +25,23 @@
   <ng-container topActions>
     <ng-container *ngIf="canManage">
       <input
+        #fileInput
         type="file"
         accept=".csv, application/json, .xml"
-        #fileInput
-        (change)="uploadAdminList($event)"
-        style="display: none" />
-      <button
-        class="save-btn"
-        mat-mini-fab
-        color="primary"
-        [attr.aria-label]="'importList' | transloco"
-        (click)="fileInput.click()">
-        <fa-icon [icon]="faUpload" size="xl"></fa-icon>
+        hidden
+        (change)="uploadAdminList($event)" />
+      <button mat-stroked-button type="button" (click)="fileInput.click()">
+        {{ 'importList' | transloco }}
       </button>
     </ng-container>
-    <button
-      class="save-btn"
-      mat-mini-fab
-      color="primary"
-      [attr.aria-label]="'exportList' | transloco"
-      [matMenuTriggerFor]="exportMenu">
-      <fa-icon [icon]="faDownload" size="xl"></fa-icon>
+    <button mat-stroked-button type="button" [matMenuTriggerFor]="exportMenu">
+      {{ 'exportList' | transloco }}
     </button>
-
     <mat-menu #exportMenu="matMenu">
       <button
         *ngFor="let exportType of exportTypes"
         mat-menu-item
+        type="button"
         (click)="downLoadAdminList(exportType)">
         {{ exportType | uppercase }}
       </button>

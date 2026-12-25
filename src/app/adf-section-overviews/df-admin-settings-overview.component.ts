@@ -1,167 +1,90 @@
-import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  DfSectionLandingComponent,
-  SectionLandingAction,
-  SectionLandingGroup,
-  SectionLandingNote,
-} from '../shared/components/df-section-landing/df-section-landing.component';
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { TranslocoService } from '@ngneat/transloco';
+import { catchError, of } from 'rxjs';
+import { DfCallersService } from '../shared/access/df-callers.service';
+import { Caller } from '../shared/access/access.types';
+import { SERVICE_GROUPS } from '../shared/constants/serviceGroups';
 import { ROUTES } from '../shared/types/routes';
-import { combineLatest } from 'rxjs';
-import { DfUserDataService } from '../shared/services/df-user-data.service';
-import { DfSystemConfigDataService } from '../shared/services/df-system-config-data.service';
 import {
-  canManageAdmins,
-  canViewAdmins,
-} from '../shared/utilities/admins-access';
+  DfSectionListComponent,
+  injectCounts,
+  injectSectionGroups,
+  injectSetupStatus,
+} from './df-section-list.component';
 
+const DAY_MS = 86_400_000;
+
+/** The one thing worth knowing about the keys: refused, then stopped. A key
+ *  without a role is not refused as a surprise; the installer's have none. */
+export function keyFact(
+  keys: readonly Caller[],
+  now = Date.now()
+): { key: string; n: number } | null {
+  const refused = keys.filter(
+    k =>
+      k.roleId !== null &&
+      k.lastDeniedAt &&
+      now - k.lastDeniedAt.getTime() < DAY_MS
+  ).length;
+  if (refused) return { key: 'refused', n: refused };
+  const stopped = keys.filter(k => !k.active).length;
+  return stopped ? { key: 'stopped', n: stopped } : null;
+}
+
+/** /admin-settings, shown as Access: keys, roles, people and sign-in. */
 @Component({
   selector: 'df-admin-settings-overview',
   standalone: true,
-  imports: [CommonModule, DfSectionLandingComponent],
-  template: `
-    <df-section-landing
-      eyebrow="Admin settings"
-      title="Manage people, data, and diagnostics"
-      description="Use this area for administrator accounts, users, schema work, files, and the existing diagnostic log viewer."
-      [actions]="actions"
-      [groups]="groups"
-      [notes]="notes">
-    </df-section-landing>
-  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DfSectionListComponent],
+  template: `<df-section-list [groups]="groups()"></df-section-list>`,
 })
-export class DfAdminSettingsOverviewComponent implements OnInit {
-  private readonly userDataService = inject(DfUserDataService);
-  private readonly systemConfigDataService = inject(DfSystemConfigDataService);
-  private readonly destroyRef = inject(DestroyRef);
+export class DfAdminSettingsOverviewComponent {
+  private transloco = inject(TranslocoService);
+  private status = injectSetupStatus();
+  private counts = injectCounts();
+  private callers = toSignal(
+    inject(DfCallersService)
+      .all()
+      .pipe(catchError(() => of(undefined)))
+  );
+  private keys = computed(() => {
+    const callers = this.callers();
+    if (!callers) return {};
+    const t = (key: string, params = {}) =>
+      this.transloco.translate(`sectionOverviews.${key}`, params);
+    if (!callers.length) return { meta: t('none') };
+    const fact = keyFact(callers);
+    return {
+      meta: [callers.length, fact && t(`keys.${fact.key}`, { n: fact.n })]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  });
 
-  private readonly allActions: SectionLandingAction[] = [
-    {
-      label: 'Create admin',
-      route: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}/${ROUTES.CREATE}`,
-      icon: 'person_add',
-      primary: true,
-    },
-    {
-      label: 'Create user',
-      route: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.USERS}/${ROUTES.CREATE}`,
-      icon: 'group_add',
-    },
-  ];
-
-  private readonly allGroups: SectionLandingGroup[] = [
-    {
-      title: 'People',
-      cards: [
-        {
-          icon: 'supervisor_account',
-          title: 'Admins',
-          text: 'Manage administrator accounts for this DreamFactory instance.',
-          route: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}`,
-          action: 'Manage admins',
-          category: 'admin',
-        },
-        {
-          icon: 'groups',
-          title: 'Users',
-          text: 'Create, edit, and review users that authenticate into DreamFactory.',
-          route: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.USERS}`,
-          action: 'Manage users',
-          category: 'admin',
-        },
-      ],
-    },
-    {
-      title: 'Data management',
-      cards: [
-        {
-          icon: 'schema',
-          title: 'Schema',
-          text: 'Review database services, tables, fields, and relationships.',
-          route: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.SCHEMA}`,
-          action: 'Manage schema',
-          category: 'data',
-        },
-        {
-          icon: 'folder',
-          title: 'Files',
-          text: 'Browse configured file service containers and stored objects.',
-          route: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.FILES}`,
-          action: 'Browse files',
-          category: 'data',
-        },
-      ],
-    },
-    {
-      title: 'Diagnostics',
-      cards: [
-        {
-          icon: 'article',
-          title: 'Logs',
-          text: 'Open the existing log file browser for troubleshooting.',
-          route: `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.LOGS}`,
-          action: 'View logs',
-          category: 'docs',
-        },
-      ],
-    },
-  ];
-
-  // Admins entries stay out until the session says this user may open them:
-  // the card follows canViewAdmins (the list guard and the side nav), the
-  // "Create admin" action follows canManageAdmins.
-  actions = this.withoutAdmins(this.allActions);
-  groups = this.withoutAdminsCard(this.allGroups);
-
-  ngOnInit(): void {
-    combineLatest([
-      this.userDataService.userData$,
-      this.systemConfigDataService.environment$,
-    ])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([user, environment]) => {
-        this.actions = canManageAdmins(user)
-          ? this.allActions
-          : this.withoutAdmins(this.allActions);
-        this.groups = canViewAdmins(user, environment)
-          ? this.allGroups
-          : this.withoutAdminsCard(this.allGroups);
-      });
-  }
-
-  private isAdminsRoute(route: string): boolean {
-    return route.startsWith(`/${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}`);
-  }
-
-  private withoutAdmins(actions: SectionLandingAction[]) {
-    return actions.filter(a => !this.isAdminsRoute(a.route));
-  }
-
-  private withoutAdminsCard(groups: SectionLandingGroup[]) {
-    return groups
-      .map(g => ({
-        ...g,
-        cards: g.cards.filter(c => !this.isAdminsRoute(c.route)),
-      }))
-      .filter(g => g.cards.length);
-  }
-
-  readonly notes: SectionLandingNote[] = [
-    {
-      icon: 'admin_panel_settings',
-      title: 'Admins are separate',
-      text: 'Administrator accounts are managed separately from ordinary users and app roles.',
-    },
-    {
-      icon: 'table_chart',
-      title: 'Schema follows services',
-      text: 'Schema tools are available for database services configured in this instance.',
-    },
-    {
-      icon: 'bug_report',
-      title: 'Logs stay here too',
-      text: 'Logs also appear under System so operators can find them without retraining current users.',
-    },
-  ];
+  readonly groups = injectSectionGroups(`/${ROUTES.ADMIN_SETTINGS}`, {
+    [`/${ROUTES.API_CONNECTIONS}/${ROUTES.API_KEYS}`]: this.keys,
+    [`/${ROUTES.API_CONNECTIONS}/${ROUTES.ROLE_BASED_ACCESS}`]:
+      this.counts.records('system/role'),
+    [`/${ROUTES.ADMIN_SETTINGS}/${ROUTES.USERS}`]:
+      this.counts.records('system/user'),
+    [`/${ROUTES.ADMIN_SETTINGS}/${ROUTES.ADMINS}`]:
+      this.counts.records('system/admin'),
+    [`/${ROUTES.API_SECURITY}/${ROUTES.AUTHENTICATION}`]: () => ({
+      ...this.status('sso'),
+      ...this.counts.services(
+        SERVICE_GROUPS[ROUTES.AUTHENTICATION],
+        'sectionOverviews.sso.open'
+      ),
+    }),
+    [`/${ROUTES.API_SECURITY}/${ROUTES.AAUTH}`]: () => this.status('aauth'),
+    [`/${ROUTES.SYSTEM_SETTINGS}/${ROUTES.CONFIG}/${ROUTES.CORS}`]:
+      this.counts.records('system/cors'),
+  });
 }

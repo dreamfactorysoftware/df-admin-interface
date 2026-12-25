@@ -4,6 +4,7 @@ import { DfWelcomePageComponent } from './df-welcome-page.component';
 import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from '../../../transloco-loader';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { RouterTestingModule } from '@angular/router/testing';
 
 describe('WelcomePageComponent', () => {
   let component: DfWelcomePageComponent;
@@ -11,7 +12,11 @@ describe('WelcomePageComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [DfWelcomePageComponent, HttpClientTestingModule],
+      imports: [
+        DfWelcomePageComponent,
+        HttpClientTestingModule,
+        RouterTestingModule,
+      ],
       providers: [
         provideTransloco({
           config: {

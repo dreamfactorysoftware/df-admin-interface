@@ -6,8 +6,7 @@ import {
   inject,
 } from '@angular/core';
 import { AsyncPipe, NgIf } from '@angular/common';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
+import { MatIconModule } from '@angular/material/icon';
 import { Subscription } from 'rxjs';
 import { DfPresentationService } from '../../services/df-presentation.service';
 import { maskSecret } from '../../utilities/mask';
@@ -25,7 +24,7 @@ import { maskSecret } from '../../utilities/mask';
   selector: 'df-secret',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIf, AsyncPipe, FontAwesomeModule],
+  imports: [NgIf, AsyncPipe, MatIconModule],
   template: `
     <ng-container *ngIf="{ on: presentation.on$ | async } as state">
       <code
@@ -40,10 +39,10 @@ import { maskSecret } from '../../utilities/mask';
         class="df-secret__eye"
         [attr.aria-label]="revealed ? 'Hide value' : 'Reveal value'"
         [attr.aria-pressed]="revealed"
-        [title]="revealed ? 'Hide value' : 'Reveal value'"
         data-testid="secret-eye"
         (click)="toggleReveal($event)">
-        <fa-icon [icon]="revealed ? faEyeSlash : faEye"></fa-icon>
+        <mat-icon
+          [svgIcon]="revealed ? 'visibility_off' : 'visibility'"></mat-icon>
       </button>
     </ng-container>
   `,
@@ -80,13 +79,17 @@ import { maskSecret } from '../../utilities/mask';
         height: 24px;
         padding: 0;
         border: none;
-        border-radius: 4px;
+        border-radius: var(--df-radius-sm);
         background: transparent;
         color: var(--df-text-muted);
         cursor: pointer;
       }
       .df-secret__eye:hover {
         color: var(--df-text);
+      }
+      .mat-icon {
+        width: 16px;
+        height: 16px;
       }
     `,
   ],
@@ -100,9 +103,6 @@ export class DfSecretComponent implements OnDestroy {
       ? ''
       : String(this.value);
   }
-
-  readonly faEye = faEye;
-  readonly faEyeSlash = faEyeSlash;
 
   revealed = false;
 

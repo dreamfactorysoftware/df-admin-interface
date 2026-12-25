@@ -1,42 +1,44 @@
-@use '@angular/material' as mat;
-@use 'src/theme' as theme;
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1002;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  background: var(--df-surface);
+  color: var(--df-text);
+  font: 400 var(--df-font-size-sm) var(--df-font);
+  cursor: pointer;
 
-$df-purple-palette: mat.define-palette(theme.$df-purple-palette);
-
-.spinner-container {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1001;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-
-  .backdrop {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: mat.get-color-from-palette($df-purple-palette, 500);
-    opacity: 0.3;
-    pointer-events: none;
-  }
-  .spinner {
-    position: absolute;
-    animation: spin 5s linear infinite;
-    transform-origin: center center;
+  &:not(:focus) {
+    transform: translateY(-200%);
   }
 }
 
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
+/* Page loads: a thin line on top, only when a load takes long enough to
+   notice. The page stays usable behind it. */
+.spinner-container {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 1001;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--df-text);
+    transform: translateX(-100%);
+    animation: load 1.1s 0.18s var(--df-ease-emphasized) infinite;
   }
-  100% {
-    transform: rotate(360deg);
+}
+
+@keyframes load {
+  to {
+    transform: translateX(100%);
   }
 }

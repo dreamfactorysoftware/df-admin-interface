@@ -1,23 +1,28 @@
-<mat-slide-toggle
-  color="primary"
-  [checked]="isDarkMode$ | async"
-  (change)="toggle()"></mat-slide-toggle>
-<button
-  class="phosphor-toggle"
-  type="button"
-  (click)="togglePhosphor()"
-  title="Phosphor mode"
-  aria-label="Toggle phosphor mode">
-  &gt;_
-</button>
-<button
-  class="presentation-toggle"
-  type="button"
-  [class.on]="presentation.on$ | async"
-  [attr.aria-pressed]="presentation.on$ | async"
-  (click)="togglePresentation()"
-  title="Presentation mode — mask API keys and tokens for screensharing"
-  aria-label="Toggle presentation mode"
-  data-testid="presentation-toggle">
-  <fa-icon [icon]="faEyeSlash"></fa-icon>
-</button>
+<div
+  class="modes"
+  role="radiogroup"
+  [attr.aria-label]="'theme.label' | transloco">
+  <button
+    *ngFor="let m of modes"
+    type="button"
+    role="radio"
+    [attr.aria-checked]="
+      (themeService.mode$ | async) === m.mode &&
+      (themeService.phosphor$ | async) === false
+    "
+    [attr.aria-label]="'theme.' + m.mode | transloco"
+    [attr.data-testid]="'theme-' + m.mode"
+    (click)="pick(m.mode)">
+    <mat-icon [svgIcon]="m.icon"></mat-icon>
+  </button>
+  <button
+    type="button"
+    role="radio"
+    class="term"
+    data-testid="theme-phosphor"
+    [attr.aria-checked]="themeService.phosphor$ | async"
+    [attr.aria-label]="'theme.phosphor' | transloco"
+    (click)="togglePhosphor()">
+    &gt;_
+  </button>
+</div>

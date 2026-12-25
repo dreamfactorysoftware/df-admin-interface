@@ -5,6 +5,7 @@ import { DfBreakpointService } from '../../shared/services/df-breakpoint.service
 import { DfSystemConfigDataService } from '../../shared/services/df-system-config-data.service';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
 import { createTestBedConfig } from 'src/app/shared/utilities/testbed-config';
+import { of } from 'rxjs';
 import { mockSchedulerTaskData, mockServices } from './test-mocks/mocks';
 
 const editModeActivatedRoute = {
@@ -151,5 +152,33 @@ describe('DfSchedulerDetailsComponent - edit scheduler task flow', () => {
     component.onSubmit();
 
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('DfSchedulerDetailsComponent - a path missing from the list', () => {
+  it('still offers the path that is saved', () => {
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'get')
+      .mockReturnValue(of({ resource: ['', '*'] }));
+    TestBed.configureTestingModule(
+      createTestBedConfig(
+        DfSchedulerDetailsComponent,
+        [DfBreakpointService, TranslocoService, DfSystemConfigDataService],
+        {
+          ...editModeActivatedRoute,
+          schedulerObject: {
+            ...mockSchedulerTaskData,
+            component: '_table/orders',
+          },
+        }
+      )
+    );
+    const fixture = TestBed.createComponent(DfSchedulerDetailsComponent);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.componentDropdownOptions).toEqual([
+      '_table/orders',
+      '',
+      '*',
+    ]);
   });
 });

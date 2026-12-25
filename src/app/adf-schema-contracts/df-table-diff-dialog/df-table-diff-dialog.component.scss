@@ -1,0 +1,38 @@
+@import '../../shared/components/df-rows';
+@import '../../shared/components/df-dialog-surface';
+@include df-dialog-surface;
+@include df-rows;
+
+p {
+  margin: 0 0 16px;
+}
+.kind {
+  margin-left: 8px;
+  color: var(--df-text-2);
+}
+dl {
+  margin: 4px 0 0;
+  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
+  color: var(--df-text-2);
+  overflow-wrap: anywhere;
+
+  div {
+    display: flex;
+    gap: 8px;
+  }
+  dt {
+    flex: none;
+  }
+  dt::after {
+    content: ':';
+  }
+  dd {
+    margin: 0;
+  }
+}
+.df-code {
+  max-height: 45vh;
+}
+@media (max-width: 599px) {
+  @include df-rows-stacked;
+}

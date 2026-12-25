@@ -1,259 +1,223 @@
-import { CommonModule } from '@angular/common';
+import { DecimalPipe, NgFor, NgIf } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
   OnChanges,
   Output,
 } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { faCircleInfo } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { GroupRow } from '../../types/usage';
+import { MatButtonModule } from '@angular/material/button';
+import { formatRate, formatUSD } from '../../utils/cost';
 
+export interface UsageBarRow {
+  key: string;
+  label: string;
+  requests: number;
+  /** Tokens, or bytes for MCP traffic. Absent when the server has none. */
+  input?: number;
+  output?: number;
+  costUsd?: number;
+  costPer1k?: number;
+  /** Clicking the name toggles a page filter. */
+  filterable?: boolean;
+}
+
+interface Column {
+  label: string;
+  /** Left out on phones. */
+  wide?: boolean;
+  value: (r: UsageBarRow) => string;
+}
+interface ViewRow {
+  row: UsageBarRow;
+  color: string | null;
+  width: number;
+  cells: string[];
+  selected: boolean;
+}
+
+const COUNT = new Intl.NumberFormat('en-US');
+
+export function formatBytes(v: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000;
+    i++;
+  }
+  return `${i && v < 100 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+}
+
+/** A ranking: name with a bar, then the numbers. Columns without a single
+ *  value in them are left out. */
 @Component({
   selector: 'df-usage-bars',
   standalone: true,
-  imports: [CommonModule, MatCardModule, MatTooltipModule, FontAwesomeModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DecimalPipe, MatButtonModule, NgFor, NgIf],
   template: `
-    <mat-card class="bars">
-      <mat-card-content>
-        <div class="bars__head">
-          <h4 class="bars__title">
-            {{ title }}
-            <fa-icon
-              *ngIf="hint"
-              class="bars__hint"
-              [icon]="faCircleInfo"
-              [matTooltip]="hint"
-              matTooltipPosition="above"></fa-icon>
-          </h4>
-          <span class="bars__subtitle" *ngIf="rows.length > limit">
-            top {{ limit }} of {{ rows.length }}
-          </span>
-        </div>
-
-        <div *ngIf="visibleRows.length === 0" class="bars__empty">No data.</div>
-
-        <ul class="bars__list">
-          <li
-            *ngFor="let row of visibleRows; trackBy: trackRow"
-            class="bars__row"
-            [class.bars__row--clickable]="clickable"
-            (click)="onClick(row)">
-            <div class="bars__label">{{ row.label }}</div>
-            <div class="bars__track">
-              <span
-                class="bars__fill bars__fill--input"
-                [style.width.%]="(row.inputTokens / max) * 100"
-                [title]="row.inputTokens + ' input'"></span>
-              <span
-                class="bars__fill bars__fill--output"
-                [style.width.%]="(row.outputTokens / max) * 100"
-                [title]="row.outputTokens + ' output'"></span>
-            </div>
-            <div class="bars__totals">
-              <span class="bars__total">{{ formatK(row.totalTokens) }}</span>
-              <span
-                *ngIf="row.costPer1kTokens && row.costPer1kTokens > 0"
-                class="bars__rate"
-                matTooltip="Effective rate paid per 1k tokens in this window">
-                {{ formatRate(row.costPer1kTokens) }}/1k
+    <p *ngIf="!rows.length" class="bars__empty">{{ empty }}</p>
+    <div class="bars" *ngIf="rows.length">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{{ name }}</th>
+            <th
+              *ngFor="let c of columns; trackBy: trackColumn"
+              scope="col"
+              [class.wide]="c.wide">
+              {{ c.label }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let v of visible; trackBy: trackRow"
+            [class.bars__row--selected]="v.selected"
+            (mouseenter)="rowHover.emit(v.row.key)"
+            (mouseleave)="rowHover.emit(null)">
+            <th scope="row">
+              <span class="bars__name">
+                <i *ngIf="v.color" [style.background]="v.color"></i>
+                <button
+                  *ngIf="v.row.filterable; else plain"
+                  type="button"
+                  [attr.aria-pressed]="v.selected"
+                  [title]="v.row.label"
+                  (focus)="rowHover.emit(v.row.key)"
+                  (blur)="rowHover.emit(null)"
+                  (click)="rowClick.emit(v.row)">
+                  {{ v.row.label }}
+                </button>
+                <ng-template #plain>
+                  <span [title]="v.row.label">{{ v.row.label }}</span>
+                </ng-template>
               </span>
-              <span class="bars__count">{{ row.sessions }} sess</span>
-            </div>
-          </li>
-        </ul>
-      </mat-card-content>
-    </mat-card>
+              <span class="bars__track"
+                ><span [style.width.%]="v.width"></span
+              ></span>
+            </th>
+            <td
+              *ngFor="let cell of v.cells; let i = index; trackBy: trackIndex"
+              [class.wide]="columns[i].wide">
+              {{ cell }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <button
+      *ngIf="rows.length > limit"
+      type="button"
+      mat-button
+      class="bars__more"
+      (click)="toggleAll()">
+      {{ all ? 'Show top ' + limit : 'Show all ' + (rows.length | number) }}
+    </button>
   `,
-  styles: [
-    `
-      .bars {
-        mat-card-content {
-          padding: 20px;
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-        }
-
-        &__head {
-          display: flex;
-          justify-content: space-between;
-          align-items: baseline;
-          gap: 12px;
-        }
-        &__title {
-          margin: 0;
-          font-size: 1.5rem;
-          font-weight: 600;
-          letter-spacing: -0.01em;
-          color: var(--df-text);
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-        }
-        &__hint {
-          font-size: 1.3rem;
-          color: var(--df-text-muted);
-          cursor: help;
-
-          &:hover {
-            color: var(--df-accent);
-          }
-        }
-        &__subtitle {
-          font-size: 1.2rem;
-          color: var(--df-text-muted);
-        }
-        &__empty {
-          padding: 8px 0;
-          color: var(--df-text-muted);
-          font-style: italic;
-          font-size: 1.35rem;
-        }
-        &__list {
-          list-style: none;
-          margin: 0;
-          padding: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-        }
-        &__row {
-          display: grid;
-          grid-template-columns: minmax(120px, 28%) 1fr auto;
-          align-items: center;
-          gap: 12px;
-
-          &--clickable {
-            cursor: pointer;
-            border-radius: var(--df-radius-sm);
-            padding: 4px 6px;
-            margin: 0 -6px;
-
-            &:hover {
-              background: var(--df-hover);
-            }
-          }
-        }
-        &__label {
-          font-size: 1.35rem;
-          font-weight: 500;
-          color: var(--df-text);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        &__track {
-          display: flex;
-          height: 12px;
-          background: var(--df-surface-2);
-          border-radius: 999px;
-          overflow: hidden;
-          min-width: 80px;
-        }
-        // Bar fills are chart DATA colors (input vs output series), kept
-        // literal on purpose; the dark override below keeps the output
-        // series legible on the dark canvas.
-        &__fill {
-          display: block;
-          height: 100%;
-
-          &--input {
-            background: #2196f3;
-          }
-          &--output {
-            background: #7f11e0;
-          }
-        }
-        &__totals {
-          display: flex;
-          align-items: baseline;
-          gap: 8px;
-          justify-content: flex-end;
-        }
-        &__total {
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 1.35rem;
-          font-weight: 600;
-          color: var(--df-text);
-        }
-        &__count {
-          font-size: 1.2rem;
-          color: var(--df-text-muted);
-        }
-        &__rate {
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 11px;
-          color: var(--df-accent-strong);
-          background: var(--df-accent-soft);
-          padding: 1px 6px;
-          border-radius: var(--df-radius-sm);
-        }
-      }
-
-      :host-context(.dark-theme) {
-        .bars {
-          &__fill--output {
-            background: #bb86fc;
-          }
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./df-usage-bars.component.scss'],
 })
 export class DfUsageBarsComponent implements OnChanges {
-  @Input({ required: true }) title!: string;
-  /** Optional one-line description rendered as a tooltip on an info icon
-   *  next to the title — for explaining what this panel actually shows. */
-  @Input() hint = '';
-  @Input() rows: GroupRow[] = [];
+  /** Heading of the name column: "Model". */
+  @Input({ required: true }) name!: string;
+  @Input() rows: UsageBarRow[] = [];
+  @Input() empty = 'Nothing recorded in this period.';
+  /** What input and output count. */
+  @Input() unit: 'tokens' | 'bytes' = 'tokens';
+  /** Colour per key, where a chart above uses the same members. */
+  @Input() colors: Record<string, string> | null = null;
+  @Input() otherColor: string | null = null;
+  /** Keys that are part of the active filter. */
+  @Input() selected: (string | number)[] = [];
   @Input() limit = 8;
-  @Input() clickable = false;
-  @Output() rowClick = new EventEmitter<GroupRow>();
-  faCircleInfo = faCircleInfo;
+  @Output() rowClick = new EventEmitter<UsageBarRow>();
+  @Output() rowHover = new EventEmitter<string | null>();
 
-  // Computed once per input change, NOT per change-detection cycle. As
-  // getters these allocated a fresh slice (and, for max, a mapped array)
-  // on every CD evaluation — and max was evaluated twice per row.
-  visibleRows: GroupRow[] = [];
-  max = 1;
+  columns: Column[] = [];
+  visible: ViewRow[] = [];
+  all = false;
+  private ranked: ViewRow[] = [];
 
   ngOnChanges(): void {
-    this.visibleRows = (this.rows ?? []).slice(0, this.limit);
-    this.max = Math.max(1, ...this.visibleRows.map(r => r.totalTokens));
-  }
+    const rows = this.rows ?? [];
+    const has = (f: (r: UsageBarRow) => number | undefined) =>
+      rows.some(r => (f(r) ?? 0) > 0);
+    const amount = this.unit === 'bytes' ? formatBytes : COUNT.format;
+    const bytes = this.unit === 'bytes';
+    const cost = has(r => r.costUsd);
+    const volume = has(r => (r.input ?? 0) + (r.output ?? 0));
 
-  trackRow(_: number, row: GroupRow): string {
-    return row.key;
-  }
-
-  onClick(row: GroupRow): void {
-    if (this.clickable) {
-      this.rowClick.emit(row);
+    this.columns = [
+      { label: 'Requests', value: r => COUNT.format(r.requests) },
+    ];
+    if (volume) {
+      this.columns.push(
+        {
+          label: bytes ? 'Received' : 'Input tokens',
+          wide: cost,
+          value: r => amount(r.input ?? 0),
+        },
+        {
+          label: bytes ? 'Sent' : 'Output tokens',
+          wide: cost,
+          value: r => amount(r.output ?? 0),
+        }
+      );
     }
+    if (has(r => r.costPer1k)) {
+      this.columns.push({
+        label: 'Cost per 1K',
+        wide: true,
+        value: r => formatRate(r.costPer1k ?? 0),
+      });
+    }
+    if (cost) {
+      this.columns.push({
+        label: 'Cost',
+        value: r => formatUSD(r.costUsd ?? 0),
+      });
+    }
+
+    // Rank by what the chart shows: cost, else tokens, else requests.
+    const measure = (r: UsageBarRow): number =>
+      cost
+        ? (r.costUsd ?? 0)
+        : volume && !bytes
+          ? (r.input ?? 0) + (r.output ?? 0)
+          : r.requests;
+    const max = Math.max(1e-12, ...rows.map(measure));
+    const selected = this.selected.map(String);
+    this.ranked = [...rows]
+      .sort((a, b) => measure(b) - measure(a))
+      .map(row => ({
+        row,
+        color: this.colors ? (this.colors[row.key] ?? this.otherColor) : null,
+        width: (measure(row) / max) * 100,
+        cells: this.columns.map(c => c.value(row)),
+        selected: selected.includes(row.key),
+      }));
+    this.slice();
   }
 
-  formatK(n: number): string {
-    if (n < 1000) {
-      return String(n);
-    }
-    if (n < 1_000_000) {
-      return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
-    }
-    return `${(n / 1_000_000).toFixed(1)}M`;
+  toggleAll(): void {
+    this.all = !this.all;
+    this.slice();
   }
 
-  /** Render an effective per-1k-token rate compactly. Sub-cent rates need
-   *  more precision than $0.00 — show $0.0008 not $0.00 because the whole
-   *  point of this column is "is this model expensive?" */
-  formatRate(rate: number): string {
-    if (!Number.isFinite(rate) || rate <= 0) return '$0';
-    if (rate < 0.001) return '<$0.001';
-    if (rate < 0.01) return `$${rate.toFixed(4)}`;
-    if (rate < 1) return `$${rate.toFixed(3)}`;
-    return `$${rate.toFixed(2)}`;
+  private slice(): void {
+    this.visible = this.all ? this.ranked : this.ranked.slice(0, this.limit);
+  }
+
+  trackRow(_: number, v: ViewRow): string {
+    return `${v.row.key}|${v.row.label}`;
+  }
+
+  trackColumn(_: number, c: Column): string {
+    return c.label;
+  }
+
+  trackIndex(i: number): number {
+    return i;
   }
 }

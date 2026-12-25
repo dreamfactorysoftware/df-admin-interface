@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTransloco, TranslocoService } from '@ngneat/transloco';
-import { TranslocoHttpLoader } from '../../../transloco-loader';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { TranslocoHttpLoader } from 'src/transloco-loader';
+import {
+  HttpClientTestingModule,
+  HttpTestingController,
+} from '@angular/common/http/testing';
 import { DfArtifactCardComponent } from './df-artifact-card.component';
 import { API_KEY_HEADER } from 'src/app/shared/constants/http-headers';
 
@@ -63,25 +66,6 @@ describe('DfArtifactCardComponent', () => {
     expect(component.javascriptSnippet).toContain('res.text()');
   });
 
-  it('derives the MCP endpoint and emits a valid streamable-http config', () => {
-    const parsed = JSON.parse(component.mcpSnippet);
-    expect(parsed.mcpServers['dreamfactory-db'].url).toBe(
-      'https://api.example.com/api/v2/db/_mcp'
-    );
-    expect(parsed.mcpServers['dreamfactory-db'].type).toBe('http');
-    expect(parsed.mcpServers['dreamfactory-db'].headers[API_KEY_HEADER]).toBe(
-      'abc123'
-    );
-  });
-
-  it('honors an explicit mcpUrl override', () => {
-    component.mcpUrl = 'https://gw.example.com/mcp/';
-    const parsed = JSON.parse(component.mcpSnippet);
-    expect(parsed.mcpServers['dreamfactory-db'].url).toBe(
-      'https://gw.example.com/mcp'
-    );
-  });
-
   it('falls back to a placeholder and reports no key when apiKey is absent', () => {
     component.apiKey = undefined;
     component.keys = [];
@@ -108,5 +92,19 @@ describe('DfArtifactCardComponent', () => {
     component.onCopy('curl', component.curlSnippet);
     expect(spy).toHaveBeenCalledWith('curl');
     expect(component.copiedBlock).toBe('curl');
+  });
+
+  it('says that the database is empty, next to the key', () => {
+    component.noTables = true;
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({ artifactCard: {} }));
+    fixture.detectChanges();
+    const card: HTMLElement = fixture.nativeElement;
+    expect(
+      card.querySelector('[data-testid="artifact-no-tables"]')
+    ).toBeTruthy();
+    expect(card.querySelector('df-secret')).toBeTruthy();
   });
 });

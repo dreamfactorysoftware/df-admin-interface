@@ -11,11 +11,6 @@ import { RouterModule } from '@angular/router';
 import { TranslocoModule } from '@ngneat/transloco';
 import { forkJoin, of, Subject } from 'rxjs';
 import { catchError, map, takeUntil } from 'rxjs/operators';
-import { MatIconModule } from '@angular/material/icon';
-import {
-  BadgeVariant,
-  DfBadgeComponent,
-} from 'src/app/shared/components/df-badge/df-badge.component';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
 import {
@@ -33,53 +28,21 @@ import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { LimitType } from 'src/app/shared/types/limit';
 import { AppType } from 'src/app/shared/types/apps';
 
-/**
- * df-pipeline-strip — the effective request chain for one service.
- *
- * A vertical stack of hairline `--df-surface` cards rendering the ordered path
- * every request runs before it reaches the data: API key -> role gate -> rate
- * limit -> field filter -> generated handler. Each node's present/absent state
- * is derived honestly from real config the platform already stores (the role
- * graph via DfScopeService, the limit list, the app/key list); nothing is
- * assumed. Read-with-deep-links in v1: each node routes to the config that
- * governs it, and an absent policy node offers "+ Add policy" straight into the
- * relevant create form. Tokens only, so the spine stays legible in light, dark,
- * and phosphor.
- *
- * ponytail: v1 deep-links to the config route rather than opening an in-place
- * mat-dialog for every node — the role-scope dialog needs a role and no
- * rate-limit dialog exists yet. Upgrade path: swap the addLink routerLink for a
- * host-emitted (addPolicy) that opens a dialog once one exists per policy type.
- */
-
 export type PipelineNodeKind = 'key' | 'role' | 'rate' | 'filter' | 'handler';
-
-/** active = governance present & broad; filtered = narrowed; open = absent /
- * unmetered; handler = the terminal generated API. Drives the df-badge hue. */
-export type PipelineNodeStatus = 'active' | 'filtered' | 'open' | 'handler';
 
 export interface PipelineNode {
   kind: PipelineNodeKind;
-  icon: string;
-  status: PipelineNodeStatus;
-  /** Whether this governance step is actually in force. */
-  present: boolean;
-  /** i18n key for the derived one-line summary. */
+  /** ok = in force, open = missing, idle = optional or not readable. */
+  light: 'ok' | 'open' | 'idle';
   detailKey: string;
   detailParams?: Record<string, string | number>;
-  /** Deep-link to the config that governs this node (read). */
   link: string[];
-  /** When absent and addable, the create route for "+ Add policy". */
+  /** When it is missing: where to create it. */
   addLink?: string[];
 }
 
-const BADGE_VARIANT: Record<PipelineNodeStatus, BadgeVariant> = {
-  active: 'success',
-  filtered: 'warning',
-  open: 'neutral',
-  handler: 'build',
-};
-
+/** What a request to one API passes on its way to the data, read from the
+ *  roles, limits and keys that exist. */
 @Component({
   selector: 'df-pipeline-strip',
   standalone: true,
@@ -89,8 +52,6 @@ const BADGE_VARIANT: Record<PipelineNodeStatus, BadgeVariant> = {
     CommonModule,
     RouterModule,
     TranslocoModule,
-    MatIconModule,
-    DfBadgeComponent,
     DfEmptyStateComponent,
     DfSkeletonComponent,
   ],
@@ -99,8 +60,6 @@ export class DfPipelineStripComponent implements OnChanges, OnDestroy {
   /** The service whose request chain to derive and render. */
   @Input() serviceId?: number | null;
 
-  /** Optional display facts for the terminal handler node; the host already
-   * holds them, so passing them avoids an extra fetch. */
   @Input() serviceName?: string;
   @Input() serviceType?: string;
 
@@ -127,15 +86,11 @@ export class DfPipelineStripComponent implements OnChanges, OnDestroy {
     this.destroy$.complete();
   }
 
-  badgeVariant(node: PipelineNode): BadgeVariant {
-    return BADGE_VARIANT[node.status];
-  }
-
   trackByKind(_: number, node: PipelineNode): string {
     return node.kind;
   }
 
-  private load(): void {
+  load(): void {
     const id = this.serviceId;
     this.nodes = [];
     this.errored = false;
@@ -147,16 +102,25 @@ export class DfPipelineStripComponent implements OnChanges, OnDestroy {
     forkJoin({
       matrix: this.scope.matrixForService(id),
       limits: this.limitService
-        .getAll<GenericListResponse<LimitType>>({ limit: 0, sort: 'name' })
+        .getAll<GenericListResponse<LimitType>>({
+          limit: 0,
+          sort: 'name',
+          showSpinner: false,
+          errorHandling: 'silent',
+        })
         .pipe(
           map(res => res.resource ?? []),
-          catchError(() => of([] as LimitType[]))
+          catchError(() => of(null))
         ),
       apps: this.appService
-        .getAll<GenericListResponse<AppType>>({ limit: 0 })
+        .getAll<GenericListResponse<AppType>>({
+          limit: 0,
+          showSpinner: false,
+          errorHandling: 'silent',
+        })
         .pipe(
           map(res => res.resource ?? []),
-          catchError(() => of([] as AppType[]))
+          catchError(() => of(null))
         ),
     })
       .pipe(takeUntil(this.destroy$))
@@ -172,95 +136,114 @@ export class DfPipelineStripComponent implements OnChanges, OnDestroy {
       });
   }
 
+  /** limits and apps are null when they could not be read. */
   private buildNodes(
     serviceId: number,
     roles: ScopeMatrixRoleRow[],
-    limits: LimitType[],
-    apps: AppType[]
+    limits: LimitType[] | null,
+    apps: AppType[] | null
   ): PipelineNode[] {
-    // Role gate: any role with a non-'none' verb reaches this service.
     const granting = roles.filter(r =>
       SCOPE_VERBS.some(v => r.verbs[v] !== 'none')
     );
-    // Field filter: any reaching grant narrowed to rows/fields ('filtered').
     const filtered = roles.filter(r =>
       SCOPE_VERBS.some(v => r.verbs[v] === 'filtered')
     );
-    // Rate limit: a limit bound to this service, or a global (null) cap.
-    const svcLimit =
-      limits.find(l => l.serviceId === serviceId) ??
-      limits.find(l => l.serviceId == null);
+    const keys = apps?.filter(app => app.isActive !== false);
+    const everyone = limits?.find(l => appliesTo(l, serviceId));
+    // Every key calls with a role, so a limit on one of them counts here too.
+    const role = granting.find(({ roleId }) =>
+      limits?.some(l => limitsRole(l, roleId))
+    );
+    const limit =
+      everyone ?? limits?.find(l => role && limitsRole(l, role.roleId));
 
     const keysPath = ['/', ROUTES.API_CONNECTIONS, ROUTES.API_KEYS];
     const rolesPath = ['/', ROUTES.API_CONNECTIONS, ROUTES.ROLE_BASED_ACCESS];
     const limitsPath = ['/', ROUTES.API_SECURITY, ROUTES.RATE_LIMITING];
+    const docsPath = ['/', ROUTES.API_CONNECTIONS, ROUTES.API_DOCS];
 
-    const keyNode: PipelineNode = {
-      kind: 'key',
-      icon: 'key',
-      present: apps.length > 0,
-      status: apps.length > 0 ? 'active' : 'open',
-      detailKey: apps.length > 0 ? 'nodes.key.detail' : 'nodes.key.empty',
-      detailParams: { count: apps.length },
-      link: keysPath,
-      addLink: apps.length > 0 ? undefined : [...keysPath, ROUTES.CREATE],
-    };
+    const node = (
+      kind: PipelineNodeKind,
+      found: boolean | null,
+      link: string[],
+      detailParams?: Record<string, string | number>,
+      addLink?: string[]
+    ): PipelineNode => ({
+      kind,
+      light: found ? 'ok' : found === null || !addLink ? 'idle' : 'open',
+      detailKey:
+        found === null
+          ? 'unknown'
+          : `nodes.${kind}.${found ? 'detail' : 'empty'}`,
+      detailParams,
+      link,
+      addLink: found === false ? addLink : undefined,
+    });
 
-    const roleNode: PipelineNode = {
-      kind: 'role',
-      icon: 'security',
-      present: granting.length > 0,
-      status: granting.length > 0 ? 'active' : 'open',
-      detailKey: granting.length > 0 ? 'nodes.role.detail' : 'nodes.role.empty',
-      detailParams: { count: granting.length },
-      // One clear gate deep-links to that role; several go to the roster.
-      link:
+    return [
+      node(
+        'key',
+        keys ? keys.length > 0 : null,
+        keysPath,
+        { count: keys?.length ?? 0 },
+        [...keysPath, ROUTES.CREATE]
+      ),
+      node(
+        'role',
+        granting.length > 0,
         granting.length === 1
           ? [...rolesPath, String(granting[0].roleId)]
           : rolesPath,
-      addLink: granting.length > 0 ? undefined : [...rolesPath, ROUTES.CREATE],
-    };
-
-    const rateNode: PipelineNode = {
-      kind: 'rate',
-      icon: 'speed',
-      present: !!svcLimit,
-      status: svcLimit ? 'active' : 'open',
-      detailKey: svcLimit ? 'nodes.rate.detail' : 'nodes.rate.empty',
-      detailParams: svcLimit
-        ? { rate: svcLimit.rate, period: svcLimit.period }
-        : undefined,
-      link: svcLimit ? [...limitsPath, String(svcLimit.id)] : limitsPath,
-      addLink: svcLimit ? undefined : [...limitsPath, ROUTES.CREATE],
-    };
-
-    const filterNode: PipelineNode = {
-      kind: 'filter',
-      icon: 'filter_alt',
-      present: filtered.length > 0,
-      status: filtered.length > 0 ? 'filtered' : 'open',
-      detailKey:
-        filtered.length > 0 ? 'nodes.filter.detail' : 'nodes.filter.empty',
-      detailParams: { count: filtered.length },
-      // Field filters live inside role scope; deep-link to the roster to edit.
-      link: rolesPath,
-    };
-
-    const handlerNode: PipelineNode = {
-      kind: 'handler',
-      icon: 'bolt',
-      present: true,
-      status: 'handler',
-      detailKey: this.serviceType
-        ? 'nodes.handler.detail'
-        : 'nodes.handler.empty',
-      detailParams: this.serviceType ? { type: this.serviceType } : undefined,
-      // The generated API's own docs are the terminal deep-link.
-      link: this.serviceName
-        ? ['/', ROUTES.API_CONNECTIONS, ROUTES.API_DOCS, this.serviceName]
-        : ['/', ROUTES.API_CONNECTIONS, ROUTES.API_DOCS],
-    };
-
-    return [keyNode, roleNode, rateNode, filterNode, handlerNode];
+        { count: granting.length },
+        [...rolesPath, ROUTES.CREATE]
+      ),
+      {
+        ...node(
+          'rate',
+          limits ? !!limit : null,
+          limit ? [...limitsPath, String(limit.id)] : limitsPath,
+          limit
+            ? {
+                rate: limit.rate,
+                period: limit.period,
+                role: role?.roleName ?? '',
+              }
+            : undefined,
+          [...limitsPath, ROUTES.CREATE]
+        ),
+        ...(limit && !everyone ? { detailKey: 'nodes.rate.role' } : {}),
+      },
+      // Rows and fields are narrowed inside a role.
+      node('filter', filtered.length > 0, rolesPath, {
+        count: filtered.length,
+      }),
+      node(
+        'handler',
+        true,
+        this.serviceName ? [...docsPath, this.serviceName] : docsPath,
+        { type: this.serviceType ?? '' }
+      ),
+    ];
   }
+}
+
+function limitsRole(limit: LimitType, roleId: number): boolean {
+  return (
+    limit.isActive !== false &&
+    limit.type === 'instance.role' &&
+    limit.roleId === roleId
+  );
+}
+
+/** A limit for the whole instance or for this API. Limits for one user say
+ *  nothing about everyone else's requests. */
+function appliesTo(limit: LimitType, serviceId: number): boolean {
+  if (limit.isActive === false) return false;
+  return (
+    limit.type === 'instance' ||
+    limit.type === 'instance.each_user' ||
+    (/^instance\.(each_user\.)?service$/.test(limit.type) &&
+      limit.serviceId === serviceId)
+  );
 }

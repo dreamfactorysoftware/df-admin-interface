@@ -36,6 +36,18 @@ describe('DfDataMaskingApiService', () => {
     req.flush({});
   });
 
+  it('leaves a failed read to the tab that shows it', () => {
+    api.masks().subscribe();
+    api.rules().subscribe();
+    api.access().subscribe();
+    api.activity().subscribe();
+    http
+      .match(() => true)
+      .forEach(req =>
+        expect(req.request.context.get(ERROR_HANDLING)).toBe('toast-off')
+      );
+  });
+
   it('patches the mode with toast-off error handling', () => {
     api.setMode('on').subscribe();
     const req = http.expectOne(DATA_MASKING_URL);

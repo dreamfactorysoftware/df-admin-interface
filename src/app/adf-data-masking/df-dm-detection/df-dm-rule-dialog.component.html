@@ -30,7 +30,7 @@
 
     <textarea
       *ngIf="op === 'regex'; else chips"
-      class="input mono regex"
+      class="input mono"
       name="pattern"
       rows="1"
       cdkTextareaAutosize
@@ -39,8 +39,8 @@
       autocomplete="off"
       spellcheck="false"
       [attr.maxlength]="maxPattern"
-      [class.is-invalid]="invalid"
-      [attr.aria-invalid]="invalid"
+      [class.is-invalid]="invalid || missingTerm"
+      [attr.aria-invalid]="invalid || missingTerm"
       [attr.aria-label]="sentence"
       [ngModel]="regex"
       (ngModelChange)="setRegex($event)"
@@ -51,7 +51,7 @@
     <ng-template #chips>
       <div
         class="terms"
-        [class.is-invalid]="invalid"
+        [class.is-invalid]="invalid || missingTerm"
         matAutocompleteOrigin
         #origin="matAutocompleteOrigin"
         (mousedown)="focusTerms($event)">
@@ -66,9 +66,8 @@
                 'dataMasking.detection.removeTerm' | transloco: { term: term }
               "
               (click)="removeTerm(i)">
-              <mat-icon aria-hidden="true">close</mat-icon>
-            </button></span
-          >
+              <mat-icon aria-hidden="true" svgIcon="close"></mat-icon></button
+          ></span>
           <span *ngIf="!last" class="or">{{
             'dataMasking.detection.or' | transloco
           }}</span>
@@ -80,7 +79,7 @@
           name="terms"
           spellcheck="false"
           [attr.maxlength]="maxPattern"
-          [attr.aria-invalid]="invalid"
+          [attr.aria-invalid]="invalid || missingTerm"
           [attr.aria-label]="sentence"
           [(ngModel)]="text"
           (ngModelChange)="changed()"
@@ -116,6 +115,7 @@
     <mat-select
       aria-labelledby="dm-rule-class-label"
       class="dm-select"
+      [class.is-invalid]="missingClass"
       name="class"
       [(ngModel)]="cls"
       (ngModelChange)="saveError = null"
@@ -172,7 +172,7 @@
     color="primary"
     type="submit"
     form="dm-rule-form"
-    [disabled]="!canSave"
+    [disabled]="saving"
     data-testid="dm-rule-save">
     {{ 'dataMasking.detection.addRule' | transloco }}
   </button>

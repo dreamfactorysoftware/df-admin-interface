@@ -1,37 +1,45 @@
-<h1 mat-dialog-title>Import a script file from GitHub</h1>
-<div mat-dialog-content>
-  <form [formGroup]="formGroup" class="details-section">
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>GitHub File URL</mat-label>
+<h2 mat-dialog-title>{{ 'githubImport.title' | transloco }}</h2>
+<form [formGroup]="formGroup" (ngSubmit)="onUpload()">
+  <mat-dialog-content class="df-form">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'githubImport.url' | transloco }}</mat-label>
       <input
         matInput
         formControlName="url"
-        placeholder="https://github.com/user/repo/blob/file.json" />
-      <mat-error *ngIf="formGroup.controls['url'].errors?.['invalidUrl']">
-        {{ 'scripts.errors.githubImport' | transloco }}
+        autocomplete="off"
+        placeholder="https://github.com/owner/repo/blob/main/file.js"
+        cdkFocusInitial />
+      <mat-error *ngIf="formGroup.controls['url'].invalid">
+        {{ 'githubImport.badUrl' | transloco }}
       </mat-error>
     </mat-form-field>
-    <mat-form-field *ngIf="this.formGroup.contains('username')">
-      <mat-label>GitHub Username</mat-label>
-      <input
-        matInput
-        formControlName="username"
-        placeholder="Username"
-        type="text" />
-    </mat-form-field>
-    <mat-form-field *ngIf="this.formGroup.contains('password')">
-      <mat-label>GitHub Token</mat-label>
-      <input
-        matInput
-        formControlName="password"
-        placeholder="Personal Access Token"
-        type="text" />
-    </mat-form-field>
-  </form>
-</div>
-<div mat-dialog-actions>
-  <button mat-flat-button mat-dialog-close>{{ 'close' | transloco }}</button>
-  <button mat-flat-button color="primary" (click)="onUpload()">
-    {{ 'upload' | transloco }}
-  </button>
-</div>
+    <ng-container *ngIf="isGitRepoPrivate">
+      <p>{{ 'githubImport.private' | transloco }}</p>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'githubImport.username' | transloco }}</mat-label>
+        <input matInput formControlName="username" autocomplete="off" />
+        <mat-error>{{ 'validation.required' | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'githubImport.token' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="password"
+          type="password"
+          autocomplete="off" />
+        <mat-error>{{ 'validation.required' | transloco }}</mat-error>
+      </mat-form-field>
+    </ng-container>
+    <p *ngIf="failed" class="failed" role="alert">
+      {{ 'githubImport.failed' | transloco }}
+    </p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close type="button">
+      {{ 'cancel' | transloco }}
+    </button>
+    <button mat-flat-button color="primary" type="submit">
+      {{ 'githubImport.import' | transloco }}
+    </button>
+  </mat-dialog-actions>
+</form>

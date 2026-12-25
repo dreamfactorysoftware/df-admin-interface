@@ -17,12 +17,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { Subscription } from 'rxjs';
+import { Subscription, filter, map, take, timer } from 'rxjs';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
+import { ROUTES } from 'src/app/shared/types/routes';
 import { ColumnFilter, DataMaskingStore } from '../data-masking.store';
 import { MaskingMode } from '../data-masking.types';
+import { DfDmStatusComponent } from '../df-dm-status/df-dm-status.component';
+import { StatusNext } from '../df-dm-status/dm-status';
+import { DfTurnOnMasking } from '../df-dm-turn-on/df-dm-turn-on-dialog.component';
 import { DfDmColumnsComponent } from '../df-dm-columns/df-dm-columns.component';
 import { DfDmAccessComponent } from '../df-dm-access/df-dm-access.component';
 import { DfDmMasksComponent } from '../df-dm-masks/df-dm-masks.component';
@@ -34,7 +38,13 @@ import {
 } from './df-dm-confirm-dialog.component';
 
 export type DmTab = 'columns' | 'access' | 'masks' | 'detection' | 'activity';
-const COLUMN_FILTERS: ColumnFilter[] = ['review', 'masked', 'clear', 'all'];
+const COLUMN_FILTERS: ColumnFilter[] = [
+  'review',
+  'masked',
+  'unchecked',
+  'clear',
+  'all',
+];
 export const DM_TABS: DmTab[] = [
   'columns',
   'access',
@@ -67,6 +77,7 @@ export const DM_TABS: DmTab[] = [
     DfPaywallComponent,
     DfSkeletonComponent,
     DfEmptyStateComponent,
+    DfDmStatusComponent,
     DfDmColumnsComponent,
     DfDmAccessComponent,
     DfDmMasksComponent,
@@ -82,6 +93,7 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private dialog = inject(MatDialog);
+  private turnOn = inject(DfTurnOnMasking);
   private cdr = inject(ChangeDetectorRef);
 
   @ViewChild('modeGroup') modeGroup?: MatButtonToggleGroup;
@@ -98,13 +110,14 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
         this.paywall = d?.['data'] === 'paywall';
         if (this.paywall) return;
         if (!this.store.overview) this.store.load();
+        this.store.loadPeople();
         // Pick up scans that finish while the page is open.
         this.store.startWatching();
       }),
       this.route.queryParamMap.subscribe(q => {
         const t = q.get('tab') as DmTab | null;
         this.tab = t && DM_TABS.includes(t) ? t : 'columns';
-        this.consumeFilter(q.get('filter'));
+        this.consumeTarget(q.get('filter'), q.get('service'));
       })
     );
   }
@@ -115,19 +128,6 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Before the first scan with masking off there is nothing to switch: the
-   * page leads with its one action (scan) and the control stays out of the
-   * way. A scan that found no columns (empty databases) counts as no scan.
-   * A mode left on by other means still shows, so Off is reachable.
-   */
-  get showModeControl(): boolean {
-    const s = this.store;
-    return (
-      !!s.overview && !((s.unscanned || !s.foundColumns) && s.mode === 'off')
-    );
-  }
-
-  /**
    * Lowering the mode from On (to Preview or Off) is the super admin's call
    * once one is designated; raising it is always allowed.
    */
@@ -135,36 +135,65 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
     return this.store.mode === 'on' && !this.store.canLower;
   }
 
-  /**
-   * Off is never held back by the scan state. Preview and On wait for the
-   * first scan that finds columns (there is nothing to mask yet, and the
-   * server refuses On until then), including while it runs and its first
-   * columns arrive; Off and Preview lock while On when this admin cannot
-   * lower it.
-   */
-  modeDisabled(m: MaskingMode): boolean {
-    if (m === this.store.mode) return false;
-    if (m !== 'off' && !(this.store.scanned && this.store.foundColumns))
-      return true;
-    return m !== 'on' && this.lowerLocked;
+  /** The server refuses On until a scan has found columns. */
+  get onNeedsScan(): boolean {
+    return (
+      this.store.mode !== 'on' &&
+      !(this.store.scanned && this.store.foundColumns)
+    );
   }
 
   /**
-   * ?filter=review|masked|clear|all opens Columns on that filter (deep
-   * links such as a Compliance check's Fix). Applied once, then dropped
-   * from the URL so later tab switches never re-impose it.
+   * Off and Preview lock while On when this admin cannot lower the mode;
+   * On waits for the first scan that finds columns.
    */
-  private consumeFilter(f: string | null): void {
-    if (!f || !COLUMN_FILTERS.includes(f as ColumnFilter)) return;
+  modeDisabled(m: MaskingMode): boolean {
+    if (m === this.store.mode) return false;
+    return m === 'on' ? this.onNeedsScan : this.lowerLocked;
+  }
+
+  /** Only Columns needs the tables; the other tabs read their own. */
+  get waiting(): boolean {
+    return this.tab === 'columns' ? this.store.loading : !this.store.overview;
+  }
+
+  /** The Columns tab offers the first scan itself. */
+  get columnsOffersScan(): boolean {
+    return this.tab === 'columns';
+  }
+
+  onNext(step: StatusNext): void {
+    if (step === 'turnOn') this.requestMode('on');
+    else if (step === 'review') this.showColumns('review');
+    else if (step === 'scan') this.store.scan();
+    else
+      this.router.navigate([
+        '/',
+        ROUTES.API_CONNECTIONS,
+        ROUTES.API_TYPES,
+        ROUTES.DATABASE,
+        ROUTES.CREATE,
+      ]);
+  }
+
+  /**
+   * ?service=<name> opens Columns on that database, ?filter=review|masked|
+   * clear|all on that filter (links from an API, a Compliance check). Applied
+   * once, then dropped from the URL so later tab switches never re-impose it.
+   */
+  private consumeTarget(f: string | null, service: string | null): void {
+    const filter = COLUMN_FILTERS.find(x => x === f) ?? null;
+    if (!filter && !service) return;
     if (this.store.loading || !this.store.overview) {
       // Read by the Columns tab when its first view is built.
-      this.store.filter = f as ColumnFilter;
+      this.store.filter = filter;
+      this.store.focusService = service;
     } else {
-      this.store.showColumns(f as ColumnFilter);
+      this.store.showColumns(filter, null, service);
     }
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { filter: null },
+      queryParams: { filter: null, service: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -183,7 +212,7 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Header count jump: open Columns on that filter. */
+  /** Open Columns on that filter. */
   showColumns(filter: 'review' | 'masked'): void {
     this.store.showColumns(filter);
     this.setTab('columns');
@@ -195,6 +224,10 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
     this.syncMode();
     if (mode === this.store.mode || this.store.modeSaving) return;
     if (this.modeDisabled(mode)) return;
+    if (mode === 'on') {
+      this.askTurnOn();
+      return;
+    }
     const data = this.confirmFor(mode);
     if (!data) {
       this.store.setMode(mode);
@@ -209,36 +242,35 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
       });
   }
 
+  private askTurnOn(): void {
+    const s = this.store;
+    this.turnOn
+      .ask({
+        columns: s.plural('columns', s.maskedTotal),
+        databases: s.plural('databases', s.maskedDatabases),
+        review: s.counts.review,
+        seesReal: !!s.overview?.you.seesRealValues,
+        canLower: s.canLower,
+        // It may still be looking the keys up.
+        impact$: timer(0, 200).pipe(
+          map(() => s.impact),
+          filter(impact => !!impact),
+          take(1)
+        ),
+      })
+      .subscribe(ok => {
+        if (ok) s.setMode('on');
+        this.syncMode();
+      });
+  }
+
   /**
-   * A confirm whenever masking is added or removed: turning On, and leaving
-   * On (for Preview or Off). Off and Preview swap without one: neither
-   * masks anything.
+   * A confirm when masking stops: leaving On for Preview or Off. Off and
+   * Preview swap without one: neither masks anything.
    */
   private confirmFor(mode: MaskingMode): DmConfirmData | null {
     const s = this.store;
     const t = (k: string, p?: Record<string, unknown>) => s.t(k, p);
-    if (mode === 'on') {
-      const o = s.overview;
-      const review = o?.counts.review ?? 0;
-      const audience = o?.you.seesRealValues
-        ? 'mode.confirmOn.messageWithAccess'
-        : 'mode.confirmOn.message';
-      const message = [
-        t(audience, {
-          columns: s.plural('columns', s.maskedTotal),
-          databases: s.plural('databases', s.maskedDatabases),
-        }),
-        review > 0 ? t('mode.confirmOn.review', { review }) : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      return {
-        title: t('mode.confirmOn.title'),
-        message,
-        confirm: t('mode.confirmOn.confirm'),
-        cancel: t('cancel'),
-      };
-    }
     if (s.mode !== 'on') return null;
     const key = mode === 'preview' ? 'confirmPreview' : 'confirmOff';
     return {

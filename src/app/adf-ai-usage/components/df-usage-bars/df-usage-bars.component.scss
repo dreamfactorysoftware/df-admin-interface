@@ -1,0 +1,83 @@
+@use '../usage-table';
+
+:host {
+  display: block;
+}
+.bars {
+  @include usage-table.surface;
+}
+table {
+  @include usage-table.table;
+}
+/* The name column takes the room the numbers leave. */
+th:first-child {
+  width: 50%;
+}
+tbody th {
+  max-width: 0;
+  min-width: 180px;
+}
+.bars__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  > i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+  }
+  > button,
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  > button {
+    /* The row's height is the target, not the line of text. */
+    margin: -12px 0;
+    padding: 12px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+
+    &:hover,
+    &[aria-pressed='true'] {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+  }
+}
+.bars__track {
+  display: block;
+  height: 2px;
+  margin-top: 6px;
+  background: var(--df-surface-2);
+
+  > span {
+    display: block;
+    height: 100%;
+    background: var(--df-text);
+  }
+}
+.bars__row--selected {
+  background: var(--df-hover);
+}
+.bars__more {
+  margin-top: 8px;
+}
+
+@media (max-width: 599px) {
+  tbody th {
+    min-width: 0;
+  }
+}
+
+.bars__empty {
+  margin: 0;
+  color: var(--df-text-2);
+}

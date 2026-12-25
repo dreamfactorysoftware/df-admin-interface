@@ -4,27 +4,25 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { UserProfile, UserProfileType } from 'src/app/shared/types/user';
-import { DfBreakpointService } from 'src/app/shared/services/df-breakpoint.service';
-import {
-  applyServerErrorsToForm,
-  normalizeError,
-} from 'src/app/shared/utilities/app-error';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { DfUserDetailsBaseComponent } from 'src/app/shared/components/df-user-details/df-user-details-base.component';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { USER_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfLookupKeysComponent } from '../../shared/components/df-lookup-keys/df-lookup-keys.component';
+import { DfDisclosureComponent } from '../../shared/components/df-disclosure/df-disclosure.component';
 import { DfUserAppRolesComponent } from '../../shared/components/df-user-app-roles/df-user-app-roles.component';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRadioModule } from '@angular/material/radio';
-import { NgIf, NgFor, AsyncPipe } from '@angular/common';
+import { NgIf, NgFor } from '@angular/common';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { DfProfileDetailsComponent } from '../../shared/components/df-profile-details/df-profile-details.component';
 import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.component';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { DfErrorDetailComponent } from '../../shared/components/df-error-detail/df-error-detail.component';
+import { TranslocoPipe } from '@ngneat/transloco';
+import { DfPasswordToggleComponent } from 'src/app/shared/components/df-password-toggle/df-password-toggle.component';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { DfPaywallService } from 'src/app/shared/services/df-paywall.service';
 import {
@@ -42,21 +40,22 @@ import {
   standalone: true,
   imports: [
     DfAlertComponent,
+    DfErrorDetailComponent,
     ReactiveFormsModule,
     DfProfileDetailsComponent,
     MatSlideToggleModule,
     NgIf,
     MatRadioModule,
     MatButtonModule,
-    FontAwesomeModule,
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
     NgFor,
+    DfDisclosureComponent,
     DfUserAppRolesComponent,
     DfLookupKeysComponent,
     RouterLink,
-    AsyncPipe,
+    DfPasswordToggleComponent,
     TranslocoPipe,
   ],
 })
@@ -67,28 +66,12 @@ export class DfUserDetailsComponent extends DfUserDetailsBaseComponent<UserProfi
     fb: FormBuilder,
     activatedRoute: ActivatedRoute,
     systemConfigDataService: DfSystemConfigDataService,
-    breakpointService: DfBreakpointService,
-    private translateService: TranslocoService,
     @Inject(USER_SERVICE_TOKEN)
-    private userService: DfBaseCrudService,
+    protected people: DfBaseCrudService,
     private router: Router,
     paywallService: DfPaywallService
   ) {
-    super(
-      fb,
-      activatedRoute,
-      systemConfigDataService,
-      breakpointService,
-      paywallService
-    );
-  }
-
-  sendInvite() {
-    this.userService
-      .patch(this.currentProfile.id, null, {
-        snackbarSuccess: 'inviteSent',
-      })
-      .subscribe();
+    super(fb, activatedRoute, systemConfigDataService, paywallService);
   }
 
   get userAppRoles() {
@@ -141,10 +124,11 @@ export class DfUserDetailsComponent extends DfUserDetailsBaseComponent<UserProfi
       this.userForm.markAllAsTouched();
       return;
     }
+    this.showAlert = false;
     const data: UserProfile = {
       ...this.userForm.value.profileDetailsGroup,
       isActive: this.userForm.value.isActive,
-      lookupByUserId: this.userForm.getRawValue().lookupKeys,
+      lookupByUserId: this.lookupKeys,
       userToAppToRoleByUserId: this.userAppRoles,
     };
     if (this.type === 'create') {
@@ -152,11 +136,12 @@ export class DfUserDetailsComponent extends DfUserDetailsBaseComponent<UserProfi
       if (!sendInvite) {
         data.password = this.userForm.value.password;
       }
-      this.userService
+      this.people
         .create<GenericCreateResponse>(
           { resource: [data] },
           {
-            snackbarSuccess: 'admins.alerts.createdSuccess',
+            errorHandling: 'toast-off',
+            snackbarSuccess: 'users.alerts.createdSuccess',
             additionalParams: [{ key: 'send_invite', value: sendInvite }],
           }
         )
@@ -167,6 +152,7 @@ export class DfUserDetailsComponent extends DfUserDetailsBaseComponent<UserProfi
           })
         )
         .subscribe(res => {
+          this.userForm.markAsPristine();
           this.router.navigate(['../', res.resource[0].id], {
             relativeTo: this.activatedRoute,
           });
@@ -175,11 +161,12 @@ export class DfUserDetailsComponent extends DfUserDetailsBaseComponent<UserProfi
       if (this.userForm.value.setPassword) {
         data.password = this.userForm.value.password;
       }
-      this.userService
+      this.people
         .update<GenericUpdateResponse, UserProfile>(
           this.currentProfile.id,
           data,
           {
+            errorHandling: 'toast-off',
             snackbarSuccess: 'users.alerts.updateSuccess',
           }
         )
@@ -189,26 +176,10 @@ export class DfUserDetailsComponent extends DfUserDetailsBaseComponent<UserProfi
             return throwError(() => normalizeError(err));
           })
         )
-        .subscribe(res => {
-          this.router.navigate(['../', res.id], {
-            relativeTo: this.activatedRoute,
-          });
+        .subscribe(() => {
+          this.userForm.markAsPristine();
+          this.router.navigateByUrl(this.cancelRoute);
         });
-    }
-  }
-
-  /** Map server validation errors onto controls; banner shows whatever
-   * could not be mapped (all messages, not just the first). */
-  private showServerErrors(err: unknown) {
-    const e = normalizeError(err);
-    const leftovers = applyServerErrorsToForm(this.userForm, e);
-    if (leftovers.length || !e.fields.length) {
-      this.triggerAlert(
-        'error',
-        (leftovers.length ? leftovers : [e.message])
-          .map(msg => this.translateService.translate(msg))
-          .join('\n')
-      );
     }
   }
 }

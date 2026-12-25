@@ -1,0 +1,30 @@
+/* A slim line above the app: a message and its links. */
+@mixin df-strip {
+  :host {
+    display: block;
+  }
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 var(--df-space-4);
+    box-sizing: border-box;
+    min-height: 32px;
+    padding: var(--df-space-1) var(--df-space-4);
+    border-bottom: 1px solid var(--df-shell-border);
+    font-size: var(--df-font-size-xs);
+    line-height: 1.4;
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      color: var(--df-text);
+
+      @media (pointer: coarse), (max-width: 599px) {
+        min-height: 44px;
+      }
+    }
+  }
+}

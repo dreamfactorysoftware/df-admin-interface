@@ -4,7 +4,18 @@
  * (adopted_at -> adoptedAt). Backend contract, section 8.
  */
 
-export type ControlStatus = 'pass' | 'fail' | 'manual' | 'na';
+/**
+ * The server sends pass, fail, manual and na. The interface adds: inactive
+ * (set, but masking is not on, so not in force) and empty (nothing was there
+ * to check). See compliance-truth.ts.
+ */
+export type ControlStatus =
+  | 'pass'
+  | 'fail'
+  | 'manual'
+  | 'na'
+  | 'inactive'
+  | 'empty';
 
 export interface BaselineScore {
   pass: number;

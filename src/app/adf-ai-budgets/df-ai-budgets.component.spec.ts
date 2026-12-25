@@ -468,13 +468,23 @@ describe('DfAiBudgetsComponent', () => {
       );
     });
 
-    it('names what is missing and keeps Save disabled until the form is valid', () => {
+    it('says at each field what is missing when it is saved', async () => {
       create();
       component.openCreate();
       fixture.detectChanges();
-      const save = q('budget-save') as HTMLButtonElement;
-      expect(save.disabled).toBe(true);
-      expect(q('budget-form-problem')?.textContent).toContain('Enter a label.');
+      await fixture.whenStable();
+      q('budget-save')!.click();
+      fixture.detectChanges();
+      expect(api.create).not.toHaveBeenCalled();
+      const text = q('budget-form')!.textContent;
+      expect(text).toContain('Enter a label');
+      expect(text).toContain('Choose what the budget applies to');
+      expect(text).toContain('Enter a cap greater than 0');
+    });
+
+    it('accepts only what the server can use', () => {
+      create();
+      component.openCreate();
 
       component.form!.label = 'Marketing';
       expect(component.formProblem).toBe('aiBudgets.validation.scope');
@@ -491,10 +501,6 @@ describe('DfAiBudgetsComponent', () => {
       expect(component.formProblem).toBe('aiBudgets.validation.webhook');
       component.form!.alert_webhook_url = 'https://example.test/hook';
       expect(component.formProblem).toBeNull();
-
-      fixture.detectChanges();
-      expect(save.disabled).toBe(false);
-      expect(q('budget-form-problem')).toBeNull();
     });
 
     it('does not ask for a scope record on a global budget', () => {
@@ -536,7 +542,7 @@ describe('DfAiBudgetsComponent', () => {
       component.save();
       fixture.detectChanges();
       expect(api.create).toHaveBeenCalledTimes(1);
-      expect((q('budget-save') as HTMLButtonElement).disabled).toBe(true);
+      expect(q('budget-save')!.getAttribute('aria-disabled')).toBe('true');
       expect((q('budget-cancel') as HTMLButtonElement).disabled).toBe(true);
       pending.next(budget());
       pending.complete();
@@ -668,7 +674,7 @@ describe('DfAiBudgetsComponent', () => {
       fixture.detectChanges();
       expect(toggleButton().disabled).toBe(true);
       expect((q('budget-edit') as HTMLButtonElement).disabled).toBe(true);
-      expect((q('budget-delete') as HTMLButtonElement).disabled).toBe(true);
+      expect(q('budget-delete')!.getAttribute('aria-disabled')).toBe('true');
       toggleButton().click();
       expect(api.update).toHaveBeenCalledTimes(1);
       pending.next(budget({ is_active: false }));
@@ -687,6 +693,7 @@ describe('DfAiBudgetsComponent', () => {
       expect(dialog.open.mock.calls[0][1].data).toEqual({
         title: 'aiBudgets.delete.title',
         message: 'aiBudgets.delete.message',
+        item: component.budgets[0].label,
       });
       expect(api.remove).toHaveBeenCalledWith(1);
       expect(api.list).toHaveBeenCalledTimes(1);
@@ -720,11 +727,29 @@ describe('DfAiBudgetsComponent', () => {
       api.remove.mockReturnValue(pending);
       q('budget-delete')!.click();
       fixture.detectChanges();
-      expect((q('budget-delete') as HTMLButtonElement).disabled).toBe(true);
+      expect(q('budget-delete')!.getAttribute('aria-disabled')).toBe('true');
       component.confirmDelete(component.budgets[0]);
       expect(api.remove).toHaveBeenCalledTimes(1);
       expect(dialog.open).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('moves the focus to the next row after a delete, then to the create button', () => {
+    jest.useFakeTimers();
+    create('available', [budget({ id: 1 }), budget({ id: 2 })]);
+    document.body.appendChild(fixture.nativeElement);
+    const remove = (left: Budget[]) => {
+      api.list.mockReturnValue(of(list(left)));
+      q('budget-delete')!.focus();
+      q('budget-delete')!.click();
+      fixture.detectChanges();
+      jest.runOnlyPendingTimers();
+    };
+    remove([budget({ id: 2 })]);
+    expect(document.activeElement).toBe(q('budget-delete'));
+    remove([]);
+    expect(document.activeElement).toBe(q('budget-new'));
+    jest.useRealTimers();
   });
 
   it('has no untranslated key on screen in any state', () => {
@@ -733,5 +758,27 @@ describe('DfAiBudgetsComponent', () => {
     component.form!.hard_stop = true;
     fixture.detectChanges();
     expect(text()).not.toMatch(/aiBudgets\./);
+  });
+
+  it('moves the focus into the form and back to the button', async () => {
+    create();
+    document.body.append(el());
+    const settle = async () => {
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+    };
+    q('budget-new')?.click();
+    await settle();
+    expect(document.activeElement).toBe(q('budget-label'));
+    q('budget-cancel')?.click();
+    await settle();
+    expect(document.activeElement).toBe(q('budget-new'));
+    q('budget-edit')?.click();
+    await settle();
+    expect(document.activeElement).toBe(q('budget-label'));
+    component.save();
+    await settle();
+    expect(document.activeElement).toBe(q('budget-new'));
+    el().remove();
   });
 });

@@ -1,0 +1,332 @@
+@use '../components/df-try-it/native-field' as *;
+
+/* The box adapts to the room it gets, not to the window. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-surface);
+  overflow: hidden;
+}
+p {
+  margin: 0;
+}
+
+/* tables */
+.live__side {
+  display: none;
+}
+.live__select {
+  display: block;
+  padding: var(--df-space-3) var(--df-space-3) 0;
+
+  select {
+    @include native-field(var(--df-field-height));
+    width: 100%;
+    font: inherit;
+  }
+}
+.live__filter {
+  @include native-field;
+  flex: none;
+  margin: 0 var(--df-space-1) var(--df-space-2);
+  font: inherit;
+}
+.live__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.live__table {
+  display: block;
+  width: 100%;
+  padding: 7px var(--df-space-3);
+  border: 0;
+  border-radius: var(--df-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--df-hover);
+  }
+  &[aria-pressed='true'] {
+    background: var(--df-shell-active-bg);
+  }
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+  &.is-blocked {
+    color: var(--df-text-faint);
+    text-decoration: line-through;
+    text-decoration-color: var(--df-border-strong);
+  }
+}
+.live__none {
+  padding: var(--df-space-2) var(--df-space-3);
+  color: var(--df-text-2);
+}
+
+/* seen by */
+.live__view {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+}
+.live__who {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 48px;
+  padding: 0 var(--df-space-2);
+  border-bottom: 1px solid var(--df-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.live__who-label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 var(--df-space-3);
+  color: var(--df-text-2);
+}
+.live__viewer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--df-space-2);
+  padding: 2px var(--df-space-3) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--df-text-2);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--df-text);
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--df-text);
+    color: var(--df-text);
+  }
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+  mat-icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+.live__name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live__menu-key {
+  display: flex;
+  align-items: center;
+  gap: var(--df-space-2);
+}
+
+/* the call */
+.live__request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-space-1);
+  min-height: 40px;
+  padding: 0 var(--df-space-2) 0 20px;
+  background: var(--df-code-bg);
+  color: var(--df-code-text);
+  font-size: var(--df-font-size-xs);
+
+  code {
+    white-space: nowrap;
+  }
+}
+.live__call {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding-top: var(--df-space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live__method {
+  margin-right: var(--df-space-3);
+}
+.live__result {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--df-space-2);
+  margin-right: auto;
+
+  code span {
+    margin-left: var(--df-space-2);
+  }
+}
+.live__tool {
+  flex: none;
+  color: inherit;
+  --mdc-icon-button-icon-color: currentColor;
+  --mdc-icon-button-disabled-icon-color: currentColor;
+
+  &:disabled {
+    opacity: 0.4;
+  }
+  &:focus-visible {
+    outline-color: var(--df-code-text);
+    outline-offset: -4px;
+  }
+}
+
+/* the answer */
+.live__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 280px;
+}
+.live__scroll {
+  overflow-x: auto;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  height: 36px;
+  box-sizing: border-box;
+  max-width: 260px;
+  padding: 0 var(--df-space-4);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &:first-child {
+    padding-left: 20px;
+  }
+}
+th {
+  border-bottom: 1px solid var(--df-border);
+  color: var(--df-text-2);
+  font: 400 var(--df-font-size-2xs) var(--df-font-mono);
+}
+tr + tr td {
+  border-top: 1px solid var(--df-border-2);
+}
+df-masked-value {
+  vertical-align: middle;
+}
+.live__null {
+  color: var(--df-text-faint);
+}
+.live__note {
+  padding: var(--df-space-3) 20px;
+  border-bottom: 1px solid var(--df-border);
+}
+.live__note--personal {
+  display: flex;
+  align-items: center;
+  gap: var(--df-space-2);
+  padding-block: 0;
+}
+.live__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-space-3);
+  padding: var(--df-space-5) 20px;
+
+  p {
+    margin-right: var(--df-space-2);
+  }
+  df-error-detail {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+}
+
+/* waiting: nothing for a quick answer, then bars, then words */
+.live__slow {
+  padding: var(--df-space-3) 20px 0;
+  color: var(--df-text-2);
+}
+.live__bars {
+  animation: live-in 0s var(--df-duration-standard) both;
+}
+.live__bar {
+  display: block;
+  height: 12px;
+  margin: 12px 20px 24px;
+  border-radius: var(--df-radius-sm);
+  background: var(--df-skeleton-bg);
+
+  &--table {
+    margin: 12px var(--df-space-3) 24px;
+  }
+}
+@keyframes live-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@container (min-width: 640px) {
+  .live {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+  .live__state--whole {
+    grid-column: 1 / -1;
+  }
+  .live__select {
+    display: none;
+  }
+  .live__request {
+    flex-wrap: nowrap;
+  }
+  .live__call {
+    flex: 1;
+    padding: 0;
+  }
+  .live__result {
+    margin: 0 var(--df-space-2);
+  }
+  /* The rows decide the height; a long list of tables scrolls beside them. */
+  .live__tables {
+    position: relative;
+    border-right: 1px solid var(--df-border);
+  }
+  .live__side {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: var(--df-space-2);
+  }
+  /* Ten rows: the page below stays where it is from table to table. */
+  .live__body {
+    min-height: 406px;
+  }
+}

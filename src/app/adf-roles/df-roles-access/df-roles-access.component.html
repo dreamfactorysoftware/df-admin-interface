@@ -1,333 +1,299 @@
-<div class="service-access-accordion full-width" [formGroup]="roleForm">
-  <mat-accordion>
-    <mat-expansion-panel expanded="true">
-      <mat-expansion-panel-header>
-        <mat-panel-title>
-          {{ 'roles.accessOverview.heading' | transloco }}</mat-panel-title
+<table class="access" *ngIf="rows.length; else empty">
+  <thead>
+    <tr>
+      <th>{{ 'roles.accessOverview.tableHeadings.service' | transloco }}</th>
+      <th>{{ 'roles.accessOverview.tableHeadings.component' | transloco }}</th>
+      <th>{{ 'roles.accessOverview.tableHeadings.access' | transloco }}</th>
+      <th>{{ 'roles.accessOverview.tableHeadings.requester' | transloco }}</th>
+      <th>
+        {{ 'roles.accessOverview.tableHeadings.advancedFilters' | transloco }}
+      </th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody *ngFor="let row of rows; let i = index; trackBy: trackByForm">
+    <tr [formGroup]="row.form">
+      <td class="service">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select
+            formControlName="service"
+            [aria-label]="
+              'roles.accessOverview.tableHeadings.service' | transloco
+            "
+            [placeholder]="'roles.accessOverview.chooseService' | transloco"
+            (focus)="listServices(row)"
+            (openedChange)="$event && listServices(row)"
+            (selectionChange)="onServiceChange(row)">
+            <mat-select-trigger>{{
+              row.form.value.service === 0
+                ? ('roles.accessOverview.allServices' | transloco)
+                : nameOf(row.form.value.service)
+            }}</mat-select-trigger>
+            <df-select-search #serviceSearch></df-select-search>
+            <mat-option
+              *ngFor="
+                let all of ['roles.accessOverview.allServices' | transloco]
+                  | dfSearch: serviceSearch.query
+              "
+              [value]="0"
+              >{{ all }}</mat-option
+            >
+            <mat-option
+              *ngFor="
+                let option of row.services
+                  | dfSearch: serviceSearch.query : '' : 'text';
+                trackBy: trackById
+              "
+              [value]="option.id"
+              >{{ option.name }}
+              <span class="beside">{{ option.label }}</span></mat-option
+            >
+          </mat-select>
+          <mat-error>{{
+            'roles.accessOverview.chooseService' | transloco
+          }}</mat-error>
+        </mat-form-field>
+      </td>
+
+      <td class="path">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select
+            formControlName="component"
+            [aria-label]="
+              'roles.accessOverview.tableHeadings.component' | transloco
+            "
+            [placeholder]="'roles.accessOverview.choosePath' | transloco"
+            (focus)="listPaths(row)"
+            (openedChange)="$event && listPaths(row)">
+            <df-select-search
+              #pathSearch
+              [types]="row.types"></df-select-search>
+            <mat-select-trigger
+              >{{ row.form.value.component }}
+              <ng-container
+                *ngIf="
+                  row.form.value.component === '' ||
+                  row.form.value.component === '*'
+                "
+                >{{
+                  meaningOf(row.form.value.component)! | transloco
+                }}</ng-container
+              ></mat-select-trigger
+            >
+            <mat-option
+              *ngFor="
+                let option of row.paths
+                  | pathSearch
+                    : pathSearch.query
+                    : pathSearch.type
+                    : {
+                        '': 'roles.pathMeaning.root' | transloco,
+                        '*': 'roles.pathMeaning.everything' | transloco,
+                      };
+                trackBy: trackByValue
+              "
+              class="path-option"
+              [value]="option"
+              ><span class="df-mono">{{ option }}</span>
+              <span *ngIf="meaningOf(option) as key" class="beside">{{
+                key | transloco
+              }}</span></mat-option
+            >
+            <mat-option disabled *ngIf="loading.has(row.form.value.service)">{{
+              'roles.accessOverview.loadingPaths' | transloco
+            }}</mat-option>
+            <mat-option disabled *ngIf="failed.has(row.form.value.service)">{{
+              'roles.accessOverview.pathsFailed' | transloco
+            }}</mat-option>
+          </mat-select>
+          <mat-error>{{
+            'roles.accessOverview.choosePath' | transloco
+          }}</mat-error>
+        </mat-form-field>
+      </td>
+
+      <td class="verbs fit">
+        <mat-button-toggle-group
+          multiple
+          formControlName="access"
+          [attr.aria-label]="
+            'roles.accessOverview.tableHeadings.access' | transloco
+          ">
+          <mat-button-toggle
+            *ngFor="let verb of verbs"
+            [value]="verb.value"
+            [aria-label]="verb.name | transloco"
+            [title]="verb.name | transloco"
+            >{{ verb.label }}</mat-button-toggle
+          >
+        </mat-button-toggle-group>
+        <mat-error
+          *ngIf="
+            row.form.get('access')?.touched && row.form.get('access')?.invalid
+          "
+          >{{ 'roles.accessOverview.chooseVerb' | transloco }}</mat-error
         >
-        <mat-panel-description>
-          {{ 'roles.accessOverview.tableDescription' | transloco }}
-        </mat-panel-description>
-      </mat-expansion-panel-header>
-      <p>
-        {{ 'roles.accessOverview.description' | transloco }}
-      </p>
-      <ng-container formArrayName="serviceAccess">
-        <table mat-table [dataSource]="dataSource" multiTemplateDataRows>
-          <ng-container matColumnDef="service">
-            <th mat-header-cell *matHeaderCellDef>
-              {{ 'roles.accessOverview.tableHeadings.service' | transloco }}
-            </th>
-            <td
-              mat-cell
-              *matCellDef="let row; let i = dataIndex"
-              [formGroupName]="getFormArrayIndex(i)">
-              <mat-form-field subscriptSizing="dynamic" appearance="outline">
-                <mat-label>{{
-                  'roles.accessOverview.tableHeadings.service' | transloco
-                }}</mat-label>
-                <mat-select
-                  formControlName="service"
-                  panelWidth="null"
-                  (selectionChange)="getComponents(getFormArrayIndex(i))"
-                  required>
-                  <df-select-search #serviceSearch></df-select-search>
-                  <mat-option [value]="0">All</mat-option>
-                  <mat-option
-                    *ngFor="
-                      let option of serviceOptions
-                        | dfSearch: serviceSearch.query : '' : 'name';
-                      trackBy: trackById
-                    "
-                    [value]="option.id"
-                    >{{ option.name }}</mat-option
-                  >
-                </mat-select>
-                <mat-error
-                  *ngIf="
-                    formArray.controls[getFormArrayIndex(i)]
-                      ?.get('service')
-                      ?.hasError('required')
-                  ">
-                  Service is required
-                </mat-error>
-              </mat-form-field>
-            </td>
-          </ng-container>
+      </td>
 
-          <ng-container matColumnDef="component">
-            <th mat-header-cell *matHeaderCellDef>
-              {{ 'roles.accessOverview.tableHeadings.component' | transloco }}
-            </th>
-            <td
-              mat-cell
-              *matCellDef="let row; let i = dataIndex"
-              [formGroupName]="getFormArrayIndex(i)">
-              <mat-form-field subscriptSizing="dynamic" appearance="outline">
-                <mat-label>{{
-                  'roles.accessOverview.tableHeadings.component' | transloco
-                }}</mat-label>
-                <mat-select
-                  formControlName="component"
-                  panelWidth="null"
-                  required>
-                  <df-select-search
-                    #componentSearch
-                    [types]="
-                      getComponentTypes(getFormArrayIndex(i))
-                    "></df-select-search>
-                  <mat-option
-                    *ngFor="
-                      let option of getComponentArray(getFormArrayIndex(i))
-                        | dfSearch: componentSearch.query : componentSearch.type
-                    "
-                    [value]="option"
-                    >{{ option }}</mat-option
-                  >
-                </mat-select>
-                <mat-error
-                  *ngIf="
-                    formArray.controls[getFormArrayIndex(i)]
-                      ?.get('component')
-                      ?.hasError('required')
-                  ">
-                  Component is required
-                </mat-error>
-              </mat-form-field>
-            </td>
-          </ng-container>
+      <td class="requester fit">
+        <mat-button-toggle-group
+          multiple
+          formControlName="requester"
+          [attr.aria-label]="
+            'roles.accessOverview.tableHeadings.requester' | transloco
+          ">
+          <mat-button-toggle
+            *ngFor="let requester of requesters"
+            [value]="requester.value"
+            >{{ requester.label | transloco }}</mat-button-toggle
+          >
+        </mat-button-toggle-group>
+        <mat-error
+          *ngIf="
+            row.form.get('requester')?.touched &&
+            row.form.get('requester')?.invalid
+          "
+          >{{ 'roles.accessOverview.chooseRequester' | transloco }}</mat-error
+        >
+      </td>
 
-          <ng-container matColumnDef="access">
-            <th mat-header-cell *matHeaderCellDef>
-              {{ 'roles.accessOverview.tableHeadings.access' | transloco }}
-            </th>
-            <td
-              mat-cell
-              *matCellDef="let row; let i = dataIndex"
-              [formGroupName]="getFormArrayIndex(i)">
-              <mat-form-field subscriptSizing="dynamic" appearance="outline">
-                <mat-label>{{
-                  'roles.accessOverview.tableHeadings.access' | transloco
-                }}</mat-label>
-                <mat-select
-                  formControlName="access"
-                  multiple
-                  panelWidth="null"
-                  (selectionChange)="
-                    accessChange(getFormArrayIndex(i), $event.value)
-                  "
-                  required>
-                  <mat-option
-                    *ngFor="let option of accessOptions"
-                    [value]="option.value"
-                    >{{ option.label }}
-                    <span
-                      class="example-additional-selection"
-                      *ngIf="
-                        (formArray.controls[getFormArrayIndex(i)].value.access
-                          .length || 0) > 1
-                      ">
-                      (+{{
-                        (formArray.controls[getFormArrayIndex(i)].value.access
-                          .length || 0) - 1
-                      }}
-                      {{
-                        formArray.controls[getFormArrayIndex(i)].value.access
-                          .length === 2
-                          ? 'other'
-                          : 'others'
-                      }})
-                    </span>
-                  </mat-option>
-                </mat-select>
-                <mat-error
-                  *ngIf="
-                    formArray.controls[getFormArrayIndex(i)]
-                      ?.get('access')
-                      ?.hasError('required')
-                  ">
-                  Access is required
-                </mat-error>
-              </mat-form-field>
-            </td>
-          </ng-container>
+      <td class="filters fit">
+        <button
+          mat-button
+          type="button"
+          [attr.aria-expanded]="row.filtersOpen"
+          (click)="toggleFilters(row)">
+          {{
+            filters(row).length
+              ? ('roles.accessOverview.filterCount'
+                | transloco: { count: filters(row).length })
+              : ('roles.accessOverview.filter' | transloco)
+          }}
+        </button>
+      </td>
 
-          <ng-container matColumnDef="requester">
-            <th mat-header-cell *matHeaderCellDef>
-              {{ 'roles.accessOverview.tableHeadings.requester' | transloco }}
-            </th>
-            <td
-              mat-cell
-              *matCellDef="let row; let i = dataIndex"
-              [formGroupName]="getFormArrayIndex(i)">
-              <mat-form-field subscriptSizing="dynamic" appearance="outline">
-                <mat-label>{{
-                  'roles.accessOverview.tableHeadings.requester' | transloco
-                }}</mat-label>
-                <mat-select
-                  formControlName="requester"
-                  multiple
-                  panelWidth="null">
-                  <mat-option
-                    *ngFor="let option of requesterOptions"
-                    [value]="option.value"
-                    >{{ option.label }}</mat-option
-                  >
-                </mat-select>
-              </mat-form-field>
-            </td>
-          </ng-container>
+      <td class="remove fit">
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="
+            'roles.accessOverview.remove' | transloco: { row: i + 1 }
+          "
+          (click)="remove(row)">
+          <mat-icon svgIcon="close"></mat-icon>
+        </button>
+      </td>
+    </tr>
 
-          <ng-container matColumnDef="advancedFilters">
-            <th mat-header-cell *matHeaderCellDef>
-              {{
-                'roles.accessOverview.tableHeadings.advancedFilters' | transloco
-              }}
-            </th>
-            <td
-              mat-cell
-              *matCellDef="let row; let i = dataIndex"
-              [formGroupName]="getFormArrayIndex(i)">
-              <button
-                mat-icon-button
-                color="primary"
-                type="button"
-                (click)="toggleRow(row, getFormArrayIndex(i))">
-                <fa-icon [icon]="faPlus" size="xs"></fa-icon>
-              </button>
-            </td>
-          </ng-container>
+    <tr class="detail" *ngIf="row.pointless as wider">
+      <td colspan="6" class="note" data-testid="role-row-pointless">
+        {{ 'roles.accessOverview.pointless' | transloco: { path: wider } }}
+      </td>
+    </tr>
 
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef>
-              <button
-                mat-mini-fab
-                color="primary"
-                [attr.aria-label]="'newEntry' | transloco"
-                (click)="add()"
-                type="button">
-                <fa-icon [icon]="faPlus" size="xl"></fa-icon>
-              </button>
-            </th>
-            <td
-              mat-cell
-              *matCellDef="let row; let i = dataIndex"
-              [formGroupName]="getFormArrayIndex(i)">
-              <button mat-icon-button type="button" (click)="remove(i)">
-                <fa-icon [icon]="faTrashCan" size="xs"></fa-icon>
-              </button>
-            </td>
-          </ng-container>
+    <tr
+      class="detail"
+      *ngIf="row.filtersOpen || (filters(row).invalid && filters(row).touched)">
+      <td colspan="6">
+        <div
+          class="filter"
+          *ngFor="
+            let filter of filters(row).controls;
+            let j = index;
+            trackBy: trackByValue
+          "
+          [formGroup]="$any(filter)">
+          <div class="join" [ngSwitch]="j">
+            <ng-container *ngSwitchCase="0">{{
+              'roles.accessOverview.where' | transloco
+            }}</ng-container>
+            <mat-button-toggle-group
+              *ngSwitchCase="1"
+              formControlName="filterOp"
+              [attr.aria-label]="'roles.accessOverview.join' | transloco"
+              (change)="joinFilters(row, $event.value)">
+              <mat-button-toggle value="AND">{{
+                'roles.accessOverview.and' | transloco
+              }}</mat-button-toggle>
+              <mat-button-toggle value="OR">{{
+                'roles.accessOverview.or' | transloco
+              }}</mat-button-toggle>
+            </mat-button-toggle-group>
+            <ng-container *ngSwitchDefault>{{
+              (filter.value.filterOp === 'OR'
+                ? 'roles.accessOverview.or'
+                : 'roles.accessOverview.and'
+              ) | transloco
+            }}</ng-container>
+          </div>
 
-          <ng-container matColumnDef="expandedDetail">
-            <td
-              mat-cell
-              *matCellDef="let element; let i = dataIndex"
-              [attr.colspan]="6"
-              [formGroupName]="getFormArrayIndex(i)">
-              <div
-                class="element-detail"
-                formArrayName="advancedFilters"
-                [@detailExpand]="
-                  element === expandedElement ? 'expanded' : 'collapsed'
-                ">
-                <ng-container
-                  *ngFor="
-                    let advancedFilter of getAdvancedFilters(
-                      getFormArrayIndex(i)
-                    ).controls;
-                    let j = index
-                  ">
-                  <div [formArrayName]="j" class="expandedItems">
-                    <mat-form-field
-                      subscriptSizing="dynamic"
-                      appearance="outline">
-                      <mat-label>Field</mat-label>
-                      <input matInput formControlName="expandField" />
-                    </mat-form-field>
-                    <mat-form-field
-                      subscriptSizing="dynamic"
-                      appearance="outline">
-                      <mat-label>Operator</mat-label>
-                      <mat-select
-                        formControlName="expandOperator"
-                        panelWidth="null">
-                        <mat-option
-                          *ngFor="let option of operatorOptions"
-                          [value]="option.value"
-                          >{{ option.label }}</mat-option
-                        >
-                      </mat-select>
-                    </mat-form-field>
-                    <mat-form-field
-                      subscriptSizing="dynamic"
-                      appearance="outline">
-                      <mat-label>Value</mat-label>
-                      <input formControlName="expandValue" matInput />
-                    </mat-form-field>
-                    <div>
-                      <mat-button-toggle-group
-                        aria-label="Service Definition Type"
-                        formControlName="filterOp"
-                        (change)="filterOpChange($event, getFormArrayIndex(i))">
-                        <mat-button-toggle value="AND">AND</mat-button-toggle>
-                        <mat-button-toggle value="OR">OR</mat-button-toggle>
-                      </mat-button-toggle-group>
-                    </div>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              formControlName="expandField"
+              [placeholder]="'roles.accessOverview.field' | transloco"
+              [attr.aria-label]="'roles.accessOverview.field' | transloco" />
+            <mat-error>{{
+              'roles.accessOverview.fieldRequired' | transloco
+            }}</mat-error>
+          </mat-form-field>
+          <mat-form-field
+            class="operator"
+            appearance="outline"
+            subscriptSizing="dynamic">
+            <mat-select
+              formControlName="expandOperator"
+              [aria-label]="'roles.accessOverview.operator' | transloco"
+              (selectionChange)="
+                filter.get('expandValue')?.updateValueAndValidity()
+              ">
+              <mat-option
+                *ngFor="let operator of operators"
+                [value]="operator"
+                >{{ operator }}</mat-option
+              >
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field
+            *ngIf="needsValue(filter.value.expandOperator)"
+            appearance="outline"
+            subscriptSizing="dynamic">
+            <input
+              matInput
+              formControlName="expandValue"
+              [placeholder]="'roles.accessOverview.value' | transloco"
+              [attr.aria-label]="'roles.accessOverview.value' | transloco" />
+            <mat-error>{{
+              'roles.accessOverview.valueRequired' | transloco
+            }}</mat-error>
+          </mat-form-field>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="
+              'roles.accessOverview.removeFilter' | transloco: { row: j + 1 }
+            "
+            (click)="removeFilter(row, j)">
+            <mat-icon svgIcon="close"></mat-icon>
+          </button>
+        </div>
+        <button mat-button type="button" (click)="addFilter(row)">
+          {{ 'roles.accessOverview.addFilter' | transloco }}
+        </button>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="addAdvancedFilter(getFormArrayIndex(i))">
-                      <fa-icon [icon]="faPlus" size="xs"></fa-icon>
-                    </button>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="removeAdvancedFilter(getFormArrayIndex(i), j)">
-                      <fa-icon [icon]="faTrashCan" size="xs"></fa-icon>
-                    </button>
-                  </div>
-                </ng-container>
-              </div>
-            </td>
-          </ng-container>
+<ng-template #empty>
+  <p class="none">{{ 'roles.accessOverview.noAccessRules' | transloco }}</p>
+</ng-template>
 
-          <tr
-            mat-header-row
-            *matHeaderRowDef="[
-              'service',
-              'component',
-              'access',
-              'requester',
-              'advancedFilters',
-              'actions',
-            ]"></tr>
-          <tr
-            mat-row
-            *matRowDef="
-              let row;
-              columns: [
-                'service',
-                'component',
-                'access',
-                'requester',
-                'advancedFilters',
-                'actions',
-              ]
-            "></tr>
-          <tr class="mat-row" *matNoDataRow>
-            <td class="mat-cell" colspan="4">
-              <br />
-              {{ 'roles.accessOverview.noAccessRules' | transloco }}
-            </td>
-          </tr>
-          <tr
-            mat-row
-            *matRowDef="let row; columns: ['expandedDetail']"
-            class="detail-row"></tr>
-        </table>
-      </ng-container>
-    </mat-expansion-panel>
-  </mat-accordion>
-</div>
+<button
+  mat-stroked-button
+  type="button"
+  class="add"
+  data-testid="role-access-add"
+  (click)="add()">
+  {{ 'roles.accessOverview.add' | transloco }}
+</button>

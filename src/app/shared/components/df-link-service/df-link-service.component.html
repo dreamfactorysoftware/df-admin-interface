@@ -1,244 +1,151 @@
-<ng-container *ngIf="selectType">
-  <form [formGroup]="roleForm" class="details-section">
-    <mat-accordion>
-      <mat-expansion-panel [expanded]="false">
-        <mat-expansion-panel-header>
-          <mat-panel-title> Link to Service </mat-panel-title>
-          <mat-panel-description> </mat-panel-description>
-        </mat-expansion-panel-header>
-        <mat-form-field
-          appearance="outline"
-          class="full-width form-field-gap"
-          subscriptSizing="dynamic">
-          <mat-label>Select Service</mat-label>
-          <mat-select formControlName="serviceList">
-            <mat-option
-              *ngFor="
-                let service of storageServices;
-                trackBy: trackByServiceName
-              "
-              [value]="service.label">
-              {{ service.label }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field
-          *ngIf="isGithubSelected; else repoTextInput"
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="full-width form-field-gap">
-          <mat-label>Repository</mat-label>
-          <input
-            matInput
-            type="text"
-            placeholder="Type to filter…"
-            formControlName="repoInput"
-            [matAutocomplete]="repoAuto" />
-          <mat-autocomplete #repoAuto="matAutocomplete" autoActiveFirstOption>
-            <mat-option
-              *ngFor="let repo of filteredRepositories | slice: 0 : 200"
-              [value]="repo">
-              {{ repo }}
-            </mat-option>
-          </mat-autocomplete>
-          <mat-hint *ngIf="loadingRepos">Loading repositories…</mat-hint>
-          <mat-hint
-            *ngIf="
-              !loadingRepos && repositories.length > 0 && !repoFetchTruncated
-            ">
-            {{ repositories.length }} repositories
-          </mat-hint>
-          <mat-hint *ngIf="!loadingRepos && repoFetchTruncated">
-            Showing first {{ repositories.length }} repositories (list was
-            truncated)
-          </mat-hint>
-          <mat-hint
-            *ngIf="!loadingRepos && repositories.length === 0"
-            class="warn">
-            No repositories returned.
-          </mat-hint>
-        </mat-form-field>
-        <ng-template #repoTextInput>
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="full-width form-field-gap">
-            <mat-label>Repository: </mat-label>
-            <input
-              matInput
-              type="text"
-              placeholder="path"
-              formControlName="repoInput" />
-          </mat-form-field>
-        </ng-template>
-        <mat-form-field
-          appearance="outline"
-          subscriptSizing="dynamic"
-          class="full-width form-field-gap">
-          <mat-label>Branch/Tag </mat-label>
-          <input
-            matInput
-            type="text"
-            placeholder="main"
-            formControlName="branchInput" />
-        </mat-form-field>
+<div class="df-form" [formGroup]="roleForm">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>{{ 'service' | transloco }}</mat-label>
+    <mat-select formControlName="serviceList">
+      <mat-option
+        *ngFor="let service of services; trackBy: trackByServiceName"
+        [value]="service.name">
+        {{ service.label || service.name }}
+      </mat-option>
+    </mat-select>
+  </mat-form-field>
+  <div class="df-form-row" *ngIf="selectedService">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'scripts.repository' | transloco }}</mat-label>
+      <input
+        matInput
+        type="text"
+        formControlName="repoInput"
+        [matAutocomplete]="repoAuto" />
+      <mat-autocomplete #repoAuto="matAutocomplete" autoActiveFirstOption>
+        <mat-option
+          *ngFor="
+            let repo of filteredRepositories | slice: 0 : 200;
+            trackBy: trackByValue
+          "
+          [value]="repo">
+          {{ repo }}
+        </mat-option>
+      </mat-autocomplete>
+      <mat-hint *ngIf="isGithubSelected">
+        {{
+          (loadingRepos
+            ? 'scripts.repo.loading'
+            : repoFetchTruncated
+              ? 'scripts.repo.truncated'
+              : repositories.length
+                ? 'scripts.repo.count'
+                : 'scripts.repo.none'
+          ) | transloco: { n: repositories.length }
+        }}
+      </mat-hint>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>{{ 'scripts.branch' | transloco }}</mat-label>
+      <input matInput type="text" formControlName="branchInput" />
+    </mat-form-field>
+  </div>
+
+  <ng-container *ngIf="selectedService">
+    <ng-container
+      *ngIf="
+        isGithubSelected && roleForm.controls.repoInput.value;
+        else pathTextInput
+      ">
+      <nav class="crumbs" [attr.aria-label]="'scripts.path' | transloco">
+        <button mat-button type="button" (click)="navigateToCrumb(-1)">
+          {{ roleForm.controls.repoInput.value }}
+        </button>
         <ng-container
-          *ngIf="
-            isGithubSelected && roleForm.get('repoInput')?.value;
-            else pathTextInput
-          ">
-          <div class="link-service-explorer">
-            <div class="link-service-breadcrumb">
-              <button
-                mat-button
-                type="button"
-                (click)="navigateToCrumb(-1)"
-                class="link-service-crumb">
-                <mat-icon>home</mat-icon>
-              </button>
-              <ng-container *ngFor="let seg of pathSegments; let i = index">
-                <mat-icon class="link-service-crumb-sep"
-                  >chevron_right</mat-icon
-                >
-                <button
-                  mat-button
-                  type="button"
-                  (click)="navigateToCrumb(i)"
-                  class="link-service-crumb">
-                  {{ seg }}
-                </button>
-              </ng-container>
-            </div>
-            <div
-              class="link-service-selected"
-              *ngIf="roleForm.get('pathInput')?.value as selected">
-              <mat-icon>description</mat-icon>
-              <span>{{ selected }}</span>
-            </div>
-            <div class="link-service-list" *ngIf="!loadingItems">
-              <div class="link-service-error" *ngIf="explorerError as err">
-                {{ err | transloco }}
-              </div>
-              <div
-                class="link-service-empty"
-                *ngIf="
-                  !explorerError && pathItems.length === 0 && !loadingItems
-                ">
-                Empty folder.
-              </div>
-              <button
-                *ngFor="let item of pathItems; trackBy: trackByItemPath"
-                mat-button
-                type="button"
-                class="link-service-item"
-                (click)="onItemClick(item)">
-                <mat-icon>{{
-                  item.type === 'dir' ? 'folder' : 'description'
-                }}</mat-icon>
-                <span>{{ item.name }}</span>
-              </button>
-            </div>
-            <div class="link-service-loading" *ngIf="loadingItems">
-              <mat-spinner diameter="24"></mat-spinner>
-            </div>
-          </div>
+          *ngFor="let seg of pathSegments; let i = index; trackBy: trackByValue"
+          >/
+          <button mat-button type="button" (click)="navigateToCrumb(i)">
+            {{ seg }}
+          </button>
         </ng-container>
-        <ng-template #pathTextInput>
-          <mat-form-field
-            appearance="outline"
-            subscriptSizing="dynamic"
-            class="full-width form-field-gap">
-            <mat-label>Path</mat-label>
-            <input
-              matInput
-              type="text"
-              placeholder="path"
-              formControlName="pathInput" />
-          </mat-form-field>
-        </ng-template>
-        <div class="full-width action-bar">
+      </nav>
+      <p *ngIf="explorerError as error" role="alert">{{ error | transloco }}</p>
+      <p *ngIf="loadingItems" role="status">
+        {{ 'scripts.repo.loadingFiles' | transloco }}
+      </p>
+      <p *ngIf="!loadingItems && !explorerError && !pathItems.length">
+        {{ 'scripts.repo.empty' | transloco }}
+      </p>
+      <ul class="df-list" *ngIf="!loadingItems && pathItems.length">
+        <li *ngFor="let item of pathItems; trackBy: trackByItemPath">
           <button
-            class="save-btn"
-            mat-flat-button
             type="button"
-            (click)="onViewLatest()"
-            color="primary">
-            <i class="fa fa-refresh"></i>
-            View Latest
+            [attr.aria-current]="
+              item.path === roleForm.controls.pathInput.value ? 'true' : null
+            "
+            (click)="onItemClick(item)">
+            <mat-icon
+              [svgIcon]="
+                item.type === 'dir' ? 'folder' : 'description'
+              "></mat-icon>
+            {{ item.name }}
           </button>
-          <button
-            class="save-btn"
-            mat-flat-button
-            type="button"
-            (click)="onDeleteCache()"
-            color="primary">
-            <i class="fa fa-refresh"></i>
-            Delete Cache
-          </button>
-        </div>
-        <div class="link-service-webhook" *ngIf="showWebhookSection">
-          <div class="webhook-header">
-            <mat-icon>sync</mat-icon>
-            <span>Auto-refresh on GitHub push</span>
-          </div>
-          <p class="webhook-help">
-            Paste this URL into your GitHub repo's Settings → Webhooks. The
-            script's cache will clear on every push, so the next call fetches
-            the latest version automatically.
-          </p>
-          <div class="webhook-key-row">
-            <mat-form-field
-              appearance="outline"
-              subscriptSizing="dynamic"
-              class="webhook-key-field">
-              <mat-label>DreamFactory API Key</mat-label>
-              <input
-                matInput
-                type="text"
-                placeholder="Paste a DreamFactory API key, or click Generate"
-                [formControl]="apiKeyControl" />
-              <mat-hint *ngIf="!generateKeyError">
-                Use an existing key, or click Auto-generate to fetch a shared
-                scoped key (reused across all webhook-enabled scripts).
-              </mat-hint>
-              <mat-hint *ngIf="generateKeyError" class="webhook-key-error">
-                {{ generateKeyError | transloco }}
-              </mat-hint>
-            </mat-form-field>
-            <button
-              mat-stroked-button
-              type="button"
-              color="primary"
-              class="webhook-generate-btn"
-              [disabled]="!canGenerateKey"
-              (click)="generateWebhookKey()">
-              <mat-icon *ngIf="!generatingKey">vpn_key</mat-icon>
-              <mat-spinner *ngIf="generatingKey" diameter="16"></mat-spinner>
-              Auto-generate
-            </button>
-          </div>
-          <div class="webhook-url-row">
-            <mat-form-field
-              appearance="outline"
-              subscriptSizing="dynamic"
-              class="webhook-url-field">
-              <mat-label>Payload URL</mat-label>
-              <input matInput type="text" [value]="webhookUrl" readonly />
-            </mat-form-field>
-            <button
-              mat-icon-button
-              type="button"
-              (click)="copyWebhookUrl()"
-              matTooltip="Copy URL">
-              <mat-icon>content_copy</mat-icon>
-            </button>
-          </div>
-          <small class="webhook-details">
-            Content type: <code>application/json</code> · Events: just the
-            <code>push</code> event
-          </small>
-        </div>
-      </mat-expansion-panel>
-    </mat-accordion>
-  </form>
-</ng-container>
+        </li>
+      </ul>
+    </ng-container>
+    <ng-template #pathTextInput>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'scripts.path' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="pathInput" />
+      </mat-form-field>
+    </ng-template>
+    <div class="buttons">
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="
+          !roleForm.controls.repoInput.value ||
+          !roleForm.controls.pathInput.value
+        "
+        (click)="onViewLatest()">
+        {{ 'scripts.viewLatest' | transloco }}
+      </button>
+      <button *ngIf="cache" mat-button type="button" (click)="onDeleteCache()">
+        {{ 'scripts.deleteCache' | transloco }}
+      </button>
+    </div>
+  </ng-container>
+
+  <section class="df-form" *ngIf="showWebhookSection">
+    <h3>{{ 'scripts.webhook.title' | transloco }}</h3>
+    <p>{{ 'scripts.webhook.help' | transloco }}</p>
+    <div class="with-button">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'scripts.webhook.key' | transloco }}</mat-label>
+        <input
+          matInput
+          type="text"
+          autocomplete="off"
+          [formControl]="apiKeyControl" />
+      </mat-form-field>
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="generatingKey"
+        (click)="generateWebhookKey()">
+        {{ 'scripts.webhook.generate' | transloco }}
+      </button>
+    </div>
+    <p *ngIf="generateKeyError as error" role="alert">
+      {{ error | transloco }}
+    </p>
+    <div class="with-button">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'scripts.webhook.url' | transloco }}</mat-label>
+        <input matInput type="text" [value]="webhookUrl" readonly />
+      </mat-form-field>
+      <button
+        mat-icon-button
+        type="button"
+        [attr.aria-label]="'scripts.webhook.copy' | transloco"
+        (click)="copyWebhookUrl()">
+        <mat-icon svgIcon="content_copy"></mat-icon>
+      </button>
+    </div>
+  </section>
+</div>

@@ -205,7 +205,7 @@ export const GLOBAL_TOOLS: readonly McpToolDef[] = [
   {
     verb: 'request_access',
     title: 'Request Access',
-    description: 'Explain how to request wider access',
+    description: 'Ask an administrator for more access',
   },
   {
     verb: 'list_apis',
@@ -215,12 +215,12 @@ export const GLOBAL_TOOLS: readonly McpToolDef[] = [
   {
     verb: 'search',
     title: 'Search',
-    description: 'Search records across the exposed services',
+    description: 'Returns nothing. Some clients refuse to connect without it',
   },
   {
     verb: 'fetch',
     title: 'Fetch',
-    description: 'Fetch one record by id',
+    description: 'Returns nothing. Some clients refuse to connect without it',
   },
 ];
 

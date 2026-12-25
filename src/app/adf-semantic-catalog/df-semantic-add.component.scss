@@ -3,56 +3,42 @@
 }
 
 .ways {
+  list-style: none;
   margin: 0;
   padding: 0;
-  list-style: none;
 
-  li + li {
+  li {
     border-top: 1px solid var(--df-border-2);
   }
 }
 
 .way {
-  display: flex;
-  align-items: center;
-  gap: var(--df-space-4);
-  width: 100%;
-  min-height: 5.2rem;
-  padding: 0 var(--df-space-2);
+  align-items: baseline;
+  background: none;
   border: 0;
   border-radius: var(--df-radius-sm);
-  background: none;
   color: var(--df-text);
-  font: inherit;
-  font-size: var(--df-font-size-md);
-  font-weight: var(--df-font-weight-medium);
-  text-align: left;
   cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: var(--df-space-2);
+  min-height: var(--df-row-height);
+  padding: 12px 0;
+  text-align: left;
+  width: 100%;
 
-  mat-icon {
-    flex: none;
-    color: var(--df-accent-strong);
-  }
-
-  &:hover {
+  &:hover:not([aria-disabled]) {
     background: var(--df-hover);
   }
 
   &[aria-disabled] {
-    opacity: 0.5;
+    color: var(--df-text-faint);
     cursor: default;
   }
 }
 
-@media (pointer: coarse), (max-width: 600px) {
-  .add {
-    min-height: 44px;
-  }
-}
-
 .way__count {
-  margin-left: calc(-1 * var(--df-space-2));
-  color: var(--df-text-muted);
-  font-weight: var(--df-font-weight-body);
-  font-variant-numeric: tabular-nums;
+  color: var(--df-text-2);
+  font-family: var(--df-font-mono);
+  font-size: var(--df-font-size-xs);
 }

@@ -1,8 +1,14 @@
 @use '../aa-grid' as *;
+@use '../../adf-data-masking/dm-controls' as *;
 @include aa-grid;
+@include dm-field('search');
 
 :host {
   display: block;
+}
+
+.search {
+  width: 272px;
 }
 
 .row {
@@ -10,94 +16,90 @@
 }
 
 .role {
-  font-weight: var(--df-font-weight-medium);
   white-space: nowrap;
 }
 
 // Disabled scopes recede; the toggle stays at full strength.
 .row.off .role,
-.row.off .inline-view .value {
-  color: var(--df-text-muted);
+.row.off .value {
+  color: var(--df-text-2);
 }
 
-.inline-view {
-  align-items: center;
-  background: none;
+// Editable in place: dotted underline, then a field of the same size.
+.inline-view,
+.inline-input {
   border: 1px solid transparent;
   border-radius: var(--df-radius-sm);
-  color: var(--df-text);
-  cursor: text;
-  display: flex;
-  font: inherit;
-  gap: var(--df-space-1);
-  height: 30px;
-  margin-left: -7px;
-  max-width: calc(100% + 7px);
-  padding: 0 6px;
-  text-align: left;
-
-  &.mono {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-  }
-
-  .value {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    &.blank {
-      color: var(--df-text-faint);
-    }
-  }
-
-  .pen {
-    color: var(--df-text-faint);
-    flex-shrink: 0;
-    font-size: 14px;
-    height: 14px;
-    opacity: 0;
-    width: 14px;
-  }
-
-  &:hover,
-  &:focus-visible {
-    border-color: var(--df-border);
-
-    .pen {
-      opacity: 1;
-    }
-  }
-
-  &:focus-visible {
-    box-shadow: var(--df-focus-ring);
-    outline: none;
-  }
-}
-
-.inline-input {
-  background: var(--df-surface);
-  border: 1px solid var(--df-accent);
-  border-radius: var(--df-radius-sm);
-  box-shadow: var(--df-focus-ring);
   box-sizing: border-box;
   color: var(--df-text);
   font: inherit;
   height: 30px;
   margin-left: -7px;
-  outline: none;
   padding: 0 6px;
-  width: calc(100% + 7px);
 
   &.mono {
     font-family: var(--df-font-mono);
     font-size: var(--df-font-size-xs);
   }
+
+  @media (pointer: coarse), (max-width: 599px) {
+    height: 44px;
+  }
+}
+
+// The field reaches past the cell, so that its text stays in line.
+.editable {
+  overflow: visible;
+  padding: var(--df-space-1) 0;
+}
+
+.inline-view {
+  background: none;
+  cursor: text;
+  display: block;
+  max-width: calc(100% + 7px);
+  text-align: left;
+
+  .value {
+    display: block;
+    overflow: hidden;
+    text-decoration: underline dotted var(--df-border-strong);
+    text-overflow: ellipsis;
+    text-underline-offset: 4px;
+    white-space: nowrap;
+  }
+
+  &.empty .value {
+    color: var(--df-text-2);
+    text-decoration: none;
+  }
+
+  &:hover {
+    border-color: var(--df-border-strong);
+  }
+}
+
+.inline-input {
+  background: var(--df-field);
+  border-color: var(--df-text);
+  box-shadow: 0 0 0 1px var(--df-text);
+  outline: none;
+  width: calc(100% + 7px);
+
+  &[aria-invalid] {
+    border-color: var(--df-danger);
+    box-shadow: 0 0 0 1px var(--df-danger);
+  }
+}
+
+.bad {
+  color: var(--df-danger);
+  display: block;
+  padding-top: var(--df-space-1);
 }
 
 .no-match {
-  color: var(--df-text-muted);
+  color: var(--df-text-2);
   margin: 0;
-  padding: var(--df-space-5) var(--df-space-2);
-  text-align: center;
+  padding: var(--df-space-4) 0;
 }

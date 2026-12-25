@@ -16,7 +16,7 @@ test.describe('Admin UI smoke', () => {
 
     // Every nav label should be translated — raw Transloco keys like
     // "nav.ai.nav" mean the i18n bundle didn't load. This was the
-    // clearest tell of the stale public/ issue on the Triskele install.
+    // clearest tell of the stale public/ issue on an install.
     const body = await page.textContent('body');
     expect(body, 'raw transloco key leaked through').not.toMatch(
       /\bnav\.[a-z]+\.(nav|title)\b/

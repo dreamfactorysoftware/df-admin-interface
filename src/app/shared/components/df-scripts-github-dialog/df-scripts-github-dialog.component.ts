@@ -10,14 +10,19 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { catchError, throwError } from 'rxjs';
-import { AsyncPipe, NgFor, NgIf } from '@angular/common';
+import { NgIf } from '@angular/common';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { GITHUB_REPO_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { isValidHttpUrl } from '../../utilities/url';
+
+/** github.com/owner/repo/blob/branch/path/to/file.ext */
+const SCRIPT_FILE = /\.(js|json|py|php|txt|ya?ml)/;
+
+const isScriptUrl = (url: string) =>
+  url.includes('github') && SCRIPT_FILE.test(url);
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-scripts-github-dialog',
@@ -31,13 +36,12 @@ import { isValidHttpUrl } from '../../utilities/url';
     MatInputModule,
     ReactiveFormsModule,
     NgIf,
-    NgFor,
-    AsyncPipe,
     TranslocoPipe,
   ],
 })
 export class DfScriptsGithubDialogComponent implements OnInit {
   isGitRepoPrivate = false;
+  failed = false;
   formGroup: FormGroup;
   repoOwner: string;
   repoName: string;
@@ -55,82 +59,55 @@ export class DfScriptsGithubDialogComponent implements OnInit {
 
   ngOnInit(): void {
     this.formGroup.controls['url'].valueChanges.subscribe((url: string) => {
-      if (isValidHttpUrl(url)) {
-        if (
-          (url.indexOf('.js') > 0 ||
-            url.indexOf('.py') > 0 ||
-            url.indexOf('.php') > 0 ||
-            url.indexOf('.txt') > 0) &&
-          url.includes('github')
-        ) {
-          const urlParams = url.substring(url.indexOf('.com/') + 5);
-          const urlArray = urlParams.split('/');
-
-          this.repoOwner = urlArray[0];
-          this.repoName = urlArray[1];
-          this.fileName = urlArray.slice(4).join('/');
-          const githubApiEndpoint = `${this.repoOwner}/${this.repoName}`;
-          this.githubService
-            .get(githubApiEndpoint, {
-              snackbarSuccess: 'getScriptSuccessMsg',
-              includeCacheControl: false,
-            })
-            .pipe(
-              catchError(err => {
-                // repo can't be found therefore it is private hence enabling the username and password fields
-                this.isGitRepoPrivate = true;
-                this.formGroup.addControl(
-                  'username',
-                  this.formBuilder.control('', Validators.required)
-                );
-                this.formGroup.addControl(
-                  'password',
-                  this.formBuilder.control('', Validators.required)
-                );
-                return throwError(() => normalizeError(err));
-              })
-            )
-            .subscribe((data: any) => {
-              this.isGitRepoPrivate = data['private'];
-            });
-        } else {
-          // display error message stating that file needs to have certain extension
-        }
-      }
+      this.failed = false;
+      if (!isValidHttpUrl(url) || !isScriptUrl(url)) return;
+      const path = url.substring(url.indexOf('.com/') + 5).split('/');
+      this.repoOwner = path[0];
+      this.repoName = path[1];
+      this.fileName = path.slice(4).join('/');
+      this.githubService
+        .get<{ private: boolean }>(`${this.repoOwner}/${this.repoName}`, {
+          includeCacheControl: false,
+        })
+        .subscribe({
+          next: repo => this.askForSignIn(repo.private),
+          // GitHub answers 404 for a private repository.
+          error: () => this.askForSignIn(true),
+        });
     });
   }
 
-  urlValidator(control: FormControl) {
-    const url = control.value;
-    if (
-      (url.indexOf('.js') > 0 ||
-        url.indexOf('.py') > 0 ||
-        url.indexOf('.php') > 0 ||
-        url.indexOf('.txt') > 0) &&
-      url.includes('github')
-    ) {
-      return null;
-    } else {
-      return { invalidUrl: true };
+  private askForSignIn(needed: boolean): void {
+    this.isGitRepoPrivate = needed;
+    for (const name of ['username', 'password']) {
+      if (needed) {
+        this.formGroup.addControl(
+          name,
+          this.formBuilder.control('', Validators.required)
+        );
+      } else {
+        this.formGroup.removeControl(name);
+      }
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
-  onFileUrlChange(value: string) {}
+  urlValidator(control: FormControl) {
+    return isScriptUrl(control.value ?? '') ? null : { invalidUrl: true };
+  }
 
   onUpload() {
+    this.formGroup.markAllAsTouched();
     if (this.formGroup.invalid) return;
-
-    const githubApiEndpoint = `${this.repoOwner}/${this.repoName}/contents/${this.fileName}`;
-
+    this.failed = false;
     this.githubService
       .getFileContent(
-        githubApiEndpoint,
+        `${this.repoOwner}/${this.repoName}/contents/${this.fileName}`,
         this.formGroup.value.username,
         this.formGroup.value.password
       )
-      .subscribe((data: any) => {
-        this.dialogRef.close({ data: data });
+      .subscribe({
+        next: data => this.dialogRef.close({ data }),
+        error: () => (this.failed = true),
       });
   }
 }

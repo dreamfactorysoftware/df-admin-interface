@@ -20,7 +20,7 @@ export const getFilterQuery = (type?: FilterQueryType) => (value: string) => {
     case 'emailTemplates':
       return `(name like "%${value}%") or (description like "%${value}%")`;
     case 'serviceReports':
-      return `(service_id like ${value}) or (service_name like "%${value}%") or (user_email like "%${value}%") or (action like "%${value}%") or (request_verb like "%${value}%")`;
+      return `(service_name like "%${value}%") or (user_email like "%${value}%") or (action like "%${value}%") or (request_verb like "%${value}%")`;
     case 'roles':
       return `(name like "%${value}%") or (description like "%${value}%")`;
     case 'limits':

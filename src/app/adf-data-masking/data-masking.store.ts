@@ -3,7 +3,7 @@
  * every tab injects it. Writes are optimistic: the UI moves first, the
  * server confirms, and a failure rolls back with a single error toast.
  */
-import { Injectable, OnDestroy, inject } from '@angular/core';
+import { Injectable, Injector, OnDestroy, inject } from '@angular/core';
 import { TranslocoService } from '@ngneat/transloco';
 import {
   EMPTY,
@@ -26,11 +26,13 @@ import {
   retry,
   takeWhile,
   tap,
+  timeout,
   timer,
   toArray,
 } from 'rxjs';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { isAppError, normalizeError } from 'src/app/shared/utilities/app-error';
+import { toastOff } from 'src/app/shared/utilities/http-contexts';
 import { DfDataMaskingApiService } from './data-masking-api.service';
 import { MaskFormat, classDef } from './data-masking.catalog';
 import {
@@ -52,9 +54,12 @@ import {
   TableSummary,
   Verdict,
 } from './data-masking.types';
+import { uncheckedWhy } from './column-state';
+import { DfMaskingImpactService } from './masking-impact.service';
+import { MaskingImpact, MaskingPeople, maskingImpact } from './masking-impact';
 import { DmUndoToastService } from './df-dm-undo-toast/df-dm-undo-toast.component';
 
-export type ColumnFilter = 'review' | 'masked' | 'clear' | 'all';
+export type ColumnFilter = 'review' | 'masked' | 'unchecked' | 'clear' | 'all';
 
 /** Tab slices that load on their own and can fail on their own. */
 export type DmSlice = 'access' | 'masks' | 'rules' | 'activity';
@@ -77,6 +82,10 @@ export const tableKey = (service: string, table: string) =>
 export const ACTIVITY_PAGE = 200;
 /** How often an open page checks for scans it did not start. */
 const WATCH_MS = 30_000;
+/** How long one read may take before the page says so and offers Retry. */
+export const READ_TIMEOUT_MS = 15_000;
+/** The page opens after this, with the databases that did not answer named. */
+export const COLUMNS_WAIT_MS = 4_000;
 /** Poll retries before a running scan is given up on. */
 const POLL_RETRIES = 4;
 /** After a scan a new value rule waited for: when to look once more. */
@@ -181,6 +190,7 @@ export class DataMaskingStore implements OnDestroy {
   private snackbar = inject(DfSnackbarService);
   private undoToast = inject(DmUndoToastService);
   private transloco = inject(TranslocoService);
+  private injector = inject(Injector);
 
   overview: MaskingOverview | null = null;
   services: ServiceTables[] = [];
@@ -196,10 +206,16 @@ export class DataMaskingStore implements OnDestroy {
   activityHasMore = false;
   activityLoadingOlder = false;
 
+  /** The table list and its columns are on their way. */
   loading = true;
+  /** Databases whose columns are still being read, or could not be read. */
+  readonly columnsPending = new Set<string>();
+  readonly columnsFailed = new Set<string>();
   loadFailed = false;
   /** The server's reason when the page could not load (e.g. not set up). */
   loadError: string | null = null;
+  /** The page could not load because this admin may not open it. */
+  noAccess = false;
   /** Slices whose last load failed; their tab shows a retry state. */
   readonly failed = new Set<DmSlice>();
   /** A mode PATCH is in flight; the toggle waits for it. */
@@ -208,6 +224,8 @@ export class DataMaskingStore implements OnDestroy {
   /** Columns-tab view state, kept here so other tabs can steer it. */
   filter: ColumnFilter | null = null;
   idFilter: IdFilter | null = null;
+  /** Database the Columns tab opens on next, by service name. */
+  focusService: string | null = null;
   /** Emits whenever a tab should re-snapshot its view (filter jump). */
   readonly viewReset$ = new Subject<void>();
   /** Bumped on every column change so views can memoize cheaply. */
@@ -406,7 +424,18 @@ export class DataMaskingStore implements OnDestroy {
    * filter between the last poll and the first table list).
    */
   get firstRun(): boolean {
-    return !this.scanned || this.settling;
+    return !this.scanned || this.settling || this.noneRead;
+  }
+
+  /** A scan is on record, but not of any database there is now. */
+  private get noneRead(): boolean {
+    return (
+      !!this.services.length &&
+      this.services.every(
+        s => !s.tables.length && !s.scannedAt && !this.scanErrorOf(s)
+      ) &&
+      !this.totalColumns
+    );
   }
 
   /** The first scan finished and its tables/columns are loading. */
@@ -423,22 +452,32 @@ export class DataMaskingStore implements OnDestroy {
 
   load(): void {
     this.loading = true;
+    this.loadFailed = false;
     this.loadError = null;
     const epoch = this.modeEpoch;
-    forkJoin({
-      overview: this.api.overview(),
-      services: this.api.tables(),
-    }).subscribe({
-      next: ({ overview, services }) => {
+    // The mode shows as soon as it is known: the table list may be slower.
+    const overview$ = this.api.overview(false, toastOff()).pipe(
+      timeout(READ_TIMEOUT_MS),
+      tap(overview => {
         this.applyOverview(overview, epoch);
-        this.setServices(services);
-        this.loadColumns().subscribe(() => {
-          this.loading = false;
-          this.loadFailed = false;
-          this.viewReset$.next();
-        });
         if (overview.scan.status === 'running') this.startPolling(false);
-        if (this.unscanned) this.probeTables();
+      })
+    );
+    const tables$ = this.api.tables(toastOff()).pipe(timeout(READ_TIMEOUT_MS));
+    forkJoin({ overview: overview$, services: tables$ }).subscribe({
+      next: ({ services }) => {
+        this.setServices(services);
+        const open = () => {
+          if (!this.loading) return;
+          this.loading = false;
+          this.viewReset$.next();
+        };
+        const wait = timer(COLUMNS_WAIT_MS).subscribe(open);
+        this.loadColumns().subscribe(() => {
+          wait.unsubscribe();
+          open();
+        });
+        if (this.unscanned || this.noneRead) this.probeTables();
       },
       error: e => {
         this.loading = false;
@@ -447,6 +486,7 @@ export class DataMaskingStore implements OnDestroy {
         // "Not set up yet: run …" is worth showing in place; generic
         // failures keep the plain message.
         this.loadError = err.status === 503 ? err.message : null;
+        this.noAccess = err.status === 403;
       },
     });
   }
@@ -458,18 +498,125 @@ export class DataMaskingStore implements OnDestroy {
 
   private loadColumns(): Observable<void> {
     if (!this.services.length) return of(undefined);
-    return forkJoin(
-      this.services.map(s =>
-        this.api.columns(s.service).pipe(
-          tap(cols => this.columns.set(s.service, cols)),
-          catchError(() => of([]))
-        )
-      )
-    ).pipe(
+    return forkJoin(this.services.map(s => this.readColumns(s.service))).pipe(
       map(() => {
         this.version++;
       })
     );
+  }
+
+  /**
+   * One database's columns. A read that fails or takes too long leaves what
+   * was there and is named on the page, so one slow database never holds the
+   * others back.
+   */
+  private readColumns(service: string): Observable<unknown> {
+    this.columnsPending.add(service);
+    return this.api.columns(service).pipe(
+      timeout(READ_TIMEOUT_MS),
+      tap(cols => {
+        this.columns.set(service, cols);
+        this.columnsFailed.delete(service);
+        // It arrives after the page opened: list its tables now.
+        if (!this.loading) this.structure++;
+      }),
+      catchError(() => {
+        this.columnsFailed.add(service);
+        return of([]);
+      }),
+      finalize(() => this.columnsPending.delete(service))
+    );
+  }
+
+  retryColumns(): void {
+    for (const service of [...this.columnsFailed]) {
+      this.columnsFailed.delete(service);
+      this.readColumns(service).subscribe(() => this.version++);
+    }
+  }
+
+  // -------------------------------------------------------------- impact
+
+  /** Who reads: null until it was looked up. */
+  people: MaskingPeople | null = null;
+  private peopleSub?: Subscription;
+  private impactMemo: { key: unknown[]; value: MaskingImpact } | null = null;
+
+  loadPeople(): void {
+    this.peopleSub?.unsubscribe();
+    this.peopleSub = this.injector
+      .get(DfMaskingImpactService)
+      .people()
+      .subscribe(people => (this.people = people));
+  }
+
+  /** What masking changes per key, from the columns as they stand now. */
+  get impact(): MaskingImpact | null {
+    if (!this.overview || !this.people || this.loading) return null;
+    // Never a sentence about part of the columns.
+    if (
+      this.services.some(x => x.tables.length && !this.columns.has(x.service))
+    )
+      return null;
+    const key = [
+      this.version,
+      this.structure,
+      this.overview.mode,
+      this.people,
+      this.access,
+    ];
+    if (!this.impactMemo || key.some((v, i) => v !== this.impactMemo?.key[i])) {
+      const people = this.access
+        ? { ...this.people, access: this.access }
+        : this.people;
+      this.impactMemo = {
+        key,
+        value: maskingImpact(
+          this.overview.mode,
+          this.allColumns(),
+          this.services,
+          people
+        ),
+      };
+    }
+    return this.impactMemo.value;
+  }
+
+  private clearMemo = { version: -1, structure: -1, unchecked: 0, cleared: 0 };
+
+  /** Columns nothing was recognized in: nobody said they are not sensitive. */
+  get uncheckedCount(): number {
+    return this.clearCounts().unchecked;
+  }
+
+  /** Columns found, or decided, to be not sensitive. */
+  get clearedCount(): number {
+    return this.clearCounts().cleared;
+  }
+
+  private clearCounts() {
+    const { version, structure } = this;
+    const memo = this.clearMemo;
+    if (memo.version !== version || memo.structure !== structure) {
+      const clear = this.allColumns().filter(c => c.verdict === 'clear');
+      const unchecked = clear.filter(c => uncheckedWhy(c)).length;
+      this.clearMemo = {
+        version,
+        structure,
+        unchecked,
+        cleared: clear.length - unchecked,
+      };
+    }
+    return this.clearMemo;
+  }
+
+  /** "0 columns in 1 database", of what the last scan read. */
+  get scannedWords(): string {
+    const read = this.services.filter(s => s.tables.length || s.scannedAt);
+    return this.t('inDatabases', {
+      columns: this.plural('columns', this.totalColumns),
+      databases: this.plural('databases', read.length),
+    });
   }
 
   /**
@@ -572,6 +719,7 @@ export class DataMaskingStore implements OnDestroy {
       return;
     }
     const prev = this.overview.mode;
+    this.undoToast.close();
     this.modeEpoch++;
     this.overview = { ...this.overview, mode };
     this.modeSaving = true;
@@ -720,6 +868,17 @@ export class DataMaskingStore implements OnDestroy {
     });
   }
 
+  /** What the last scan found, as one sentence. */
+  get foundWords(): string {
+    if (!this.maskedTotal) {
+      return this.t('found.none', { scanned: this.scannedWords });
+    }
+    return this.t('found.some', {
+      columns: this.plural('columns', this.maskedTotal),
+      databases: this.plural('databases', this.maskedDatabases),
+    });
+  }
+
   private announce(
     outcome: ScanOutcome,
     failed: ScanFailure[],
@@ -727,7 +886,9 @@ export class DataMaskingStore implements OnDestroy {
   ): void {
     const label = this.nameList(failed.map(f => f.label || f.service));
     if (outcome === 'done') {
-      this.toast(toPreview ? 'toast.scanDonePreview' : 'toast.scanDone');
+      this.toast(toPreview ? 'toast.scanDonePreview' : 'toast.scanDone', {
+        found: this.foundWords,
+      });
     } else if (outcome === 'partial') {
       this.warn('toast.scanPartial', { label });
     } else {
@@ -818,6 +979,7 @@ export class DataMaskingStore implements OnDestroy {
    */
   decide(col: MaskedColumn, cls: string | null): void {
     const { service, id } = col;
+    this.undoToast.close();
     // Roll back to what the server last confirmed, not to whatever an
     // earlier optimistic write left on screen.
     const before = this.confirmed.get(id) ?? this.findColumn(service, id);
@@ -1077,7 +1239,9 @@ export class DataMaskingStore implements OnDestroy {
     if (!this.builtin) {
       this.api.builtInRules().subscribe({
         next: b => (this.builtin = b),
-        error: () => undefined,
+        error: e => {
+          if (!this.failed.has('rules')) this.fail(e);
+        },
       });
     }
   }
@@ -1318,10 +1482,10 @@ export class DataMaskingStore implements OnDestroy {
           this.activity = merged.events;
           this.activityHasMore = merged.hasMore;
         },
-        error: () => {
-          if (key === this.activityKey && !this.activity) {
-            this.failed.add('activity');
-          }
+        error: e => {
+          if (key !== this.activityKey) return;
+          if (this.activity) this.fail(e);
+          else this.failed.add('activity');
         },
       });
   }
@@ -1370,10 +1534,15 @@ export class DataMaskingStore implements OnDestroy {
 
   // ---------------------------------------------------------- navigation
 
-  /** Steer the Columns tab (from header counts or a rule's Matches). */
-  showColumns(filter: ColumnFilter, idFilter: IdFilter | null = null): void {
+  /** Steer the Columns tab (header counts, a rule's Matches, a link). */
+  showColumns(
+    filter: ColumnFilter | null,
+    idFilter: IdFilter | null = null,
+    service: string | null = null
+  ): void {
     this.filter = filter;
     this.idFilter = idFilter;
+    this.focusService = service;
     this.viewReset$.next();
   }
 
@@ -1396,5 +1565,7 @@ export class DataMaskingStore implements OnDestroy {
     this.recheck?.unsubscribe();
     this.stopWatching();
     this.activitySub?.unsubscribe();
+    this.peopleSub?.unsubscribe();
+    this.undoToast.close();
   }
 }

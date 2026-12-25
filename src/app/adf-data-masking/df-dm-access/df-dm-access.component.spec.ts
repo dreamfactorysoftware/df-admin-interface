@@ -126,7 +126,7 @@ describe('DfDmAccessComponent', () => {
     create(false);
     const lock = el().querySelector('[data-testid="dm-access-lock"]');
     expect(lock?.textContent?.trim()).toBe(
-      'lock Only the super admin can give access.'
+      'Only the super admin can give access.'
     );
     // Narrower modes stay open, wider ones lock.
     expect(isDisabled(toggle('dm-admin-mode', 'No one'))).toBe(false);

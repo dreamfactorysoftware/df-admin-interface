@@ -12,10 +12,9 @@
         aria-hidden="true"
         data-testid="dm-mode-loading"></span>
       <mat-button-toggle-group
-        *ngIf="showModeControl"
+        *ngIf="store.overview"
         #modeGroup="matButtonToggleGroup"
         class="dm-mode"
-        [class.is-on]="store.mode === 'on'"
         [value]="store.mode"
         (change)="requestMode($event.value)"
         [attr.aria-label]="'dataMasking.mode.label' | transloco"
@@ -26,43 +25,31 @@
           [value]="m"
           [disabled]="modeDisabled(m)"
           [attr.data-testid]="'dm-mode-' + m">
-          <span
-            class="dm-mode-dot"
-            *ngIf="m === 'on' && store.mode === 'on'"
-            aria-hidden="true"></span>
           {{ 'dataMasking.mode.' + m | transloco }}
         </mat-button-toggle>
       </mat-button-toggle-group>
 
-      <div class="dm-counts" *ngIf="store.overview as o">
-        <ng-container *ngIf="!store.unscanned && store.foundColumns">
-          <button
-            type="button"
-            class="dm-count"
-            (click)="showColumns('masked')"
-            data-testid="dm-count-masked">
-            <span class="df-numeric">{{ o.counts.masked }}</span>
-            {{ 'dataMasking.counts.masked' | transloco }}
-          </button>
-          <ng-container *ngIf="o.counts.review > 0">
-            <span class="dm-sep" aria-hidden="true">·</span>
-            <button
-              type="button"
-              class="dm-count is-review"
-              (click)="showColumns('review')"
-              data-testid="dm-count-review">
-              <span class="df-numeric">{{ o.counts.review }}</span>
-              {{ 'dataMasking.counts.review' | transloco }}
-            </button>
-          </ng-container>
-        </ng-container>
-      </div>
+      <span
+        class="why"
+        *ngIf="store.overview && onNeedsScan"
+        data-testid="dm-on-needs-scan">
+        {{ 'dataMasking.mode.onNeedsScan' | transloco }}
+      </span>
     </div>
 
     <p class="lock" *ngIf="lowerLocked" data-testid="dm-mode-lock">
-      <mat-icon aria-hidden="true">lock</mat-icon>
+      <mat-icon aria-hidden="true" svgIcon="lock"></mat-icon>
       {{ 'dataMasking.mode.locked' | transloco }}
     </p>
+
+    <df-dm-status
+      *ngIf="store.overview as o"
+      [overview]="o"
+      [services]="store.services"
+      [impact]="store.impact"
+      [hideFirstStep]="columnsOffersScan"
+      [busy]="store.modeSaving || store.scanning"
+      (next)="onNext($event)"></df-dm-status>
 
     <!-- Phones: the five tabs become one select, so none hides off-screen. -->
     <mat-form-field
@@ -102,16 +89,20 @@
 
     <mat-tab-nav-panel #panel class="dm-panel">
       <df-skeleton
-        *ngIf="store.loading; else body"
+        *ngIf="!store.loadFailed && waiting; else body"
         variant="table-row"
         [count]="8"></df-skeleton>
       <ng-template #body>
         <df-empty-state
           *ngIf="store.loadFailed; else tabBody"
-          icon="cloud_off"
-          [title]="'dataMasking.empty.loadFailed' | transloco"
+          [title]="
+            'dataMasking.empty.' + (store.noAccess ? 'noAccess' : 'loadFailed')
+              | transloco
+          "
           [description]="store.loadError ?? undefined"
-          [actionLabel]="'dataMasking.retry' | transloco"
+          [actionLabel]="
+            store.noAccess ? undefined : ('dataMasking.retry' | transloco)
+          "
           (action)="store.load()"></df-empty-state>
       </ng-template>
       <ng-template #tabBody>

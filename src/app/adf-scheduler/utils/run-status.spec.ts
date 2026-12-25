@@ -1,10 +1,15 @@
 import { RunStatus, RunSummary } from 'src/app/shared/types/scheduler';
-import { describeLastRun, durationSeconds, runPhase } from './run-status';
+import {
+  describeFrequency,
+  describeLastRun,
+  durationSeconds,
+  runPhase,
+} from './run-status';
 
 // The real copy: the table below asserts the text a user reads.
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const EN: {
   run: Record<string, string>;
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
 } = require('../../../assets/i18n/scheduler/en.json');
 
 const NOW = Date.parse('2026-10-28T12:00:00Z');
@@ -99,5 +104,17 @@ describe('run helpers', () => {
       runPhase(open, status({ isRunning: true, lastRun: run({ id: 8 }) }))
     ).toBe('unfinished');
     expect(runPhase(open, undefined)).toBe('unfinished');
+  });
+});
+
+describe('describeFrequency', () => {
+  it.each([
+    [5, 'scheduler.every.minutes', { n: 5 }],
+    [90, 'scheduler.every.minutes', { n: 90 }],
+    [60, 'scheduler.every.hours', { n: 1 }],
+    [1440, 'scheduler.every.day', undefined],
+    [2880, 'scheduler.every.days', { n: 2 }],
+  ])('%s minutes', (minutes, key, params) => {
+    expect(describeFrequency(minutes)).toEqual({ key, params });
   });
 });

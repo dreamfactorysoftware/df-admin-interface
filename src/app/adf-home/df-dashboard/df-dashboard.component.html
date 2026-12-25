@@ -1,118 +1,173 @@
-<df-page-header
-  [title]="'homeCockpit.title' | transloco"
-  [description]="'homeCockpit.description' | transloco">
-</df-page-header>
-
-<div class="home-body">
-  <!-- Loading: skeleton tiles + checklist rows, never a spinner or text -->
-  <ng-container *ngIf="state === 'loading'">
-    <div class="tile-grid">
-      <df-skeleton variant="card" [count]="4"></df-skeleton>
-    </div>
-    <df-skeleton variant="card" [count]="1"></df-skeleton>
-  </ng-container>
-
-  <!-- Error: honest empty state with retry -->
-  <df-empty-state
-    *ngIf="state === 'error'"
-    icon="cloud_off"
-    [title]="'homeCockpit.error.title' | transloco"
-    [description]="'homeCockpit.error.description' | transloco"
-    [actionLabel]="'homeCockpit.error.retry' | transloco"
-    actionIcon="refresh"
-    (action)="retry()">
-  </df-empty-state>
-
-  <!-- State A: activation checklist + provision-sample secondary action -->
-  <ng-container *ngIf="state === 'onboarding'">
-    <df-onboarding-checklist
-      [serviceCount]="serviceCount"
-      [apiKeyCount]="apiKeyCount"
-      [roleCount]="roleCount"
-      [firstCallMade]="firstCallMade">
-    </df-onboarding-checklist>
-
-    <div class="provision-row">
-      <button
-        mat-stroked-button
-        type="button"
-        [disabled]="provisioning"
-        (click)="provisionSample()">
-        {{ 'homeCockpit.provisionSample' | transloco }}
-      </button>
-    </div>
-  </ng-container>
-
-  <!-- State B: KPI cockpit -->
-  <ng-container *ngIf="state === 'cockpit'">
-    <div class="cockpit-controls">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-select
-          [(value)]="range"
-          (selectionChange)="onRangeChange()"
-          [disabled]="tilesLoading">
-          <mat-option *ngFor="let r of ranges" [value]="r.value">
-            {{ r.labelKey | transloco }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-    </div>
-
-    <div class="tile-grid" *ngIf="!tilesLoading; else tileSkeleton">
-      <df-stat-tile
-        *ngFor="let tile of tiles"
-        [label]="tile.label | transloco"
-        [value]="tile.value"
-        [invertDelta]="tile.invertDelta || false"
-        [route]="tile.route"
-        [attr.title]="tile.tooltip ? (tile.tooltip | transloco) : null">
-      </df-stat-tile>
-    </div>
-    <ng-template #tileSkeleton>
-      <div class="tile-grid">
-        <df-skeleton variant="card" [count]="tiles.length || 4"></df-skeleton>
-      </div>
+<ng-container *ngIf="isAdmin; else notAdmin">
+  <ng-container *ngIf="setup.failure() as error; else reading">
+    <h1>{{ 'nav.home.nav' | transloco }}</h1>
+    <p *ngIf="error.status === 403; else failed" data-testid="home-no-access">
+      {{ 'setup.noAccess' | transloco }}
+    </p>
+    <ng-template #failed>
+      <df-alert
+        alertType="error"
+        [showAlert]="true"
+        [dismissible]="false"
+        data-testid="home-failed">
+        {{ headlineOf(error) | transloco }}
+        <button mat-stroked-button type="button" (click)="setup.load()">
+          {{ 'retry' | transloco }}
+        </button>
+        <df-error-detail [error]="error"></df-error-detail>
+      </df-alert>
     </ng-template>
-
-    <!-- Exposure alert strip (only when a user service is broadly OPEN) -->
-    <a
-      *ngIf="openCount > 0"
-      class="unprotected-strip"
-      [routerLink]="openReviewRoute"
-      [attr.title]="openReasons || null">
-      <fa-icon [icon]="faShieldHalved"></fa-icon>
-      <df-badge
-        variant="warning"
-        [label]="
-          'homeCockpit.exposure.label' | transloco: { count: openCount }
-        ">
-      </df-badge>
-      <span class="unprotected-cta">
-        {{ 'homeCockpit.exposure.cta' | transloco }}
-        <fa-icon [icon]="faArrowRight"></fa-icon>
-      </span>
-    </a>
-
-    <!-- Quick actions: task-oriented CTAs that route straight into the create
-         flow. Not nav mirrors, not counters - the verb an admin runs next. The
-         Live API Card is gone from Home by design; it lives on the service page.
-         Future: an "errors in last 24h" widget belongs on this row once a real
-         error-count endpoint exists - do NOT build it from client guesses. -->
-    <div class="quick-actions">
-      <a
-        *ngFor="let action of actions"
-        class="action-tile"
-        [routerLink]="action.route"
-        [attr.data-category]="action.category">
-        <span class="action-icon">
-          <fa-icon [icon]="action.icon"></fa-icon>
-        </span>
-        <span class="action-body">
-          <span class="action-title">{{ action.titleKey | transloco }}</span>
-          <span class="action-desc">{{ action.descKey | transloco }}</span>
-        </span>
-        <fa-icon class="action-arrow" [icon]="faArrowRight"></fa-icon>
-      </a>
-    </div>
   </ng-container>
-</div>
+</ng-container>
+
+<ng-template #reading>
+  <ng-container *ngIf="ready(); else loading">
+    <ng-container *ngIf="state()!.rows.length; else start">
+      <ng-container *ngTemplateOutlet="newsBlock"></ng-container>
+      <df-home-apis></df-home-apis>
+      <ng-container *ngTemplateOutlet="goalsBlock"></ng-container>
+    </ng-container>
+  </ng-container>
+</ng-template>
+
+<ng-template #start>
+  <h1 data-testid="home-headline">
+    {{ 'setup.headline.api' | transloco }}
+  </h1>
+  <df-home-start></df-home-start>
+</ng-template>
+
+<ng-template #newsBlock>
+  <ng-container *ngIf="news() as n; else noNews">
+    <h1 data-testid="home-headline">
+      <ng-container [ngSwitch]="n.since.when">
+        <ng-container *ngSwitchCase="'today'">{{
+          (n.items.length || n.failed ? 'home.today' : 'home.quietSince')
+            | transloco: { day: n.since.day }
+        }}</ng-container>
+        <ng-container *ngSwitchCase="'never'">{{
+          (n.items.length || n.failed ? 'home.recently' : 'home.quiet')
+            | transloco
+        }}</ng-container>
+        <ng-container *ngSwitchDefault>{{
+          (n.items.length || n.failed ? 'home.sinceDay' : 'home.quietSince')
+            | transloco
+              : {
+                  day:
+                    n.since.when === 'yesterday'
+                      ? ('home.yesterday' | transloco)
+                      : n.since.day,
+                }
+        }}</ng-container>
+      </ng-container>
+    </h1>
+    <p *ngIf="n.failed" class="quiet" role="alert">
+      {{ 'home.newsFailed' | transloco }}
+    </p>
+    <ul class="df-list news" *ngIf="n.items.length" data-testid="home-news">
+      <li
+        *ngFor="let item of n.items; trackBy: trackNews"
+        [attr.data-tone]="item.tone">
+        <span
+          class="port"
+          aria-hidden="true"
+          [attr.data-st]="
+            item.tone === 'needs' ? 'open' : item.tone === 'good' ? 'ok' : null
+          "
+          ><i class="lk"></i><i class="ac"></i
+        ></span>
+        <span class="text"
+          >{{ item.text
+          }}<span class="detail" *ngIf="item.detail">{{
+            item.detail
+          }}</span></span
+        >
+        <time *ngIf="item.at" [attr.datetime]="item.at.toISOString()">{{
+          item.time
+        }}</time>
+        <a
+          *ngIf="item.link && item.tone === 'needs'"
+          mat-stroked-button
+          [routerLink]="item.link"
+          [queryParams]="item.query"
+          [attr.aria-label]="
+            (item.action || ('home.open' | transloco)) + ': ' + item.text
+          "
+          >{{ item.action || ('home.open' | transloco) }}</a
+        >
+        <a
+          *ngIf="item.link && item.tone !== 'needs'"
+          mat-button
+          [routerLink]="item.link"
+          [queryParams]="item.query"
+          [attr.aria-label]="
+            (item.action || ('home.open' | transloco)) + ': ' + item.text
+          "
+          >{{ item.action || ('home.open' | transloco) }}</a
+        >
+      </li>
+    </ul>
+  </ng-container>
+  <ng-template #noNews>
+    <h1 data-testid="home-headline">{{ 'nav.home.nav' | transloco }}</h1>
+  </ng-template>
+</ng-template>
+
+<ng-template #goalsBlock>
+  <section
+    class="goals"
+    *ngIf="!setup.hidden() && goals() as g"
+    data-testid="home-goals">
+    <h2 #heading tabindex="-1">{{ 'setup.goals' | transloco }}</h2>
+    <div class="surface" *ngIf="g.goals.length">
+      <div class="open" *ngIf="openGoals().length">
+        <section
+          *ngFor="let goal of openGoals(); trackBy: trackGoal"
+          [attr.data-testid]="'goal-' + goal.id">
+          <h3>
+            {{ 'setup.goal.' + goal.id | transloco }}
+            <span>{{ goal.done }}/{{ goal.steps.length }}</span>
+          </h3>
+          <df-goal-steps
+            [steps]="goal.steps"
+            [next]="g.next?.id"></df-goal-steps>
+        </section>
+      </div>
+      <ul class="finished" *ngIf="finishedGoals().length">
+        <li
+          *ngFor="let goal of finishedGoals(); trackBy: trackGoal"
+          [attr.data-testid]="'goal-' + goal.id"
+          data-finished>
+          <i aria-hidden="true"></i>{{ 'setup.goal.' + goal.id | transloco }}
+          <span class="cdk-visually-hidden">{{
+            'setup.state.ok' | transloco
+          }}</span>
+        </li>
+      </ul>
+    </div>
+    <button
+      *ngIf="g.away.length as n"
+      mat-button
+      type="button"
+      data-testid="home-away"
+      aria-haspopup="dialog"
+      (click)="openSheet(heading)">
+      {{
+        (n === 1 ? 'setup.awayCountOne' : 'setup.awayCount') | transloco: { n }
+      }}
+    </button>
+  </section>
+</ng-template>
+
+<ng-template #loading>
+  <df-skeleton variant="card" [count]="1"></df-skeleton>
+</ng-template>
+
+<ng-template #notAdmin>
+  <h1>{{ 'nav.home.nav' | transloco }}</h1>
+  <div class="shortcuts">
+    <a *ngFor="let link of shortcuts" [routerLink]="link.path">{{
+      link.key | transloco
+    }}</a>
+  </div>
+</ng-template>

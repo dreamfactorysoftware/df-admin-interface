@@ -1,0 +1,135 @@
+<ng-container *transloco="let t; scope: 'dataExplorer'">
+  <div class="panel-head">
+    <h3>{{ t('dataExplorer.readers.title') }}</h3>
+    <button
+      mat-icon-button
+      type="button"
+      [attr.aria-label]="t('dataExplorer.close')"
+      (click)="closeClicked.emit()">
+      <mat-icon svgIcon="close"></mat-icon>
+    </button>
+  </div>
+
+  <df-skeleton *ngIf="!readers" variant="line" [count]="6"></df-skeleton>
+
+  <ng-container *ngIf="readers as all">
+    <p class="data">
+      {{
+        personal.length
+          ? t('dataExplorer.readers.holds', { columns: personalNames })
+          : t('dataExplorer.readers.noPersonal')
+      }}
+    </p>
+
+    <section
+      *ngFor="let group of groups; trackBy: trackGroup"
+      [attr.data-testid]="'readers-' + group.kind">
+      <h4>{{ t('dataExplorer.readers.group.' + group.kind) }}</h4>
+      <p class="quiet" *ngIf="!group.rows">
+        {{ t('dataExplorer.readers.failed.' + group.kind) }}
+      </p>
+      <p class="quiet" *ngIf="group.rows && !group.rows.length">
+        {{ t('dataExplorer.readers.none.' + group.kind) }}
+      </p>
+      <ul *ngIf="group.rows?.length">
+        <li *ngFor="let row of group.rows; trackBy: trackRow">
+          <span class="who">
+            <a
+              *ngIf="row.reader.link as link; else plain"
+              [routerLink]="link"
+              >{{ row.reader.name }}</a
+            >
+            <ng-template #plain>{{ row.reader.name }}</ng-template>
+          </span>
+          <span
+            class="sight"
+            *ngIf="row.reader.sight !== 'none'"
+            [attr.data-sight]="row.reader.sight">
+            <span
+              *ngIf="row.light"
+              class="port"
+              aria-hidden="true"
+              [attr.data-st]="row.light"
+              ><i class="lk"></i><i class="ac"></i
+            ></span>
+            {{ t('dataExplorer.readers.sight.' + row.reader.sight) }}
+          </span>
+          <span class="quiet how">
+            <ng-container *ngIf="group.kind !== 'admin' || row.through">
+              <span>{{
+                row.through
+                  ? t('dataExplorer.readers.through.' + group.kind, {
+                      names: row.through,
+                    })
+                  : t('dataExplorer.readers.adminsOnly')
+              }}</span>
+              <span *ngIf="row.reader.changes">{{
+                t('dataExplorer.readers.changesToo')
+              }}</span>
+              <span *ngIf="row.reader.someRows">{{
+                t('dataExplorer.readers.someRows')
+              }}</span>
+              <span *ngIf="group.kind === 'key' && row.reader.usageKnown">{{
+                row.used
+                  ? t('dataExplorer.readers.used', { when: row.used })
+                  : t('dataExplorer.readers.never')
+              }}</span>
+            </ng-container>
+          </span>
+        </li>
+      </ul>
+      <ng-container *ngIf="group.kind === 'key'">
+        <p class="quiet" *ngIf="all.stopped.length">
+          {{
+            t('dataExplorer.readers.stopped', { names: all.stopped.join(', ') })
+          }}
+        </p>
+        <p
+          class="quiet"
+          *ngFor="let role of all.unusedRoles; trackBy: trackRole">
+          <a [routerLink]="['/api-connections/role-based-access', role.id]">{{
+            role.name
+          }}</a>
+          {{ t('dataExplorer.readers.unusedRole') }}
+        </p>
+        <p class="quiet" *ngIf="all.roleless.length">
+          {{
+            t('dataExplorer.readers.roleless', {
+              names: all.roleless.join(', '),
+            })
+          }}
+        </p>
+      </ng-container>
+      <p class="quiet" *ngIf="group.kind === 'person' && all.peopleWithoutRole">
+        {{
+          t('dataExplorer.readers.peopleWithoutRole', {
+            count: all.peopleWithoutRole,
+          })
+        }}
+      </p>
+    </section>
+
+    <div class="actions">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="readers-export"
+        (click)="exportCsv()">
+        {{ t('dataExplorer.readers.export') }}
+      </button>
+      <button
+        *ngIf="canGive"
+        mat-button
+        type="button"
+        data-testid="readers-give"
+        (click)="giveAccess.emit()">
+        {{ t('dataExplorer.readers.give') }}
+      </button>
+    </div>
+    <p class="quiet" role="status">
+      <ng-container *ngIf="exported">{{
+        t('dataExplorer.readers.exported', { file: exported })
+      }}</ng-container>
+    </p>
+  </ng-container>
+</ng-container>

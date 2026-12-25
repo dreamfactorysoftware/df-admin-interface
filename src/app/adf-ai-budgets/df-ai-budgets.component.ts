@@ -1,11 +1,18 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
@@ -13,16 +20,6 @@ import {
   MatSlideToggleChange,
   MatSlideToggleModule,
 } from '@angular/material/slide-toggle';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faArrowsRotate,
-  faCircleInfo,
-  faPenToSquare,
-  faPlus,
-  faScaleBalanced,
-  faTrash,
-} from '@fortawesome/free-solid-svg-icons';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { finalize, takeUntil, tap } from 'rxjs/operators';
@@ -34,6 +31,7 @@ import {
 } from 'src/app/shared/components/df-picker-list/df-picker-list.component';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { keepRowFocus } from 'src/app/shared/utilities/keep-row-focus';
 import { USD_4DP } from '../adf-ai-usage/utils/cost';
 import {
   AiBudgetsAvailability,
@@ -122,15 +120,13 @@ export function usedText(
     FormsModule,
     RouterLink,
     MatButtonModule,
-    MatCardModule,
     MatDialogModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
     MatSlideToggleModule,
-    MatTooltipModule,
-    FontAwesomeModule,
     TranslocoModule,
     DfPickerListComponent,
   ],
@@ -141,14 +137,8 @@ export class DfAiBudgetsComponent implements OnInit, OnDestroy {
   private api = inject(BudgetsService);
   private availability = inject(AiBudgetsAvailabilityService);
   private dialog = inject(MatDialog);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private destroy$ = new Subject<void>();
-
-  readonly faArrowsRotate = faArrowsRotate;
-  readonly faCircleInfo = faCircleInfo;
-  readonly faPenToSquare = faPenToSquare;
-  readonly faPlus = faPlus;
-  readonly faScaleBalanced = faScaleBalanced;
-  readonly faTrash = faTrash;
 
   readonly usageLink = `/${ROUTES.AI}/${ROUTES.AI_USAGE}`;
   readonly scopeTypes = SCOPE_TYPES;
@@ -240,6 +230,10 @@ export class DfAiBudgetsComponent implements OnInit, OnDestroy {
       .subscribe({
         next: list => {
           this.loaded = true;
+          keepRowFocus(
+            '[data-testid="budget-delete"]',
+            '[data-testid="budget-new"]'
+          );
           this.budgets = list?.resource ?? [];
           this.usageLoggingEnabled = list?.usage_logging_enabled !== false;
           this.alertWebhooksEnabled = list?.alert_webhooks_enabled !== false;
@@ -292,8 +286,18 @@ export class DfAiBudgetsComponent implements OnInit, OnDestroy {
     return this.busy.has(budget.id);
   }
 
+  /** Opening and closing the form removes the button that did it. */
+  private focus(testId: 'budget-label' | 'budget-new'): void {
+    setTimeout(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+        ?.focus()
+    );
+  }
+
   openCreate(): void {
     this.form = emptyBudgetForm();
+    this.focus('budget-label');
     this.formError = null;
     this.setScope(null, null);
     this.loadScopeOptions();
@@ -301,6 +305,7 @@ export class DfAiBudgetsComponent implements OnInit, OnDestroy {
 
   openEdit(budget: Budget): void {
     this.form = budgetToForm(budget);
+    this.focus('budget-label');
     this.formError = null;
     this.setScope(budget.dimension_id, budget.dimension_name);
     this.loadScopeOptions();
@@ -309,6 +314,7 @@ export class DfAiBudgetsComponent implements OnInit, OnDestroy {
   closeForm(): void {
     if (this.saving) return;
     this.form = null;
+    this.focus('budget-new');
     this.scopeSub?.unsubscribe();
   }
 
@@ -410,6 +416,7 @@ export class DfAiBudgetsComponent implements OnInit, OnDestroy {
     request.pipe(finalize(() => (this.saving = false))).subscribe({
       next: () => {
         this.form = null;
+        this.focus('budget-new');
         this.refresh();
       },
       // The form stays open with what the admin typed.
@@ -444,6 +451,7 @@ export class DfAiBudgetsComponent implements OnInit, OnDestroy {
         data: {
           title: 'aiBudgets.delete.title',
           message: 'aiBudgets.delete.message',
+          item: budget.label,
         },
       })
       .afterClosed()

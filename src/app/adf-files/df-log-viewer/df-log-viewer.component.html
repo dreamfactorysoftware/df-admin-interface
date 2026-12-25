@@ -1,18 +1,91 @@
-<div class="details-section">
-  <div class="action-bar log-toolbar">
-    <button mat-flat-button class="save-btn" (click)="goBack()">
-      {{ 'goBack' | transloco }}
-    </button>
-    <span class="spacer"></span>
+<div class="toolbar">
+  <ng-container *ngIf="entries.length && !plain">
+    <div
+      class="df-segments"
+      role="group"
+      [attr.aria-label]="'logViewer.level' | transloco">
+      <button
+        *ngFor="let g of groups; trackBy: trackGroup"
+        type="button"
+        [attr.data-testid]="'log-' + g"
+        [attr.aria-pressed]="group === g"
+        (click)="setGroup(g)">
+        {{ 'logViewer.' + g | transloco }}
+        <span class="df-numeric">{{ counts[g] }}</span>
+      </button>
+    </div>
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="search">
+      <mat-label>{{ 'logViewer.find' | transloco }}</mat-label>
+      <input
+        matInput
+        type="search"
+        data-testid="log-search"
+        [(ngModel)]="text"
+        (ngModelChange)="filter()" />
+    </mat-form-field>
+  </ng-container>
+  <span class="switches">
+    <mat-slide-toggle
+      *ngIf="entries.length"
+      [checked]="plain"
+      (change)="setPlain($event.checked)">
+      {{ 'logViewer.plain' | transloco }}
+    </mat-slide-toggle>
     <mat-slide-toggle
       [checked]="live"
       (change)="onLiveToggle($event.checked)"
       color="primary">
       {{ 'liveTail' | transloco }}
     </mat-slide-toggle>
-  </div>
-  <df-ace-editor
-    [readonly]="true"
-    [value]="content"
-    class="full-width log-editor"></df-ace-editor>
+  </span>
 </div>
+
+<ng-container *ngIf="entries.length && !plain; else file">
+  <ol *ngIf="shown.length" class="df-list">
+    <li *ngFor="let e of shown; trackBy: trackEntry" data-testid="log-entry">
+      <time class="time" [attr.datetime]="e.at?.toISOString()">{{
+        e.at | dfDate: 'seconds'
+      }}</time>
+      <span class="level" [class.strong]="e.group === 'error'">{{
+        e.level
+      }}</span>
+      <details *ngIf="e.details; else short">
+        <summary>
+          <span class="message">{{ e.message }}</span>
+        </summary>
+        <pre>{{ e.details }}</pre>
+      </details>
+      <ng-template #short
+        ><span class="message">{{ e.message }}</span></ng-template
+      >
+    </li>
+  </ol>
+  <button
+    *ngIf="matching.length > shown.length"
+    mat-stroked-button
+    type="button"
+    class="more"
+    (click)="more()">
+    {{ 'logViewer.more' | transloco }}
+  </button>
+  <df-empty-state
+    *ngIf="!shown.length"
+    [title]="'logViewer.none' | transloco"
+    [actionLabel]="'logViewer.showAll' | transloco"
+    (action)="clear()"></df-empty-state>
+</ng-container>
+
+<ng-template #file>
+  <df-empty-state
+    *ngIf="content === ''; else editorView"
+    [title]="'logViewer.empty' | transloco"></df-empty-state>
+  <ng-template #editorView>
+    <df-ace-editor
+      [readonly]="true"
+      [wrap]="true"
+      [value]="content"></df-ace-editor>
+  </ng-template>
+</ng-template>

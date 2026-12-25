@@ -1,587 +1,233 @@
-<div class="usage">
-  <header class="usage__header">
-    <div class="usage__title">
-      <fa-icon class="usage__title-icon" [icon]="faChartLine"></fa-icon>
-      <h2>AI Usage Analytics</h2>
-      <fa-icon
-        class="usage__title-hint"
-        [icon]="faCircleInfo"
-        matTooltip="Every AI request that flows through DreamFactory: direct REST calls to AI Connections, chats from the DF chat UI, and inbound MCP tool calls from external AI agents. Use the filters to drill into a specific user, app, or model."
-        matTooltipPosition="below"></fa-icon>
-    </div>
-
-    <div class="usage__controls">
-      <df-ai-budgets-link></df-ai-budgets-link>
-
-      <mat-button-toggle-group
-        [value]="range"
-        (change)="setRange($event.value)"
-        aria-label="Time range"
-        matTooltip="Time window for all metrics on this page"
-        matTooltipPosition="above">
-        <mat-button-toggle value="24h">24h</mat-button-toggle>
-        <mat-button-toggle value="7d">7d</mat-button-toggle>
-        <mat-button-toggle value="30d">30d</mat-button-toggle>
-        <mat-button-toggle value="all">All</mat-button-toggle>
-      </mat-button-toggle-group>
-
-      <button
-        type="button"
-        mat-stroked-button
-        class="usage__refresh"
-        [disabled]="loading"
-        (click)="refresh()"
-        matTooltip="Re-run the queries against the live database"
-        matTooltipPosition="above">
-        <fa-icon [icon]="faArrowsRotate"></fa-icon>
-        <span>Refresh</span>
-      </button>
-    </div>
-  </header>
-
-  <div class="usage__scope">
-    <span class="usage__scope-label">Scope</span>
+<div class="usage" [attr.aria-busy]="loading">
+  <div class="usage__controls">
     <mat-button-toggle-group
-      class="usage__scope-toggle"
-      [value]="scopeDim"
-      (change)="setScopeDim($event.value)"
-      aria-label="Usage scope"
-      matTooltip="One lens across every chart below. Tenant = AI Connection, Role = RBAC role, Key = App / API key."
-      matTooltipPosition="above">
-      <mat-button-toggle value="none">All</mat-button-toggle>
-      <mat-button-toggle value="tenant">Tenant</mat-button-toggle>
-      <mat-button-toggle value="role">Role</mat-button-toggle>
-      <mat-button-toggle value="key">Key</mat-button-toggle>
+      [value]="range"
+      (change)="setRange($event.value)"
+      aria-label="Time range">
+      <mat-button-toggle value="24h">24 h</mat-button-toggle>
+      <mat-button-toggle value="7d">7 days</mat-button-toggle>
+      <mat-button-toggle value="30d">30 days</mat-button-toggle>
+      <mat-button-toggle value="all">All</mat-button-toggle>
     </mat-button-toggle-group>
+    <button
+      *ngIf="showFilters"
+      type="button"
+      mat-stroked-button
+      class="usage__filters-toggle"
+      [attr.aria-expanded]="filtersOpen"
+      (click)="filtersOpen = !filtersOpen">
+      Filters
+    </button>
+    <button
+      type="button"
+      mat-icon-button
+      class="usage__refresh"
+      aria-label="Refresh"
+      [disabled]="loading"
+      (click)="refresh()">
+      <mat-icon svgIcon="refresh"></mat-icon>
+    </button>
+    <df-ai-budgets-link></df-ai-budgets-link>
+  </div>
 
+  <div
+    *ngIf="showFilters"
+    class="usage__filters"
+    [class.usage__filters--open]="filtersOpen">
     <mat-form-field
-      *ngIf="scopeDim !== 'none'"
+      *ngFor="let f of filterFields; trackBy: trackByKey"
       appearance="outline"
-      class="usage__scope-member">
-      <mat-label>{{ scopeMemberLabel() }}</mat-label>
+      subscriptSizing="dynamic"
+      class="usage__filter-field">
+      <mat-label>{{ f.label }}</mat-label>
       <mat-select
-        [ngModel]="scopeValue"
-        (ngModelChange)="onScopeValueChange($event)">
-        <mat-option [value]="null">All {{ scopeMemberLabel() }}s</mat-option>
+        multiple
+        [ngModel]="filters[f.key]"
+        (ngModelChange)="onSelectChange(f.key, $event)">
         <mat-option
-          *ngFor="let o of scopeMemberOptions(); trackBy: trackOptionId"
-          [value]="o.id">
+          *ngFor="let o of options[f.key]; trackBy: trackOption"
+          [value]="o.value">
           {{ o.label }}
         </mat-option>
       </mat-select>
     </mat-form-field>
-
-    <span class="usage__scope-hint">
-      {{
-        scopeDim === 'none'
-          ? 'Slice every chart by a tenant, role, or API key.'
-          : scopeValue == null
-            ? 'Pick one to re-slice every chart below.'
-            : 'Every chart below is scoped to this ' +
-              scopeMemberLabel().toLowerCase() +
-              '.'
-      }}
-    </span>
   </div>
 
-  <mat-card *ngIf="budgetWarnings.length > 0" class="usage__budget-banner">
-    <mat-card-content>
-      <div class="usage__budget-banner-head">
-        <fa-icon [icon]="faTriangleExclamation"></fa-icon>
-        <strong>
-          {{ budgetWarnings.length }}
-          {{
-            budgetWarnings.length === 1 ? 'connection is' : 'connections are'
-          }}
-          projected to exceed budget this month
-        </strong>
-      </div>
-      <ul class="usage__budget-banner-list">
-        <li *ngFor="let b of budgetWarnings; trackBy: trackBudget">
-          <span class="usage__budget-banner-name">{{ b.serviceLabel }}</span>
-          <span class="usage__budget-banner-projection">
-            projected
-            <strong>{{ formatUsd(b.projectedMonthEndUsd) }}</strong>
-            of {{ formatUsd(b.budgetUsd) }} budget ({{
-              b.projectedRatio * 100 | number: '1.0-0'
-            }}%)
-          </span>
-        </li>
-      </ul>
-    </mat-card-content>
-  </mat-card>
-
-  <mat-card class="usage__filters">
-    <mat-card-content>
-      <div class="usage__filters-head">
-        <span class="usage__filters-label">Filters</span>
-        <span class="usage__filters-hint">
-          Click any bar in the panels below to add/remove a filter quickly.
-        </span>
-      </div>
-      <div class="usage__filter-row">
-        <mat-form-field
-          appearance="outline"
-          class="usage__filter-field"
-          matTooltip="LLM provider (anthropic, openai, xai, ollama, openai_compatible)"
-          matTooltipPosition="above">
-          <mat-label>Provider</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="filters.provider"
-            (ngModelChange)="onSelectChange('provider', $event)">
-            <mat-option *ngFor="let p of providerOptions" [value]="p">
-              {{ p }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="usage__filter-field"
-          matTooltip="Specific AI Connection or AI Chat service in DreamFactory"
-          matTooltipPosition="above">
-          <mat-label>Connection</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="filters.service_id"
-            (ngModelChange)="onSelectChange('service_id', $event)">
-            <mat-option
-              *ngFor="let s of serviceOptions; trackBy: trackOptionId"
-              [value]="s.id">
-              {{ s.label }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="usage__filter-field"
-          matTooltip="Specific model name (e.g. claude-sonnet-4-5, gpt-4o)"
-          matTooltipPosition="above">
-          <mat-label>Model</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="filters.model"
-            (ngModelChange)="onSelectChange('model', $event)">
-            <mat-option *ngFor="let m of modelOptions" [value]="m">
-              {{ m }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="usage__filter-field"
-          matTooltip="Which DreamFactory app / API key the request was made under. Useful for billing per integration or customer."
-          matTooltipPosition="above">
-          <mat-label>App / API key</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="filters.app_id"
-            (ngModelChange)="onSelectChange('app_id', $event)">
-            <mat-option
-              *ngFor="let a of appOptions; trackBy: trackOptionId"
-              [value]="a.id">
-              {{ a.label }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="usage__filter-field"
-          matTooltip="The DF user who made the request. Anonymous calls (no session) are bucketed separately."
-          matTooltipPosition="above">
-          <mat-label>User</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="filters.user_id"
-            (ngModelChange)="onSelectChange('user_id', $event)">
-            <mat-option
-              *ngFor="let u of userOptions; trackBy: trackOptionId"
-              [value]="u.id">
-              {{ u.label }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="usage__filter-field"
-          matTooltip="The DF role active on the request. This is what gates which data tables an AI tool call could read."
-          matTooltipPosition="above">
-          <mat-label>Role</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="filters.role_id"
-            (ngModelChange)="onSelectChange('role_id', $event)">
-            <mat-option
-              *ngFor="let r of roleOptions; trackBy: trackOptionId"
-              [value]="r.id">
-              {{ r.label }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="usage__filter-field"
-          matTooltip="Which API endpoint was hit (chat, completion, embeddings, data-chat, etc.)"
-          matTooltipPosition="above">
-          <mat-label>Endpoint</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="filters.resource"
-            (ngModelChange)="onSelectChange('resource', $event)">
-            <mat-option *ngFor="let res of resourceOptions" [value]="res">
-              {{ res }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="usage__filter-field"
-          matTooltip="Filter to only successful or only errored requests"
-          matTooltipPosition="above">
-          <mat-label>Status</mat-label>
-          <mat-select
-            multiple
-            [ngModel]="filters.status"
-            (ngModelChange)="onSelectChange('status', $event)">
-            <mat-option *ngFor="let s of statusOptions" [value]="s">
-              {{ s }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-      </div>
-
-      <div class="usage__filter-chips" *ngIf="hasActiveFilters()">
-        <mat-chip-set>
-          <mat-chip
-            *ngFor="let chip of activeChips; trackBy: trackChip"
-            (removed)="removeChip(chip)">
-            {{ chip.label }}
-            <button matChipRemove [attr.aria-label]="'remove ' + chip.label">
-              <fa-icon [icon]="faXmark"></fa-icon>
-            </button>
-          </mat-chip>
-        </mat-chip-set>
-        <button mat-button color="primary" (click)="clearFilters()">
-          Clear all
+  <div class="usage__filter-chips" *ngIf="activeChips.length">
+    <mat-chip-set aria-label="Active filters">
+      <mat-chip
+        *ngFor="let chip of activeChips; trackBy: trackChip"
+        (removed)="removeChip(chip)">
+        {{ chip.label }}
+        <button matChipRemove [attr.aria-label]="'remove ' + chip.label">
+          <mat-icon svgIcon="close"></mat-icon>
         </button>
-      </div>
-    </mat-card-content>
-  </mat-card>
+      </mat-chip>
+    </mat-chip-set>
+    <button mat-button type="button" (click)="clearFilters()">Clear all</button>
+  </div>
 
-  <div *ngIf="loading" class="usage__loading">
+  <div *ngIf="loading && !bundle" class="usage__loading">
     <mat-spinner diameter="32"></mat-spinner>
   </div>
 
-  <div *ngIf="errorMessage" class="usage__error">{{ errorMessage }}</div>
+  <div *ngIf="errorMessage" class="usage__error" role="alert">
+    <span>{{ errorMessage }}</span>
+    <button mat-stroked-button type="button" (click)="refresh()">
+      Try again
+    </button>
+  </div>
 
-  <ng-container *ngIf="!loading && bundle">
-    <mat-card *ngIf="!totalRequests" class="usage__empty">
-      <mat-card-content>
-        <h3>No AI requests in this period</h3>
-        <p>
-          This view tracks every AI request through DreamFactory: direct REST
-          calls to your AI Connections from any client app, plus chats started
-          from the
-          <a [routerLink]="['/ai/chat']">
-            <fa-icon [icon]="faMessage"></fa-icon>
-            DF chat UI</a
-          >. Fire a request and refresh.
-        </p>
-      </mat-card-content>
-    </mat-card>
+  <div *ngIf="bundle" class="usage__body" [class.usage__body--stale]="loading">
+    <df-empty-state
+      *ngIf="!totalRequests && !errorMessage"
+      class="usage__empty"
+      title="No AI requests in this period"
+      [actionLabel]="emptyAction"
+      (action)="onEmptyAction()"></df-empty-state>
 
     <ng-container *ngIf="totalRequests > 0">
-      <header class="usage__section-header">
-        <h3 class="usage__section-title">
-          DreamFactory AI usage
-          <fa-icon
-            class="usage__section-hint"
-            [icon]="faCircleInfo"
-            matTooltip="Outbound calls from DreamFactory to AI providers (Anthropic, OpenAI, etc.). DF pays for the tokens here; these are the numbers that hit your provider invoice."
-            matTooltipPosition="above"></fa-icon>
-        </h3>
-        <p class="usage__section-subtitle">
-          Provider calls billed to your DreamFactory account
-        </p>
-      </header>
+      <df-usage-summary [cells]="cells"></df-usage-summary>
 
-      <df-usage-summary [summary]="summary"></df-usage-summary>
-
-      <df-usage-stacked-area [data]="series"></df-usage-stacked-area>
-
-      <header class="usage__section-header usage__section-header--inset">
-        <h3 class="usage__section-title">
-          Where is my money going?
-          <fa-icon
-            class="usage__section-hint"
-            [icon]="faCircleInfo"
-            matTooltip="Cost broken out by the four dimensions that matter for chargeback and optimization. Top 10 spenders per dimension are stacked; the long tail is folded into a muted Other layer."
-            matTooltipPosition="above"></fa-icon>
-        </h3>
-        <p class="usage__section-subtitle">
-          Stacked spend over time per dimension. Find the model, user, app, or
-          provider eating budget at a glance
-        </p>
-      </header>
-
-      <div class="usage__cost-grid">
-        <df-cost-by-dimension
-          title="Cost by model"
-          subtitle="Top 10 models by spend, plus Other"
-          [data]="costByModelSeries"></df-cost-by-dimension>
-        <df-cost-by-dimension
-          title="Cost by provider"
-          subtitle="Anthropic vs OpenAI vs xAI vs local"
-          [data]="costByProviderSeries"></df-cost-by-dimension>
-        <df-cost-by-dimension
-          title="Cost by user"
-          subtitle="Top 10 spenders, plus Other"
-          [data]="costByUserSeries"></df-cost-by-dimension>
-        <df-cost-by-dimension
-          title="Cost by app / API key"
-          subtitle="Per-tenant cost visibility"
-          [data]="costByAppSeries"></df-cost-by-dimension>
-      </div>
-
-      <!-- Categorical spend share. "By model" is real (by_model carries
-           cost); "by tag" is intentionally omitted — ai_usage_log has no tag
-           column, so there is no honest per-record source to draw it from. -->
-      <div *ngIf="hasModelSpend" class="usage__breakdown-grid">
-        <df-spend-breakdown
-          title="Spend by model"
-          subtitle="Share of the bill per model this period"
-          hint="Total cost attributed to each model, largest first. The long tail folds into Other. Colour is the categorical tint palette; the model name and dollar figure carry the meaning."
-          [rows]="spendByModel"
-          [limit]="8"></df-spend-breakdown>
-      </div>
-
-      <df-expensive-calls
-        title="Top 10 most expensive calls"
-        [data]="expensiveCalls"></df-expensive-calls>
-
-      <div class="usage__grid">
-        <df-usage-bars
-          title="Top users"
-          hint="Which DF users are firing the most AI requests. Click a row to filter."
-          [rows]="byUser"
-          [limit]="8"
-          [clickable]="true"
-          (rowClick)="drillByUser($event)"></df-usage-bars>
-        <df-usage-bars
-          title="Top roles"
-          hint="Spend grouped by the role active on each request. Useful for finding role boundaries that need tightening."
-          [rows]="byRole"
-          [limit]="8"
-          [clickable]="true"
-          (rowClick)="drillByRole($event)"></df-usage-bars>
-        <df-usage-bars
-          title="By app / API key"
-          hint="Spend per DF API key. Each integration or customer should ideally have its own key, giving you per-tenant cost visibility."
-          [rows]="byApp"
-          [limit]="8"
-          [clickable]="true"
-          (rowClick)="drillByApp($event)"></df-usage-bars>
-        <df-usage-bars
-          title="By AI Connection"
-          hint="Spend per configured AI Connection service. Click a row to jump into the connection's edit page."
-          [rows]="byService"
-          [limit]="8"
-          [clickable]="true"
-          (rowClick)="drillByService($event)"></df-usage-bars>
-        <df-usage-bars
-          title="By provider"
-          hint="Anthropic vs OpenAI vs xAI vs local. Compare provider mix and cost share."
-          [rows]="byProvider"
-          [limit]="8"
-          [clickable]="true"
-          (rowClick)="drillByProvider($event)"></df-usage-bars>
-        <df-usage-bars
-          title="By model"
-          hint="Token usage per specific model. The fastest way to spot expensive models that should be swapped or capped."
-          [rows]="byModel"
-          [limit]="8"></df-usage-bars>
-        <df-usage-bars
-          title="By endpoint"
-          hint="Which API endpoints (chat, completion, embeddings, etc.) account for the volume."
-          [rows]="byResource"
-          [limit]="8"></df-usage-bars>
-        <df-usage-bars
-          *ngIf="byErrorClass.length > 0"
-          title="Error breakdown"
-          hint="Failures grouped by inferred cause. Auth = stale key. Rate-limited = quota hit. Timeout = provider slow. Provider 5xx = their problem; provider 4xx = usually a bad request shape."
-          [rows]="byErrorClass"
-          [limit]="8"></df-usage-bars>
-      </div>
-
-      <mat-card *ngIf="visibleBudgets.length > 0" class="usage__budgets">
-        <mat-card-content>
-          <header class="usage__budgets-head">
-            <h4 class="usage__budgets-title">
-              Budget vs actual spend
-              <fa-icon
-                class="usage__section-hint"
-                [icon]="faCircleInfo"
-                matTooltip="A dollar budget per AI Connection, measured against real month-to-date spend. Projection extrapolates today's burn rate to month-end. Set or adjust the budget on each connection's edit page."
-                matTooltipPosition="above"></fa-icon>
-            </h4>
-            <span class="usage__budgets-period">
-              day {{ visibleBudgets[0].daysIntoMonth }} of
-              {{ visibleBudgets[0].daysInMonth }}
+      <section *ngIf="budgets.length" class="df-section usage__budgets">
+        <div class="usage__head">
+          <h2>Monthly budgets</h2>
+          <span class="usage__aside">{{ budgetDay }}</span>
+        </div>
+        <ul class="df-list">
+          <li
+            *ngFor="let b of budgets; trackBy: trackBudget"
+            [attr.data-status]="b.status">
+            <span class="usage__budget-name">
+              <span
+                class="port"
+                aria-hidden="true"
+                [attr.data-st]="b.status === 'ok' ? 'ok' : 'open'"
+                ><i class="lk"></i><i class="ac"></i
+              ></span>
+              {{ b.label }}
             </span>
-          </header>
-          <ul class="usage__budgets-list">
-            <li
-              *ngFor="let b of visibleBudgets; trackBy: trackBudget"
-              class="usage__budgets-row"
-              [attr.data-status]="b.status">
-              <div class="usage__budgets-row-head">
-                <span class="usage__budgets-row-name">{{
-                  b.serviceLabel
-                }}</span>
-                <span class="usage__budgets-row-amount">
-                  <strong>{{ formatUsd(b.spentMonthUsd) }}</strong>
-                  of {{ formatUsd(b.budgetUsd) }}
-                  <span class="usage__budgets-row-share"
-                    >({{ b.spentRatio * 100 | number: '1.0-0' }}%)</span
-                  >
-                </span>
-              </div>
-              <div class="usage__budgets-row-bar">
-                <div
-                  class="usage__budgets-row-fill"
-                  [style.width.%]="
-                    b.spentRatio > 1 ? 100 : b.spentRatio * 100
-                  "></div>
-                <div
-                  *ngIf="b.projectedRatio > b.spentRatio"
-                  class="usage__budgets-row-projection"
-                  [style.left.%]="b.spentRatio > 1 ? 100 : b.spentRatio * 100"
-                  [style.width.%]="
-                    b.projectedRatio > 1
-                      ? 100 - (b.spentRatio > 1 ? 100 : b.spentRatio * 100)
-                      : (b.projectedRatio - b.spentRatio) * 100
-                  "></div>
-              </div>
-              <span class="usage__budgets-row-projection-label">
-                projected {{ formatUsd(b.projectedMonthEndUsd) }} by month-end
-                ({{ b.projectedRatio * 100 | number: '1.0-0' }}%)
-              </span>
-            </li>
-          </ul>
-        </mat-card-content>
-      </mat-card>
+            <span class="usage__budget-bar" aria-hidden="true">
+              <span [style.width.%]="b.spentWidth"></span>
+              <span [style.width.%]="b.projectedWidth"></span>
+            </span>
+            <span class="usage__budget-spent"
+              >{{ b.spent }} of {{ b.cap }}</span
+            >
+            <span class="usage__budget-note">{{ b.note }}</span>
+          </li>
+        </ul>
+      </section>
 
-      <df-cost-estimator
-        [sessions]="costInputSessions"
-        [connectionProviders]="connectionProviders"
-        [defaultRates]="defaultRates"
-        [summary]="summary"></df-cost-estimator>
+      <section class="df-section usage__breakdown">
+        <div class="usage__head">
+          <h2>{{ chartTitle }}</h2>
+          <div class="usage__toggle-scroll">
+            <mat-button-toggle-group
+              [value]="dimension"
+              (change)="setDimension($event.value)"
+              aria-label="Group by">
+              <mat-button-toggle
+                *ngFor="let d of dimensions; trackBy: trackByKey"
+                [value]="d.key"
+                >{{ d.label }}</mat-button-toggle
+              >
+            </mat-button-toggle-group>
+          </div>
+        </div>
+        <df-columns-chart
+          *ngIf="chart as c"
+          [title]="c.title"
+          [unit]="c.unit"
+          [slots]="c.slots"
+          [series]="c.series"
+          [highlight]="highlight"></df-columns-chart>
+        <ng-container *ngFor="let d of dimensions; trackBy: trackByKey">
+          <df-usage-bars
+            *ngIf="d.key === dimension"
+            [name]="d.label"
+            [rows]="rows"
+            [colors]="colors"
+            [otherColor]="otherColor"
+            [selected]="selected"
+            (rowClick)="drill($event)"
+            (rowHover)="setHighlight($event)"></df-usage-bars>
+        </ng-container>
+      </section>
 
-      <!-- Task-based what-if: route a described task to an agent, price it
-           from the meter's own history BEFORE running, then optionally run
-           for real and compare actual metered spend to the estimate. -->
-      <df-task-estimator (ran)="refresh()"></df-task-estimator>
+      <section *ngIf="failures.length" class="df-section usage__failures">
+        <h2>Failed requests</h2>
+        <ul class="df-list">
+          <li *ngFor="let f of failures; trackBy: trackByKey">
+            <span>{{ f.label }}</span>
+            <span class="usage__aside">{{ f.check }}</span>
+            <span class="df-numeric">{{ f.count | number }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section *ngIf="tokens as c" class="df-section usage__tokens">
+        <div class="usage__head">
+          <h2>Input and output tokens</h2>
+          <div class="usage__keys">
+            <span *ngFor="let k of tokenKeys; trackBy: trackByLabel">
+              <i [style.background]="k.color"></i>{{ k.label }}
+              <span class="df-numeric">{{ k.total | number }}</span>
+            </span>
+          </div>
+        </div>
+        <df-columns-chart
+          [title]="c.title"
+          [unit]="c.unit"
+          [slots]="c.slots"
+          [series]="c.series"
+          [height]="160"></df-columns-chart>
+      </section>
+
+      <section class="df-section" *ngIf="calls.length">
+        <h2>{{ callsTitle }}</h2>
+        <df-expensive-calls [data]="calls"></df-expensive-calls>
+      </section>
+
+      <section class="df-section">
+        <h2>What if</h2>
+        <df-disclosure title="Prices change">
+          <df-cost-estimator
+            [rows]="providers"
+            [defaultRates]="defaultRates"></df-cost-estimator>
+        </df-disclosure>
+        <df-disclosure title="An agent runs a task">
+          <df-task-estimator (ran)="refresh()"></df-task-estimator>
+        </df-disclosure>
+      </section>
     </ng-container>
 
-    <ng-container *ngIf="mcpTotalRequests > 0">
-      <header class="usage__section-header">
-        <h3 class="usage__section-title">
-          External MCP traffic
-          <fa-icon
-            class="usage__section-hint"
-            [icon]="faCircleInfo"
-            matTooltip="Inbound tool calls from external AI agents (Claude Desktop, Cursor, etc.) hitting MCP services on this DF instance. Useful for auditing who is using your data and how often."
-            matTooltipPosition="above"></fa-icon>
-        </h3>
-        <p class="usage__section-disclaimer">
-          Token cost is borne by the calling AI agent,
-          <strong>not</strong> billed to DreamFactory. Bytes track what flowed
-          through the gateway, not provider tokens.
-        </p>
-      </header>
-
-      <div class="usage__mcp-summary">
-        <mat-card
-          class="usage__mcp-card"
-          matTooltip="Total tool / resource calls across all MCP services in the period"
-          matTooltipPosition="above">
-          <mat-card-content>
-            <span class="usage__mcp-label">MCP requests</span>
-            <span class="usage__mcp-value">{{
-              mcpTotalRequests | number
-            }}</span>
-          </mat-card-content>
-        </mat-card>
-        <mat-card
-          class="usage__mcp-card"
-          matTooltip="Bytes received from MCP clients (their JSON-RPC payloads)"
-          matTooltipPosition="above">
-          <mat-card-content>
-            <span class="usage__mcp-label">Bytes in</span>
-            <span class="usage__mcp-value">{{ mcpBytesIn | number }}</span>
-          </mat-card-content>
-        </mat-card>
-        <mat-card
-          class="usage__mcp-card"
-          matTooltip="Bytes returned to MCP clients (tool results). Streaming SSE responses don't count exactly; they're recorded as 0."
-          matTooltipPosition="above">
-          <mat-card-content>
-            <span class="usage__mcp-label">Bytes out</span>
-            <span class="usage__mcp-value">{{ mcpBytesOut | number }}</span>
-          </mat-card-content>
-        </mat-card>
-        <mat-card
-          class="usage__mcp-card"
-          matTooltip="Mean time to dispatch a tool call through the daemon and return a result"
-          matTooltipPosition="above">
-          <mat-card-content>
-            <span class="usage__mcp-label">Avg latency</span>
-            <span class="usage__mcp-value">
-              {{ mcpAvgDurationMs | number }}<small>ms</small>
-            </span>
-          </mat-card-content>
-        </mat-card>
+    <section *ngIf="mcpRequests > 0" class="df-section usage__mcp">
+      <h2>MCP traffic</h2>
+      <p>The calling agent pays for these tokens, not this server.</p>
+      <df-usage-strip
+        class="usage__mcp-summary"
+        [cells]="mcpCells"></df-usage-strip>
+      <div class="usage__toggle-scroll">
+        <mat-button-toggle-group
+          [value]="mcpDimension"
+          (change)="setMcpDimension($event.value)"
+          aria-label="Group MCP traffic by">
+          <mat-button-toggle
+            *ngFor="let d of mcpDimensions; trackBy: trackByKey"
+            [value]="d.key"
+            >{{ d.label }}</mat-button-toggle
+          >
+        </mat-button-toggle-group>
       </div>
-
-      <div class="usage__grid">
+      <ng-container *ngFor="let d of mcpDimensions; trackBy: trackByKey">
         <df-usage-bars
-          title="MCP clients"
-          hint="Which AI agents are connecting (Claude Desktop, Cursor, custom). Pulled from the OAuth client_name registered when the agent first connected."
-          [rows]="mcpByClient"
-          [limit]="8"></df-usage-bars>
-        <df-usage-bars
-          title="MCP tools"
-          hint="Most-invoked MCP tools. High-volume tools are good candidates for caching or rate limiting."
-          [rows]="mcpByTool"
-          [limit]="8"></df-usage-bars>
-        <df-usage-bars
-          title="MCP users"
-          hint="Which DF users granted MCP access via OAuth. Each row's permissions still apply when the AI agent runs tools."
-          [rows]="mcpByUser"
-          [limit]="8"></df-usage-bars>
-        <df-usage-bars
-          title="MCP services"
-          hint="Per MCP service definition. Multiple MCP services can run on one DF instance with different tool/permission scopes."
-          [rows]="mcpByService"
-          [limit]="8"></df-usage-bars>
-        <df-usage-bars
-          title="MCP apps"
-          hint="DF API key the MCP session was bound to. Each MCP service points at one app."
-          [rows]="mcpByApp"
-          [limit]="8"></df-usage-bars>
-        <df-usage-bars
-          title="MCP methods"
-          hint="JSON-RPC method dispatch counts (tools/call, resources/read, prompts/get, etc.)"
-          [rows]="mcpByMethod"
-          [limit]="8"></df-usage-bars>
-      </div>
-    </ng-container>
-  </ng-container>
+          *ngIf="d.key === mcpDimension"
+          [name]="d.label"
+          [rows]="mcpRows"
+          [empty]="d.empty ?? 'Nothing recorded in this period.'"
+          unit="bytes"></df-usage-bars>
+      </ng-container>
+    </section>
+  </div>
 </div>

@@ -47,13 +47,23 @@ describe('DfAiMcpServersComponent', () => {
 
   afterEach(() => http.verify());
 
+  it('hands the server text, which it can store, and null for none', () => {
+    const cmp = fixture.componentInstance;
+    const value = () => cmp.form.get('config.mcpServers')?.value;
+    cmp.toggle('data_agent');
+    expect(value()).toBe('["data_agent"]');
+    expect(cmp.selected).toEqual(['data_agent']);
+    cmp.toggle('data_agent');
+    expect(value()).toBeNull();
+  });
+
   const createLink = (): HTMLAnchorElement =>
     fixture.nativeElement.querySelector('a.mcp-servers__action');
 
   // Regression: the link went to /api-connections/api-types/database, the
   // database service list, which cannot create an MCP service.
-  it('links "Create MCP service" to the MCP create page', () => {
-    expect(createLink().textContent).toContain('Create MCP service');
+  it('links "Create MCP server" to the MCP create page', () => {
+    expect(createLink().textContent).toContain('Create MCP server');
     expect(createLink().getAttribute('href')).toBe('/ai/mcp/create');
   });
 

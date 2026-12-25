@@ -1,6 +1,6 @@
 <form class="send" (ngSubmit)="send()" data-testid="aa-try-form">
   <mat-select
-    class="method"
+    class="dm-select method"
     name="method"
     [(ngModel)]="store.method"
     [aria-label]="'aauth.try.method' | transloco"
@@ -15,6 +15,7 @@
       [(ngModel)]="store.path"
       autocomplete="off"
       spellcheck="false"
+      placeholder="/api/v2/"
       [attr.aria-label]="'aauth.try.path' | transloco"
       data-testid="aa-try-path" />
   </label>
@@ -23,22 +24,24 @@
     mat-flat-button
     color="primary"
     type="submit"
-    class="send-btn"
     [disabled]="!canSend"
     data-testid="aa-try-send">
-    <mat-icon>send</mat-icon>
     {{ 'aauth.try.send' | transloco }}
   </button>
   <button
-    mat-icon-button
+    mat-button
     type="button"
-    class="reset"
     (click)="store.reset()"
-    [attr.aria-label]="'aauth.try.reset' | transloco"
-    [matTooltip]="'aauth.try.reset' | transloco"
     data-testid="aa-try-reset">
-    <mat-icon>restart_alt</mat-icon>
+    {{ 'aauth.try.reset' | transloco }}
   </button>
+
+  <p
+    class="off"
+    *ngIf="store.overview && !store.overview.enabled"
+    data-testid="aa-try-off">
+    {{ 'aauth.try.off' | transloco }}
+  </p>
 
   <mat-form-field
     *ngIf="store.bodyAllowed"
@@ -122,17 +125,15 @@
       role="status"
       aria-live="polite"
       data-testid="aa-approve-card">
-      <div class="approve-state">
-        <span class="ring" aria-hidden="true"></span>
-        {{ 'aauth.try.waiting' | transloco }}
-      </div>
+      <df-badge
+        variant="warning"
+        [label]="'aauth.try.waiting' | transloco"></df-badge>
       <div class="approve-main">
         <span class="cdk-visually-hidden">{{
           'aauth.try.code' | transloco
         }}</span>
         <span class="code" data-testid="aa-approve-code">{{ p.code }}</span>
         <df-aa-copy
-          class="code-copy"
           [text]="p.code"
           [label]="'aauth.try.copyCode' | transloco"
           testId="aa-approve-copy"></df-aa-copy>
@@ -143,7 +144,6 @@
           class="approve-btn"
           (click)="approve()"
           data-testid="aa-approve">
-          <mat-icon>open_in_new</mat-icon>
           {{ 'aauth.try.approve' | transloco }}
         </button>
       </div>
@@ -163,10 +163,10 @@
 
   <li class="row end" *ngIf="run.status === 'failed'">
     <span class="strip" data-lane="agent" data-tone="danger" aria-hidden="true">
-      <span class="node"><mat-icon>close</mat-icon></span>
+      <span class="node"><mat-icon svgIcon="close"></mat-icon></span>
     </span>
     <div class="tl-error" role="alert" data-testid="aa-run-error">
-      <strong>{{ 'aauth.try.failed' | transloco }}</strong>
+      <span class="bad">{{ 'aauth.try.failed' | transloco }}</span>
       <span *ngIf="run.error">{{ run.error }}</span>
     </div>
   </li>
@@ -179,14 +179,15 @@
       [attr.data-tone]="statusVariant(r.status)"
       aria-hidden="true">
       <span class="node"
-        ><mat-icon>{{
-          statusVariant(r.status) === 'success' ? 'check' : 'flag'
-        }}</mat-icon></span
-      >
+        ><mat-icon
+          [svgIcon]="
+            statusVariant(r.status) === 'success' ? 'check' : 'flag'
+          "></mat-icon
+      ></span>
     </span>
     <section class="result-card" data-testid="aa-run-result">
       <header>
-        <span class="result-label">{{ 'aauth.try.result' | transloco }}</span>
+        <h2 class="result-label">{{ 'aauth.try.result' | transloco }}</h2>
         <df-badge
           [variant]="statusVariant(r.status)"
           [label]="'' + r.status"

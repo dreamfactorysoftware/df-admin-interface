@@ -1,6 +1,5 @@
 <df-empty-state
   *ngIf="!store.scopes?.length; else body"
-  icon="admin_panel_settings"
   [title]="'aauth.scopes.empty' | transloco"
   [actionLabel]="'aauth.scopes.openRoles' | transloco"
   (action)="openRoles()"
@@ -8,8 +7,8 @@
 
 <ng-template #body>
   <div class="toolbar">
-    <label class="field search">
-      <mat-icon aria-hidden="true">search</mat-icon>
+    <label class="search">
+      <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
       <input
         type="search"
         [(ngModel)]="query"
@@ -41,20 +40,31 @@
         s.roleName
       }}</span>
 
-      <span role="cell" class="cell">
+      <span role="cell" class="cell editable">
         <input
           *ngIf="isEditing(s, 'scope'); else scopeView"
           #editInput
           class="inline-input mono"
           [(ngModel)]="draft"
+          (ngModelChange)="refused = null"
+          [attr.aria-invalid]="!!refused || null"
+          aria-describedby="aa-scope-error"
           maxlength="64"
           spellcheck="false"
           autocomplete="off"
           [attr.aria-label]="'aauth.scopes.scope' | transloco"
-          (keydown.enter)="commit(s)"
-          (keydown.escape)="cancel()"
+          (keydown.enter)="leave(s, true)"
+          (keydown.escape)="leave(s, false)"
           (blur)="commit(s)"
           data-testid="aa-scope-input" />
+        <span
+          *ngIf="refused && isEditing(s, 'scope')"
+          id="aa-scope-error"
+          class="bad"
+          role="alert"
+          data-testid="aa-scope-error"
+          >{{ refused }}</span
+        >
         <ng-template #scopeView>
           <button
             type="button"
@@ -69,12 +79,11 @@
             "
             data-testid="aa-scope-name">
             <span class="value">{{ s.scope }}</span>
-            <mat-icon class="pen" aria-hidden="true">edit</mat-icon>
           </button>
         </ng-template>
       </span>
 
-      <span role="cell" class="cell">
+      <span role="cell" class="cell editable">
         <input
           *ngIf="isEditing(s, 'description'); else descView"
           #editInput
@@ -83,8 +92,8 @@
           maxlength="255"
           autocomplete="off"
           [attr.aria-label]="'aauth.scopes.description' | transloco"
-          (keydown.enter)="commit(s)"
-          (keydown.escape)="cancel()"
+          (keydown.enter)="leave(s, true)"
+          (keydown.escape)="leave(s, false)"
           (blur)="commit(s)"
           data-testid="aa-scope-desc-input" />
         <ng-template #descView>
@@ -92,16 +101,20 @@
             type="button"
             class="inline-view"
             (click)="edit(s, 'description')"
+            [class.empty]="!s.description"
             [attr.aria-label]="
-              ('aauth.scopes.edit' | transloco) +
-              ' ' +
-              ('aauth.scopes.description' | transloco)
+              (s.description
+                ? ('aauth.scopes.edit' | transloco) +
+                  ' ' +
+                  ('aauth.scopes.description' | transloco)
+                : ('aauth.scopes.addDescription' | transloco)) +
+              ': ' +
+              s.roleName
             "
             data-testid="aa-scope-desc">
-            <span class="value" [class.blank]="!s.description">{{
-              s.description || '—'
+            <span class="value">{{
+              s.description || ('aauth.scopes.addDescription' | transloco)
             }}</span>
-            <mat-icon class="pen" aria-hidden="true">edit</mat-icon>
           </button>
         </ng-template>
       </span>

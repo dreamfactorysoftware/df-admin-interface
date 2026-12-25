@@ -1,6 +1,47 @@
 <div class="activity" data-testid="dm-activity">
+  <!-- Who would get masked values, before the log that says it line by line. -->
+  <section
+    class="seen"
+    *ngIf="store.mode === 'preview' && store.people as people"
+    aria-labelledby="dm-seen-head"
+    data-testid="dm-seen">
+    <h2 id="dm-seen-head">{{ 'dataMasking.activity.seen' | transloco }}</h2>
+    <p *ngIf="!people.log; else seenList">
+      {{ 'dataMasking.activity.seenUnread' | transloco }}
+    </p>
+    <ng-template #seenList>
+      <p *ngIf="!seen.now.length">
+        {{ 'dataMasking.activity.seenNone' | transloco }}
+      </p>
+      <ul>
+        <li *ngFor="let c of seen.now; trackBy: trackSeen">
+          <span class="name">
+            {{ c.name }}
+            <span class="kind">{{
+              'dataMasking.activity.who.' + c.kind | transloco
+            }}</span>
+          </span>
+          <span class="what">
+            {{ readWhat(c) }}
+            <code>{{ tables(c) }}</code>
+          </span>
+          <time class="when" [attr.datetime]="c.lastAt">{{
+            ago({ at: c.lastAt })
+          }}</time>
+        </li>
+      </ul>
+      <p class="gone" *ngIf="seen.gone.length">
+        {{
+          'dataMasking.activity.gone.' +
+            (seen.gone.length === 1 ? 'one' : 'other')
+            | transloco: { count: seen.gone.length }
+        }}
+      </p>
+    </ng-template>
+  </section>
+
   <div
-    class="filters"
+    class="filters df-segments"
     role="group"
     [attr.aria-label]="'dataMasking.activity.filter' | transloco">
     <button
@@ -17,7 +58,6 @@
 
   <df-empty-state
     *ngIf="store.failed.has('activity') && !store.activity; else loadingOrList"
-    icon="cloud_off"
     [title]="'dataMasking.empty.sliceFailed' | transloco"
     [actionLabel]="'dataMasking.retry' | transloco"
     (action)="store.loadActivity()"></df-empty-state>
@@ -31,16 +71,20 @@
   <ng-template #list>
     <ng-container *ngIf="groups.length; else empty">
       <section class="day" *ngFor="let g of groups; trackBy: trackDay">
-        <h3 class="day-head">{{ g.day }}</h3>
+        <h2 class="day-head">{{ g.day }}</h2>
         <ol class="events">
           <li
             class="event"
             *ngFor="let e of g.events; trackBy: trackEvent"
             [ngClass]="'is-' + e.kind">
-            <span class="ico" aria-hidden="true"
-              ><mat-icon>{{ icon(e) }}</mat-icon></span
-            >
             <span class="text">
+              <span
+                *ngIf="e.kind === 'blocked'"
+                class="port"
+                data-st="open"
+                aria-hidden="true"
+                ><i class="lk"></i><i class="ac"></i
+              ></span>
               {{ e.text }}
               <!-- A rule's pattern reads as the sentence that wrote it. -->
               <df-dm-rule-sentence
@@ -72,7 +116,6 @@
     </ng-container>
     <ng-template #empty>
       <df-empty-state
-        icon="history"
         [title]="'dataMasking.activity.empty' | transloco"></df-empty-state>
     </ng-template>
   </ng-template>

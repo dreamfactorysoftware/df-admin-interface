@@ -9,10 +9,10 @@ test('schema contracts tab renders and hits the backend', async ({ page }) => {
   await waitForAppReady(page);
   await page.goto('/dreamfactory/dist/#/admin-settings/schema-contracts');
 
-  // The manage component must render (its host element or a recognizable heading).
-  await expect(
-    page.locator('df-manage-schema-contracts, table, mat-table').first()
-  ).toBeVisible({ timeout: 15_000 });
+  // The manage component must render. Home has a table too, so no generic one.
+  await expect(page.locator('df-manage-schema-contracts')).toBeVisible({
+    timeout: 15_000,
+  });
 
   // The lifted service should call the schema_contract backend, proving the
   // route wired to the component and the API path resolves (not a 404 route).
@@ -22,12 +22,12 @@ test('schema contracts tab renders and hits the backend', async ({ page }) => {
   );
   expect(jsErrors, 'page threw uncaught JS exceptions').toEqual([]);
 
-  // Nav active-state: only Schema Contracts must highlight, not the sibling
+  // Nav active-state: only Schema contracts must highlight, not the sibling
   // Schema item whose path is a string prefix. Guards the isActive() segment
   // match in df-side-nav.
   const active = await page.$$eval('.active', els =>
     els.map(e => (e.textContent || '').trim()).filter(Boolean)
   );
-  expect(active).toContain('Schema Contracts');
+  expect(active).toContain('Schema contracts');
   expect(active).not.toContain('Schema');
 });

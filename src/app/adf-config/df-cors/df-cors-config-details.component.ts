@@ -1,75 +1,95 @@
-import { NgFor, NgIf } from '@angular/common';
-import { Component, Inject, OnInit } from '@angular/core';
+import { TextFieldModule } from '@angular/cdk/text-field';
+import { NgIf } from '@angular/common';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  Inject,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
-  FormsModule,
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatOptionModule } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Router, ActivatedRoute } from '@angular/router';
-import { TranslocoDirective, TranslocoPipe } from '@ngneat/transloco';
-import { CONFIG_CORS_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
-import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
-import { CorsConfigData } from '../../shared/types/config';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { DfVerbPickerComponent } from 'src/app/shared/components/df-verb-picker/df-verb-picker.component';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import {
-  AlertType,
-  DfAlertComponent,
-} from 'src/app/shared/components/df-alert/df-alert.component';
+import { CONFIG_CORS_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
+import { DfVerbPickerComponent } from 'src/app/shared/components/df-verb-picker/df-verb-picker.component';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
+import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { CorsConfigData } from '../../shared/types/config';
 import {
   GenericCreateResponse,
-  GenericUpdateResponse,
+  GenericListResponse,
 } from 'src/app/shared/types/generic-http';
-import { catchError, throwError } from 'rxjs';
-import {
-  applyServerErrorsToForm,
-  normalizeError,
-} from 'src/app/shared/utilities/app-error';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
-import { AsyncPipe } from '@angular/common';
+import { fieldError, showSaveErrors } from '../form-errors';
+import { addressesIn, isAddress, toOrigins } from './cors-address';
+
+const ALL_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-cors-config-details',
   templateUrl: './df-cors-config-details.component.html',
-  styleUrls: ['./df-cors-config-details.component.scss'],
+  styles: [
+    `
+      .methods-error {
+        margin: 4px 16px 0;
+        color: var(--df-danger);
+        font-size: var(--df-font-size-xs);
+      }
+      df-disclosure {
+        display: block;
+        margin-top: 24px;
+      }
+      .existing {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        flex-basis: 100%;
+      }
+    `,
+  ],
   standalone: true,
   imports: [
-    ReactiveFormsModule,
-    FormsModule,
-    MatFormFieldModule,
-    MatCheckboxModule,
-    MatInputModule,
-    MatSelectModule,
-    NgFor,
-    MatOptionModule,
-    NgIf,
-    MatSlideToggleModule,
-    MatButtonModule,
-    TranslocoDirective,
-    TranslocoPipe,
-    DfVerbPickerComponent,
     DfAlertComponent,
-    AsyncPipe,
+    DfDisclosureComponent,
+    DfVerbPickerComponent,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSlideToggleModule,
+    NgIf,
+    ReactiveFormsModule,
+    TextFieldModule,
+    TranslocoPipe,
   ],
 })
-export class DfCorsConfigDetailsComponent implements OnInit {
+export class DfCorsConfigDetailsComponent
+  implements OnInit, AfterViewInit, HasUnsavedChanges
+{
+  @ViewChild('origins') private origins?: ElementRef<HTMLInputElement>;
   corsForm: FormGroup;
   corsConfigToEdit: CorsConfigData | undefined;
-  allMethodsSelected = false;
   type = 'create';
   alertMsg = '';
-  showAlert = false;
-  alertType: AlertType = 'error';
+  advancedOpen = false;
+  /** The entries there are; the server uses one for each path. */
+  private entries: CorsConfigData[] = [];
+  /** The entry that already answers for the path of a new one. */
+  existing: CorsConfigData | null = null;
 
   constructor(
     @Inject(CONFIG_CORS_SERVICE_TOKEN)
@@ -77,27 +97,37 @@ export class DfCorsConfigDetailsComponent implements OnInit {
     private router: Router,
     private activatedRoute: ActivatedRoute,
     private formBuilder: FormBuilder,
-    private themeService: DfThemeService
+    private snackbarService: DfSnackbarService
   ) {
     this.corsForm = this.formBuilder.group({
-      path: ['', Validators.required],
+      path: ['api/*', Validators.required],
       description: [''],
-      origins: ['', Validators.required],
-      headers: ['', Validators.required],
-      exposedHeaders: ['', Validators.required],
+      origins: ['', [Validators.required, isAddress]],
+      headers: ['*', Validators.required],
+      exposedHeaders: [''],
       maxAge: [0, Validators.required],
-      methods: ['', Validators.required],
+      methods: [ALL_METHODS, Validators.required],
       credentials: [true],
       enabled: [true],
     });
   }
-  isDarkMode = this.themeService.darkMode$;
+
+  /** The one thing a new entry needs. After the page has moved the focus. */
+  ngAfterViewInit(): void {
+    if (this.type === 'create') {
+      setTimeout(() => this.origins?.nativeElement.focus());
+    }
+  }
 
   ngOnInit(): void {
     this.activatedRoute.data.subscribe(data => {
       this.type = data['type'];
       if (this.type === 'edit') {
         this.corsConfigToEdit = data['data'] as CorsConfigData;
+        this.snackbarService.setPageLabel(
+          this.router.url,
+          this.corsConfigToEdit.origin
+        );
         this.corsForm.setValue({
           path: this.corsConfigToEdit.path,
           description: this.corsConfigToEdit.description,
@@ -109,17 +139,46 @@ export class DfCorsConfigDetailsComponent implements OnInit {
           credentials: this.corsConfigToEdit.supportsCredentials,
           enabled: this.corsConfigToEdit.enabled,
         });
-
-        if (this.corsConfigToEdit.method.length === 5)
-          this.allMethodsSelected = true;
+      } else {
+        this.corsConfigService
+          .getAll<GenericListResponse<CorsConfigData>>({
+            limit: 0,
+            showSpinner: false,
+            errorHandling: 'silent',
+          })
+          .subscribe({
+            next: res => (this.entries = res?.resource ?? []),
+            // Then two entries can end up with one path, as before.
+            error: () => undefined,
+          });
       }
     });
   }
 
-  triggerAlert(type: AlertType, msg: string) {
-    this.alertType = type;
-    this.alertMsg = msg;
-    this.showAlert = true;
+  hasUnsavedChanges(): boolean {
+    return this.corsForm.dirty;
+  }
+
+  errorOf = (name: string) =>
+    name === 'origins' && !this.corsForm.controls[name].hasError('server')
+      ? 'cors.addressInvalid'
+      : fieldError(this.corsForm.controls[name]);
+
+  get allMethods(): boolean {
+    const chosen: string[] = this.corsForm.value.methods ?? [];
+    return ALL_METHODS.every(method => chosen.includes(method));
+  }
+
+  chooseAllMethods(): void {
+    this.corsForm.controls['methods'].setValue(ALL_METHODS);
+    this.corsForm.markAsDirty();
+  }
+
+  /** Shows what will be saved: the origin, not the page that was pasted. */
+  tidyOrigins(): void {
+    const { origins } = this.corsForm.controls;
+    const tidy = toOrigins(origins.value);
+    if (origins.dirty && tidy !== origins.value) origins.setValue(tidy);
   }
 
   private assemblePayload(): Partial<CorsConfigData> {
@@ -148,60 +207,85 @@ export class DfCorsConfigDetailsComponent implements OnInit {
     return payload;
   }
 
-  onSubmit() {
-    if (this.corsForm.valid) {
-      if (!this.corsConfigToEdit) {
-        const payload = this.assemblePayload();
+  /** One more address for the entry that already has this path. */
+  addToExisting(): void {
+    const entry = this.existing;
+    if (!entry) return;
+    const origins = addressesIn(entry.origin).concat(
+      addressesIn(this.corsForm.value.origins)
+    );
+    this.corsConfigService
+      .update(
+        entry.id,
+        { ...entry, origin: [...new Set(origins)].join(',') },
+        {
+          errorHandling: 'toast-off',
+          snackbarSuccess: 'cors.alerts.updateSuccess',
+        }
+      )
+      .subscribe({
+        next: () => {
+          this.corsForm.markAsPristine();
+          this.router.navigate(['../', entry.id], {
+            relativeTo: this.activatedRoute,
+          });
+        },
+        error: err => (this.alertMsg = showSaveErrors(this.corsForm, err)),
+      });
+  }
 
-        // create mode
-        this.corsConfigService
-          .create<GenericCreateResponse>(
-            { resource: [payload] },
-            {
-              fields: '*',
-              snackbarSuccess: 'cors.alerts.createSuccess',
-            }
-          )
-          .pipe(
-            catchError(err => {
-              const e = normalizeError(err);
-              const leftovers = applyServerErrorsToForm(this.corsForm, e);
-              this.triggerAlert(
-                'error',
-                leftovers.length ? leftovers.join(' ') : e.message
-              );
-              return throwError(() => e);
-            })
-          )
-          .subscribe(res => {
+  onSubmit() {
+    this.tidyOrigins();
+    this.existing = null;
+    if (this.corsForm.invalid) {
+      this.corsForm.markAllAsTouched();
+      const { origins, ...rest } = this.corsForm.controls;
+      if (Object.values(rest).some(control => control.invalid)) {
+        this.advancedOpen = true;
+      }
+      return;
+    }
+    this.alertMsg = '';
+    const payload = this.assemblePayload();
+    const error = (err: unknown) =>
+      (this.alertMsg = showSaveErrors(this.corsForm, err));
+    if (this.corsConfigToEdit) {
+      this.corsConfigService
+        .update(this.corsConfigToEdit.id, payload, {
+          errorHandling: 'toast-off',
+          snackbarSuccess: 'cors.alerts.updateSuccess',
+        })
+        .subscribe({
+          next: () => {
+            this.corsForm.markAsPristine();
+            this.onCancel();
+          },
+          error,
+        });
+    } else {
+      this.existing =
+        this.entries.find(
+          entry => entry.enabled && entry.path === payload.path
+        ) ?? null;
+      if (this.existing) return;
+      this.corsConfigService
+        .create<GenericCreateResponse>(
+          { resource: [payload] },
+          {
+            fields: '*',
+            errorHandling: 'toast-off',
+            snackbarSuccess: 'cors.alerts.createSuccess',
+          }
+        )
+        .subscribe({
+          next: res => {
+            this.corsForm.markAsPristine();
             this.router.navigate(['../', res.resource[0].id], {
               relativeTo: this.activatedRoute,
             });
-          });
-      } else {
-        // edit mode
-        const payload = this.assemblePayload();
-        this.corsConfigService
-          .update<GenericUpdateResponse, Partial<CorsConfigData>>(
-            this.corsConfigToEdit.id,
-            payload,
-            {
-              snackbarSuccess: 'cors.alerts.updateSuccess',
-            }
-          )
-          .pipe(
-            catchError(err => {
-              const e = normalizeError(err);
-              this.triggerAlert('error', e.message);
-              return throwError(() => e);
-            })
-          )
-          .subscribe(res => {
-            this.router.navigate(['../', res.id], {
-              relativeTo: this.activatedRoute,
-            });
-          });
-      }
+          },
+          error,
+        });
     }
   }
 

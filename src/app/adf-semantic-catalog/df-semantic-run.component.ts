@@ -16,6 +16,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -81,6 +82,7 @@ const TYPED = new WeakMap<object, Map<string, string>>();
   imports: [
     NgFor,
     NgIf,
+    MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
     MatTooltipModule,

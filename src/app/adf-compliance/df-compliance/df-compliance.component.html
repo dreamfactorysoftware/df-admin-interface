@@ -12,7 +12,6 @@
     <ng-template #loaded>
       <df-empty-state
         *ngIf="store.loadFailed; else list"
-        icon="cloud_off"
         [title]="'compliance.empty.loadFailed' | transloco"
         [description]="store.loadError ?? undefined"
         [actionLabel]="'compliance.retry' | transloco"
@@ -23,11 +22,26 @@
     <ng-template #list>
       <df-empty-state
         *ngIf="!store.baselines?.length; else panes"
-        icon="verified_user"
         [title]="'compliance.empty.none' | transloco"></df-empty-state>
     </ng-template>
 
     <ng-template #panes>
+      <df-compliance-report
+        *ngIf="report; else checks"
+        [detail]="store.detail"
+        [store]="store"
+        (back)="showReport(false)"></df-compliance-report>
+    </ng-template>
+
+    <ng-template #checks>
+      <df-dm-status
+        *ngIf="store.overview as o"
+        [overview]="o"
+        [services]="store.facts?.services ?? []"
+        [impact]="store.impact"
+        [busy]="!!store.busy || store.scanning"
+        (next)="onNext($event)"></df-dm-status>
+
       <!-- Narrow screens: the rail collapses to a baseline picker. -->
       <mat-form-field
         class="baseline-select"
@@ -46,7 +60,7 @@
               *ngFor="let b of g.baselines; trackBy: trackBaseline"
               [value]="b.id">
               {{ b.name }}
-              <span class="opt-score df-numeric">{{ railScore(b) }}</span>
+              <span class="opt-score">{{ railScore(b) }}</span>
             </mat-option>
           </mat-optgroup>
         </mat-select>
@@ -59,10 +73,7 @@
           <section
             *ngFor="let g of store.groups; trackBy: trackGroup"
             class="rail-group">
-            <h3 class="rail-vertical">
-              <mat-icon aria-hidden="true">{{ g.icon }}</mat-icon>
-              {{ verticalLabel(g.vertical) }}
-            </h3>
+            <h2 class="rail-vertical">{{ verticalLabel(g.vertical) }}</h2>
             <button
               *ngFor="let b of g.baselines; trackBy: trackBaseline"
               type="button"
@@ -74,10 +85,13 @@
               [attr.data-testid]="'cp-rail-' + b.id">
               <span class="rail-name">{{ b.name }}</span>
               <span
-                class="rail-tracking"
+                class="rail-tracking port"
+                data-st="ok"
                 *ngIf="b.adopted"
-                aria-hidden="true"></span>
-              <span class="rail-score df-numeric" aria-hidden="true">{{
+                aria-hidden="true"
+                ><i class="lk"></i><i class="ac"></i
+              ></span>
+              <span class="rail-score" aria-hidden="true">{{
                 railScore(b)
               }}</span>
             </button>
@@ -96,12 +110,11 @@
                 <span
                   *ngIf="d.adopted"
                   class="tracking"
-                  tabindex="0"
-                  [matTooltip]="trackingTip(d)"
-                  [attr.aria-label]="trackingTip(d)"
                   data-testid="cp-tracking">
-                  <span class="tracking-dot" aria-hidden="true"></span>
-                  {{ 'compliance.tracking' | transloco }}
+                  <span class="port" data-st="ok" aria-hidden="true"
+                    ><i class="lk"></i><i class="ac"></i
+                  ></span>
+                  {{ trackingSince(d) }}
                 </span>
               </div>
               <div class="actions">
@@ -109,7 +122,6 @@
                   *ngIf="d.adopted"
                   mat-button
                   type="button"
-                  class="stop"
                   [disabled]="!!store.busy"
                   (click)="stop(d)"
                   data-testid="cp-stop">
@@ -121,10 +133,16 @@
                   [matMenuTriggerFor]="exportMenu"
                   [disabled]="!!store.busy"
                   data-testid="cp-export">
-                  <mat-icon aria-hidden="true">download</mat-icon>
                   {{ 'compliance.export' | transloco }}
                 </button>
                 <mat-menu #exportMenu="matMenu" xPosition="before">
+                  <button
+                    mat-menu-item
+                    type="button"
+                    (click)="showReport(true)"
+                    data-testid="cp-export-report">
+                    {{ 'compliance.exportReport' | transloco }}
+                  </button>
                   <button
                     mat-menu-item
                     type="button"
@@ -142,22 +160,12 @@
                 </mat-menu>
                 <button
                   *ngIf="canApply(d)"
-                  mat-flat-button
-                  color="primary"
+                  mat-stroked-button
                   type="button"
                   [disabled]="!!store.busy"
                   (click)="apply(d)"
                   data-testid="cp-apply">
-                  {{ 'compliance.apply' | transloco }}
-                  <span
-                    *ngIf="d.changes.length"
-                    class="apply-n df-numeric"
-                    [attr.aria-label]="
-                      'compliance.changesN'
-                        | transloco: { count: d.changes.length }
-                    "
-                    >{{ d.changes.length }}</span
-                  >
+                  {{ applyKey(d) | transloco: { count: d.changes.length } }}
                 </button>
               </div>
             </header>
@@ -183,8 +191,8 @@
             </div>
 
             <div class="score" *ngIf="score(d) as s">
-              <span class="score-num df-numeric" data-testid="cp-score">
-                <strong>{{ s.pass }}</strong>
+              <span class="score-num" data-testid="cp-score">
+                {{ s.pass }}
                 {{ 'compliance.of' | transloco: { total: s.checked } }}
               </span>
               <span
@@ -199,6 +207,9 @@
                 "
                 ><span [style.width.%]="s.pct"></span
               ></span>
+              <span class="rest" *ngIf="rest(s) as r" data-testid="cp-rest">{{
+                r
+              }}</span>
             </div>
 
             <ul
@@ -224,9 +235,11 @@
                   aria-controls="cp-manual-list"
                   (click)="manualOpen = !manualOpen"
                   data-testid="cp-manual-toggle">
-                  <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                  <mat-icon
+                    aria-hidden="true"
+                    svgIcon="chevron_right"></mat-icon>
                   {{ 'compliance.manual' | transloco }}
-                  <span class="manual-n df-numeric">{{ m.length }}</span>
+                  <span class="manual-n">{{ m.length }}</span>
                 </button>
                 <ul
                   *ngIf="manualOpen"
@@ -248,7 +261,6 @@
           <ng-template #detailPending>
             <df-empty-state
               *ngIf="store.detailFailed; else detailLoading"
-              icon="cloud_off"
               [title]="'compliance.empty.detailFailed' | transloco"
               [actionLabel]="'compliance.retry' | transloco"
               (action)="store.loadDetail(store.selectedId!)"></df-empty-state>
@@ -269,12 +281,14 @@
     [ngClass]="'is-' + c.status"
     [attr.data-testid]="'cp-control-' + c.id">
     <span class="mark">
-      <mat-icon aria-hidden="true">{{ statusIcon(c) }}</mat-icon>
+      <span class="port" [attr.data-st]="statusLight(c)" aria-hidden="true"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
       <span class="sr-only">{{ statusLabel(c) }}:</span>
     </span>
     <span class="body">
       <span class="c-title">{{ c.title }}</span>
-      <span class="c-detail" *ngIf="showDetail(c)">{{ c.detail }}</span>
+      <span class="c-detail" *ngIf="finding(c) as f">{{ f }}</span>
     </span>
     <span class="refs">
       <span class="ref" *ngFor="let r of c.refs; trackBy: trackRef">{{
@@ -284,7 +298,7 @@
     <span class="act">
       <ng-container *ngIf="action(c) as a">
         <a
-          *ngIf="a.kind === 'link'; else applyFix"
+          *ngIf="a.kind === 'link'; else own"
           class="fix"
           [routerLink]="a.path"
           [queryParams]="a.query"
@@ -294,17 +308,21 @@
           data-testid="cp-fix">
           {{ 'compliance.fix' | transloco }}
         </a>
-        <ng-template #applyFix>
+        <ng-template #own>
           <button
             type="button"
             class="fix"
             [disabled]="!!store.busy"
-            (click)="fixWithApply(store.detail!, a)"
+            (click)="run(store.detail!, c, a)"
             [attr.aria-label]="
-              'compliance.fixFor' | transloco: { title: c.title }
+              (a.kind === 'ask' ? 'compliance.askFor' : 'compliance.fixFor')
+                | transloco: { title: c.title }
             "
-            data-testid="cp-fix">
-            {{ 'compliance.fix' | transloco }}
+            [attr.data-testid]="a.kind === 'ask' ? 'cp-ask' : 'cp-fix'">
+            {{
+              (a.kind === 'ask' ? 'compliance.askSomeone' : 'compliance.fix')
+                | transloco
+            }}
           </button>
         </ng-template>
       </ng-container>

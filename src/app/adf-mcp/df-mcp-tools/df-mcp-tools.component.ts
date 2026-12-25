@@ -1,9 +1,7 @@
 /**
- * Tools tab: the single exposure + curation surface (§3) — exposed-service
- * rows with capability-group drill-ins, the Needs-attention group for
- * orphaned entries, Global tools, Custom tools, the "What an agent gets"
- * rail, the Expose-services picker and the "What an agent sees" preview
- * drawer. For `system_mcp` it renders the fixed System API catalog as two
+ * Tools tab: which services this server exposes and which of their tools are
+ * on, the global and custom tools, who can connect, and a summary of what an
+ * agent gets. For `system_mcp` it renders the fixed System API catalog as two
  * capability groups with the same tri-states, fractions, rail and preview.
  *
  * All counts and derivations funnel through McpEditorStore / mcp-effective;
@@ -12,17 +10,24 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import {
   SYSTEM_MCP_TOOLS,
   SystemMcpTool,
 } from 'src/app/adf-services/df-service-details/system-mcp-tools';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import {
   aggregatorsFor,
   GLOBAL_TOOLS,
@@ -57,6 +62,8 @@ import {
   McpPickerResult,
   applyPickerResult,
 } from '../df-mcp-picker/df-mcp-picker.component';
+import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
+import { openTry } from '../df-mcp-try/df-mcp-try.component';
 import { DfMcpPreviewComponent } from '../df-mcp-preview/df-mcp-preview.component';
 import { DfMcpAccessComponent } from '../df-mcp-access/df-mcp-access.component';
 import { DfMcpCustomToolDialogComponent } from './df-mcp-custom-tool-dialog.component';
@@ -65,6 +72,33 @@ import {
   McpRemoveDialogResult,
 } from './df-mcp-remove-dialog.component';
 import { DfMcpRenameDialogComponent } from './df-mcp-rename-dialog.component';
+import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
+
+type SwitchState = 'on' | 'off' | 'mixed';
+
+interface GridHeadGroup {
+  key: string;
+  label: string;
+  state: SwitchState;
+  tip: string;
+  verbs: readonly McpToolDef[];
+  cols: Array<{
+    verb: string;
+    state: SwitchState;
+    tip: string;
+    verbs: readonly McpToolDef[];
+  }>;
+}
+
+interface GridCellGroup {
+  key: string;
+  cells: Array<{
+    verb: string;
+    write: boolean;
+    state: 'on' | 'off' | 'writes-off';
+    tip: string;
+  }>;
+}
 
 interface SystemGroup {
   key: 'sysread' | 'sysmod';
@@ -90,11 +124,17 @@ function isSystemReadTool(t: SystemMcpTool): boolean {
     CommonModule,
     FormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCheckboxModule,
     MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
     MatMenuModule,
     MatSlideToggleModule,
     MatTooltipModule,
+    DfAlertComponent,
+    DfDisclosureComponent,
     DfMcpAccessComponent,
   ],
   templateUrl: './df-mcp-tools.component.html',
@@ -113,9 +153,7 @@ export class DfMcpToolsComponent implements OnChanges {
     }
     if (changes['store'] && !changes['store'].firstChange) {
       this.expanded.clear();
-      this.toolsListOpen.clear();
       this.selected.clear();
-      this.globalsOpen = false;
       this.railReachOpen = false;
       this.filterText = '';
       this.filterKind = 'all';
@@ -146,21 +184,11 @@ export class DfMcpToolsComponent implements OnChanges {
   readonly trackBySvcName = (_: number, s: McpBackendService): string => s.name;
   readonly trackByToolVerb = (_: number, e: { tool: McpToolDef }): string =>
     e.tool.verb;
+  readonly trackByKey = (_: number, g: { key: string }): string => g.key;
   readonly trackByVerb = (_: number, r: { verb: string }): string => r.verb;
 
-  readonly allOffLine =
-    'Agents see this service but can call nothing. Enable tools or remove it.';
-  readonly lazyWhyTooltip =
-    `When the tool list exceeds ${formatKb(LAZY_THRESHOLD_BYTES)} (~8k tokens), agents first ` +
-    `receive ${LAZY_FACADE_TOOLS.length} discovery tools instead of the full catalog: ` +
-    'search_tools → describe_tool → call_tool, with fetch_more for long results. ' +
-    'Every tool stays callable by name.';
-
-  /** Expanded drill-ins, level-2 individual-tools disclosures, by name. */
+  /** Services whose tools were opened, or closed where they start open. */
   expanded = new Set<string>();
-  toolsListOpen = new Set<string>();
-  globalsOpen = false;
-  customsOpen = true;
   railReachOpen = false;
 
   /** Filter strip + bulk selection (appear above ~8 exposed rows). */
@@ -289,20 +317,26 @@ export class DfMcpToolsComponent implements OnChanges {
     });
   }
 
-  setFilterKind(kind: 'db' | 'file'): void {
-    this.filterKind = this.filterKind === kind ? 'all' : kind;
+  /** Lamps compare databases; a single one reads better as a list of tools. */
+  inGrid(svc: McpBackendService): boolean {
+    return this.rowCountOf(svc.kind) > 1;
   }
 
-  typeIcon(kind: McpServiceKind): string {
-    return kind === 'db' ? '⛁' : '🗂';
+  anyGrid(): boolean {
+    return this.serviceRows().some(r => this.inGrid(r.svc));
   }
 
-  typeBadge(kind: McpServiceKind): string {
-    return kind === 'db' ? 'Database' : 'Files';
+  /** What is not in the grid starts open: its tools are nowhere else. */
+  isExpanded(svc: McpBackendService): boolean {
+    return this.expanded.has(svc.name) === this.inGrid(svc);
   }
 
-  isExpanded(name: string): boolean {
-    return this.expanded.has(name);
+  openTools(svc: McpBackendService): void {
+    if (!this.isExpanded(svc)) this.toggleExpand(svc.name);
+  }
+
+  tryIt(tool: string, api?: string): void {
+    openTry(this.dialog, { store: this.store, tool, api });
   }
 
   toggleExpand(name: string): void {
@@ -311,34 +345,18 @@ export class DfMcpToolsComponent implements OnChanges {
       : this.expanded.add(name);
   }
 
-  isToolsListOpen(name: string): boolean {
-    return this.toolsListOpen.has(name);
-  }
-
-  toggleToolsList(name: string): void {
-    this.toolsListOpen.has(name)
-      ? this.toolsListOpen.delete(name)
-      : this.toolsListOpen.add(name);
-  }
-
-  /* --------------------------- access chip --------------------------- */
+  /* --------------------------- access level --------------------------- */
   accessKind(svc: McpBackendService): string {
     return this.store.access(svc).kind;
   }
 
   accessDisplay(svc: McpBackendService): string {
-    const a = this.store.access(svc);
-    const f = this.store.fraction(svc);
-    switch (a.kind) {
-      case 'full':
-        return 'Full';
-      case 'ro':
-        return 'Read-only';
-      case 'zero':
-        return `0 of ${f.total} ⚠`;
-      default:
-        return `Custom ◐ ${f.on} of ${f.total}`;
-    }
+    const labels: Record<string, string> = {
+      full: 'Full',
+      ro: 'Read-only',
+      zero: 'No tools',
+    };
+    return labels[this.accessKind(svc)] ?? 'Custom';
   }
 
   fractionText(svc: McpBackendService): string {
@@ -375,15 +393,7 @@ export class DfMcpToolsComponent implements OnChanges {
     return i === 0 || rows[i - 1].svc.kind !== rows[i].svc.kind;
   }
 
-  groupsForKind(kind: McpServiceKind): readonly McpVerbGroup[] {
-    return verbGroupsFor(kind);
-  }
-
-  kindTitle(kind: McpServiceKind): string {
-    return kind === 'db' ? 'Databases' : 'File storage';
-  }
-
-  shortGroupLabel(g: McpVerbGroup): string {
+  private groupLabel(g: McpVerbGroup): string {
     const short: Record<string, string> = {
       read: 'Read',
       schema: 'Schema',
@@ -395,8 +405,38 @@ export class DfMcpToolsComponent implements OnChanges {
     return short[g.key] ?? g.label;
   }
 
-  isWriteVerb(verb: string): boolean {
-    return WRITE_VERBS.has(verb);
+  /** Column heads of one kind, with the state over all its services. */
+  gridHead(kind: McpServiceKind): GridHeadGroup[] {
+    return this.memoized(`head:${kind}`, String(this.store.version), () =>
+      verbGroupsFor(kind).map(g => ({
+        key: g.key,
+        label: this.groupLabel(g),
+        state: this.columnState(kind, g.verbs),
+        tip: this.columnTip(kind, g.label, g.verbs),
+        verbs: g.verbs,
+        cols: g.verbs.map(v => ({
+          verb: v.verb,
+          state: this.columnState(kind, [v]),
+          tip: this.columnTip(kind, v.verb, [v]),
+          verbs: [v],
+        })),
+      }))
+    );
+  }
+
+  /** The lamps of one service. */
+  rowCells(svc: McpBackendService): GridCellGroup[] {
+    return this.memoized(`cells:${svc.name}`, String(this.store.version), () =>
+      verbGroupsFor(svc.kind).map(g => ({
+        key: g.key,
+        cells: g.verbs.map(v => ({
+          verb: v.verb,
+          write: WRITE_VERBS.has(v.verb),
+          state: this.cellState(svc, v.verb),
+          tip: this.cellTip(svc, v.verb),
+        })),
+      }))
+    );
   }
 
   cellState(svc: McpBackendService, verb: string): 'on' | 'off' | 'writes-off' {
@@ -407,7 +447,7 @@ export class DfMcpToolsComponent implements OnChanges {
     return 'on';
   }
 
-  cellTip(svc: McpBackendService, verb: string): string {
+  private cellTip(svc: McpBackendService, verb: string): string {
     const state = this.cellState(svc, verb);
     const what =
       state === 'on'
@@ -435,10 +475,7 @@ export class DfMcpToolsComponent implements OnChanges {
   }
 
   /** on / off / mixed over every exposed service of the kind. */
-  columnState(
-    kind: McpServiceKind,
-    verbs: readonly McpToolDef[]
-  ): 'on' | 'off' | 'mixed' {
+  columnState(kind: McpServiceKind, verbs: readonly McpToolDef[]): SwitchState {
     let on = 0;
     let total = 0;
     for (const svc of this.exposedOfKind(kind)) {
@@ -458,7 +495,7 @@ export class DfMcpToolsComponent implements OnChanges {
     }
   }
 
-  columnTip(
+  private columnTip(
     kind: McpServiceKind,
     label: string,
     verbs: readonly McpToolDef[]
@@ -499,24 +536,6 @@ export class DfMcpToolsComponent implements OnChanges {
 
   emittedName(svc: McpBackendService, verb: string): string {
     return emittedDbToolName(this.eff().effectiveStyle, svc.name, verb);
-  }
-
-  verbCount(svc: McpBackendService): number {
-    return verbsFor(svc.kind).length;
-  }
-
-  mergedCaption(svc: McpBackendService): string {
-    const kind = svc.kind === 'db' ? 'databases' : 'file services';
-    const one = svc.kind === 'db' ? 'database' : 'file service';
-    return (
-      `Tools are shared across your ${kind}. Turning one off here removes ` +
-      `${svc.name} from that tool's allowed services; turning it off in ` +
-      `every ${one} removes the tool.`
-    );
-  }
-
-  showMergedCaption(svc: McpBackendService): boolean {
-    return this.store.cfg.toolStyle === 'merged';
   }
 
   /** Other exposed databases a db curation pattern can be copied to. */
@@ -560,6 +579,7 @@ export class DfMcpToolsComponent implements OnChanges {
     this.dialog
       .open(DfMcpRemoveDialogComponent, {
         data: { names, orphan },
+        restoreFocus: dialogOpener(),
         maxWidth: '95vw',
       })
       .afterClosed()
@@ -704,18 +724,14 @@ export class DfMcpToolsComponent implements OnChanges {
   }
 
   /* --------------------------- global tools --------------------------- */
-  aggregatorsShown(): boolean {
-    const e = this.eff();
-    return aggregatorsFor(e.dbServices, e.fileServices).length > 0;
-  }
-
-  globalToolList(): Array<{ tool: McpToolDef; aggregator: boolean }> {
+  /** Global tools plus the cross-service ones the exposed services unlock. */
+  globalToolList(): Array<{ tool: McpToolDef }> {
     return this.memoized('globalToolList', String(this.store.version), () => {
-      const out = GLOBAL_TOOLS.map(tool => ({ tool, aggregator: false }));
       const e = this.eff();
-      for (const tool of aggregatorsFor(e.dbServices, e.fileServices))
-        out.push({ tool, aggregator: true });
-      return out;
+      return [
+        ...GLOBAL_TOOLS,
+        ...aggregatorsFor(e.dbServices, e.fileServices),
+      ].map(tool => ({ tool }));
     });
   }
 
@@ -799,10 +815,16 @@ export class DfMcpToolsComponent implements OnChanges {
   }
 
   deleteCustomTool(tool: any): void {
-    const ok = window.confirm(`Delete custom tool "${tool?.name}"?`);
-    if (!ok) return;
-    this.store.cfg.customTools = this.customTools().filter(t => t !== tool);
-    this.store.touch();
+    mcpConfirm(this.dialog, {
+      title: `Delete ${tool?.name}?`,
+      text: 'It is gone for good once you save.',
+      action: 'Delete tool',
+      destructive: true,
+    }).subscribe(yes => {
+      if (!yes) return;
+      this.store.cfg.customTools = this.customTools().filter(t => t !== tool);
+      this.store.touch();
+    });
   }
 
   /* -------------------------------- rail ------------------------------- */
@@ -815,10 +837,11 @@ export class DfMcpToolsComponent implements OnChanges {
     const e = this.eff();
     const out: string[] = [];
     if (e.dbServices > 0) {
-      const shared = e.effectiveStyle === 'merged' ? 'shared set — ' : '';
       out.push(
-        `${e.dbTools} database (${shared}write reaches ${e.writeReachDb} of ` +
-          `${e.dbServices} ${e.dbServices === 1 ? 'database' : 'databases'})`
+        e.dbServices === 1
+          ? `${e.dbTools} database`
+          : `${e.dbTools} database, writing to ${e.writeReachDb} of ` +
+              `${e.dbServices} databases`
       );
     }
     if (e.fileServices > 0) {
@@ -854,11 +877,11 @@ export class DfMcpToolsComponent implements OnChanges {
       const mod = this.systemGroups[1].tools.filter(t =>
         this.store.isBareToolEnabled(t.name)
       );
-      const ok = window.confirm(
-        `Turn off all ${mod.length} write and execute tools? You can undo until you save.`
+      this.askReadOnly(`${mod.length} write and execute tools`).subscribe(
+        yes => {
+          if (yes) mod.forEach(t => this.store.setBareTool(t.name, false));
+        }
       );
-      if (!ok) return;
-      mod.forEach(t => this.store.setBareTool(t.name, false));
       return;
     }
     const e = this.eff();
@@ -868,13 +891,20 @@ export class DfMcpToolsComponent implements OnChanges {
       e.writeCapableCustoms > 0
         ? ` and ${e.writeCapableCustoms} custom ${e.writeCapableCustoms === 1 ? 'tool' : 'tools'}`
         : '';
-    const ok = window.confirm(
-      `Turn off all ${e.writeVerbs} write and execute tools across ` +
-        `${e.writeReach} ${e.writeReach === 1 ? 'service' : 'services'}${customs}? ` +
-        'You can undo until you save.'
-    );
-    if (!ok) return;
-    this.store.makeReadOnly();
+    this.askReadOnly(
+      `${e.writeVerbs} write and execute tools across ` +
+        `${e.writeReach} ${e.writeReach === 1 ? 'service' : 'services'}${customs}`
+    ).subscribe(yes => {
+      if (yes) this.store.makeReadOnly();
+    });
+  }
+
+  private askReadOnly(what: string): Observable<boolean> {
+    return mcpConfirm(this.dialog, {
+      title: 'Make this server read-only?',
+      text: `Turns off all ${what}. You can undo it until you save.`,
+      action: 'Make read-only',
+    });
   }
 
   /**
@@ -929,7 +959,7 @@ export class DfMcpToolsComponent implements OnChanges {
     return names;
   }
 
-  /** '▸ Copy tool list' (§3.3): plain-text export, one served name per line. */
+  /** Plain-text export, one served name per line. */
   copyToolList(): void {
     const names = this.servedToolNames();
     navigator.clipboard?.writeText(names.join('\n')).catch(() => undefined);
@@ -960,10 +990,10 @@ export class DfMcpToolsComponent implements OnChanges {
     this.dialog.open(DfMcpPreviewComponent, {
       data: { store: this.store },
       position: { top: '0', right: '0' },
-      height: '100vh',
       width: '560px',
-      maxWidth: '95vw',
-      panelClass: 'mcp-preview-pane',
+      maxWidth: '100vw',
+      height: '100vh',
+      panelClass: 'df-sheet',
     });
   }
 

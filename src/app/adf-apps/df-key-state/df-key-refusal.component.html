@@ -1,0 +1,81 @@
+<p>
+  {{
+    (refusedAt() ? 'apps.refused.whereWhen' : 'apps.refused.when')
+      | transloco: { api: refusedAt(), ago: ago }
+  }}
+  {{ 'apps.refused.why' | transloco: { role: caller.roleName } }}
+</p>
+
+<div class="fields">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>{{ 'apps.refused.api' | transloco }}</mat-label>
+    <mat-select
+      data-testid="key-refusal-api"
+      [value]="api()"
+      (selectionChange)="choose($event.value)">
+      <df-select-search #apiSearch></df-select-search>
+      <mat-option
+        *ngFor="
+          let option of apis() | dfSearch: apiSearch.query : '' : 'label';
+          trackBy: trackById
+        "
+        [value]="option"
+        >{{ labelOf(option) }}</mat-option
+      >
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field *ngIf="!whole" appearance="outline" subscriptSizing="dynamic">
+    <mat-label>{{ 'apps.refused.table' | transloco }}</mat-label>
+    <mat-select
+      data-testid="key-refusal-table"
+      [value]="table()"
+      [disabled]="!tables()"
+      (selectionChange)="table.set($event.value)">
+      <df-select-search #tableSearch></df-select-search>
+      <mat-option
+        *ngFor="
+          let option of missing() | dfSearch: tableSearch.query;
+          trackBy: trackByValue
+        "
+        [value]="option"
+        >{{ option }}</mat-option
+      >
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field class="short" appearance="outline" subscriptSizing="dynamic">
+    <mat-label>{{ 'apps.refused.action' | transloco }}</mat-label>
+    <mat-select
+      [value]="action()"
+      (selectionChange)="chooseAction($event.value)">
+      <mat-option *ngFor="let option of actions" [value]="option">{{
+        'apps.refused.actions.' + option.name | transloco
+      }}</mat-option>
+    </mat-select>
+  </mat-form-field>
+</div>
+
+<div class="do">
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    data-testid="key-refusal-add"
+    [disabled]="(!table() && !whole) || saving()"
+    (click)="add()">
+    {{
+      (table() || whole ? 'apps.refused.add' : 'apps.refused.addTable')
+        | transloco
+          : {
+              table: table() ?? (api() ? labelOf(api()!) : ''),
+              role: caller.roleName,
+            }
+    }}
+  </button>
+  <span *ngIf="others() as names">{{
+    'apps.refused.others' | transloco: { names }
+  }}</span>
+  <span *ngIf="tables()?.length && !missing().length">{{
+    'apps.refused.nothingMissing' | transloco
+  }}</span>
+</div>
+<p class="error" role="alert" *ngIf="error()">{{ error() | transloco }}</p>

@@ -6,50 +6,29 @@
   display: flex;
   flex-direction: column;
   max-height: 92vh;
-
-  --editor-field: var(--df-field-height);
 }
 
-// One look for every field here, those of the pickers and conditions included.
+// Every field here, those of the pickers and conditions included.
 :host ::ng-deep {
-  .mat-mdc-text-field-wrapper.mdc-text-field--outlined
-    .mat-mdc-form-field-infix {
-    min-height: var(--editor-field);
-    padding-top: calc((var(--editor-field) - 2rem) / 2);
-    padding-bottom: calc((var(--editor-field) - 2rem) / 2);
+  // One line of text is as tall as an input.
+  .mat-mdc-form-field textarea.mat-mdc-input-element {
+    line-height: 24px;
   }
 
-  .mat-mdc-form-field.chips .mat-mdc-form-field-infix {
-    padding-top: calc((var(--editor-field) - 3.2rem) / 2);
-    padding-bottom: calc((var(--editor-field) - 3.2rem) / 2);
-  }
+  // Chips in a field keep it as tall as the others.
+  .chips {
+    --mdc-chip-container-height: 24px;
 
-  .mat-mdc-form-field .mat-mdc-input-element {
-    line-height: 2rem;
-  }
+    .mdc-evolution-chip-set__chips {
+      gap: 4px;
+      margin: 0;
+    }
 
-  .mat-mdc-form-field input.mat-mdc-input-element {
-    height: 2rem;
-  }
-
-  .mat-mdc-form-field input.mat-mdc-chip-input {
-    // Not height: Material sets that on fields without a label.
-    min-height: 3.2rem;
-    margin-top: 0;
-    margin-bottom: 0;
-  }
-
-  .mat-mdc-form-field .mat-mdc-chip {
-    margin-top: 0.4rem;
-    margin-bottom: 0.4rem;
-  }
-
-  .mat-mdc-chip.mat-mdc-standard-chip {
-    --mdc-chip-elevated-container-color: var(--df-accent-soft);
-    --mdc-chip-label-text-color: var(--df-text);
-    --mdc-chip-with-trailing-icon-trailing-icon-color: var(--df-text-2);
-
-    max-width: 100%;
+    .mat-mdc-chip,
+    input.mat-mdc-chip-input {
+      margin: 0;
+      max-width: 100%;
+    }
   }
 
   // A long word ends in an ellipsis, with Remove still in reach.
@@ -64,72 +43,12 @@
     text-overflow: ellipsis;
   }
 
-  .mat-mdc-chip .mat-mdc-chip-remove {
-    opacity: 1;
-  }
-
-  .segments.mat-button-toggle-group {
-    --mat-standard-button-toggle-selected-state-text-color: var(--df-text);
-  }
-
-  .segments .mat-button-toggle-label-content {
-    line-height: calc(var(--editor-field) - 2px);
-  }
-
-  @media (max-width: 640px) {
-    .mat-mdc-form-field .mat-mdc-chip {
-      --mdc-chip-container-height: 3.2rem;
-
-      margin-top: 0;
-      margin-bottom: 0;
-    }
-
-    .mat-mdc-chip .mat-mdc-chip-remove {
-      height: 3.2rem;
-      padding: 0 var(--df-space-2);
-
-      .mat-icon {
-        height: 1.8rem;
-      }
-    }
-  }
-
-  .mat-mdc-form-field .mat-mdc-select-trigger {
-    height: 2rem;
-    line-height: 2rem;
-  }
-
   .mat-mdc-form-field-error-wrapper {
     padding: var(--df-space-1) 0 0;
   }
 
-  .mat-mdc-form-field-error {
-    color: var(--df-danger);
-    font-size: var(--df-font-size-xs);
-    line-height: var(--df-lh-base);
-
-    &::before {
-      content: none;
-    }
-  }
-
-  .mat-mdc-button {
-    font-size: var(--df-font-size-sm);
-  }
-
-  .mat-mdc-icon-button.mat-mdc-button-base {
-    --mdc-icon-button-state-layer-size: var(--editor-field);
-
-    width: var(--editor-field);
-    height: var(--editor-field);
-    padding: calc((var(--editor-field) - 2rem) / 2);
-    color: var(--df-text-muted);
-
-    .mat-icon {
-      width: 2rem;
-      height: 2rem;
-      font-size: 2rem;
-    }
+  .mat-mdc-form-field-error::before {
+    content: none;
   }
 }
 
@@ -161,11 +80,8 @@ mat-dialog-content.editor__body {
 }
 
 .sheet__label {
-  padding: calc((var(--editor-field) - 2rem) / 2) 0;
-  color: var(--df-text);
-  font-size: var(--df-font-size-sm);
-  font-weight: var(--df-font-weight-medium);
-  line-height: 2rem;
+  padding: 10px 0;
+  line-height: 20px;
   overflow-wrap: anywhere;
 }
 
@@ -176,7 +92,6 @@ mat-dialog-content.editor__body {
 
 .sheet__check {
   grid-column: 2;
-  margin-left: -8px;
 }
 
 .sheet__group {
@@ -215,14 +130,13 @@ mat-dialog-content.editor__body {
 }
 
 // Its text starts where the fields do.
-.sheet__add.mat-mdc-button {
-  --mdc-text-button-label-text-color: var(--df-accent-strong);
-
-  margin-left: -8px;
+.sheet__add {
+  margin-left: -10px;
 }
 
-.segments {
-  font-size: var(--df-font-size-sm);
+// Centred on the line of the fields.
+.sheet__remove {
+  margin: 3px 0;
 }
 
 // Reads as a sentence: Count of rows in members.
@@ -236,7 +150,7 @@ mat-dialog-content.editor__body {
 
 .calc__word {
   width: 1.4rem;
-  line-height: var(--editor-field);
+  line-height: var(--df-field-height);
   text-align: center;
 }
 
@@ -266,7 +180,7 @@ input.editor__code {
 .editor__run {
   flex: none;
   max-height: 40vh;
-  padding: var(--df-space-3) var(--df-space-5) 0;
+  padding: var(--df-space-3) var(--df-space-5);
   overflow-y: auto;
   border-top: 1px solid var(--df-border-2);
 
@@ -277,7 +191,7 @@ input.editor__code {
 
 .editor__foot {
   flex: none;
-  background: var(--df-surface);
+  background: var(--df-field);
 }
 
 // Too small to hold the form and a result apart: all of it scrolls as one,
@@ -314,12 +228,11 @@ input.editor__code {
 }
 
 @media (max-width: 640px) {
-  :host {
-    --editor-field: 44px;
-  }
-
+  h2[mat-dialog-title],
   mat-dialog-content.editor__body,
-  .editor__run {
+  .editor__run,
+  .problem,
+  mat-dialog-actions {
     padding-right: var(--df-space-4);
     padding-left: var(--df-space-4);
   }
@@ -348,10 +261,6 @@ input.editor__code {
       grid-row: 1;
       grid-column: 2;
     }
-  }
-
-  .sheet__add {
-    min-height: 44px;
   }
 
   .sheet .sheet__half {

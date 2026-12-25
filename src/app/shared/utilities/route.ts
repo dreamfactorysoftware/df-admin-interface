@@ -2,7 +2,10 @@ import { Routes } from '@angular/router';
 import { Nav } from '../types/nav';
 import { ROUTES } from '../types/routes';
 
-const filteredFromNav = [
+/** Catches every address no other route knows. */
+export const NOT_FOUND_PATH = '**';
+
+const filteredFromNav: string[] = [
   ROUTES.CREATE,
   ROUTES.IMPORT,
   ROUTES.EDIT,
@@ -13,18 +16,7 @@ const filteredFromNav = [
   ROUTES.ERROR,
   ROUTES.LICENSE_EXPIRED,
   ROUTES.TRIAL_EXPIRED,
-];
-
-const navIcons = [
-  'home',
-  'ai',
-  'admin-settings',
-  'api-connections',
-  'api-security',
-  'system-settings',
-  'api-builder',
-  'agents',
-  'alerts',
+  NOT_FOUND_PATH,
 ];
 
 export function transformRoutes(routes: Routes, root = ''): Array<Nav> {
@@ -33,7 +25,7 @@ export function transformRoutes(routes: Routes, root = ''): Array<Nav> {
       route =>
         route.path &&
         !route.path.includes(':') &&
-        !filteredFromNav.includes(route.path as ROUTES)
+        !filteredFromNav.includes(route.path)
     )
     .map(route => {
       const navMetadata = {
@@ -44,10 +36,6 @@ export function transformRoutes(routes: Routes, root = ''): Array<Nav> {
           ? { labelPath: route.data['navLabelPath'] }
           : {}),
       };
-      // FB4: only top-level pillars carry an icon. A route named like a pillar
-      // (e.g. api-builder under api-types) must render icon-less when it sits
-      // nested, matching every other nested sibling. root === '' == top level.
-      const icon = root === '' ? findIconForRoute(route as string) : '';
       if (route.children) {
         const subRoutes = transformRoutes(
           route.children,
@@ -58,25 +46,15 @@ export function transformRoutes(routes: Routes, root = ''): Array<Nav> {
           ...navMetadata,
           subRoutes: subRoutes.length ? subRoutes : undefined,
           route: route.path as ROUTES,
-          icon,
         };
       }
       return {
         path: `${root}/${route.path}`,
         ...navMetadata,
         route: route.path as ROUTES,
-        icon,
       };
     });
 }
-
-const findIconForRoute = (routeName: any) => {
-  if (navIcons.includes(routeName.path)) {
-    return `assets/img/nav/${routeName?.path}.svg`;
-  } else {
-    return '';
-  }
-};
 
 export function accessibleRoutes(
   navs: Array<Nav>,
@@ -256,6 +234,15 @@ export function generateBreadcrumb(
 
       if (route.path === urlSegments[index] || isDynamic) {
         matched = true;
+        const section = route.data?.['section'];
+        if (section) {
+          // The sidebar shows this page under another section than its path.
+          breadcrumbs.splice(0, breadcrumbs.length, {
+            label: section,
+            path: section,
+            translationKey: `nav.${section}.header`,
+          });
+        }
         if (
           route.children &&
           route.children.some(child => child.path === '' && child.redirectTo)

@@ -1,24 +1,19 @@
-<ng-container *transloco="let t; read: 'tryIt'">
-  <section class="try-it" data-testid="df-try-it">
-    <!-- Request line: method + path. The host (API docs builder) can hide this
-         and own the URL itself; standalone use keeps it. -->
+<section
+  class="try-it"
+  data-testid="df-try-it"
+  [class.try-it--missing]="errorKey === 'missing'"
+  *transloco="let t; read: 'tryIt'">
+  <!-- A form, so Enter in any field sends the call. -->
+  <form class="try-it__call" novalidate (ngSubmit)="send()">
     <div class="try-it__request-line" *ngIf="!hideRequestLine">
-      <!-- Locked: the host sets the verb by the chosen operation. -->
-      <span
-        *ngIf="lockMethod"
-        class="try-it__method-chip"
-        [ngClass]="'m-' + method.toLowerCase()"
-        [attr.aria-label]="t('methodLabel')"
-        >{{ method }}</span
-      >
       <mat-form-field
-        *ngIf="!lockMethod"
         appearance="outline"
-        class="try-it__method">
+        class="try-it__method"
+        subscriptSizing="dynamic">
         <mat-select
+          name="method"
           [(ngModel)]="method"
-          [attr.aria-label]="t('methodLabel')"
-          panelClass="try-it__method-panel">
+          [aria-label]="t('methodLabel')">
           <mat-option
             *ngFor="let m of methods; trackBy: trackByIndex"
             [value]="m">
@@ -26,110 +21,40 @@
           </mat-option>
         </mat-select>
       </mat-form-field>
-
-      <mat-form-field appearance="outline" class="try-it__path">
+      <mat-form-field
+        appearance="outline"
+        class="try-it__path"
+        subscriptSizing="dynamic">
         <input
           matInput
+          name="path"
           [(ngModel)]="path"
-          [placeholder]="t('pathPlaceholder')"
+          placeholder="/"
+          [attr.aria-label]="t('path')"
           spellcheck="false"
           autocapitalize="off"
           autocomplete="off" />
       </mat-form-field>
     </div>
+    <ng-content select="[tryItRequest]"></ng-content>
 
-    <!-- Params / Headers / Body: fill in the values for the built call -->
-    <mat-tab-group
-      class="try-it__tabs"
-      [disableRipple]="true"
-      animationDuration="0ms">
-      <mat-tab [label]="t('tabs.params')">
-        <div class="try-it__kv">
-          <div
-            class="try-it__kv-row"
-            *ngFor="let p of params; let idx = index; trackBy: trackByIndex">
-            <input
-              class="try-it__kv-input"
-              [(ngModel)]="p.key"
-              [placeholder]="t('key')"
-              spellcheck="false" />
-            <input
-              class="try-it__kv-input"
-              [(ngModel)]="p.value"
-              [placeholder]="t('value')"
-              spellcheck="false" />
-            <button
-              mat-icon-button
-              type="button"
-              class="try-it__kv-remove"
-              [attr.aria-label]="t('removeRow')"
-              (click)="removeParam(idx)">
-              <mat-icon>close</mat-icon>
-            </button>
-          </div>
-          <button
-            mat-button
-            type="button"
-            class="try-it__kv-add"
-            (click)="addParam()">
-            <mat-icon>add</mat-icon>{{ t('addParam') }}
-          </button>
-        </div>
-      </mat-tab>
-
-      <mat-tab [label]="t('tabs.headers')">
-        <div class="try-it__kv">
-          <div
-            class="try-it__kv-row"
-            *ngFor="let h of headers; let idx = index; trackBy: trackByIndex">
-            <input
-              class="try-it__kv-input"
-              [(ngModel)]="h.key"
-              [placeholder]="t('key')"
-              spellcheck="false" />
-            <input
-              class="try-it__kv-input"
-              [(ngModel)]="h.value"
-              [placeholder]="t('value')"
-              spellcheck="false" />
-            <button
-              mat-icon-button
-              type="button"
-              class="try-it__kv-remove"
-              [attr.aria-label]="t('removeRow')"
-              (click)="removeHeader(idx)">
-              <mat-icon>close</mat-icon>
-            </button>
-          </div>
-          <button
-            mat-button
-            type="button"
-            class="try-it__kv-add"
-            (click)="addHeader()">
-            <mat-icon>add</mat-icon>{{ t('addHeader') }}
-          </button>
-          <p class="try-it__kv-note">{{ t('authNote') }}</p>
-        </div>
-      </mat-tab>
-
-      <mat-tab [label]="t('tabs.body')" [disabled]="!methodHasBody">
-        <textarea
-          class="try-it__body"
-          [(ngModel)]="bodyText"
-          [placeholder]="t('bodyPlaceholder')"
-          spellcheck="false"
-          rows="8"></textarea>
-      </mat-tab>
-    </mat-tab-group>
-
-    <!-- Send + identity, co-located directly above the response. -->
     <div class="try-it__send-area">
-      <mat-form-field appearance="outline" class="try-it__identity-select">
+      <mat-form-field
+        appearance="outline"
+        class="try-it__identity-select"
+        subscriptSizing="dynamic">
         <mat-label>{{ t('identityLabel') }}</mat-label>
         <mat-select
+          name="identity"
           [(ngModel)]="selectedIdentityId"
           (selectionChange)="onIdentityChange()"
           data-testid="try-it-identity">
+          <mat-select-trigger>
+            {{ selectedIdentity.label || t('you') }}
+            <span class="try-it__identity-meta">{{
+              selectedIdentity.roleName
+            }}</span>
+          </mat-select-trigger>
           <df-select-search #identitySearch></df-select-search>
           <mat-option
             *ngFor="
@@ -137,57 +62,144 @@
                 | dfSearch: identitySearch.query : '' : 'label';
               trackBy: trackByIdentity
             "
-            [value]="i.id"
-            [class.try-it__identity-option--session]="i.type === 'session'">
-            <span class="try-it__identity-name">{{ i.label }}</span>
-            <span
-              class="try-it__identity-default"
-              *ngIf="i.type === 'session'"
-              >{{ t('sessionDefault') }}</span
-            >
-            <span class="try-it__identity-meta" *ngIf="i.roleName">
-              {{ i.roleName }}</span
-            >
+            [value]="i.id">
+            {{ i.label || t('you') }}
+            <span class="try-it__identity-meta">
+              {{ i.roleName }}
+              <ng-container *ngIf="mayCall(i) === false">
+                · {{ t('noAccess') }}</ng-container
+              >
+            </span>
           </mat-option>
         </mat-select>
       </mat-form-field>
-      <df-badge
-        *ngIf="selectedIdentity?.readOnly"
-        variant="neutral"
-        [label]="t('readOnly')"></df-badge>
-      <span class="try-it__send-spacer"></span>
       <button
         mat-flat-button
         color="primary"
         class="try-it__send"
-        type="button"
-        [disabled]="loading"
-        (click)="send()"
+        type="submit"
+        [attr.aria-busy]="loading"
         data-testid="try-it-send">
-        <mat-spinner *ngIf="loading" diameter="16"></mat-spinner>
-        <span *ngIf="!loading">{{ t('send') }}</span>
+        <mat-spinner
+          *ngIf="loading; else sendLabel"
+          diameter="16"></mat-spinner>
+        <ng-template #sendLabel>{{ t('send') }}</ng-template>
       </button>
     </div>
-    <p class="try-it__url df-numeric" [title]="requestUrl">{{ requestUrl }}</p>
-    <span class="try-it__identity-hint">{{ t('identityHint') }}</span>
+    <p class="try-it__error" role="alert" *ngIf="errorKey">
+      {{ t(errorKey, { fields: missing }) }}
+    </p>
 
-    <!-- Response: directly below Send. -->
-    <div class="try-it__response" *ngIf="response">
-      <div class="try-it__response-meta">
-        <df-badge
-          [variant]="statusVariant"
-          [label]="response.status + ' ' + response.statusText"></df-badge>
-        <span class="try-it__meta-item df-numeric"
-          >{{ response.durationMs }} {{ t('ms') }}</span
-        >
-        <span class="try-it__meta-item df-numeric">{{
-          formatSize(response.sizeBytes)
-        }}</span>
-        <span class="try-it__response-spacer"></span>
+    <label class="try-it__body-field" *ngIf="methodHasBody">
+      {{ t('body') }}
+      <textarea
+        class="try-it__body df-code"
+        name="body"
+        [(ngModel)]="bodyText"
+        [rows]="bodyRows"
+        spellcheck="false"></textarea>
+    </label>
+
+    <div class="try-it__params">
+      <ng-container
+        *ngFor="let p of params; let i = index; trackBy: trackByIndex">
+        <ng-container
+          *ngIf="!isFolded(p, i)"
+          [ngTemplateOutlet]="row"
+          [ngTemplateOutletContext]="{
+            $implicit: p,
+            i,
+            header: false,
+          }"></ng-container>
+        <div
+          class="try-it__filter"
+          *ngIf="filterOpen && p.key === 'filter' && filterFields">
+          <df-filter-builder
+            [fields]="filterFields"
+            (filterChange)="p.value = $event"></df-filter-builder>
+        </div>
+      </ng-container>
+      <button
+        *ngIf="foldedCount as count"
+        mat-button
+        type="button"
+        class="try-it__more"
+        (click)="showAll = true">
+        {{ t('showMore', { count }) }}
+      </button>
+      <ng-container
+        *ngFor="let h of headers; let i = index; trackBy: trackByIndex"
+        [ngTemplateOutlet]="row"
+        [ngTemplateOutletContext]="{
+          $implicit: h,
+          i,
+          header: true,
+        }"></ng-container>
+    </div>
+
+    <div class="try-it__adds">
+      <button mat-button type="button" (click)="addParam()">
+        <mat-icon svgIcon="add"></mat-icon>{{ t('addParam') }}
+      </button>
+      <button mat-button type="button" (click)="addHeader()">
+        <mat-icon svgIcon="add"></mat-icon>{{ t('addHeader') }}
+      </button>
+    </div>
+  </form>
+
+  <div class="try-it__out">
+    <div class="try-it__snippet">
+      <div class="try-it__bar">
         <mat-button-toggle-group
+          [(ngModel)]="snippetLang"
+          class="try-it__snippet-lang"
+          [attr.aria-label]="t('codeLanguage')">
+          <mat-button-toggle value="curl">curl</mat-button-toggle>
+          <mat-button-toggle value="python">Python</mat-button-toggle>
+          <mat-button-toggle value="js">JS</mat-button-toggle>
+          <mat-button-toggle value="mcp">MCP</mat-button-toggle>
+        </mat-button-toggle-group>
+        <button
+          mat-button
+          type="button"
+          class="try-it__copy"
+          (click)="copySnippet()">
+          <mat-icon
+            [svgIcon]="copied === 'code' ? 'check' : 'content_copy'"></mat-icon
+          >{{ t(copied === 'code' ? 'copied' : 'copy') }}
+        </button>
+      </div>
+      <pre
+        class="try-it__code df-code"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="
+          t('code')
+        "><code [dfCodeText]="displaySnippet"></code></pre>
+    </div>
+
+    <div
+      class="try-it__response"
+      *ngIf="response"
+      data-testid="try-it-response">
+      <div class="try-it__bar">
+        <span class="try-it__status" role="status">
+          <df-badge
+            [variant]="statusVariant"
+            [label]="response.status + ' ' + response.statusText"></df-badge>
+          <span class="try-it__meta-item df-numeric"
+            >{{ response.durationMs }} {{ t('ms') }}</span
+          >
+          <span class="try-it__meta-item df-numeric">{{
+            formatSize(response.sizeBytes)
+          }}</span>
+        </span>
+        <mat-button-toggle-group
+          *ngIf="response.isJson"
           [(ngModel)]="viewMode"
-          class="try-it__view-toggle">
-          <mat-button-toggle value="pretty" [disabled]="!response.isJson">{{
+          class="try-it__view-toggle"
+          [attr.aria-label]="t('responseView')">
+          <mat-button-toggle value="pretty">{{
             t('pretty')
           }}</mat-button-toggle>
           <mat-button-toggle value="raw">{{ t('raw') }}</mat-button-toggle>
@@ -197,66 +209,110 @@
           type="button"
           [attr.aria-label]="t('copyResponse')"
           (click)="copyResponse()">
-          <mat-icon>content_copy</mat-icon>
+          <mat-icon
+            [svgIcon]="
+              copied === 'response' ? 'check' : 'content_copy'
+            "></mat-icon>
         </button>
       </div>
 
-      <!-- Denial: the boundary held. Scoped key hit a 401/403 -->
-      <div
-        class="try-it__denied-banner"
-        *ngIf="isDenied"
-        data-testid="try-it-denied">
-        <mat-icon class="try-it__denied-icon">block</mat-icon>
-        <div class="try-it__denied-body">
-          <df-badge variant="danger" [label]="t('deniedTitle')"></df-badge>
-          <span class="try-it__denied-copy">{{
-            t('deniedBoundary', {
-              role: deniedIdentityLabel,
-              method: method,
-            })
-          }}</span>
-        </div>
-      </div>
-
-      <!-- Denied fields: what the active identity cannot see vs. the session -->
-      <div class="try-it__denied" *ngIf="deniedFields.length">
-        <span class="try-it__denied-label">{{ t('deniedLabel') }}</span>
-        <span
-          class="try-it__denied-field"
-          *ngFor="let f of deniedFields; trackBy: trackByField"
-          >{{ f }}</span
+      <p class="try-it__denied" *ngIf="isDenied" data-testid="try-it-denied">
+        {{ t('refused.' + refusal.deed, refusal) }}
+        <a
+          *ngIf="selectedIdentity.roleId as roleId"
+          [routerLink]="['/api-connections/role-based-access', roleId]"
+          >{{ t('editRole') }}</a
         >
-      </div>
+      </p>
+      <p
+        class="try-it__denied"
+        *ngIf="isKeyUnknown"
+        data-testid="try-it-no-key">
+        {{ t('refused.noKey') }}
+      </p>
+      <p class="try-it__denied" *ngIf="deniedFields.length">
+        {{ t('deniedLabel', { key: selectedIdentity.label }) }}
+        <code>{{ deniedFields.join(', ') }}</code>
+      </p>
 
-      <pre class="try-it__code try-it__response-body"><code>{{
-        responseBody
-      }}</code></pre>
+      <pre
+        class="try-it__code df-code try-it__response-body"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="
+          t('response')
+        "><code [dfCodeText]="responseBody"></code></pre>
     </div>
+  </div>
 
-    <p class="try-it__error" *ngIf="errorMessage">{{ errorMessage }}</p>
+  <ng-template #row let-p let-i="i" let-header="header">
+    <div class="try-it__param">
+      <label
+        *ngIf="p.doc; else customKey"
+        class="try-it__label"
+        [attr.for]="'try-it-' + (header ? 'h' : 'p') + i"
+        [title]="p.doc.description">
+        <span>{{ p.key }}</span>
+        <small
+          >{{ p.doc.type }} {{ header ? t('header') : '' }}
+          <ng-container *ngIf="p.doc.required">{{
+            t('required')
+          }}</ng-container></small
+        >
+      </label>
+      <ng-template #customKey>
+        <input
+          class="try-it__input try-it__key"
+          [name]="'k' + header + i"
+          [(ngModel)]="p.key"
+          [placeholder]="header ? t('headerName') : t('key')"
+          [attr.aria-label]="header ? t('headerName') : t('key')"
+          autocomplete="off"
+          spellcheck="false" />
+      </ng-template>
 
-    <!-- Export: copy the built request as curl / Python / JS / MCP config. -->
-    <div class="try-it__snippet">
-      <div class="try-it__snippet-bar">
-        <mat-button-toggle-group
-          [(ngModel)]="snippetLang"
-          class="try-it__snippet-lang">
-          <mat-button-toggle value="curl">curl</mat-button-toggle>
-          <mat-button-toggle value="python">Python</mat-button-toggle>
-          <mat-button-toggle value="js">JS</mat-button-toggle>
-          <mat-button-toggle value="mcp" class="try-it__snippet-lang-mcp"
-            >MCP</mat-button-toggle
-          >
-        </mat-button-toggle-group>
+      <div class="try-it__value">
+        <select
+          *ngIf="p.doc?.options as options; else textValue"
+          class="try-it__input"
+          [id]="'try-it-' + (header ? 'h' : 'p') + i"
+          [name]="'v' + header + i"
+          [(ngModel)]="p.value">
+          <option value=""></option>
+          <option *ngFor="let o of options; trackBy: trackByField" [value]="o">
+            {{ o }}
+          </option>
+        </select>
+        <ng-template #textValue>
+          <input
+            class="try-it__input"
+            [id]="'try-it-' + (header ? 'h' : 'p') + i"
+            [name]="'v' + header + i"
+            [(ngModel)]="p.value"
+            [attr.aria-label]="p.doc ? null : t('value')"
+            [placeholder]="p.doc ? '' : t('value')"
+            autocomplete="off"
+            spellcheck="false" />
+        </ng-template>
         <button
-          mat-button
+          *ngIf="!header && p.doc && p.key === 'filter' && filterFields"
+          mat-icon-button
           type="button"
-          class="try-it__copy"
-          (click)="copySnippet()">
-          <mat-icon>content_copy</mat-icon>{{ t('copy') }}
+          [attr.aria-label]="t('buildFilter')"
+          [title]="t('buildFilter')"
+          [attr.aria-expanded]="filterOpen"
+          (click)="filterOpen = !filterOpen">
+          <mat-icon svgIcon="tune"></mat-icon>
+        </button>
+        <button
+          *ngIf="!p.doc"
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="t('removeRow')"
+          (click)="header ? removeHeader(i) : removeParam(i)">
+          <mat-icon svgIcon="close"></mat-icon>
         </button>
       </div>
-      <pre class="try-it__code"><code>{{ displaySnippet }}</code></pre>
     </div>
-  </section>
-</ng-container>
+  </ng-template>
+</section>

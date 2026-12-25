@@ -1,111 +1,99 @@
-<div class="app-roles-keys-accordion">
-  <mat-accordion>
-    <mat-expansion-panel>
-      <mat-expansion-panel-header>
-        <mat-panel-title> {{ 'roles.label' | transloco }}</mat-panel-title>
-        <mat-panel-description>{{
-          'roles.appRoleAssigned'
-            | transloco
-              : {
-                  assigned: apps.length - availableApps.length,
-                  total: apps.length,
-                }
-        }}</mat-panel-description>
-      </mat-expansion-panel-header>
-      <ng-container [formGroup]="rootForm">
-        <ng-container formArrayName="appRoles">
-          <mat-table [dataSource]="dataSource">
-            <ng-container matColumnDef="app">
-              <mat-header-cell *matHeaderCellDef>
-                {{ 'roles.app' | transloco }}
-              </mat-header-cell>
-              <mat-cell
-                *matCellDef="let row; let i = index"
-                [formGroupName]="i">
-                <mat-form-field subscriptSizing="dynamic">
-                  <mat-label>{{ 'roles.app' | transloco }}</mat-label>
-                  <input
-                    matInput
-                    #appInput
-                    formControlName="app"
-                    [matAutocomplete]="auto" />
-                  <!-- requireSelection keeps typed text out of the form control
-                       until an option is picked, so filter on the input's text. -->
-                  <mat-autocomplete requireSelection #auto="matAutocomplete">
-                    <mat-option
-                      *ngFor="
-                        let app of availableApps
-                          | dfSearch: appInput.value : '' : 'name';
-                        trackBy: trackByAppId
-                      "
-                      [value]="app.name">
-                      {{ app.name }}
-                    </mat-option>
-                  </mat-autocomplete>
-                </mat-form-field>
-              </mat-cell>
-            </ng-container>
-
-            <ng-container matColumnDef="role">
-              <mat-header-cell *matHeaderCellDef>
-                {{ 'roles.role' | transloco }}
-              </mat-header-cell>
-              <mat-cell
-                *matCellDef="let row; let i = index"
-                [formGroupName]="i">
-                <mat-form-field subscriptSizing="dynamic">
-                  <mat-label>{{ 'roles.role' | transloco }}</mat-label>
-                  <input
-                    matInput
-                    #roleInput
-                    formControlName="role"
-                    [matAutocomplete]="auto" />
-                  <mat-autocomplete requireSelection #auto="matAutocomplete">
-                    <mat-option
-                      *ngFor="
-                        let role of roles
-                          | dfSearch: roleInput.value : '' : 'name';
-                        trackBy: trackByRoleName
-                      "
-                      [value]="role.name">
-                      {{ role.name }}
-                    </mat-option>
-                  </mat-autocomplete>
-                </mat-form-field>
-              </mat-cell>
-            </ng-container>
-
-            <ng-container matColumnDef="actions">
-              <mat-header-cell *matHeaderCellDef>
-                <button
-                  *ngIf="showAddButton"
-                  mat-mini-fab
-                  color="primary"
-                  [attr.aria-label]="'newEntry' | transloco"
-                  type="button"
-                  (click)="add()">
-                  <fa-icon [icon]="faPlus" size="xl"></fa-icon>
-                </button>
-              </mat-header-cell>
-              <mat-cell
-                *matCellDef="let row; let i = index"
-                [formGroupName]="i">
-                <button mat-icon-button (click)="remove(i)" type="button">
-                  <fa-icon [icon]="faTrashCan" size="xs"></fa-icon>
-                </button>
-              </mat-cell>
-            </ng-container>
-            <mat-header-row
-              *matHeaderRowDef="displayedColumns"></mat-header-row>
-            <mat-row *matRowDef="let row; columns: displayedColumns"></mat-row>
-            <tr class="mat-row" *matNoDataRow>
-              <td class="mat-cell" colspan="4">
-                {{ 'roles.noRoles' | transloco }}
-              </td>
-            </tr>
-          </mat-table>
-        </ng-container>
-      </ng-container>
-    </mat-expansion-panel>
-  </mat-accordion>
-</div>
+<df-disclosure
+  [title]="'roles.label' | transloco"
+  [summary]="
+    appRoles.length
+      ? ('roles.appRoleAssigned'
+        | transloco: { assigned: appRoles.length, total: apps.length })
+      : ('none' | transloco)
+  "
+  [(open)]="open">
+  <table class="rows" *ngIf="appRoles.length; else empty">
+    <thead>
+      <tr>
+        <th>{{ 'roles.app' | transloco }}</th>
+        <th>{{ 'roles.role' | transloco }}</th>
+        <th class="fit"></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr
+        *ngFor="
+          let row of appRoles.controls;
+          let i = index;
+          trackBy: trackByControl
+        "
+        [formGroup]="$any(row)">
+        <td>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              #appInput
+              formControlName="app"
+              [placeholder]="'roles.app' | transloco"
+              [attr.aria-label]="'roles.app' | transloco"
+              [matAutocomplete]="appOptions" />
+            <!-- requireSelection keeps typed text out of the form control
+                 until an option is picked, so filter on the input's text. -->
+            <mat-autocomplete requireSelection #appOptions="matAutocomplete">
+              <mat-option
+                *ngFor="
+                  let app of availableApps
+                    | dfSearch: appInput.value : '' : 'name';
+                  trackBy: trackByAppId
+                "
+                [value]="app.name">
+                {{ app.name }}
+              </mat-option>
+            </mat-autocomplete>
+            <mat-error>{{ 'roles.chooseApp' | transloco }}</mat-error>
+          </mat-form-field>
+        </td>
+        <td>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              #roleInput
+              formControlName="role"
+              [placeholder]="'roles.role' | transloco"
+              [attr.aria-label]="'roles.role' | transloco"
+              [matAutocomplete]="roleOptions" />
+            <mat-autocomplete requireSelection #roleOptions="matAutocomplete">
+              <mat-option
+                *ngFor="
+                  let role of roles | dfSearch: roleInput.value : '' : 'name';
+                  trackBy: trackByRoleName
+                "
+                [value]="role.name">
+                {{ role.name }}
+              </mat-option>
+            </mat-autocomplete>
+            <mat-error>{{ 'roles.chooseRole' | transloco }}</mat-error>
+          </mat-form-field>
+        </td>
+        <td class="fit">
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="
+              'roles.removeAppRole' | transloco: { row: i + 1 }
+            "
+            (click)="remove(i)">
+            <mat-icon svgIcon="close"></mat-icon>
+          </button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <ng-template #empty>
+    <p class="none">{{ 'roles.noRoles' | transloco }}</p>
+  </ng-template>
+  <button
+    *ngIf="showAddButton"
+    class="add"
+    mat-stroked-button
+    type="button"
+    data-testid="user-role-add"
+    (click)="add()">
+    {{ 'roles.addAppRole' | transloco }}
+  </button>
+</df-disclosure>

@@ -1,88 +1,31 @@
 import { Component, inject } from '@angular/core';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faEyeSlash } from '@fortawesome/free-solid-svg-icons';
-import { DfThemeService } from '../../services/df-theme.service';
-import { DfPresentationService } from '../../services/df-presentation.service';
-import { BehaviorSubject } from 'rxjs';
-import { AsyncPipe } from '@angular/common';
-import { TranslocoService } from '@ngneat/transloco';
+import { AsyncPipe, NgFor } from '@angular/common';
+import { MatIconModule } from '@angular/material/icon';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { DfThemeService, ThemeMode } from '../../services/df-theme.service';
+
+/** Theme picker row for the account menu: light, dark, system, terminal. */
 @Component({
   selector: 'df-theme-toggle',
   templateUrl: './df-theme-toggle.component.html',
-  styles: [
-    `
-      :host {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-      }
-      .phosphor-toggle {
-        font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-        font-size: 12px;
-        font-weight: 700;
-        line-height: 1;
-        min-width: 30px;
-        height: 30px;
-        padding: 0 6px;
-        border-radius: 6px;
-        border: 1px solid transparent;
-        background: transparent;
-        color: var(--df-text-muted);
-        cursor: pointer;
-      }
-      .phosphor-toggle:hover {
-        border-color: var(--df-border);
-        color: var(--df-text);
-      }
-      .presentation-toggle {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 30px;
-        height: 30px;
-        padding: 0;
-        border-radius: 6px;
-        border: 1px solid transparent;
-        background: transparent;
-        color: var(--df-text-muted);
-        cursor: pointer;
-      }
-      .presentation-toggle:hover {
-        border-color: var(--df-border);
-        color: var(--df-text);
-      }
-      .presentation-toggle.on {
-        border-color: var(--df-border);
-        background: var(--df-warn-bg, rgba(255, 176, 32, 0.16));
-        color: var(--df-warn-text, #b26a00);
-      }
-      :host-context(.phosphor-theme) .phosphor-toggle {
-        color: #33ff66;
-        border-color: rgba(51, 255, 102, 0.4);
-        text-shadow: 0 0 5px rgba(51, 255, 102, 0.5);
-      }
-    `,
-  ],
+  styleUrls: ['./df-theme-toggle.component.scss'],
   standalone: true,
-  imports: [MatSlideToggleModule, AsyncPipe, FontAwesomeModule],
+  imports: [AsyncPipe, NgFor, MatIconModule, TranslocoPipe],
 })
 export class DfThemeToggleComponent {
-  isDarkMode$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(true);
-  themeService = inject(DfThemeService);
-  presentation = inject(DfPresentationService);
-  readonly faEyeSlash = faEyeSlash;
-  private transloco = inject(TranslocoService);
+  readonly themeService = inject(DfThemeService);
+  private readonly transloco = inject(TranslocoService);
+  readonly modes: Array<{ mode: ThemeMode; icon: string }> = [
+    { mode: 'light', icon: 'light_mode' },
+    { mode: 'dark', icon: 'dark_mode' },
+    { mode: 'system', icon: 'contrast' },
+  ];
 
-  togglePresentation(): void {
-    this.presentation.toggle();
-  }
-
-  toggle() {
-    this.isDarkMode$.subscribe(isDarkMode => {
-      this.themeService.setThemeMode(!isDarkMode);
-    });
-    this.isDarkMode$.next(!this.isDarkMode$.value);
+  pick(mode: ThemeMode) {
+    if (this.themeService.phosphor$.value) {
+      this.themeService.setPhosphorMode(false);
+    }
+    this.themeService.setMode(mode);
   }
 
   togglePhosphor() {
@@ -99,7 +42,7 @@ export class DfThemeToggleComponent {
   /**
    * Spawns a lightweight full-screen phosphor boot overlay: CRT flicker,
    * then "SHALL WE PLAY A GAME?" types out in VT323, then the overlay fades
-   * and the themed UI shows through. All styling lives in styles.scss
+   * and the themed UI shows through. All styling lives in _phosphor.scss
    * (.phosphor-boot*) and rides phosphor tokens. Skippable on any
    * click/keypress; honors prefers-reduced-motion.
    */

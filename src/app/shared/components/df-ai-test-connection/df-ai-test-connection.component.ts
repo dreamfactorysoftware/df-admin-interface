@@ -3,13 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { Component, Input, inject } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faCheckCircle,
-  faCircleXmark,
-  faPlugCircleCheck,
-} from '@fortawesome/free-solid-svg-icons';
+import { toastOff } from 'src/app/shared/utilities/http-contexts';
+
+import { ProviderFailure, explainProviderFailure } from './provider-failure';
 
 interface TestConnectionResponse {
   success: boolean;
@@ -21,112 +17,63 @@ interface TestConnectionResponse {
 @Component({
   selector: 'df-ai-test-connection',
   standalone: true,
-  imports: [
-    CommonModule,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    FontAwesomeModule,
-  ],
+  imports: [CommonModule, MatButtonModule],
   template: `
-    <div class="test-conn">
-      <button
-        type="button"
-        mat-stroked-button
-        class="test-conn__button"
-        [disabled]="loading"
-        (click)="run()">
-        <mat-spinner *ngIf="loading" diameter="16"></mat-spinner>
-        <fa-icon *ngIf="!loading" [icon]="faPlugCircleCheck"></fa-icon>
-        <span>{{ loading ? 'Testing…' : 'Test connection' }}</span>
-      </button>
-
-      <div
-        *ngIf="result"
-        class="test-conn__result"
-        [class.test-conn__result--ok]="result.success"
-        [class.test-conn__result--err]="!result.success">
-        <fa-icon
-          [icon]="result.success ? faCheckCircle : faCircleXmark"></fa-icon>
-        <div class="test-conn__detail">
-          <strong>{{
-            result.success ? 'Connection succeeded' : 'Connection failed'
-          }}</strong>
-          <p *ngIf="!result.success && result.error?.message">
-            {{ result.error?.message }}
-          </p>
-          <p *ngIf="result.success && modelCount > 0" class="test-conn__models">
-            {{ modelCount }} models available
-            <span *ngIf="firstModelLabel"
-              >, including {{ firstModelLabel }}</span
-            >
-          </p>
-        </div>
-      </div>
-    </div>
+    <button
+      type="button"
+      mat-stroked-button
+      [disabled]="loading"
+      (click)="run()">
+      {{ loading ? 'Testing…' : 'Test connection' }}
+    </button>
+    <p role="status" *ngIf="result">
+      <span
+        class="port"
+        [attr.data-st]="result.success ? 'ok' : 'open'"
+        aria-hidden="true"
+        ><i class="lk"></i><i class="ac"></i
+      ></span>
+      <ng-container *ngIf="result.success; else failed">
+        <ng-container *ngIf="modelCount === 0">
+          The provider answered but lists no models.
+        </ng-container>
+        <ng-container *ngIf="modelCount > 0">
+          The provider answered with {{ modelCount }}
+          {{ modelCount === 1 ? 'model' : 'models'
+          }}<ng-container *ngIf="firstModelLabel"
+            >, including <code>{{ firstModelLabel }}</code></ng-container
+          >.
+        </ng-container>
+      </ng-container>
+      <ng-template #failed>
+        {{ failure?.text }}
+        <details *ngIf="failure?.detail">
+          <summary>Details</summary>
+          <code>{{ failure?.detail }}</code>
+        </details>
+      </ng-template>
+    </p>
   `,
   styles: [
     `
-      /* Departure treatment: token-only chrome (light/dark/phosphor come
-         free), status surfaces on the shared success/danger tokens. */
-      .test-conn {
+      :host {
         display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        margin: 1rem 0;
-        font-size: 1.4rem;
-
-        &__button {
-          align-self: flex-start;
-          display: inline-flex !important;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 1.3rem !important;
-          min-height: 38px !important;
-        }
-
-        &__result {
-          display: flex;
-          gap: 0.75rem;
-          padding: 0.875rem 1.125rem;
-          border-radius: var(--df-radius-sm);
-          align-items: flex-start;
-          font-size: 1.4rem;
-
-          &--ok {
-            background: var(--df-success-soft);
-            border: 1px solid var(--df-success-border);
-            color: var(--df-success);
-          }
-
-          &--err {
-            background: var(--df-danger-soft);
-            border: 1px solid var(--df-danger-border);
-            color: var(--df-danger);
-          }
-        }
-
-        &__detail {
-          flex: 1;
-          color: var(--df-text);
-          display: flex;
-          flex-direction: column;
-          gap: 0.35rem;
-
-          strong {
-            font-weight: 600;
-            font-size: 1.4rem;
-          }
-
-          p {
-            margin: 0;
-            color: var(--df-text-2);
-            font-size: 1.3rem;
-          }
-        }
-
-        &__models {
-          font-size: 1.3rem;
-        }
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+      }
+      p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .port {
+        margin-right: 4px;
+      }
+      summary {
+        width: fit-content;
+        color: var(--df-text-2);
+        font-size: var(--df-font-size-xs);
+        cursor: pointer;
       }
     `,
   ],
@@ -143,11 +90,19 @@ export class DfAiTestConnectionComponent {
   private http = inject(HttpClient);
 
   loading = false;
-  result: TestConnectionResponse | null = null;
+  failure: ProviderFailure | null = null;
+  private outcome: TestConnectionResponse | null = null;
 
-  faPlugCircleCheck = faPlugCircleCheck;
-  faCheckCircle = faCheckCircle;
-  faCircleXmark = faCircleXmark;
+  get result(): TestConnectionResponse | null {
+    return this.outcome;
+  }
+  set result(value: TestConnectionResponse | null) {
+    this.outcome = value;
+    this.failure =
+      value && !value.success
+        ? explainProviderFailure(value.error?.message)
+        : null;
+  }
 
   get modelCount(): number {
     return this.result?.resource?.length ?? 0;
@@ -203,10 +158,7 @@ export class DfAiTestConnectionComponent {
       this.result = {
         success: false,
         error: {
-          message:
-            provider +
-            ' requires an API key. Fill in API Key, then test. ' +
-            '(Existing connections fall back to the saved key automatically.)',
+          message: `${provider} needs an API key.`,
         },
       };
       return;
@@ -215,9 +167,7 @@ export class DfAiTestConnectionComponent {
       this.result = {
         success: false,
         error: {
-          message:
-            provider +
-            ' requires a Base URL (e.g. http://host:8090/v1). Fill in Base URL, then test.',
+          message: `${provider} needs a base URL, such as http://host:8090/v1.`,
         },
       };
       return;
@@ -242,7 +192,10 @@ export class DfAiTestConnectionComponent {
     }
 
     this.http
-      .post<TestConnectionResponse>('/_internal/ai/test-connection', body)
+      .post<TestConnectionResponse>('/_internal/ai/test-connection', body, {
+        // The result is shown here, next to the button.
+        context: toastOff(),
+      })
       .subscribe({
         next: res => {
           this.result = res;
@@ -256,7 +209,7 @@ export class DfAiTestConnectionComponent {
                 err?.error?.error?.message ??
                 err?.error?.message ??
                 err?.message ??
-                'Network error.',
+                'The server did not answer.',
             },
           };
           this.loading = false;

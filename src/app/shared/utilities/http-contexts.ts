@@ -13,12 +13,6 @@ export const ERROR_HANDLING = new HttpContextToken<
 >(() => 'default');
 
 /**
- * Set by errorInterceptor on the single retry it makes after dropping a dead
- * session token, so a request is never retried twice.
- */
-export const SESSION_RETRY = new HttpContextToken<boolean>(() => false);
-
-/**
  * Leave the response body's keys exactly as the server sent them. For reads of
  * database rows through /api, whose keys are column names (plan_code), not the
  * API's own fields.

@@ -2,6 +2,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   AfterViewInit,
   Component,
+  ElementRef,
   inject,
   Input,
   OnInit,
@@ -12,37 +13,37 @@ import {
   MatPaginatorModule,
   PageEvent,
 } from '@angular/material/paginator';
-import { MatSort, Sort, MatSortModule } from '@angular/material/sort';
+import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  catchError,
   debounceTime,
   distinctUntilChanged,
-  EMPTY,
   Observable,
-  switchMap,
-  map,
+  Subscription,
 } from 'rxjs';
 import { ROUTES } from 'src/app/shared/types/routes';
-import { IconProp } from '@fortawesome/fontawesome-svg-core';
 import {
   faTrashCan,
-  faPenToSquare,
-  faPlus,
   faEllipsisV,
   faTriangleExclamation,
-  faCheckCircle,
-  faXmarkCircle,
-  faRefresh,
-} from '@fortawesome/free-solid-svg-icons';
+} from 'src/app/shared/icons';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { DfConfirmDialogComponent } from '../df-confirm-dialog/df-confirm-dialog.component';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { AsyncPipe, NgFor, NgIf } from '@angular/common';
+import {
+  AsyncPipe,
+  NgFor,
+  NgIf,
+  NgSwitch,
+  NgSwitchCase,
+  NgSwitchDefault,
+  NgTemplateOutlet,
+} from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { FontAwesomeModule } from 'src/app/shared/icons';
+import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -50,13 +51,16 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { Actions, AdditonalAction, Column } from 'src/app/shared/types/table';
 import { DfThemeService } from 'src/app/shared/services/df-theme.service';
-import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import {
   GenericListResponse,
   RequestOptions,
 } from 'src/app/shared/types/generic-http';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
+import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
+import { keepRowFocus } from 'src/app/shared/utilities/keep-row-focus';
+import { DfAlertComponent } from '../df-alert/df-alert.component';
+import { DfEmptyStateComponent } from '../df-empty-state/df-empty-state.component';
 import { DfErrorDetailComponent } from '../df-error-detail/df-error-detail.component';
 import { DfBadgeComponent } from '../df-badge/df-badge.component';
 import { DfAccessUsageCellComponent } from '../df-access-usage-cell/df-access-usage-cell.component';
@@ -71,15 +75,28 @@ import {
 
 // Re-export: subclasses consume these through the DfManageTableModules
 // array, so they must be exported from this module (NG3004).
+export { DfAlertComponent };
+export { DfEmptyStateComponent };
 export { DfErrorDetailComponent };
 export { DfBadgeComponent };
 export { DfAccessUsageCellComponent };
+
+/** For requests whose progress and failure the table shows itself. */
+export const IN_PLACE = {
+  showSpinner: false,
+  errorHandling: 'toast-off',
+} as const;
 
 export type TableState = 'loading' | 'loaded' | 'empty' | 'error';
 
 export const DfManageTableModules = [
   NgIf,
+  NgSwitch,
+  NgSwitchCase,
+  NgSwitchDefault,
+  NgTemplateOutlet,
   MatButtonModule,
+  MatIconModule,
   FontAwesomeModule,
   MatTableModule,
   NgFor,
@@ -93,6 +110,8 @@ export const DfManageTableModules = [
   MatInputModule,
   MatSortModule,
   MatProgressBarModule,
+  DfAlertComponent,
+  DfEmptyStateComponent,
   DfErrorDetailComponent,
   DfBadgeComponent,
   DfAccessUsageCellComponent,
@@ -113,32 +132,25 @@ export abstract class DfManageTableComponent<T>
   tableLength = 0;
   pageSizes = [10, 50, 100];
   faTrashCan = faTrashCan;
-  faPenToSquare = faPenToSquare;
-  faPlus = faPlus;
   faEllipsisV = faEllipsisV;
   faTriangleExclamation = faTriangleExclamation;
-  faRefresh = faRefresh;
   allowCreate = true;
   allowFilter = true;
-  /**
-   * Teaching empty state (punch 15a). When a subclass sets these i18n keys,
-   * an empty table renders one line of what-this-is plus a primary CTA
-   * instead of the bare "No entries" text. Resolved by the shared template's
-   * global transloco scope, so the copy lives in the root en.json under
-   * emptyState.<entity>. Left unset, the generic fallback still applies.
-   */
+  /** Keys for an empty list: one line on what this is, and the create button. */
   @Input() emptyStateMessage?: string;
   @Input() emptyStateActionLabel?: string;
   currentFilter = new FormControl('');
+  /** Offers "Refresh schema", which reads the database again. */
   schema = false;
   /** Failed fetches render distinctly from "no data" (error panel + Retry). */
   tableState: TableState = 'loaded';
   tableError: AppError | null = null;
-  protected currentPageSize = 10;
-  private lastFetch: {
-    service: DfBaseCrudService;
-    options: Partial<RequestOptions>;
-  } | null = null;
+  /** The other columns a phone shows; by default the one after the name. */
+  protected compactColumns: string[] = [];
+  private lastRead:
+    | (() => Observable<Partial<GenericListResponse<any>>>)
+    | null = null;
+  private reading?: Subscription;
 
   abstract columns: Array<Column<T>>;
 
@@ -151,19 +163,11 @@ export abstract class DfManageTableComponent<T>
     default: {
       label: 'view',
       function: row => this.viewRow(row),
-      ariaLabel: {
-        key: 'viewRow',
-        param: 'id',
-      },
     },
     additional: [
       {
         label: 'delete',
         function: row => this.confirmDelete(row),
-        ariaLabel: {
-          key: 'deleteRow',
-          param: 'id',
-        },
         icon: faTrashCan,
       },
     ],
@@ -178,14 +182,12 @@ export abstract class DfManageTableComponent<T>
     public dialog: MatDialog
   ) {}
   themeService = inject(DfThemeService);
-  systemConfigDataService = inject(DfSystemConfigDataService);
-  isDarkMode = this.themeService.darkMode$;
-  isDatabase = false;
+  private host: HTMLElement = inject(ElementRef).nativeElement;
   currentPageSize$ = this.themeService.currentTableRowNum$;
   ngOnInit(): void {
+    this.dataSource.sortingDataAccessor = this.sortValue;
     if (!this.tableData) {
       this.activatedRoute.data.subscribe(({ data }) => {
-        this.schema = this.router.url.includes('schema');
         if (data && data['__error']) {
           // List resolver failed but completed navigation (emptyListWithError);
           // render the in-table error state instead of a blank shell.
@@ -198,9 +200,7 @@ export abstract class DfManageTableComponent<T>
         if (data && data.resource) {
           this.dataSource.data = this.mapDataToTable(data.resource);
           this.dataSource.paginator = this.paginator;
-        }
-        if (data && data.meta) {
-          this.tableLength = data.meta.count;
+          this.tableLength = this.dataSource.data.length;
         }
         this.tableError = null;
         this.tableState = this.dataSource.data.length ? 'loaded' : 'empty';
@@ -208,35 +208,16 @@ export abstract class DfManageTableComponent<T>
     } else {
       this.allowFilter = false;
       this.dataSource.data = this.mapDataToTable(this.tableData);
+      this.tableLength = this.dataSource.data.length;
       this.tableState = this.dataSource.data.length ? 'loaded' : 'empty';
     }
-    this.currentPageSize$.subscribe(currentPageSize => {
-      this.currentPageSize = currentPageSize;
-    });
-    // Single subscription: this used to be nested inside currentPageSize$,
-    // which multiplied fetches (and error states) per page-size emission.
     this.currentFilter.valueChanges
-      .pipe(debounceTime(1000), distinctUntilChanged())
-      .subscribe(filter => {
-        // No page-size limit: the paginator pages client-side over the
-        // matches, so limiting to one page hid every match past the first.
-        // New results start on page one, not the page the user was on.
+      .pipe(debounceTime(300), distinctUntilChanged())
+      .subscribe(() => {
+        // The paginator pages over all matches, so ask for every one of them
+        // and start on the first page.
         this.paginator?.firstPage();
-        filter
-          ? this.refreshTable(undefined, 0, this.filterQuery(filter))
-          : this.refreshTable();
-      });
-
-    this.systemConfigDataService.environment$
-      .pipe(
-        switchMap(env =>
-          this.activatedRoute.data.pipe(map(route => ({ env, route })))
-        )
-      )
-      .subscribe(({ env, route }) => {
-        if (route['groups'] && route['groups'][0] === 'Database') {
-          this.isDatabase = true;
-        }
+        this.refreshTable();
       });
   }
 
@@ -245,14 +226,7 @@ export abstract class DfManageTableComponent<T>
     this.dataSource.paginator = this.paginator;
   }
 
-  activeIcon(active: boolean): IconProp {
-    return active ? faCheckCircle : faXmarkCircle;
-  }
-
-  // Presentational only (Meridian table spec 1.7): flags id / foreign-key /
-  // hash / count columns so the template can apply the global .df-numeric
-  // utility (tabular figures) and right-align them. No behavior change; pure
-  // class binding keyed off the column name.
+  /** Ids, hashes and counts: tabular figures. */
   private static readonly NUMERIC_COLUMNS = new Set([
     'id',
     'apiKey',
@@ -277,35 +251,91 @@ export abstract class DfManageTableComponent<T>
     return !!cellValue;
   }
 
-  // Memoized on the columns array reference: mat-table re-diffs its column
-  // defs whenever *matHeaderRowDef receives a new array, so returning a fresh
-  // .map() per CD cycle forced a re-diff on every tick of every list screen.
-  private _displayedColumns: string[] = [];
-  private _displayedColumnsSource?: Array<Column<T>>;
+  // Memoized on the columns array: mat-table compares its column definitions
+  // again whenever it receives a new array.
+  private layout?: {
+    columns: Array<Column<T>>;
+    ids: string[];
+    title?: Column<T>;
+    active?: Column<T>;
+    compact: Set<string>;
+  };
+  private getLayout() {
+    if (this.layout?.columns !== this.columns) {
+      const columns = this.columns;
+      const ids = columns.map(c => c.columnDef);
+      const title =
+        columns.find(c => c.columnDef === 'name') ??
+        columns.find(c => c.columnDef !== 'active');
+      const next = ids[ids.indexOf(title?.columnDef ?? '') + 1];
+      const chosen = this.compactColumns.filter(id => ids.includes(id));
+      this.layout = {
+        columns,
+        ids,
+        title,
+        active: columns.find(c => c.columnDef === 'active'),
+        compact: new Set([
+          title?.columnDef ?? '',
+          'actions',
+          ...(chosen.length ? chosen : [next]),
+        ]),
+      };
+    }
+    return this.layout as NonNullable<typeof this.layout>;
+  }
+
   get displayedColumns() {
-    if (this._displayedColumnsSource !== this.columns) {
-      this._displayedColumnsSource = this.columns;
-      this._displayedColumns = this.columns.map(c => c.columnDef);
-    }
-    return this._displayedColumns;
+    return this.getLayout().ids;
+  }
+  /** The column that names the row and links to it. */
+  get titleColumn() {
+    return this.getLayout().title;
+  }
+  get activeColumn() {
+    return this.getLayout().active;
+  }
+  /** Columns there is no room for on a phone. */
+  isWide(columnDef: string): boolean {
+    return !this.getLayout().compact.has(columnDef);
   }
 
-  // get defaultPageSize() {
-  //   let currentPageSize = 10;
-  //   this.storageService.setCurrentPage$.subscribe(num => {
-  //     currentPageSize = num;
-  //   });
-  //   return currentPageSize;
-  //   // return this.pageSizes[0];
-  // }
-
-  goEventScriptsPage(url: string) {
-    if (url !== 'not') {
-      this.router.navigate([
-        ROUTES.API_CONNECTIONS + '/' + ROUTES.EVENT_SCRIPTS + '/' + url,
-      ]);
-    }
+  /** The text of a cell; '' when there is nothing to show. */
+  cellText(column: Column<T>, row: T): string {
+    return String(column.cell?.(row) ?? '');
   }
+
+  /** What the row is called, for its dialogs and accessible names. */
+  rowName(row: T): string {
+    return this.titleColumn ? this.cellText(this.titleColumn, row) : '';
+  }
+
+  /** Where the row leads, relative to this list. Null when nowhere. */
+  protected rowLink(row: T): unknown[] | null {
+    const id = (row as { id?: unknown }).id;
+    return id == null ? null : [id];
+  }
+
+  private links = new WeakMap<object, unknown[] | null>();
+  /** rowLink(), kept per row so the binding does not change on every check. */
+  linkOf(row: T): unknown[] | null {
+    const key = row as object;
+    let link = this.links.get(key);
+    if (link === undefined) {
+      this.links.set(key, (link = this.rowLink(row)));
+    }
+    return link;
+  }
+
+  /** The row's own value where it has one, else the text shown. */
+  private sortValue = (row: T, columnDef: string): string | number => {
+    const value =
+      (row as Record<string, unknown>)[columnDef] ??
+      this.columns.find(c => c.columnDef === columnDef)?.cell?.(row);
+    if (typeof value === 'number') return value;
+    return typeof value === 'boolean'
+      ? Number(value)
+      : String(value ?? '').toLowerCase();
+  };
 
   isActionDisabled(action: AdditonalAction<T>, row: T): boolean {
     if (!action.disabled) {
@@ -314,12 +344,6 @@ export abstract class DfManageTableComponent<T>
     return typeof action.disabled === 'function'
       ? action.disabled(row)
       : action.disabled;
-  }
-
-  handleKeyDown(event: KeyboardEvent, row: T) {
-    if (event.key === 'Enter') {
-      this.callDefaultAction(row);
-    }
   }
 
   callDefaultAction(row: T) {
@@ -343,52 +367,61 @@ export abstract class DfManageTableComponent<T>
 
   abstract filterQuery(value: string): string;
 
-  /**
-   * Single fetch path with the loading/loaded/empty/error state machine.
-   * Subclass refreshTable() implementations become one call to this:
-   *   this.fetchTable(this.service, { limit, offset, filter });
-   * In-table state only: no global spinner, no toast (toast-off); a failure
-   * renders the error panel with Retry instead.
-   */
+  /** What the search box asks for; a reload after a change keeps it. */
+  protected searchFilter(): string | undefined {
+    const text = this.currentFilter.value;
+    return text ? this.filterQuery(text) : undefined;
+  }
+
+  /** Reads a list from a system resource; see read(). */
   protected fetchTable(
     service: DfBaseCrudService,
     options: Partial<RequestOptions> = {}
   ): void {
-    this.lastFetch = { service, options };
-    this.tableState = 'loading';
-    this.tableError = null;
-    service
-      .getAll<GenericListResponse<any>>({
-        showSpinner: false,
-        errorHandling: 'toast-off',
-        ...options,
-      })
-      .pipe(
-        catchError(err => {
-          this.tableError = normalizeError(err);
-          this.tableState = 'error';
-          return EMPTY;
-        })
-      )
-      .subscribe(data => {
-        this.dataSource.data = this.mapDataToTable(data.resource ?? []);
-        this.tableLength = data.meta?.count ?? this.dataSource.data.length;
-        this.tableState = this.dataSource.data.length ? 'loaded' : 'empty';
-      });
+    this.read(() =>
+      service.getAll<GenericListResponse<any>>({ ...IN_PLACE, ...options })
+    );
   }
 
-  retryLastFetch(): void {
-    if (this.lastFetch) {
-      this.fetchTable(this.lastFetch.service, this.lastFetch.options);
-      return;
-    }
-    // ponytail: subclasses not yet migrated onto fetchTable() refresh without
-    // reporting state back; clear the panel optimistically so a successful
-    // retry doesn't leave a stale error. The sweep migrates every subclass
-    // refreshTable onto fetchTable, then this fallback tightens up.
+  /**
+   * The one way rows arrive after the first load: loading, then loaded, empty
+   * or error. The table shows both itself, so pass IN_PLACE to the request.
+   */
+  protected read(
+    source: () => Observable<Partial<GenericListResponse<any>>>
+  ): void {
+    this.lastRead = source;
+    this.tableState = 'loading';
     this.tableError = null;
-    this.tableState = 'loaded';
-    this.refreshTable();
+    this.reading?.unsubscribe();
+    this.reading = source().subscribe({
+      next: data => {
+        // A list without a create button has its actions above the table.
+        keepRowFocus(
+          '.df-row-actions button',
+          this.allowCreate
+            ? '[data-testid="manage-table-create"]'
+            : '.top-action-bar button',
+          this.host
+        );
+        this.dataSource.data = this.mapDataToTable(data.resource ?? []);
+        this.tableLength = this.dataSource.data.length;
+        this.tableState = this.tableLength ? 'loaded' : 'empty';
+      },
+      error: err => {
+        this.tableError = normalizeError(err);
+        this.tableState = 'error';
+      },
+    });
+  }
+
+  retry(): void {
+    this.lastRead ? this.read(this.lastRead) : this.refreshTable();
+  }
+
+  /** Nothing to list, as opposed to nothing found. */
+  get isEmpty(): boolean {
+    return this.tableState === 'empty' && !this.currentFilter.value;
   }
 
   /**
@@ -398,7 +431,7 @@ export abstract class DfManageTableComponent<T>
   accessUsage: AccessUsageTableState | null = null;
 
   /**
-   * Adds a "Last used"-style column plus a client-side "Not used in" filter,
+   * Adds a "Last used"-style column plus a client-side filter on it,
    * joined by row id. Call from a subclass constructor (injection context).
    * Nothing changes until the endpoint answers: on 404/403/any error the
    * column and filter stay hidden and the table renders exactly as before.
@@ -408,14 +441,14 @@ export abstract class DfManageTableComponent<T>
     subject: AccessUsageSubject,
     options: { header: string; before?: string }
   ): void {
-    const state = new AccessUsageTableState();
+    const state = new AccessUsageTableState(options.header);
     this.accessUsage = state;
     const rowId = (row: T) => (row as { id?: number }).id;
-    const defaultAccessor = this.dataSource.sortingDataAccessor;
-    this.dataSource.sortingDataAccessor = (row, columnDef) =>
+    const plain = this.sortValue;
+    this.sortValue = (row, columnDef) =>
       columnDef === ACCESS_USAGE_COLUMN
         ? state.sortValue(rowId(row))
-        : defaultAccessor(row, columnDef);
+        : plain(row, columnDef);
     this.dataSource.filterPredicate = row => state.matches(rowId(row));
     state.filter.valueChanges.subscribe(value => {
       this.dataSource.filter = value === 'any' ? '' : value;
@@ -445,12 +478,19 @@ export abstract class DfManageTableComponent<T>
     }
   }
 
+  /** Key of one line on what a delete breaks, with {{name}}. */
+  protected deleteNote(_row: T): string | undefined {
+    return undefined;
+  }
+
   confirmDelete(row: T): void {
     const dialogRef = this.dialog.open(DfConfirmDialogComponent, {
       data: {
-        title: 'confirm',
-        message: 'confirmDelete',
+        title: 'confirmDeleteItem',
+        message: this.deleteNote(row) ?? 'confirmDelete',
+        item: this.rowName(row),
       },
+      restoreFocus: dialogOpener(),
     });
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
@@ -465,12 +505,6 @@ export abstract class DfManageTableComponent<T>
 
   changePage(event: PageEvent): void {
     this.themeService.setCurrentTableRowNum(event.pageSize);
-    // if (event.previousPageIndex !== event.pageIndex) {
-    //   this.refreshTable(undefined, event.pageIndex * event.pageSize);
-    // } else {
-    //   this.currentPageSize = event.pageSize;
-    //   this.refreshTable(event.pageSize);
-    // }
   }
 
   createRow(): void {
@@ -478,9 +512,10 @@ export abstract class DfManageTableComponent<T>
   }
 
   viewRow(row: T): void {
-    this.router.navigate([(row as any).id], {
-      relativeTo: this._activatedRoute,
-    });
+    const link = this.linkOf(row);
+    if (link) {
+      this.router.navigate(link, { relativeTo: this._activatedRoute });
+    }
   }
 
   announceSortChange(sortState: any) {

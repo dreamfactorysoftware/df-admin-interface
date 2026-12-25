@@ -237,7 +237,7 @@
                 'semantic-editor-target-table'
               )
             ">
-            <mat-icon>close</mat-icon>
+            <mat-icon svgIcon="close"></mat-icon>
           </button>
         </div>
         <button
@@ -247,7 +247,6 @@
           class="sheet__add"
           data-testid="semantic-editor-add-target"
           (click)="addTarget(); focusLast('semantic-editor-target-table')">
-          <mat-icon>add</mat-icon>
           {{ 'semanticCatalog.editor.addTable' | transloco }}
         </button>
       </div>
@@ -256,7 +255,7 @@
     <!-- ================= term + note: no table says who may see it ===== -->
     <mat-checkbox
       *ngIf="showServiceWide"
-      class="sheet__wide sheet__check"
+      class="check sheet__check"
       name="serviceWide"
       data-testid="semantic-editor-service-wide"
       [(ngModel)]="serviceWide"
@@ -320,7 +319,7 @@
             (click)="
               removeAggregate(i); focusLast('semantic-editor-add-aggregate')
             ">
-            <mat-icon>close</mat-icon>
+            <mat-icon svgIcon="close"></mat-icon>
           </button>
         </div>
         <button
@@ -329,7 +328,6 @@
           class="sheet__add"
           data-testid="semantic-editor-add-aggregate"
           (click)="addAggregate(); focusLast('semantic-editor-agg-function')">
-          <mat-icon>add</mat-icon>
           {{ 'semanticCatalog.editor.addCalculation' | transloco }}
         </button>
       </div>
@@ -425,7 +423,7 @@
                 'semantic-editor-sort-column'
               )
             ">
-            <mat-icon>close</mat-icon>
+            <mat-icon svgIcon="close"></mat-icon>
           </button>
         </div>
         <button
@@ -435,7 +433,6 @@
           class="sheet__add"
           data-testid="semantic-editor-add-sort"
           (click)="addSort(); focusLast('semantic-editor-sort-column')">
-          <mat-icon>add</mat-icon>
           {{ 'semanticCatalog.editor.addSort' | transloco }}
         </button>
       </div>
@@ -484,7 +481,8 @@
       aria-controls="sem-options"
       [attr.aria-expanded]="optionsOpen"
       (click)="optionsOpen = !optionsOpen">
-      <mat-icon>{{ optionsOpen ? 'expand_less' : 'expand_more' }}</mat-icon>
+      <mat-icon
+        [svgIcon]="optionsOpen ? 'expand_less' : 'expand_more'"></mat-icon>
       {{ 'semanticCatalog.editor.options' | transloco }}
     </button>
   </div>
@@ -608,18 +606,16 @@
 
   <mat-dialog-actions align="end">
     <button
-      mat-flat-button
+      mat-button
       type="button"
-      class="cancel-btn"
       [disabled]="saving"
       data-testid="semantic-editor-cancel"
       (click)="dismiss()">
       {{ 'semanticCatalog.actions.cancel' | transloco }}
     </button>
     <button
-      mat-flat-button
+      mat-stroked-button
       type="button"
-      class="cancel-btn"
       [disabled]="saving"
       data-testid="semantic-editor-save-draft"
       (click)="save(false)">
@@ -632,8 +628,8 @@
     </button>
     <button
       mat-flat-button
+      color="primary"
       type="button"
-      class="save-btn"
       [disabled]="saving"
       data-testid="semantic-editor-save"
       (click)="save(true)">
@@ -713,11 +709,12 @@
   let-testId="testId"
   let-empty="empty">
   <mat-form-field
-    *ngIf="hasFields(table); else typedColumns"
+    *ngIf="hasFields(table) || isReading(table); else typedColumns"
     appearance="outline"
     subscriptSizing="dynamic">
     <mat-select
       multiple
+      [disabled]="isReading(table)"
       class="editor__code"
       [id]="id"
       [attr.data-testid]="testId"
@@ -727,7 +724,7 @@
       [ngModel]="list"
       (ngModelChange)="pickColumns(list, $event)">
       <mat-option
-        *ngFor="let f of fieldOptions(table, list)"
+        *ngFor="let f of isReading(table) ? list : fieldOptions(table, list)"
         class="editor__code"
         [value]="f"
         >{{ f }}</mat-option
@@ -767,7 +764,7 @@
           [attr.aria-label]="
             ('semanticCatalog.editor.remove' | transloco) + ' ' + s
           ">
-          <mat-icon>cancel</mat-icon>
+          <mat-icon svgIcon="cancel"></mat-icon>
         </button>
       </mat-chip-row>
       <input

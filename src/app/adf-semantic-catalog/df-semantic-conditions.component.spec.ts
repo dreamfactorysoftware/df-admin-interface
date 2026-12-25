@@ -118,10 +118,10 @@ describe('DfSemanticConditionsComponent', () => {
     expect(last(filters)).toBe('');
     expect(complete).toEqual([false]);
     c.check();
-    expect(c.rows[0].valueError).toBe('Enter the value.');
+    expect(c.rows[0].valueError).toBe('Enter the value');
     c.edit(c.rows[0], { value: 'two' });
     c.check();
-    expect(c.rows[0].valueError).toBe('Enter a whole number.');
+    expect(c.rows[0].valueError).toBe('Enter a whole number');
     c.edit(c.rows[0], { value: '2' });
     expect(last(filters)).toBe('status = 2');
     expect(complete).toEqual([false, true]);
@@ -133,7 +133,7 @@ describe('DfSemanticConditionsComponent', () => {
     c.setColumn(c.rows[0], 'name');
     c.edit(c.rows[0], { op: 'contains', value: 'made in china' });
     expect(c.check()).toBe(false);
-    expect(c.rows[0].valueError).toBe('“ in ” can’t be used here.');
+    expect(c.rows[0].valueError).toBe('“ in ” can’t be used here');
   });
 
   it('a required filter starts with a row and has to be filled in', () => {
@@ -141,7 +141,7 @@ describe('DfSemanticConditionsComponent', () => {
     expect(all('semantic-condition')).toHaveLength(1);
     expect(all('semantic-condition-remove')).toHaveLength(0);
     expect(c.check()).toBe(false);
-    expect(c.rows[0].columnError).toBe('Pick a column.');
+    expect(c.rows[0].columnError).toBe('Choose a column');
   });
 
   describe('a value the agent fills in', () => {

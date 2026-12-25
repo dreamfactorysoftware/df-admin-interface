@@ -1,7 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, map, of, throwError } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  finalize,
+  map,
+  of,
+  throwError,
+} from 'rxjs';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import { URLS } from '../../shared/constants/urls';
 import {
@@ -81,7 +89,10 @@ export class DfAuthService {
     if (this.userDataService.token) {
       return this.loginWithToken().pipe(
         map(() => true),
-        catchError(() => {
+        catchError(err => {
+          const { status } = normalizeError(err);
+          // The server did not answer; that says nothing about the session.
+          if (status === 0 || status >= 500) return throwError(() => err);
           this.userDataService.clearToken();
           return of(false);
         })
@@ -126,15 +137,26 @@ export class DfAuthService {
   }
 
   logout(redirectTo: any[] = [ROUTES.AUTH, ROUTES.LOGIN]) {
-    this.http
-      .delete(
-        this.userDataService.userData?.isSysAdmin
-          ? URLS.ADMIN_SESSION
-          : URLS.USER_SESSION
+    this.userDataService.signingOut = true;
+    const session$: Observable<unknown> = this.userDataService.token
+      ? this.http.delete(
+          this.userDataService.userData?.isSysAdmin
+            ? URLS.ADMIN_SESSION
+            : URLS.USER_SESSION
+        )
+      : of(null);
+    session$
+      .pipe(
+        // A session that has ended already needs no ending.
+        catchError(err => {
+          const { status } = normalizeError(err);
+          return status >= 400 && status < 500 ? of(null) : EMPTY;
+        }),
+        finalize(() => (this.userDataService.signingOut = false))
       )
       .subscribe(() => {
+        sessionStorage.clear();
         this.userDataService.clearToken();
-        this.userDataService.userData = null;
         this.router.navigate(redirectTo);
       });
   }

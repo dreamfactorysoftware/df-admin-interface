@@ -30,7 +30,6 @@ import {
   SCAN_POLL_MS,
   fixLink,
   parseTextError,
-  scoreOf,
 } from './compliance.store';
 import {
   control,
@@ -48,7 +47,7 @@ jest.mock('src/app/shared/utilities/file', () => ({
 describe('ComplianceStore', () => {
   let store: ComplianceStore;
   let api: Record<string, jest.Mock>;
-  let masking: { overview: jest.Mock };
+  let masking: Record<string, jest.Mock>;
   let snack: { openSnackBar: jest.Mock; openError: jest.Mock };
 
   const list = () => [
@@ -73,6 +72,9 @@ describe('ComplianceStore', () => {
     };
     masking = {
       overview: jest.fn(() => of(overview('preview'))),
+      setMode: jest.fn(() => of(overview('on'))),
+      updateAccess: jest.fn(() => of({})),
+      setMask: jest.fn(() => of([])),
     };
     snack = { openSnackBar: jest.fn(), openError: jest.fn() };
     (fileUtils.saveRawAsFile as jest.Mock).mockClear();
@@ -83,6 +85,10 @@ describe('ComplianceStore', () => {
         { provide: DfComplianceApiService, useValue: api },
         { provide: DfDataMaskingApiService, useValue: masking },
         { provide: DfSnackbarService, useValue: snack },
+        {
+          provide: DfUserDataService,
+          useValue: { userData: { name: 'Ada', email: 'ada@example.com' } },
+        },
       ],
     });
     store = TestBed.inject(ComplianceStore);
@@ -95,7 +101,7 @@ describe('ComplianceStore', () => {
       expect(api['get']).toHaveBeenCalledWith('soc2');
       expect(store.maskingMode).toBe('preview');
       // Only a peek for the turn-on option: never toasts on failure.
-      expect(masking.overview).toHaveBeenCalledWith(true);
+      expect(masking['overview']).toHaveBeenCalledWith(true);
     });
 
     it('otherwise the first tracked one, else the first', () => {
@@ -117,7 +123,6 @@ describe('ComplianceStore', () => {
         'soc2',
         'iso27001',
       ]);
-      expect(store.groups[0].icon).toBe('health_and_safety');
     });
 
     it('marks a failed list so the page can offer retry', () => {
@@ -183,7 +188,7 @@ describe('ComplianceStore', () => {
       expect(store.details.has('soc2')).toBe(false);
       expect(store.detail?.adopted).toBe(true);
       expect(api['list']).toHaveBeenCalledTimes(2);
-      expect(masking.overview).toHaveBeenCalledTimes(2);
+      expect(masking['overview']).toHaveBeenCalledTimes(2);
       expect(snack.openSnackBar).toHaveBeenCalledWith(
         'HIPAA baseline applied',
         'success'
@@ -202,7 +207,7 @@ describe('ComplianceStore', () => {
     });
 
     it('on a never-scanned instance says the scan started, polls it, then re-reads the checks', fakeAsync(() => {
-      masking.overview.mockReturnValue(
+      masking['overview'].mockReturnValue(
         of(overview('preview', { finishedAt: null, columns: 0 }))
       );
       store.load('hipaa');
@@ -213,7 +218,7 @@ describe('ComplianceStore', () => {
         of({ ...detail({ adopted: true, changes: [] }), scanStarted: true })
       );
       // The server just started the scan.
-      masking.overview.mockReturnValue(
+      masking['overview'].mockReturnValue(
         of(
           overview('preview', {
             status: 'running',
@@ -236,21 +241,21 @@ describe('ComplianceStore', () => {
       expect(store.scanning).toBe(true);
       expect(api['get']).not.toHaveBeenCalled();
       // The scan finishes: the checks are read again.
-      masking.overview.mockReturnValue(of(overview('preview')));
+      masking['overview'].mockReturnValue(of(overview('preview')));
       tick(SCAN_POLL_MS);
       expect(store.scanning).toBe(false);
       expect(store.neverScanned).toBe(false);
       expect(store.offerTurnOn).toBe(true);
       expect(api['get']).toHaveBeenCalledWith('hipaa');
       expect(api['list']).toHaveBeenCalledTimes(1);
-      const calls = masking.overview.mock.calls.length;
+      const calls = masking['overview'].mock.calls.length;
       tick(SCAN_POLL_MS * 3);
-      expect(masking.overview.mock.calls.length).toBe(calls);
+      expect(masking['overview'].mock.calls.length).toBe(calls);
       discardPeriodicTasks();
     }));
 
     it('shows the scan Apply started even before the overview reports it running', fakeAsync(() => {
-      masking.overview.mockReturnValue(
+      masking['overview'].mockReturnValue(
         of(overview('preview', { finishedAt: null, columns: 0 }))
       );
       store.load('hipaa');
@@ -261,7 +266,7 @@ describe('ComplianceStore', () => {
       // The overview still says idle and never scanned: the scan is queued.
       expect(store.scanning).toBe(true);
       api['get'].mockClear();
-      masking.overview.mockReturnValue(of(overview('preview')));
+      masking['overview'].mockReturnValue(of(overview('preview')));
       tick(SCAN_POLL_MS);
       expect(store.scanning).toBe(false);
       expect(api['get']).toHaveBeenCalledWith('hipaa');
@@ -282,13 +287,13 @@ describe('ComplianceStore', () => {
     it('is offered once a scan has finished and masking is not on', () => {
       store.load('hipaa');
       expect(store.offerTurnOn).toBe(true);
-      masking.overview.mockReturnValue(of(overview('on')));
+      masking['overview'].mockReturnValue(of(overview('on')));
       store.load('hipaa');
       expect(store.offerTurnOn).toBe(false);
     });
 
     it('is not offered after a scan that found no columns (the server refuses On)', () => {
-      masking.overview.mockReturnValue(
+      masking['overview'].mockReturnValue(
         of({
           ...overview('off', { columns: 0 }),
           counts: { masked: 0, review: 0, clear: 0 },
@@ -300,28 +305,28 @@ describe('ComplianceStore', () => {
     });
 
     it('is never offered before the first scan, or when masking is unknown', () => {
-      masking.overview.mockReturnValue(
+      masking['overview'].mockReturnValue(
         of(overview('off', { finishedAt: null, columns: 0 }))
       );
       store.load('hipaa');
       expect(store.neverScanned).toBe(true);
       expect(store.offerTurnOn).toBe(false);
-      masking.overview.mockReturnValue(throwError(() => ({ status: 503 })));
+      masking['overview'].mockReturnValue(throwError(() => ({ status: 503 })));
       store.load('hipaa');
       expect(store.offerTurnOn).toBe(false);
     });
 
     it('shows a scan already running when the page opens, and stops polling on destroy', fakeAsync(() => {
-      masking.overview.mockReturnValue(
+      masking['overview'].mockReturnValue(
         of(overview('preview', { status: 'running', progress: null }))
       );
       store.load('hipaa');
       expect(store.scanning).toBe(true);
       expect(store.scanProgress).toBeNull();
       store.ngOnDestroy();
-      const calls = masking.overview.mock.calls.length;
+      const calls = masking['overview'].mock.calls.length;
       tick(SCAN_POLL_MS * 2);
-      expect(masking.overview.mock.calls.length).toBe(calls);
+      expect(masking['overview'].mock.calls.length).toBe(calls);
     }));
   });
 
@@ -343,19 +348,135 @@ describe('ComplianceStore', () => {
     );
   });
 
+  describe('what holds now', () => {
+    const settings = () =>
+      detail({
+        controls: [
+          control({ id: 'masking.mode', status: 'fail' }),
+          control({ id: 'access.ai' }),
+          control({ id: 'platform.https' }),
+        ],
+      });
+
+    it('reads the other baselines for their scores, quietly', () => {
+      api['get'].mockImplementation((id: string) => of({ ...settings(), id }));
+      store.load('hipaa');
+      expect(api['get']).toHaveBeenCalledWith('soc2', true);
+      const soc2 = store.baselines!.find(b => b.id === 'soc2')!;
+      expect(store.countsOf(soc2)).toEqual(
+        expect.objectContaining({ pass: 1, inactive: 1, checked: 3 })
+      );
+    });
+
+    it('shows no score it does not know', () => {
+      api['get'].mockReturnValue(new Subject());
+      store.load('hipaa');
+      expect(store.countsOf(store.baselines![0])).toBeNull();
+      masking['overview'].mockReturnValue(of(overview('on')));
+      store.load('hipaa');
+      expect(store.countsOf(store.baselines![0])?.checked).toBe(12);
+    });
+
+    it('turning masking on reads every check again', () => {
+      api['get'].mockImplementation((id: string) => of({ ...settings(), id }));
+      store.load('hipaa');
+      api['get'].mockClear();
+      store.turnOn();
+      expect(masking['setMode']).toHaveBeenCalledWith('on');
+      expect(api['get']).toHaveBeenCalledWith('hipaa');
+      expect(store.detail?.controls[1].status).toBe('pass');
+      expect(snack.openSnackBar).toHaveBeenCalledWith(
+        'Masking turned on',
+        'success'
+      );
+    });
+
+    it('a fix sends its one setting and says what the check reads then', () => {
+      api['get'].mockImplementation((id: string) => of({ ...settings(), id }));
+      store.load('hipaa');
+      store.runFix('access.ai', {
+        change: 'ai',
+        params: {},
+        access: { ai: 'masked' },
+        affected: [],
+      });
+      expect(masking['updateAccess'].mock.calls[0][0].ai).toBe('masked');
+      expect(api['apply']).not.toHaveBeenCalled();
+      expect(snack.openSnackBar).toHaveBeenCalledWith(
+        'Saved. It takes effect when masking is on.',
+        'success'
+      );
+    });
+  });
+
   describe('export', () => {
-    it('saves the report exactly as served, named by baseline and day', () => {
-      store.exportReport('hipaa', 'json');
+    const saved = () => {
       const save = fileUtils.saveRawAsFile as jest.Mock;
-      expect(api['report']).toHaveBeenCalledWith('hipaa', 'json');
       expect(save).toHaveBeenCalledTimes(1);
-      const [text, name, type] = save.mock.calls[0];
-      expect(text).toBe('{"ok":true}');
+      return save.mock.calls[0] as string[];
+    };
+    const withSetting = () =>
+      detail({
+        controls: [
+          control({ id: 'access.ai', title: 'AI gets masked values' }),
+          control({ id: 'platform.https', title: 'HTTPS' }),
+        ],
+      });
+
+    it('the JSON is the server file with the checks as they hold now', () => {
+      api['get'].mockReturnValue(of(withSetting()));
+      api['report'].mockReturnValue(
+        of(
+          JSON.stringify({
+            generated_at: 'then',
+            score: { pass: 2 },
+            controls: [
+              { id: 'access.ai', status: 'pass' },
+              { id: 'platform.https', status: 'pass' },
+            ],
+          })
+        )
+      );
+      store.exportReport('hipaa', 'json');
+      const [text, name, type] = saved();
+      const file = JSON.parse(text);
+      expect(file.generated_at).toBe('then');
+      expect(file.controls.map((c: { status: string }) => c.status)).toEqual([
+        'not in force',
+        'pass',
+      ]);
+      expect(file.controls[0].detail).toBe(
+        'Not in force: masking is in Preview.'
+      );
+      expect(file.score.pass).toBe(1);
+      expect(file.score.not_in_force).toBe(1);
+      expect(file.prepared_by).toBe('Ada (ada@example.com)');
       expect(name).toMatch(
         /^dreamfactory-hipaa-baseline-\d{4}-\d{2}-\d{2}\.json$/
       );
       expect(type).toBe('json');
       expect(store.busy).toBeNull();
+      expect(snack.openSnackBar).toHaveBeenCalledWith(
+        `Saved as ${name}`,
+        'success'
+      );
+    });
+
+    it('the CSV is written here and says the same', () => {
+      api['get'].mockReturnValue(of(withSetting()));
+      store.exportReport('hipaa', 'csv');
+      expect(api['report']).not.toHaveBeenCalled();
+      const [, ai, https] = saved()[0].split('\n');
+      expect(ai).toContain(',not in force,');
+      expect(ai).toContain(',preview');
+      expect(https).toContain(',pass,');
+    });
+
+    it('nothing is saved when the masking mode cannot be read', () => {
+      masking['overview'].mockReturnValue(throwError(() => ({ status: 500 })));
+      store.exportReport('hipaa', 'csv');
+      expect(fileUtils.saveRawAsFile).not.toHaveBeenCalled();
+      expect(snack.openError).toHaveBeenCalledTimes(1);
     });
 
     it('surfaces the server message from a text error body', () => {
@@ -370,7 +491,7 @@ describe('ComplianceStore', () => {
             })
         )
       );
-      store.exportReport('hipaa', 'csv');
+      store.exportReport('hipaa', 'json');
       expect(snack.openError).toHaveBeenCalledWith(
         expect.objectContaining({ status: 403, message: 'Not allowed' })
       );
@@ -379,14 +500,6 @@ describe('ComplianceStore', () => {
   });
 
   describe('helpers', () => {
-    it('scores pass and fail only', () => {
-      expect(scoreOf(detail().controls)).toEqual({ pass: 1, checked: 3 });
-      expect(scoreOf([control({ status: 'manual' })])).toEqual({
-        pass: 0,
-        checked: 0,
-      });
-    });
-
     it('turns a fix route into router commands, in-app only', () => {
       expect(fixLink('/api-security/data-masking?tab=access')).toEqual({
         path: '/api-security/data-masking',
@@ -431,7 +544,7 @@ describe('ComplianceStore', () => {
           }),
         })
       );
-      expect(appError.message).toBe('errors.http4xx');
+      expect(appError.message).toBe('errors.notFound');
       expect(parseTextError(appError)).toEqual(
         expect.objectContaining({ status: 404, message: 'Baseline not found' })
       );
@@ -471,7 +584,10 @@ describe('ComplianceStore export errors (real interceptors)', () => {
     TestBed.inject(HttpClient);
     const http = TestBed.inject(HttpTestingController);
     const store = TestBed.inject(ComplianceStore);
-    store.exportReport('hipaa', 'csv');
+    store.exportReport('hipaa', 'json');
+    http
+      .expectOne(r => r.url.endsWith('/security_baseline/hipaa'))
+      .flush(detail());
     const req = http.expectOne(r =>
       r.url.includes('/security_baseline/hipaa/report')
     );

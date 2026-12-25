@@ -64,7 +64,10 @@ describe('DataMaskingStore: a 403 on any write', () => {
         DataMaskingStore,
         DfDataMaskingApiService,
         { provide: DfSnackbarService, useValue: snack },
-        { provide: DmUndoToastService, useValue: { open: jest.fn() } },
+        {
+          provide: DmUndoToastService,
+          useValue: { open: jest.fn(), close: jest.fn() },
+        },
         { provide: DfUserDataService, useValue: user },
         { provide: DfTrialService, useValue: { markLocked: jest.fn() } },
       ],
@@ -113,6 +116,18 @@ describe('DataMaskingStore: a 403 on any write', () => {
   };
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
+
+  it('opening the page: one message, in the page, not a toast', () => {
+    store.load();
+    http
+      .match(r => r.method === 'GET')
+      .filter(request => !request.cancelled)
+      .slice(0, 1)
+      .forEach(request => forbid(request));
+    expect(store.loadFailed).toBe(true);
+    expect(store.noAccess).toBe(true);
+    expect(snack.openError).not.toHaveBeenCalled();
+  });
 
   it('mode: back to the mode it had', () => {
     store.setMode('preview');
