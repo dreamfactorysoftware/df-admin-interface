@@ -14,7 +14,7 @@ export const entitiesResolver: ResolveFn<
   const type = route.data['type'];
   const crudService = inject(BASE_SERVICE_TOKEN);
   return crudService
-    .get<Files>(type)
+    .get<Files>(type, { errorHandling: 'toast-off' })
     .pipe(catchError(err => of(emptyListWithError(err))));
 };
 
@@ -25,11 +25,14 @@ export const entityResolver: ResolveFn<any> = (
   const crudService = inject(BASE_SERVICE_TOKEN);
   const type = route.data['type'];
   return crudService
-    .get(`${type}/${entity}`)
+    .get(`${type}/${entity}`, { errorHandling: 'toast-off' })
     .pipe(catchError(err => of(emptyListWithError(err))));
 };
 
 export const fileResolver: ResolveFn<any> = (route: ActivatedRouteSnapshot) => {
+  // The lines of one call are looked up by the viewer, without the whole file.
+  const { call, number } = route.queryParams;
+  if (call || number) return of(undefined);
   const entity = route.paramMap.get('entity') ?? '';
   const crudService = inject(BASE_SERVICE_TOKEN);
   const type = route.data['type'];

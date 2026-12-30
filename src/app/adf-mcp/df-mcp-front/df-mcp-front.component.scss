@@ -1,0 +1,43 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--df-gap-item) var(--df-gap-section);
+}
+.said {
+  flex: 1 1 560px;
+  min-width: 0;
+}
+.leaves {
+  margin: var(--df-gap-word) 0 0;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+.lead {
+  margin: var(--df-gap-control) 0 0;
+}
+.press {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+  /* On the line of the title, below the way back. */
+  margin-top: var(--df-gap-section);
+}
+
+@include narrow {
+  .press {
+    margin-top: 0;
+  }
+}
+
+@include phone {
+  .said {
+    flex-basis: 100%;
+  }
+}

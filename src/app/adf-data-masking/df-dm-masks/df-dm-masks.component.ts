@@ -1,6 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
+import { NgFor, NgIf } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
@@ -9,7 +8,7 @@ import { DfMaskedValueComponent } from '../df-masked-value/df-masked-value.compo
 import { DataMaskingStore } from '../data-masking.store';
 import { MaskFormat, TIERS, Tier } from '../data-masking.catalog';
 import { MaskSetting } from '../data-masking.types';
-import { sampleMask } from '../mask-format';
+import { jsonText, sampleMask } from '../mask-format';
 
 /**
  * Classes that often sit in numeric columns. A number is returned as null
@@ -36,8 +35,6 @@ interface TierGroup {
   imports: [
     NgIf,
     NgFor,
-    NgClass,
-    MatIconModule,
     MatSelectModule,
     TranslocoPipe,
     DfSkeletonComponent,
@@ -64,6 +61,11 @@ export class DfDmMasksComponent implements OnInit {
 
   example(m: MaskSetting) {
     return sampleMask(m.class, m.format);
+  }
+
+  /** The value exactly as a program gets it. */
+  jsonOf(m: MaskSetting, format: MaskFormat): string {
+    return jsonText({ format, example: sampleMask(m.class, format).after });
   }
 
   /** The numeric case for a class that is often numeric, or null. */

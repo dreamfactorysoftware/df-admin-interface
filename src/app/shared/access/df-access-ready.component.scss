@@ -1,0 +1,64 @@
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+}
+.called {
+  margin: var(--df-gap-section) 0 0;
+  font: var(--df-type-lead);
+}
+.arrived {
+  display: block;
+  margin-top: var(--df-gap-control);
+}
+.lines {
+  margin-top: var(--df-gap-block);
+
+  &:first-child {
+    margin-top: 0;
+  }
+  &:empty {
+    display: none;
+  }
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  min-height: var(--df-row);
+  padding: var(--df-gap-control) 0;
+}
+.text {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.line ul {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-word);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.table {
+  flex: 0 1 160px;
+}
+.hand-over {
+  margin-top: var(--df-gap-section);
+
+  h3 {
+    margin: 0 0 var(--df-gap-item);
+    font: var(--df-type-lead);
+  }
+}
+details .df-code {
+  max-height: 320px;
+  margin: var(--df-gap-control) 0;
+  /* A long message is read, not looked for. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

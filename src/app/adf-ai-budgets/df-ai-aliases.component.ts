@@ -1,5 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  inject,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -16,6 +22,7 @@ import {
   PickerId,
   PickerItem,
 } from 'src/app/shared/components/df-picker-list/df-picker-list.component';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { AiBudgetsAvailabilityService } from './ai-budgets-availability.service';
 import { BudgetsService, ModelAlias } from './budgets.service';
@@ -43,25 +50,18 @@ export const ALIAS_PAGE_SIZE = 50;
     MatInputModule,
     MatSlideToggleModule,
     TranslocoModule,
+    DfDisclosureComponent,
     DfPickerListComponent,
   ],
   template: `
     <ng-container *transloco="let t; read: 'aiBudgets.aliases'">
       <section
-        class="aliases"
+        class="df-section aliases"
         *ngIf="available"
         aria-labelledby="aliases-title"
         data-testid="aliases">
-        <h3 id="aliases-title">{{ t('title') }}</h3>
+        <h2 id="aliases-title">{{ t('title') }}</h2>
         <p class="aliases__hint">{{ t('hint') }}</p>
-
-        <p
-          *ngIf="errorMessage"
-          class="aliases__error"
-          role="alert"
-          data-testid="alias-error">
-          {{ errorMessage | transloco }}
-        </p>
 
         <p
           *ngIf="!loading && !aliases.length && !errorMessage"
@@ -70,35 +70,34 @@ export const ALIAS_PAGE_SIZE = 50;
           {{ t('empty') }}
         </p>
 
-        <table
-          *ngIf="aliases.length"
-          class="aliases__table"
-          data-testid="alias-table">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('name') }}</th>
-              <th scope="col">{{ t('connection') }}</th>
-              <th scope="col">{{ t('model') }}</th>
-              <th scope="col">{{ t('active') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              *ngFor="let a of visible; trackBy: trackById"
-              data-testid="alias-row">
-              <td>{{ a.name }}</td>
-              <td>{{ connectionName(a.service_id) }}</td>
-              <td>{{ a.physical_model }}</td>
-              <td>
-                <mat-slide-toggle
-                  [checked]="a.is_active"
-                  [disabled]="isBusy(a)"
-                  [attr.aria-label]="t('activeFor', { name: a.name })"
-                  (change)="toggleActive(a, $event)"></mat-slide-toggle>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div *ngIf="aliases.length" class="aliases__table">
+          <table class="df-table" data-testid="alias-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('name') }}</th>
+                <th scope="col">{{ t('connection') }}</th>
+                <th scope="col">{{ t('model') }}</th>
+                <th scope="col">{{ t('active') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="let a of visible; trackBy: trackById"
+                data-testid="alias-row">
+                <td class="df-name">{{ a.name }}</td>
+                <td class="df-name">{{ connectionName(a.service_id) }}</td>
+                <td class="df-name">{{ a.physical_model }}</td>
+                <td>
+                  <mat-slide-toggle
+                    [checked]="a.is_active"
+                    [disabled]="isBusy(a)"
+                    [attr.aria-label]="t('activeFor', { name: a.name })"
+                    (change)="toggleActive(a, $event)"></mat-slide-toggle>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <button
           *ngIf="hiddenCount > 0"
@@ -110,117 +109,119 @@ export const ALIAS_PAGE_SIZE = 50;
           {{ t('showMore', { count: nextPage }) }}
         </button>
 
-        <form
-          class="aliases__form"
-          data-testid="alias-form"
-          (ngSubmit)="create()">
-          <mat-form-field appearance="outline">
-            <mat-label>{{ t('name') }}</mat-label>
-            <input
-              matInput
-              name="name"
-              maxlength="128"
-              required
-              data-testid="alias-name"
-              [(ngModel)]="draft.name" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>{{ t('model') }}</mat-label>
-            <input
-              matInput
-              name="physical_model"
-              maxlength="128"
-              required
-              data-testid="alias-model"
-              [(ngModel)]="draft.physical_model" />
-          </mat-form-field>
-          <div class="aliases__connection" data-testid="alias-connection">
-            <span class="aliases__label">{{ t('connection') }}</span>
-            <span class="aliases__hint" data-testid="alias-connection-selected">
-              {{
-                draft.service_id === null
-                  ? t('connectionNone')
-                  : t('connectionSelected', {
-                      name: connectionName(draft.service_id),
-                    })
-              }}
-            </span>
-            <df-picker-list
-              testId="alias-connections"
-              [items]="connections"
-              [selected]="connectionSelected"
-              [loading]="connectionsLoading"
-              [noun]="t('connectionNoun')"
-              [truncated]="connectionsTruncated"
-              [remoteSearch]="searchConnections"
-              (toggle)="pickConnection($event)"></df-picker-list>
-            <p
-              *ngIf="!connectionsLoading && !connections.length"
-              class="aliases__hint"
-              data-testid="alias-connections-empty">
-              {{ t('connectionsEmpty') }}
-            </p>
-          </div>
+        <p
+          *ngIf="errorMessage"
+          class="aliases__error"
+          role="alert"
+          data-testid="alias-error">
+          {{ errorMessage | transloco }}
+        </p>
 
-          <div class="aliases__actions">
-            <button
-              type="submit"
-              mat-stroked-button
-              data-testid="alias-add"
-              [disabled]="!canCreate">
-              {{ creating ? t('adding') : t('add') }}
-            </button>
-          </div>
-        </form>
+        <df-disclosure [title]="t('add')">
+          <form class="df-form" data-testid="alias-form" (ngSubmit)="create()">
+            <div class="df-form-row">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ t('name') }}</mat-label>
+                <input
+                  matInput
+                  name="name"
+                  maxlength="128"
+                  required
+                  data-testid="alias-name"
+                  [(ngModel)]="draft.name" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ t('model') }}</mat-label>
+                <input
+                  matInput
+                  name="physical_model"
+                  maxlength="128"
+                  required
+                  data-testid="alias-model"
+                  [(ngModel)]="draft.physical_model" />
+              </mat-form-field>
+            </div>
+            <div class="aliases__connection" data-testid="alias-connection">
+              <span>{{ t('connection') }}</span>
+              <span
+                class="aliases__hint"
+                data-testid="alias-connection-selected">
+                {{
+                  draft.service_id === null
+                    ? t('connectionNone')
+                    : t('connectionSelected', {
+                        name: connectionName(draft.service_id),
+                      })
+                }}
+              </span>
+              <df-picker-list
+                testId="alias-connections"
+                [items]="connections"
+                [selected]="connectionSelected"
+                [loading]="connectionsLoading"
+                [noun]="t('connectionNoun')"
+                [truncated]="connectionsTruncated"
+                [remoteSearch]="searchConnections"
+                (toggle)="pickConnection($event)"></df-picker-list>
+              <p
+                *ngIf="!connectionsLoading && !connections.length"
+                class="aliases__hint"
+                data-testid="alias-connections-empty">
+                {{ t('connectionsEmpty') }}
+              </p>
+            </div>
+
+            <p
+              *ngIf="missing && !canCreate"
+              class="aliases__error"
+              role="alert"
+              data-testid="alias-missing">
+              {{ t('missing') }}
+            </p>
+            <div>
+              <button
+                type="submit"
+                mat-stroked-button
+                data-testid="alias-add"
+                [attr.aria-disabled]="!canCreate || null">
+                {{ creating ? t('adding') : t('add') }}
+              </button>
+            </div>
+          </form>
+        </df-disclosure>
       </section>
     </ng-container>
   `,
   styles: [
     `
-      .aliases {
-        max-width: 1100px;
-        margin: 0 auto;
-        padding: 0 24px 40px;
-        color: var(--df-text);
+      p {
+        margin: 0;
       }
       .aliases__hint {
-        margin: 0 0 12px;
-        color: var(--df-text-muted);
+        color: var(--df-text-2);
       }
-      .aliases__label {
-        font-weight: 600;
-        margin-right: 8px;
+      .aliases > h2 {
+        margin-bottom: var(--df-gap-word);
       }
-      .aliases__table {
-        width: 100%;
-        margin-bottom: 16px;
-        border-collapse: collapse;
-      }
-      .aliases__table th,
-      .aliases__table td {
-        padding: 8px 12px;
-        text-align: left;
-        border-bottom: 1px solid var(--df-border);
-      }
-      .aliases__more {
-        margin-bottom: 16px;
-      }
-      .aliases__form {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 8px 16px;
-        align-items: start;
-      }
-      .aliases__connection,
-      .aliases__actions {
-        grid-column: 1 / -1;
+      .aliases > .aliases__hint {
+        margin-bottom: var(--df-gap-item);
       }
       .aliases__error {
-        margin: 0 0 12px;
-        padding: 10px 12px;
+        margin-top: var(--df-gap-item);
         color: var(--df-danger);
-        background: var(--df-danger-soft);
-        border-radius: var(--df-radius-sm);
+      }
+      .aliases__table {
+        overflow-x: auto;
+      }
+      .aliases__more {
+        margin-top: var(--df-gap-item);
+      }
+      df-disclosure {
+        margin-top: var(--df-gap-block);
+      }
+      .aliases__connection {
+        display: grid;
+        gap: var(--df-gap-control);
       }
     `,
   ],
@@ -348,6 +349,10 @@ export class DfAiAliasesComponent implements OnInit, OnDestroy {
       this.draft.service_id === null ? [] : [this.draft.service_id];
   }
 
+  /** Pressed too early: the line below the form says what is missing. */
+  missing = false;
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   get canCreate(): boolean {
     return (
       !this.creating &&
@@ -359,7 +364,22 @@ export class DfAiAliasesComponent implements OnInit, OnDestroy {
 
   create(): void {
     // `creating` is set before the request leaves, so a double submit sends one.
-    if (!this.canCreate) return;
+    if (!this.canCreate) {
+      this.missing = !this.creating;
+      const { name, physical_model } = this.draft;
+      if (this.missing)
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            !name.trim()
+              ? '[data-testid="alias-name"]'
+              : !physical_model.trim()
+                ? '[data-testid="alias-model"]'
+                : '[data-testid="alias-connection"] :is(input, button)'
+          )
+          ?.focus();
+      return;
+    }
+    this.missing = false;
     this.creating = true;
     this.errorMessage = null;
     this.api

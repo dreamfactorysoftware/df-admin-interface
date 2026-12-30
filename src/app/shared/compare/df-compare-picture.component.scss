@@ -1,0 +1,123 @@
+@use '../../../styles/screens' as *;
+
+/* The size follows the room: the same lines stand on the page of an API, on a
+   projector and on paper. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+.ink {
+  background: var(--df-code-bg);
+  color: var(--df-text);
+  font: var(--df-type-lead);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.who {
+  width: 240px;
+}
+th,
+td {
+  height: 64px;
+  padding: 0 var(--df-gap-item) 0 0;
+  border-bottom: 1px solid var(--df-border);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+thead th {
+  height: var(--df-head);
+  border-bottom-color: var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+tbody th {
+  padding-block: var(--df-gap-control);
+  padding-left: var(--df-inset);
+  font: var(--df-type-body);
+  white-space: normal;
+}
+/* Several callers can share a line. Half a sentence, or half a name, says
+   something else, so nothing here is cut. */
+tbody th .name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+small {
+  display: block;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+  overflow-wrap: anywhere;
+}
+.quiet {
+  color: var(--df-text-faint);
+  font: var(--df-type-body);
+}
+.less {
+  color: var(--df-text-2);
+}
+.why {
+  margin-left: var(--df-gap-control);
+  font: var(--df-type-note);
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-control);
+  margin: 0;
+  padding: var(--df-gap-control) var(--df-inset);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+
+  .df-real {
+    flex: none;
+  }
+}
+
+/* A phone: every caller gets the same small grid, so a field stays in its
+   place from one to the next. */
+@include phone-part {
+  .ink {
+    font: var(--df-type-body);
+  }
+  table,
+  tbody {
+    display: block;
+  }
+  colgroup,
+  thead {
+    display: none;
+  }
+  tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--df-gap-control) var(--df-gap-item);
+    padding: var(--df-gap-item) var(--df-inset);
+    border-bottom: 1px solid var(--df-border);
+  }
+  tbody th,
+  tbody td {
+    display: block;
+    height: auto;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+  }
+  tbody th,
+  .less {
+    grid-column: 1 / -1;
+  }
+  tbody td[data-field]::before {
+    content: attr(data-field);
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--df-text-2);
+    font: var(--df-type-small);
+  }
+}

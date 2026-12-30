@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { DfRoleScopeComponent } from './df-role-scope.component';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
@@ -51,7 +52,8 @@ describe('DfRoleScopeComponent (logic)', () => {
     };
     component = new DfRoleScopeComponent(
       roleService as unknown as DfBaseCrudService,
-      servicesService as unknown as DfBaseCrudService
+      servicesService as unknown as DfBaseCrudService,
+      { markForCheck: jest.fn() } as unknown as ChangeDetectorRef
     );
   });
 
@@ -86,7 +88,7 @@ describe('DfRoleScopeComponent (logic)', () => {
 
     const orders = dbEntry.rules.find(r => r.component === '_table/orders');
     expect(orders?.verbs).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
-    expect(orders?.requesters).toEqual(['API', 'SCRIPT']);
+    expect(orders?.requesters).toEqual(['API', 'Script']);
   });
 
   it('lists denied services (alphabetically)', () => {
@@ -97,13 +99,7 @@ describe('DfRoleScopeComponent (logic)', () => {
     ]);
   });
 
-  it('skips denied list when showDeniedServices is false', () => {
-    component.showDeniedServices = false;
-    loadFor(12);
-    expect(component.deniedServices).toEqual([]);
-  });
-
-  it('treats empty component string as wildcard "*"', () => {
+  it('keeps an empty path apart from "*": it is the service root only', () => {
     roleService.get.mockReturnValue(
       of({
         ...role,
@@ -120,20 +116,20 @@ describe('DfRoleScopeComponent (logic)', () => {
       })
     );
     loadFor(12);
-    expect(component.allowedServices[0].rules[0].component).toBe('*');
+    expect(component.allowedServices[0].rules[0].component).toBe('');
   });
 
   it('shows an error when role fetch fails', () => {
     roleService.get.mockReturnValue(throwError(() => new Error('500')));
     loadFor(999);
-    expect(component.error).toBe('Unable to load role.');
+    expect(component.error).toBe('roles.roleScope.roleFailed');
     expect(component.allowedServices).toEqual([]);
   });
 
   it('shows an error when service catalog fetch fails', () => {
     servicesService.getAll.mockReturnValue(throwError(() => new Error('500')));
     loadFor(12);
-    expect(component.error).toBe('Unable to load service catalog.');
+    expect(component.error).toBe('roles.roleScope.apisFailed');
   });
 
   it('toggles the denied panel', () => {

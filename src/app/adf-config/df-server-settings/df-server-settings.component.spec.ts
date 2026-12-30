@@ -44,6 +44,26 @@ describe('DfServerSettingsComponent', () => {
     expect(component.canReset(component.rows[0])).toBe(true);
   });
 
+  it('says what other status codes change before they are saved', () => {
+    const codes = {
+      setting: row({
+        name: 'access_status_codes',
+        value: 'classic',
+        allowedValues: ['classic', 'standard'],
+      }),
+      draft: 'classic',
+    };
+    expect(component.changes(codes)).toBeNull();
+    codes.draft = 'standard';
+    expect(component.changes(codes)).toBe(
+      'serverSettings.changes.access_status_codes.standard'
+    );
+    // A log level says enough by itself.
+    component.rows[0].draft = 'error';
+    expect(component.changes(component.rows[0])).toBeNull();
+    expect(component.named('log_level', 'error')).toBeNull();
+  });
+
   it('save calls update then swaps the row', () => {
     service.update.mockReturnValue(
       of({
@@ -114,6 +134,15 @@ describe('DfServerSettingsComponent', () => {
     expect(component.rows[0].setting.source).toBe('env');
     expect(component.saved).toBe(true);
     expect(component.stale).toBe(false);
+  });
+
+  it('hands the focus to the setting, because reset is disabled after it', () => {
+    service.reset.mockReturnValue(
+      of({ setting: row(), environmentRefreshed: true })
+    );
+    const select = { focus: jest.fn() };
+    component.reset(component.rows[0], select as never);
+    expect(select.focus).toHaveBeenCalled();
   });
 
   it('a failed reset keeps the override and sets the error', () => {

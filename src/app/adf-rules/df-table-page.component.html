@@ -1,0 +1,187 @@
+<df-back [to]="page.cameFrom() ?? above"></df-back>
+
+<ng-container *ngIf="state() === 'ready'; else waiting">
+  <h1 class="df-title df-headline" tabindex="-1" data-testid="table-headline">
+    {{ headline()
+    }}<df-mark
+      *ngIf="mark() as one; else stop"
+      [tone]="one.tone"
+      [word]="one.word"
+      [quiet]="true"></df-mark
+    ><ng-template #stop>.</ng-template>
+  </h1>
+  <p class="df-lead">{{ about() }}</p>
+  <div class="actions">
+    <ng-container *ngIf="undecided() as n">
+      <a
+        *ngIf="decider() as who; else decide"
+        mat-flat-button
+        color="primary"
+        data-testid="table-ask"
+        [routerLink]="ask().path"
+        [queryParams]="ask().query"
+        >{{ 'rules.wait.ask' | transloco: { who } }}</a
+      >
+      <ng-template #decide>
+        <a
+          *ngIf="reviews()"
+          mat-flat-button
+          color="primary"
+          data-testid="table-decide"
+          [routerLink]="review"
+          [queryParams]="{
+            filter: 'check',
+            service: of()!.name,
+            table: name(),
+          }"
+          >{{
+            'rules.act.decide.' + (n === 1 ? 'one' : 'other') | transloco: { n }
+          }}</a
+        >
+      </ng-template>
+    </ng-container>
+    <a
+      mat-stroked-button
+      [routerLink]="show().path"
+      [queryParams]="show().query"
+      >{{ 'rules.page.show' | transloco }}</a
+    >
+    <a
+      *ngIf="calls() as door"
+      class="act"
+      [routerLink]="door.path"
+      [queryParams]="door.query"
+      >{{ 'rules.act.calls' | transloco }}</a
+    >
+  </div>
+
+  <div class="scroll" *ngIf="shown().length || rows()?.length">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">
+            <span class="df-name">{{ name() }}</span>
+            <small>{{ of()!.label }}</small>
+          </th>
+          <th *ngFor="let one of shown(); trackBy: byId" scope="col">
+            <span class="df-name">{{ one.name }}</span>
+            <small *ngFor="let note of one.notes; trackBy: byPlace">{{
+              note
+            }}</small>
+            <a
+              *ngIf="one.why as door"
+              class="act"
+              data-testid="table-why"
+              [routerLink]="door.path"
+              [queryParams]="door.query"
+              [attr.aria-label]="
+                ('rules.act.sayWhy' | transloco) + ': ' + one.name
+              "
+              >{{
+                (decider() ? 'rules.act.askWhy' : 'rules.act.sayWhy')
+                  | transloco: { who: decider() }
+              }}</a
+            >
+            <a
+              *ngIf="one.columns as door"
+              class="act"
+              data-testid="table-columns"
+              [routerLink]="door.path"
+              [queryParams]="door.query"
+              >{{ 'rules.columns.decide' | transloco: { who: one.name } }}</a
+            >
+          </th>
+          <th *ngIf="!shown().length" scope="col">
+            {{ 'rules.tableView.anybody' | transloco }}
+            <small>{{ 'rules.tableView.withOrWithout' | transloco }}</small>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows() ?? []; trackBy: byName">
+          <th scope="row">
+            <span class="df-name">{{ row.name }}</span
+            >&ngsp;
+            <small *ngIf="row.kind">{{ row.kind }}</small>
+          </th>
+          <td
+            *ngFor="let cell of row.cells; index as i; trackBy: byPlace"
+            [attr.data-who]="shown()[i].name">
+            <ng-container *ngIf="cell.word">
+              <df-covered
+                *ngIf="cell.bar as kind"
+                [kind]="kind"
+                [chars]="row.chars"
+                [word]="cell.word"></df-covered>
+              <span aria-hidden="true">{{ cell.word }}</span>
+              <df-mark
+                *ngIf="cell.mark as mark"
+                [tone]="mark.tone"
+                [word]="mark.word"></df-mark>
+            </ng-container>
+          </td>
+          <td *ngIf="!shown().length" class="none">
+            {{ 'rules.nothing.one' | transloco }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p *ngIf="more()" class="small">{{ more() }}</p>
+  <p class="small">
+    {{
+      (rows() === null
+        ? 'rules.tableView.notKnown'
+        : rows()!.length
+          ? 'rules.tableView.legend'
+          : 'rules.tableView.nothingPersonal'
+      ) | transloco
+    }}
+  </p>
+
+  <section class="df-section" *ngIf="others().names.length">
+    <h2>
+      {{ 'rules.tableView.others' | transloco: { api: of()!.label } }}
+    </h2>
+    <ul>
+      <li *ngFor="let one of others().names; trackBy: byPlace">
+        <a
+          class="df-link df-name"
+          [routerLink]="above.path"
+          [queryParams]="{ api: of()!.name, table: one }"
+          >{{ one }}</a
+        >
+      </li>
+      <li *ngIf="others().more > 0">
+        <a
+          class="df-link"
+          [routerLink]="above.path"
+          [queryParams]="{ api: of()!.name }"
+          >{{ 'rules.more' | transloco: { n: others().more } }}</a
+        >
+      </li>
+    </ul>
+  </section>
+</ng-container>
+
+<ng-template #waiting>
+  <h1 class="df-title df-headline" tabindex="-1">{{ name() }}</h1>
+  <p class="df-lead" *ngIf="state() === 'reading'" role="status">
+    {{ 'rules.table.reading' | transloco }}
+  </p>
+  <p class="df-lead" *ngIf="state() === 'unread'">
+    {{ 'rules.table.unread' | transloco }}
+    <button type="button" class="act" (click)="again()">
+      {{ 'rules.table.readThem' | transloco }}
+    </button>
+  </p>
+  <p class="df-lead" *ngIf="state() === 'failed'" role="alert">
+    {{ 'rules.table.failed' | transloco }}
+    <button type="button" class="act" (click)="again()">
+      {{ 'rules.table.again' | transloco }}
+    </button>
+  </p>
+  <p class="df-lead" *ngIf="state() === 'gone'" role="status">
+    {{ 'rules.tableView.gone' | transloco }}
+  </p>
+</ng-template>

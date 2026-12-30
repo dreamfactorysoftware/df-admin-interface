@@ -1,36 +1,35 @@
+@use '../../styles/screens' as *;
+
 :host {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--df-space-2) var(--df-space-4);
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 
+// The label is the server's name: it may wrap.
 mat-slide-toggle {
-  // The label is the server's name: body size, and it may wrap.
-  --mdc-theme-text-primary-on-background: var(--df-text);
-
   max-width: 100%;
-  color: var(--df-text);
-  font-size: var(--df-font-size-sm);
   overflow-wrap: anywhere;
 }
 
-@media (pointer: coarse), (max-width: 600px) {
-  a,
-  button {
-    min-height: 44px;
-  }
-
-  // The name and the switch are one target, as tall as a finger needs.
+// The name and the switch are one target, as tall as a finger needs.
+@include touch {
   mat-slide-toggle ::ng-deep {
     label {
-      padding-block: 1.3rem;
+      padding-block: var(--df-inset);
     }
 
     .mdc-switch::after {
-      position: absolute;
-      inset: -1.5rem 0;
       content: '';
+      /* design: the switch is as tall as a finger */
+      inset: -14px 0;
+      position: absolute;
     }
   }
+}
+
+.reconnect {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
 }

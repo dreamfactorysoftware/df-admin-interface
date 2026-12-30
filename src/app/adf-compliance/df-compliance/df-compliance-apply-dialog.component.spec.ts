@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { Subject, of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import {
   ApplyDialogData,
   DfComplianceApplyDialogComponent,
@@ -12,10 +12,6 @@ import { BaselineChange } from '../compliance.types';
 const RULES: BaselineChange[] = [
   { id: 'rule:0', text: 'Add a detection rule: medical record numbers.' },
 ];
-const WITH_ON: BaselineChange[] = [
-  { id: 'mode', text: 'Turn masking on (now Preview).' },
-  ...RULES,
-];
 
 describe('DfComplianceApplyDialogComponent', () => {
   let fixture: ComponentFixture<DfComplianceApplyDialogComponent>;
@@ -25,14 +21,6 @@ describe('DfComplianceApplyDialogComponent', () => {
     Array.from(
       el().querySelectorAll('[data-testid="cp-apply-changes"] li')
     ).map(li => li.textContent?.trim());
-  const toggleTurnOn = () => {
-    (
-      el().querySelector(
-        '[data-testid="cp-apply-turn-on"] input'
-      ) as HTMLInputElement
-    ).click();
-    fixture.detectChanges();
-  };
 
   function create(data: ApplyDialogData) {
     TestBed.configureTestingModule({
@@ -50,102 +38,60 @@ describe('DfComplianceApplyDialogComponent', () => {
     fixture.detectChanges();
   }
 
-  it('lists exactly the server changes, and the mode-on list while turning on', () => {
+  const words = (id: string) =>
+    el().querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
+
+  it('names the columns a new rule matches', () => {
+    const columns = [{ id: 'crm.people.mrn', new: true }];
     create({
       name: 'HIPAA',
       changes: RULES,
-      offerTurnOn: true,
-      changesOn$: of(WITH_ON),
+      rules$: of([{ matches: 3, columns }]),
     });
-    expect(el().textContent).toContain('Apply HIPAA baseline?');
-    expect(
-      el().querySelector('[data-testid="cp-apply-turn-on"]')?.textContent
-    ).toContain('Mask values now (masking On)');
-    expect(listed()).toEqual([RULES[0].text]);
-    toggleTurnOn();
-    expect(listed()).toEqual(WITH_ON.map(c => c.text));
-    toggleTurnOn();
-    expect(listed()).toEqual([RULES[0].text]);
+    expect(words('cp-apply-matches')).toBe('Matches crm.people.mrn +2');
+    expect(words('cp-apply-rules')).toBeUndefined();
   });
 
-  it('shows the turn-on change even when nothing else would change', () => {
-    create({
-      name: 'GDPR',
-      changes: [],
-      offerTurnOn: true,
-      changesOn$: of([WITH_ON[0]]),
-    });
-    expect(el().querySelector('[data-testid="cp-apply-none"]')).toBeTruthy();
-    toggleTurnOn();
-    expect(listed()).toEqual([WITH_ON[0].text]);
+  it('says when only a scan can tell what a rule matches', () => {
+    create({ name: 'HIPAA', changes: RULES });
+    expect(words('cp-apply-matches')).toBeUndefined();
+    expect(words('cp-apply-rules')).toContain('after the next scan');
   });
 
-  it('keeps the plain list until the mode-on list arrives, or if it fails', () => {
-    const later = new Subject<BaselineChange[]>();
-    create({
-      name: 'HIPAA',
-      changes: RULES,
-      offerTurnOn: true,
-      changesOn$: later,
-    });
-    toggleTurnOn();
-    expect(listed()).toEqual([RULES[0].text]);
-    later.next(WITH_ON);
-    fixture.detectChanges();
-    expect(listed()).toEqual(WITH_ON.map(c => c.text));
+  it('lists exactly the changes of the server', () => {
+    create({ name: 'HIPAA', changes: RULES });
+    expect(el().textContent).toContain('Apply HIPAA?');
+    expect(words('cp-apply-new-rules')).toContain(RULES[0].text);
+  });
 
-    TestBed.resetTestingModule();
+  it('keeps rules that match nothing apart from what changes', () => {
+    const mode = { id: 'mode', text: 'Masking mode: Preview' };
+    create({ name: 'HIPAA', changes: [mode], idle: RULES });
+    expect(listed()).toEqual([mode.text]);
+    expect(words('cp-apply-idle')).toContain(RULES[0].text);
+  });
+
+  it('says when there is nothing to change', () => {
+    create({ name: 'GDPR', changes: [] });
+    expect(words('cp-apply-none')).toBeTruthy();
+  });
+
+  it('puts new keys first where the settings do nothing before', () => {
     create({
       name: 'HIPAA',
-      changes: RULES,
-      offerTurnOn: true,
-      changesOn$: throwError(() => new Error('offline')),
+      changes: [
+        { id: 'ai', text: 'Mask values for AI.' },
+        { id: 'admins', text: 'Admins need a grant.' },
+      ],
+      later: ['ai', 'admins'],
     });
-    toggleTurnOn();
-    expect(listed()).toEqual([RULES[0].text]);
-  });
-
-  it('starts with turning masking on ticked when asked (the Fix of "Masking is on")', async () => {
-    create({
-      name: 'HIPAA',
-      changes: [],
-      offerTurnOn: true,
-      turnOn: true,
-      changesOn$: of([WITH_ON[0]]),
-    });
-    // ngModel writes the initial value asynchronously.
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const box = el().querySelector(
-      '[data-testid="cp-apply-turn-on"] input'
-    ) as HTMLInputElement;
-    expect(box.checked).toBe(true);
-    expect(listed()).toEqual([WITH_ON[0].text]);
-    expect(fixture.componentInstance.turnOn).toBe(true);
-  });
-
-  it('never says "settings already match" while turning masking on', () => {
-    // The mode-on list is still loading (or failed): the plain list is empty.
-    create({
-      name: 'GDPR',
-      changes: [],
-      offerTurnOn: true,
-      changesOn$: new Subject<BaselineChange[]>(),
-    });
-    expect(el().querySelector('[data-testid="cp-apply-none"]')).toBeTruthy();
-    toggleTurnOn();
-    expect(el().querySelector('[data-testid="cp-apply-none"]')).toBeNull();
-  });
-
-  it('never presets turning masking on when it is not offered', () => {
-    create({ name: 'HIPAA', changes: RULES, offerTurnOn: false, turnOn: true });
-    expect(fixture.componentInstance.turnOn).toBe(false);
-    expect(el().querySelector('[data-testid="cp-apply-turn-on"]')).toBeNull();
-  });
-
-  it('offers no turn-on choice when masking is already on', () => {
-    create({ name: 'HIPAA', changes: RULES, offerTurnOn: false });
-    expect(el().querySelector('[data-testid="cp-apply-turn-on"]')).toBeNull();
-    expect(listed()).toEqual([RULES[0].text]);
+    // Said once, above both.
+    expect(el().textContent?.split('until new keys get covered')).toHaveLength(
+      2
+    );
+    expect(words('cp-apply-later')).toContain('until new keys get covered');
+    expect(el().textContent).toContain('Admins need a grant.');
+    expect(words('cp-apply-new-keys')).toBe('Mask new keys first');
+    expect(words('cp-apply-confirm')).toBe('Save settings only');
   });
 });

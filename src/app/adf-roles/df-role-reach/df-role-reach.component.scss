@@ -1,0 +1,137 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  min-height: var(--df-row);
+  padding: var(--df-gap-control) 0;
+  box-sizing: border-box;
+}
+.name {
+  flex: 0 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Under the words, as it says them table by table. */
+.body {
+  padding: 0 0 var(--df-gap-item);
+}
+.filter {
+  width: min(var(--df-field-l), 100%);
+  margin-bottom: var(--df-gap-control);
+}
+/* Shows that there are more. */
+.scroll {
+  max-width: var(--df-measure);
+  max-height: var(--df-scroll);
+  overflow-y: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--df-head);
+  padding: 0;
+  background: var(--df-bg);
+  /* A border does not stay with a head that sticks. */
+  box-shadow: inset 0 -1px var(--df-text);
+  font: var(--df-type-small);
+  color: var(--df-text-2);
+}
+tbody tr {
+  border-bottom: 1px solid var(--df-border);
+}
+tbody th {
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+td {
+  width: 80px;
+  text-align: center;
+}
+.dated td {
+  width: 120px;
+  padding-bottom: var(--df-gap-control);
+  vertical-align: top;
+}
+.last,
+.personal,
+.hint {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.last {
+  display: block;
+}
+.personal {
+  display: block;
+  width: fit-content;
+}
+button.personal {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.known {
+  max-width: var(--df-measure);
+  margin: 0 0 var(--df-gap-control);
+}
+.hint,
+.beside {
+  margin-left: var(--df-gap-control);
+}
+.beside {
+  color: var(--df-text-2);
+}
+
+p {
+  margin: var(--df-gap-item) 0 0;
+  color: var(--df-text-2);
+}
+.none {
+  margin: 0;
+}
+.add {
+  width: min(var(--df-field-l), 100%);
+  margin-top: var(--df-gap-item);
+}
+
+@include phone {
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 var(--df-gap-item);
+  }
+  .words {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  tbody th {
+    padding-right: var(--df-gap-control);
+  }
+  td {
+    width: 48px;
+  }
+  .dated td {
+    width: 58px;
+  }
+  .hint {
+    display: block;
+    margin: 0;
+  }
+}

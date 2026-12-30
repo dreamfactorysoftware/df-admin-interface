@@ -1,3 +1,4 @@
+import { provideRealValues } from 'src/app/shared/access/real-values.fixture';
 import { Component, Input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -10,13 +11,17 @@ import {
 } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { TranslocoService } from '@ngneat/transloco';
 import { DfDataMaskingComponent } from './df-data-masking.component';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
+import { DfMayOpenService } from 'src/app/shared/shell/may-open.service';
 import { DataMaskingStore } from '../data-masking.store';
+import { DfDmColumnsComponent } from '../df-dm-columns/df-dm-columns.component';
 import { dmTransloco } from '../dm-testing';
 import { MaskingMode } from '../data-masking.types';
+
+let mayOpen = true;
 
 function fakeStore(mode: MaskingMode = 'preview') {
   return {
@@ -54,15 +59,31 @@ function fakeStore(mode: MaskingMode = 'preview') {
     scanned: true,
     modeSaving: false,
     failed: new Set(),
-    services: [{}, {}, {}],
-    maskedDatabases: 3,
+    services: ['a', 'b', 'c'].map(service => ({
+      service,
+      label: service,
+      tables: [],
+      scannedAt: '2026-10-28T00:00:00Z',
+    })),
     loading: true,
     loadFailed: false,
     load: jest.fn(),
+    loadPeople: jest.fn(),
+    loadRuleChanges: jest.fn(),
+    unchecked: 0,
+    scope: null as string | null,
+    allColumns: () => [],
+    watchValues: jest.fn(),
+    changed$: EMPTY,
+    byCaller: false,
+    values: null,
+    impact: null,
     startWatching: jest.fn(),
     stopWatching: jest.fn(),
+    madeByTurnOn: [] as string[],
     setMode: jest.fn(),
     showColumns: jest.fn(),
+    showExactly: jest.fn(),
     plural: (k: string, n: number) => `${n} ${k}`,
     t: (k: string, p?: Record<string, unknown>) =>
       p ? `${k}:${JSON.stringify(p)}` : k,
@@ -73,7 +94,7 @@ describe('DfDataMaskingComponent (mode)', () => {
   let fixture: ComponentFixture<DfDataMaskingComponent>;
   let store: ReturnType<typeof fakeStore>;
   let dialog: { open: jest.Mock };
-  let closeWith: boolean;
+  let closeWith: boolean | string;
 
   beforeEach(() => {
     store = fakeStore();
@@ -89,6 +110,8 @@ describe('DfDataMaskingComponent (mode)', () => {
         dmTransloco(),
       ],
       providers: [
+        { provide: DfMayOpenService, useValue: { mayOpen: () => mayOpen } },
+        provideRealValues(),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -107,36 +130,23 @@ describe('DfDataMaskingComponent (mode)', () => {
     fixture.detectChanges();
   });
 
-  it('turning on asks first: total masked, who (you included), what is left to review', () => {
+  it('turning on asks first, with the total', () => {
     fixture.componentInstance.requestMode('on');
     expect(dialog.open).toHaveBeenCalledTimes(1);
     const data = dialog.open.mock.calls[0][1].data;
-    expect(data.title).toBe('mode.confirmOn.title');
-    // When On, review columns are masked too: the total, once.
-    expect(data.message).toContain('mode.confirmOn.message:');
-    expect(data.message).toContain('"columns":"187 columns"');
-    expect(data.message).toContain('"databases":"3 databases"');
-    expect(data.message).toContain('mode.confirmOn.review:{"review":20}');
+    // When On, review columns are covered too: the total, once.
+    expect(data.message).toContain('187 columns');
+    expect(data.danger).toBe(false);
     expect(store.setMode).toHaveBeenCalledWith('on');
-  });
-
-  it('the turn-on confirm drops "you included" for an admin with access', () => {
-    store.overview!.you.seesRealValues = true;
-    store.overview!.counts.review = 0;
-    fixture.componentInstance.requestMode('on');
-    const data = dialog.open.mock.calls[0][1].data;
-    expect(data.message).toContain('mode.confirmOn.messageWithAccess:');
-    expect(data.message).not.toContain('mode.confirmOn.review');
   });
 
   it('the real copy is short and says admins are masked too', () => {
     const real = TestBed.inject(TranslocoService);
     const msg = real.translate('dataMasking.mode.confirmOn.message', {
-      columns: '187 columns',
-      databases: '3 databases',
+      what: '187 columns in 3 databases',
     });
     expect(msg).toBe(
-      '187 columns in 3 databases will be masked for apps, AI tools and admins, you included.'
+      '187 columns in 3 databases will be covered for apps, AI agents and admins, you included.'
     );
   });
 
@@ -203,112 +213,76 @@ describe('DfDataMaskingComponent (mode)', () => {
     expect(store.setMode).toHaveBeenCalledWith('preview');
   });
 
-  it('header counts jump to the matching Columns filter', () => {
-    const btn: HTMLButtonElement = fixture.nativeElement.querySelector(
-      '[data-testid="dm-count-review"]'
-    );
-    expect(btn.textContent).toContain('20');
-    btn.click();
+  it('says where it stands on the first page, with the next step', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const status = el.querySelector('[data-testid="dm-status"]')!;
+    expect(status.textContent).toContain('Check 20 columns');
+    (
+      status.querySelector('[data-testid="dm-next-review"]') as HTMLElement
+    ).click();
     expect(store.showColumns).toHaveBeenCalledWith('review');
+    store.loadFailed = true;
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="dm-status"]')).toBeTruthy();
+    // A part of the settings has a next step of its own.
+    fixture.componentInstance.tab = 'access';
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="dm-status"]')).toBeNull();
   });
 
-  it('header counts are disjoint: masked, then to review', () => {
-    const el: HTMLElement = fixture.nativeElement;
-    const masked = el.querySelector('[data-testid="dm-count-masked"]')!;
-    expect(masked.textContent).toContain('167');
-    expect(
-      el.querySelector('[data-testid="dm-count-review"]')!.textContent
-    ).toContain('20');
-  });
-
-  it('while the overview loads, no mode is shown as selected', () => {
-    store.overview = null;
+  it('has no mode where every caller has its own switch', () => {
+    store.byCaller = true;
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-testid="dm-mode"]')).toBeNull();
-    expect(el.querySelector('[data-testid="dm-mode-loading"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="dm-status"]')).toBeTruthy();
   });
 
-  it('before any scan with masking off, the page leads with the scan, not the mode', () => {
-    store.unscanned = true;
-    store.overview!.mode = 'off';
-    fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('[data-testid="dm-count-masked"]')).toBeNull();
-    expect(el.querySelector('[data-testid="dm-mode"]')).toBeNull();
-  });
+  const button = (m: string) =>
+    (fixture.nativeElement as HTMLElement).querySelector(
+      `[data-testid="dm-mode-${m}"] button`
+    ) as HTMLButtonElement;
 
-  it('before any scan with masking left on, Off stays reachable; Preview and On wait', () => {
-    store.unscanned = true;
-    store.scanned = false;
-    store.overview!.mode = 'on';
-    fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    const btn = (m: string) =>
-      el.querySelector(
-        `[data-testid="dm-mode-${m}"] button`
-      ) as HTMLButtonElement;
-    expect(btn('off').disabled).toBe(false);
-    expect(btn('preview').disabled).toBe(true);
-    fixture.componentInstance.requestMode('preview');
-    expect(store.setMode).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['no scan', false, undefined],
+    ['a scan of empty databases', true, '2026-10-28T00:00:00Z'],
+  ])(
+    'after %s the switch stays: Preview is open, On says what it waits for',
+    (_, scanned, finishedAt) => {
+      store.unscanned = !scanned;
+      store.scanned = scanned;
+      store.overview!.mode = 'off';
+      Object.assign(store.overview!.scan, {
+        status: 'idle',
+        columns: 0,
+        finishedAt,
+      });
+      store.overview!.counts = { masked: 0, review: 0, clear: 0 };
+      fixture.detectChanges();
+      expect(button('off').disabled).toBe(false);
+      expect(button('preview').disabled).toBe(false);
+      expect(button('on').disabled).toBe(true);
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="dm-on-needs-scan"]')
+      ).toBeTruthy();
+      fixture.componentInstance.requestMode('on');
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(store.setMode).not.toHaveBeenCalled();
+      // The next scan finds columns: On is offered.
+      store.scanned = true;
+      store.overview!.scan = { status: 'idle', columns: 12 };
+      store.overview!.counts = { masked: 2, review: 0, clear: 10 };
+      fixture.detectChanges();
+      expect(button('on').disabled).toBe(false);
+    }
+  );
 
-  it('while the first scan runs (columns arriving, none finished), Preview and On still wait', () => {
-    // Live, the first columns land before the scan ends: the counts show,
-    // but the server refuses On until a scan has finished.
+  it('while the first scan still runs, On waits although columns arrive', () => {
     store.unscanned = false;
     store.scanned = false;
-    store.overview!.mode = 'off';
     store.overview!.scan = { status: 'running', columns: 12 };
     fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    const btn = (m: string) =>
-      el.querySelector(
-        `[data-testid="dm-mode-${m}"] button`
-      ) as HTMLButtonElement;
-    expect(btn('off').disabled).toBe(false);
-    expect(btn('preview').disabled).toBe(true);
-    expect(btn('on').disabled).toBe(true);
-    fixture.componentInstance.requestMode('on');
-    expect(dialog.open).not.toHaveBeenCalled();
-    expect(store.setMode).not.toHaveBeenCalled();
-    // Once it has finished, both are offered.
-    store.scanned = true;
-    fixture.detectChanges();
-    expect(btn('preview').disabled).toBe(false);
-    expect(btn('on').disabled).toBe(false);
-  });
-
-  it('a finished scan that found no columns counts as no scan: no mode control, and On waits', () => {
-    // Default install: `df:masking setup` scanned only the empty built-in
-    // db. The server refuses On (409) until a scan finds columns.
-    store.unscanned = false;
-    store.scanned = true;
-    store.overview!.mode = 'off';
-    store.overview!.scan = { status: 'idle', columns: 0 };
-    store.overview!.counts = { masked: 0, review: 0, clear: 0 };
-    fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('[data-testid="dm-mode"]')).toBeNull();
-    expect(el.querySelector('[data-testid="dm-count-masked"]')).toBeNull();
-    // A mode set by other means (Apply sets Preview): Off stays reachable.
-    store.overview!.mode = 'preview';
-    fixture.detectChanges();
-    const btn = (m: string) =>
-      el.querySelector(
-        `[data-testid="dm-mode-${m}"] button`
-      ) as HTMLButtonElement;
-    expect(btn('off').disabled).toBe(false);
-    expect(btn('on').disabled).toBe(true);
-    fixture.componentInstance.requestMode('on');
-    expect(dialog.open).not.toHaveBeenCalled();
-    expect(store.setMode).not.toHaveBeenCalled();
-    // The next scan finds columns: On is offered.
-    store.overview!.scan = { status: 'idle', columns: 12 };
-    store.overview!.counts = { masked: 2, review: 0, clear: 10 };
-    fixture.detectChanges();
-    expect(btn('on').disabled).toBe(false);
+    expect(button('on').disabled).toBe(true);
   });
 
   it('with masking On, an admin who cannot lower it sees Off and Preview locked', () => {
@@ -337,13 +311,17 @@ describe('DfDataMaskingComponent (mode)', () => {
 });
 
 describe('DfDataMaskingComponent (?filter= deep link)', () => {
-  function create(loading: boolean) {
+  function create(
+    loading: boolean,
+    params: Record<string, string | string[]> = { filter: 'review' }
+  ) {
     // loadFailed keeps the tab body out: this is about the shell only.
     const store = {
       ...fakeStore(),
       loading,
       loadFailed: true,
       filter: null as string | null,
+      focusService: null as string | null,
     };
     TestBed.configureTestingModule({
       imports: [
@@ -353,12 +331,14 @@ describe('DfDataMaskingComponent (?filter= deep link)', () => {
         dmTransloco(),
       ],
       providers: [
+        { provide: DfMayOpenService, useValue: { mayOpen: () => mayOpen } },
+        provideRealValues(),
         provideRouter([]),
         {
           provide: ActivatedRoute,
           useValue: {
             data: of({ data: 'ok' }),
-            queryParamMap: of(convertToParamMap({ filter: 'review' })),
+            queryParamMap: of(convertToParamMap(params)),
           },
         },
       ],
@@ -375,17 +355,94 @@ describe('DfDataMaskingComponent (?filter= deep link)', () => {
 
   it('opens Columns on the filter once loaded, then drops it from the URL', () => {
     const { store, nav } = create(false);
-    expect(store.showColumns).toHaveBeenCalledWith('review');
+    expect(store.showColumns).toHaveBeenCalledWith('review', null, null);
     expect(nav).toHaveBeenCalledWith(
       [],
-      expect.objectContaining({ queryParams: { filter: null } })
+      expect.objectContaining({
+        queryParams: {
+          filter: null,
+          caller: null,
+          table: null,
+          service: null,
+          column: null,
+        },
+      })
     );
+  });
+
+  it('opens Columns on the database named in ?service=', () => {
+    expect(
+      create(false, { service: 'crm' }).store.showColumns
+    ).toHaveBeenCalledWith(null, null, 'crm');
+  });
+
+  it('opens exactly the columns named in ?column=', () => {
+    const column = ['crm.a.ssn', 'crm.b.mail'];
+    const { store } = create(false, { column });
+    expect(store.showExactly).toHaveBeenCalledWith(column);
+  });
+
+  it('hands the database to the first Columns view while loading', () => {
+    const { store } = create(true, { service: 'crm' });
+    expect(store.focusService).toBe('crm');
+    expect(store.showColumns).not.toHaveBeenCalled();
   });
 
   it('hands the filter to the first Columns view while loading', () => {
     const { store } = create(true);
     expect(store.filter).toBe('review');
     expect(store.showColumns).not.toHaveBeenCalled();
+  });
+});
+
+@Component({ selector: 'df-dm-columns', standalone: true, template: '' })
+class StubColumnsComponent {}
+
+describe('DfDataMaskingComponent (more)', () => {
+  afterEach(() => (mayOpen = true));
+
+  it.each([true, false])('leads to an audit where it may: %s', allowed => {
+    mayOpen = allowed;
+    // Neither who gets real values nor the columns: this is about the links.
+    const store = { ...fakeStore(), loading: false, values: undefined };
+    TestBed.configureTestingModule({
+      imports: [
+        DfDataMaskingComponent,
+        NoopAnimationsModule,
+        HttpClientTestingModule,
+        dmTransloco(),
+      ],
+      providers: [
+        { provide: DfMayOpenService, useValue: { mayOpen: () => mayOpen } },
+        provideRealValues(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({ data: 'ok' }),
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+      ],
+    });
+    TestBed.overrideComponent(DfDataMaskingComponent, {
+      remove: {
+        imports: [DfDmColumnsComponent],
+        providers: [DataMaskingStore],
+      },
+      add: {
+        imports: [StubColumnsComponent],
+        providers: [{ provide: DataMaskingStore, useValue: store }],
+      },
+    });
+    const fixture = TestBed.createComponent(DfDataMaskingComponent);
+    fixture.detectChanges();
+    const q = (id: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+    expect(q('dm-tab-access')).not.toBeNull();
+    expect(q('dm-audit')?.getAttribute('href')).toBe(
+      allowed ? '/api-security/compliance' : undefined
+    );
   });
 });
 
@@ -406,6 +463,8 @@ describe('DfDataMaskingComponent (paywall)', () => {
         dmTransloco(),
       ],
       providers: [
+        { provide: DfMayOpenService, useValue: { mayOpen: () => mayOpen } },
+        provideRealValues(),
         provideRouter([]),
         {
           provide: ActivatedRoute,

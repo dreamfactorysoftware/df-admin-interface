@@ -2,17 +2,125 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>DreamFactory Admin Interface</title>
+    <title>DreamFactory</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link
-      href="https://fonts.googleapis.com/icon?family=Material+Icons"
-      rel="stylesheet" />
+      rel="preload"
+      href="assets/fonts/Figtree/figtree-1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin />
+    <link
+      rel="preload"
+      href="assets/fonts/JetBrainsMono/jetbrains-mono-1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin />
+    <style>
+      @font-face {
+        font-family: 'Figtree';
+        font-weight: 300 900;
+        font-display: swap;
+        src: url('assets/fonts/Figtree/figtree-1.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        font-weight: 100 800;
+        font-display: swap;
+        src: url('assets/fonts/JetBrainsMono/jetbrains-mono-1.woff2')
+          format('woff2');
+      }
+      /* First paint, before the app's stylesheet: page colour and the mark. */
+      body {
+        margin: 0;
+        background: #f0f0ef;
+      }
+      body.dark-theme {
+        background: #141414;
+      }
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+      .boot svg {
+        width: 40px;
+        fill: #141414;
+        opacity: 0;
+        animation: boot 0.3s 0.4s forwards;
+      }
+      .dark-theme .boot svg {
+        fill: #fff;
+      }
+      #boot-wait {
+        position: absolute;
+        top: calc(50% + 48px);
+        padding: 0 24px;
+        color: #141414;
+        font:
+          400 16px/1.5 'Figtree',
+          sans-serif;
+        text-align: center;
+      }
+      #boot-retry {
+        min-height: 44px;
+        margin-top: 16px;
+        padding: 0 20px;
+        border: 1px solid currentColor;
+        border-radius: 2px;
+        background: none;
+        color: inherit;
+        font:
+          400 13px 'JetBrains Mono',
+          monospace;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .dark-theme #boot-wait {
+        color: #fff;
+      }
+      @keyframes boot {
+        to {
+          opacity: 1;
+        }
+      }
+    </style>
   </head>
   <body class="mat-typography">
-    <df-root></df-root>
-    <script
-      type="text/javascript"
-      src="https://assets.calendly.com/assets/external/widget.js"></script>
+    <script>
+      // Same rule as DfThemeService, applied before the first paint.
+      try {
+        var mode =
+          localStorage.getItem('themeMode') ||
+          { true: 'dark', false: 'light' }[localStorage.getItem('isDarkMode')];
+        var phosphor = localStorage.getItem('isPhosphor') === 'true';
+        if (phosphor) document.body.classList.add('phosphor-theme');
+        if (
+          phosphor ||
+          mode === 'dark' ||
+          ((!mode || mode === 'system') &&
+            matchMedia('(prefers-color-scheme: dark)').matches)
+        )
+          document.body.classList.add('dark-theme');
+      } catch (e) {}
+    </script>
+    <df-root
+      ><div class="boot" role="status" aria-label="Loading">
+        <svg viewBox="0 0 19.63 22.1" aria-hidden="true">
+          <path
+            d="M0.37,0L12.96,0Q13.33,0 13.33,0.37C13.33,2.4 14.41,4.07 16.14,5.01C18.29,6.18 19.63,8.6 19.63,11.05C19.63,13.5 18.29,15.92 16.14,17.09C14.41,18.03 13.33,19.7 13.33,21.73Q13.33,22.1 12.96,22.1L0.37,22.1Q0,22.1 0,21.73C0,19.7 1.08,18.03 2.81,17.09C4.96,15.92 6.3,13.5 6.3,11.05C6.3,8.6 4.96,6.18 2.81,5.01C1.08,4.07 0,2.4 0,0.37Q0,0 0.37,0Z" />
+        </svg>
+        <div id="boot-wait" hidden>
+          The server is not answering yet. This page opens as soon as it does.
+          <br /><button type="button" id="boot-retry">Retry</button>
+        </div>
+      </div></df-root
+    >
   </body>
 </html>

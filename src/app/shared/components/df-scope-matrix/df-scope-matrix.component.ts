@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
@@ -9,14 +10,16 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { RouterLink } from '@angular/router';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
 import {
-  CellState,
   DfScopeService,
   ScopeMatrixRoleRow,
   ScopeVerb,
@@ -24,14 +27,8 @@ import {
 } from 'src/app/shared/services/df-scope.service';
 
 /**
- * df-scope-matrix — the roles x verbs grid for one service.
- *
- * A derived view over the role graph: a role is a row, GET/POST/PUT/PATCH/
- * DELETE are the columns, and each cell is a df-badge-like dot colored from
- * tokens — `--df-success` (full), `--df-warning` (row/field filtered),
- * `--df-text-muted` (none). Clicking a granted cell emits {roleId, verb} so the
- * host can open the existing df-role-scope editor in a dialog. Tokens only, so
- * it stays legible in light, dark, and phosphor.
+ * Which roles reach one service, and with which verbs. A granted cell emits
+ * {roleId, verb} so the host can open that role.
  *
  * The grid stays the same size however many roles the instance has: roles
  * that reach the service are listed by default ("all roles" shows the rest,
@@ -51,7 +48,10 @@ import {
     FormsModule,
     MatIconModule,
     TranslocoModule,
-    DfEmptyStateComponent,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    RouterLink,
     DfSkeletonComponent,
   ],
 })
@@ -83,7 +83,10 @@ export class DfScopeMatrixComponent implements OnChanges, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
-  constructor(private scope: DfScopeService) {}
+  constructor(
+    private scope: DfScopeService,
+    private changeDetector: ChangeDetectorRef
+  ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if ('serviceId' in changes) {
@@ -179,6 +182,7 @@ export class DfScopeMatrixComponent implements OnChanges, OnDestroy {
         );
         this.shown = this.pageSize;
         this.recompute();
+        this.changeDetector.markForCheck();
       });
   }
 
@@ -199,9 +203,5 @@ export class DfScopeMatrixComponent implements OnChanges, OnDestroy {
       : base;
     this.visibleRows = this.matches.slice(0, this.shown);
     this.hiddenCount = this.matches.length - this.visibleRows.length;
-  }
-
-  cellState(row: ScopeMatrixRoleRow, verb: ScopeVerb): CellState {
-    return row.verbs[verb];
   }
 }

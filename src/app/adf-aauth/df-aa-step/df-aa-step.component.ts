@@ -1,3 +1,4 @@
+import { DfCopyComponent } from 'src/app/shared/components/df-copy/df-copy.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,7 +9,6 @@ import {
 } from '@angular/core';
 import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import {
   BadgeVariant,
@@ -16,8 +16,6 @@ import {
 } from 'src/app/shared/components/df-badge/df-badge.component';
 import { relTime } from 'src/app/adf-data-masking/dm-time';
 import { HeaderPair, PlaygroundStep } from '../aauth.types';
-import { DfAaAgentMarkComponent } from '../df-aa-agent-mark/df-aa-agent-mark.component';
-import { DfAaCopyComponent } from '../df-aa-copy/df-aa-copy.component';
 import { DfAaJsonComponent } from '../df-aa-json/df-aa-json.component';
 import {
   DecodedJwt,
@@ -66,11 +64,9 @@ export function headerRows(
     NgIf,
     NgTemplateOutlet,
     MatIconModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfBadgeComponent,
-    DfAaAgentMarkComponent,
-    DfAaCopyComponent,
+    DfCopyComponent,
     DfAaJsonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

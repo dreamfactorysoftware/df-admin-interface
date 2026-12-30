@@ -1,42 +1,45 @@
-.user-details {
+/* Folds and the bar end where the fields do. */
+form {
+  max-width: var(--df-measure);
+}
+.active {
+  display: block;
+  margin-top: var(--df-gap-item);
+}
+.pass-invite {
   display: flex;
-  flex-direction: row;
-  gap: 32px;
-  &.small {
-    flex-direction: column;
-    gap: 16px;
-  }
-  > * {
-    flex: 1;
-  }
-  .additional-info {
-    display: flex;
-    flex-direction: column;
-    button {
-      width: fit-content;
-    }
-    gap: 16px;
-  }
-  .access-tabs {
-    display: flex;
-    flex-direction: column;
-    flex-wrap: wrap;
-    max-height: 240px;
-  }
+  flex-direction: column;
+  gap: var(--df-gap-control);
+}
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control);
 
-  // Departure type scale for in-form section headers (matches the
-  // service-details exemplar). Tokens only, all three themes inherit.
-  h3 {
-    margin: 0 0 12px;
-    font-size: 1.5rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--df-text);
+  button {
+    margin-left: var(--df-gap-control);
   }
+}
+.access-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.restricted {
+  margin: var(--df-gap-control) 0 0;
+  color: var(--df-text-2);
+}
+.sign-in {
+  display: grid;
+  gap: var(--df-inset);
+  margin-bottom: var(--df-inset);
+}
 
-  .pass-invite {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+.note {
+  margin: 0;
+  color: var(--df-text-2);
+
+  p {
+    margin: 0 0 var(--df-gap-control);
   }
 }

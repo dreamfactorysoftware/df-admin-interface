@@ -1,8 +1,5 @@
-// Departure treatment, tokens only.
-:host > p {
-  max-width: 720px;
-  margin: 0 0 8px;
+p {
+  max-width: var(--df-measure);
+  margin: 0 0 var(--df-gap-block);
   color: var(--df-text-2);
-  font-size: 1.4rem;
-  line-height: 1.5;
 }

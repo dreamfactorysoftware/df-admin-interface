@@ -1,0 +1,17 @@
+df-live-caller {
+  display: block;
+
+  & + & {
+    margin-top: var(--df-gap-section);
+    padding-top: var(--df-gap-block);
+    border-top: 1px solid var(--df-text);
+  }
+}
+
+.undo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  margin-top: var(--df-gap-section);
+}

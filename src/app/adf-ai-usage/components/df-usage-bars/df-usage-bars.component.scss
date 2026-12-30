@@ -1,0 +1,64 @@
+@use '../../../../styles/screens' as *;
+@use '../usage-table';
+
+:host {
+  display: block;
+}
+.bars {
+  @include usage-table.surface;
+}
+table {
+  @include usage-table.table;
+}
+/* The name column takes the room the numbers leave. */
+th:first-child {
+  width: 50%;
+}
+tbody th {
+  max-width: 0;
+  min-width: 180px;
+}
+.bars__name {
+  display: flex;
+  min-width: 0;
+
+  > button,
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  > button[aria-pressed='true'] {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+}
+.bars__track {
+  display: block;
+  height: 4px;
+  margin-top: var(--df-gap-word);
+  background: var(--df-surface-2);
+
+  > span {
+    display: block;
+    height: 100%;
+    background: var(--df-text);
+  }
+}
+.bars__row--selected {
+  background: var(--df-hover);
+}
+.bars__more {
+  margin-top: var(--df-gap-control);
+}
+
+@include phone {
+  tbody th {
+    min-width: 0;
+  }
+}
+
+.bars__empty {
+  margin: 0;
+  color: var(--df-text-2);
+}

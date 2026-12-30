@@ -5,7 +5,7 @@ import {
   Validators,
   ReactiveFormsModule,
 } from '@angular/forms';
-import { Location, NgIf } from '@angular/common';
+import { NgIf } from '@angular/common';
 import {
   UserParams,
   LoginCredentials,
@@ -26,9 +26,9 @@ import { ROUTES } from '../../shared/types/routes';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatCardModule } from '@angular/material/card';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { DfPasswordToggleComponent } from 'src/app/shared/components/df-password-toggle/df-password-toggle.component';
 import { UntilDestroy } from '@ngneat/until-destroy';
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -39,13 +39,13 @@ import { UntilDestroy } from '@ngneat/until-destroy';
   imports: [
     MatCardModule,
     DfAlertComponent,
-    MatDividerModule,
     ReactiveFormsModule,
     NgIf,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
     RouterLink,
+    DfPasswordToggleComponent,
     TranslocoPipe,
   ],
 })
@@ -62,7 +62,6 @@ export class DfPasswordResetComponent implements OnInit {
 
   constructor(
     private fb: FormBuilder,
-    private location: Location,
     private passwordResetService: DfPasswordService,
     private systemConfigDataService: DfSystemConfigDataService,
     private authService: DfAuthService,

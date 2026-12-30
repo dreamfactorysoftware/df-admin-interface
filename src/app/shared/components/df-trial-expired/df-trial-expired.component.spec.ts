@@ -118,7 +118,6 @@ describe('DfTrialExpiredComponent', () => {
     expect(root.attributes['data-reason']).toBe('TRIAL_REVOKED');
     expect(root.classes['trial-expired--revoked']).toBe(true);
     expect(root.classes['trial-expired--invalid']).toBeFalsy();
-    expect(text('trial-expired-eyebrow')).toBe('Trial deactivated');
     expect(text('trial-expired-title')).toBe(
       'This trial instance has been deactivated.'
     );

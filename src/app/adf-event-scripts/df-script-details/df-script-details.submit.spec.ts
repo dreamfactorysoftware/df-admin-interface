@@ -66,7 +66,7 @@ describe('DfScriptDetailsComponent template wiring contract', () => {
 
   it('Service mat-select has (selectionChange)="selectedServiceItemEvent()"', () => {
     const serviceBlock = HTML_SRC.match(
-      /'service' \| transloco[\s\S]*?<\/mat-form-field>/
+      /'scripts\.api' \| transloco[\s\S]*?<\/mat-form-field>/
     );
     expect(serviceBlock).not.toBeNull();
     expect(serviceBlock![0]).toContain(

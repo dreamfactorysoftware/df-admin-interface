@@ -1,0 +1,84 @@
+@use '../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+header {
+  padding-bottom: var(--df-gap-block);
+}
+
+.first {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-block);
+  align-items: center;
+}
+
+p {
+  margin: 0;
+  font: var(--df-type-lead);
+
+  .act {
+    margin-left: var(--df-gap-control);
+  }
+}
+
+.first + p {
+  margin-top: var(--df-gap-control);
+}
+
+.last {
+  display: flex;
+  gap: var(--df-gap-control) var(--df-gap-section);
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: var(--df-gap-word);
+}
+
+.waits {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.do {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.wrong {
+  color: var(--df-danger);
+}
+
+.partly,
+.unread {
+  padding: var(--df-gap-word) 0;
+  font: var(--df-type-body);
+}
+
+.reading {
+  // As much as the table will take, so that nothing below it jumps.
+  min-height: 70vh;
+}
+
+@include narrow {
+  .last {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .waits {
+    flex: none;
+  }
+
+  // Before a list that can be long: what one came to do stays on the first
+  // screen.
+  .do {
+    order: -1;
+    justify-content: flex-start;
+  }
+}

@@ -28,7 +28,9 @@ export const eventScriptsResolver: ResolveFn<
         // List branch only: complete navigation on failure so the table
         // shell renders the error state with Retry.
         return eventScriptService
-          .getAll<GenericListResponse<ScriptObject>>()
+          .getAll<GenericListResponse<ScriptObject>>({
+            errorHandling: 'toast-off',
+          })
           .pipe(catchError(err => of(emptyListWithError(err))));
       }
     })

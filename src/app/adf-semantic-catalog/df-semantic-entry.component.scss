@@ -3,183 +3,113 @@
 }
 
 .entry {
+  align-items: start;
+  column-gap: var(--df-gap-item);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  column-gap: var(--df-space-3);
-  padding: var(--df-space-3) 0;
+  padding: var(--df-gap-word) 0;
 }
 
 .entry__text {
   min-width: 0;
+  // The name stands on the line of the words beside it.
+  padding-block: var(--df-gap-control);
 }
 
 .entry__head {
+  align-items: baseline;
   display: flex;
-  align-items: center;
-  gap: var(--df-space-2);
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+
+  small {
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+  }
 }
 
 .entry__name {
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--df-text);
-  font: inherit;
-  font-size: var(--df-font-size-md);
-  font-weight: var(--df-font-weight-heading);
-  line-height: 1.4;
-  text-align: left;
   overflow-wrap: anywhere;
-  border-radius: 2px;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    color: var(--df-accent-strong);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
-.entry__ai,
-.entry__warning {
-  flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
-  color: var(--df-tint-ai-fg);
-  font-size: 1.6rem;
-}
-
-.entry__warning {
-  color: var(--df-warning);
 }
 
 .entry__says,
 .entry__problem {
-  max-width: 72ch;
-  margin: 2px 0 0;
+  margin: 0;
+  max-width: var(--df-measure);
   overflow-wrap: anywhere;
-  font-size: var(--df-font-size-sm);
-  line-height: var(--df-lh-base);
 }
 
 .entry__says {
   color: var(--df-text-2);
 }
 
-.entry__problem {
-  color: var(--df-danger);
-}
-
-.entry__code {
-  display: block;
-  margin-top: 2px;
-  overflow-wrap: anywhere;
-  color: var(--df-text-muted);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  line-height: var(--df-lh-base);
-}
-
 .entry__actions {
-  display: flex;
   align-items: center;
-  grid-row: 1;
+  display: flex;
+  gap: var(--df-gap-control);
   grid-column: 3;
-  align-self: start;
-  gap: var(--df-space-1);
-  // The buttons are taller than the line of the name they sit on.
-  margin: -1rem -1.2rem -1rem 0;
-}
-
-.entry__more {
-  color: var(--df-text-muted);
+  grid-row: 1;
+  min-height: var(--df-control);
 }
 
 .entry__run {
-  grid-row: 1;
   grid-column: 2;
-  align-self: start;
+  grid-row: 1;
   min-width: 0;
-  max-width: 22rem;
-  // As above: the button is taller than the name's line.
-  margin: -6px 0;
 
   &.run-wide {
-    grid-row: 2;
     grid-column: 1 / -1;
+    grid-row: 2;
+    margin-bottom: var(--df-gap-control);
     max-width: 100%;
-    margin: var(--df-space-2) 0 0;
   }
 }
 
-// No room for the button beside the text: it goes under it.
+// No room for the words beside the text: they go under it.
+// design: text and three words side by side
 @container (max-width: 520px) {
+  .entry {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
   .entry__actions {
     display: contents;
   }
 
   .entry__more {
-    grid-row: 1;
     grid-column: 3;
-    margin: -1.4rem -1.2rem -1.4rem 0;
+    grid-row: 1;
   }
 
   .entry__text {
-    grid-row: 1;
     grid-column: 1 / 3;
+    grid-row: 1;
+  }
+
+  .entry__run {
+    grid-column: 1;
+    grid-row: 2;
+
+    &.run-wide {
+      grid-row: 3;
+    }
   }
 
   .entry__approve {
-    grid-column: 1 / -1;
+    grid-column: 2 / -1;
+    grid-row: 2;
     justify-self: start;
-    margin-top: var(--df-space-2);
+    min-height: var(--df-control);
   }
 
-  .entry__run,
-  .entry__run.run-wide {
-    grid-row: auto;
+  // Nothing to run: the word begins at the left edge.
+  .entry:not(:has(> .entry__run)) .entry__approve {
     grid-column: 1 / -1;
-    max-width: 100%;
-    margin: var(--df-space-2) 0 0;
   }
 }
 
-@media (pointer: coarse), (max-width: 600px) {
-  .entry__approve {
-    min-height: 44px;
-  }
-
-  button.entry__more {
-    width: 44px;
-    height: 44px;
-    padding: 10px;
-  }
-
-  // A taller target that leaves the line where it is.
-  .entry__name {
-    margin: -1.2rem 0;
-    padding: 1.2rem 0;
-  }
-}
-
-// The one motion on the page: an entry that just crossed the line.
+// An entry that just arrived on this side.
 .entry--fresh {
-  animation: entry-arrives 1.6s var(--df-ease-standard) both;
-}
-
-@keyframes entry-arrives {
-  from {
-    background: color-mix(in srgb, var(--df-accent) 30%, transparent);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .entry--fresh {
-    animation: none;
-  }
+  background: var(--df-hover);
 }

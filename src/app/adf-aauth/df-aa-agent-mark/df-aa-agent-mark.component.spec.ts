@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { aauthTransloco } from '../aauth-testing';
 import {
   DfAaAgentMarkComponent,
-  agentInitial,
   isPlaygroundAgent,
 } from './df-aa-agent-mark.component';
 
@@ -32,51 +32,33 @@ describe('isPlaygroundAgent', () => {
   });
 });
 
-describe('agentInitial', () => {
-  it('takes the name first, then the agent id without its scheme', () => {
-    expect(agentInitial('Acme Reports', 'aauth:x@h')).toBe('A');
-    expect(agentInitial('  élan', null)).toBe('É');
-    expect(agentInitial(null, 'aauth:reports@agent.example')).toBe('R');
-    expect(agentInitial('', '')).toBe('');
-  });
-});
-
 describe('DfAaAgentMarkComponent', () => {
   function render(inputs: Partial<DfAaAgentMarkComponent>) {
+    TestBed.configureTestingModule({ imports: [aauthTransloco()] });
     const fixture = TestBed.createComponent(DfAaAgentMarkComponent);
     Object.assign(fixture.componentInstance, inputs);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('shows the DreamFactory gear for the Playground, never a remote logo', () => {
+  it('marks this DreamFactory’s own Playground agent', () => {
     const el = render({
       agentId: 'aauth:playground@df.example.test',
-      name: 'DreamFactory Playground',
       issuer: ISSUER,
     });
-    const img = el.querySelector('img');
-    // The brand mark (gear + database), not df-cog.svg: that is the spinner.
-    expect(img?.getAttribute('src')).toBe('assets/img/df-mark.svg');
-    expect(img?.getAttribute('alt')).toBe('');
+    expect(el.querySelector('df-logo svg')).toBeTruthy();
+    expect(el.querySelector('df-logo')?.getAttribute('title')).toBe(
+      'This DreamFactory'
+    );
     expect(el.classList).toContain('is-playground');
-    expect(el.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('shows a monogram for any other agent', () => {
+  it('draws nothing for any other agent', () => {
     const el = render({
       agentId: 'aauth:reports@agent.example',
-      name: 'Acme Reports',
       issuer: ISSUER,
-      size: 'sm',
     });
-    expect(el.querySelector('img')).toBeNull();
-    expect(el.textContent?.trim()).toBe('A');
-    expect(el.classList).toContain('sm');
-  });
-
-  it('`self` forces the gear (this DreamFactory as a Person Server)', () => {
-    const el = render({ self: true, name: 'This DreamFactory' });
-    expect(el.querySelector('img')).toBeTruthy();
+    expect(el.children.length).toBe(0);
+    expect(el.classList).not.toContain('is-playground');
   });
 });

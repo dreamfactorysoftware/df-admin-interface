@@ -1,6 +1,7 @@
 import { DfSearchPipe } from 'src/app/shared/components/df-select-search/df-select-search.component';
 import { Component, Input, OnInit } from '@angular/core';
 import {
+  AbstractControl,
   FormArray,
   FormControl,
   FormGroup,
@@ -10,20 +11,16 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 
-import { MatExpansionModule } from '@angular/material/expansion';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { AppType } from 'src/app/shared/types/apps';
 import { RoleType } from '../../types/role';
-import { faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import { DfDisclosureComponent } from '../df-disclosure/df-disclosure.component';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { NgFor, NgIf } from '@angular/common';
-import { UntilDestroy } from '@ngneat/until-destroy';
 
-@UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-user-app-roles',
   templateUrl: './df-user-app-roles.component.html',
@@ -35,10 +32,9 @@ import { UntilDestroy } from '@ngneat/until-destroy';
     ReactiveFormsModule,
     MatAutocompleteModule,
     MatButtonModule,
-    MatTableModule,
+    MatIconModule,
     MatInputModule,
-    FontAwesomeModule,
-    MatExpansionModule,
+    DfDisclosureComponent,
     TranslocoPipe,
     NgIf,
     NgFor,
@@ -49,10 +45,7 @@ export class DfUserAppRolesComponent implements OnInit {
   @Input() roles: Array<RoleType> = [];
   rootForm: FormGroup;
   appRoles: FormArray;
-  dataSource: MatTableDataSource<any>;
-  displayedColumns = ['app', 'role', 'actions'];
-  faTrashCan = faTrashCan;
-  faPlus = faPlus;
+  open = false;
 
   constructor(private rootFormGroup: FormGroupDirective) {}
 
@@ -60,21 +53,17 @@ export class DfUserAppRolesComponent implements OnInit {
     this.rootForm = this.rootFormGroup.control;
     this.rootFormGroup.ngSubmit.subscribe(() => {
       this.rootForm.markAllAsTouched();
+      if (this.appRoles.invalid) this.open = true;
     });
     this.appRoles = this.rootForm.get('appRoles') as FormArray;
     this.appRoles.valueChanges.subscribe(
       () => (this._availableAppsStale = true)
     );
-    this.updateDataSource();
-  }
-
-  updateDataSource() {
-    this.dataSource = new MatTableDataSource(this.appRoles.controls);
   }
 
   // Recomputed only when the form value or apps input changes: this is bound
-  // in the panel description and per-row autocompletes, so the O(apps x roles)
-  // filter otherwise ran on every CD cycle.
+  // in every row's autocomplete, so the O(apps x roles) filter otherwise ran on
+  // every CD cycle.
   private _availableApps: Array<AppType> = [];
   private _availableAppsStale = true;
   private _availableAppsSource?: Array<AppType>;
@@ -90,6 +79,8 @@ export class DfUserAppRolesComponent implements OnInit {
     return this._availableApps;
   }
 
+  trackByControl = (_: number, control: AbstractControl) => control;
+
   trackByAppId(_index: number, app: AppType): number {
     return app.id;
   }
@@ -102,10 +93,6 @@ export class DfUserAppRolesComponent implements OnInit {
     return this.appRoles.length < this.apps.length;
   }
 
-  get assignedApps() {
-    return this.apps.length - this.appRoles.length;
-  }
-
   add() {
     this.appRoles.push(
       new FormGroup({
@@ -113,11 +100,11 @@ export class DfUserAppRolesComponent implements OnInit {
         role: new FormControl('', Validators.required),
       })
     );
-    this.updateDataSource();
+    this.rootForm.markAsDirty();
   }
 
   remove(index: number) {
     this.appRoles.removeAt(index);
-    this.updateDataSource();
+    this.rootForm.markAsDirty();
   }
 }

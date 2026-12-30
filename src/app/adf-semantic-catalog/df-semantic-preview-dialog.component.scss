@@ -1,46 +1,66 @@
+@use '../../styles/screens' as *;
 @use './semantic-dialog' as *;
 @include semantic-dialog;
 
 h3 {
-  margin: var(--df-space-5) 0 var(--df-space-2);
+  margin: var(--df-gap-block) 0 var(--df-gap-control);
+}
+
+.receiver {
+  margin-bottom: var(--df-gap-item);
+  max-width: var(--df-field-l);
 }
 
 .block {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: var(--df-space-3);
+  display: grid;
+  gap: var(--df-gap-item);
+  // Copy and Copied take the same room: the text does not move.
+  grid-template-columns: minmax(0, 1fr) 56px; /* design: the longer word */
 }
 
 .code {
-  display: block;
-  box-sizing: border-box;
-  max-height: 52vh;
-  margin: 0;
-  padding: var(--df-space-3);
-  overflow: auto;
-  border-radius: var(--df-radius-sm);
   background: var(--df-code-bg);
+  border-radius: var(--df-radius-sm);
+  box-sizing: border-box;
   color: var(--df-code-text);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.empty,
-.error {
+  display: block;
+  font: var(--df-type-code);
   margin: 0;
-  color: var(--df-text-2);
+  max-height: var(--df-scroll);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--df-inset);
+  white-space: pre-wrap;
+}
+
+.empty {
+  margin: 0;
+}
+
+.tool {
+  margin: 0 0 var(--df-gap-control);
 }
 
 .error {
-  color: var(--df-danger);
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+
+  p {
+    margin: 0;
+  }
 }
 
-@media (max-width: 600px) {
+@include phone {
   .block {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--df-gap-control);
+    justify-items: start;
+  }
+
+  .code {
+    width: 100%;
   }
 }

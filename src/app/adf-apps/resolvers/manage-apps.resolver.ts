@@ -16,6 +16,7 @@ export const appsResolver =
         fields: '*',
         limit,
         sort: 'name',
+        errorHandling: 'toast-off',
       })
       .pipe(catchError(err => of(emptyListWithError(err))));
   };

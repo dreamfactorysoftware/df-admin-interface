@@ -13,13 +13,6 @@ import { DfApi } from './fixtures/df-api';
  */
 const MAX_LIST_HEIGHT = 300;
 
-async function pickType(page: Page, label: RegExp) {
-  const sel = page.locator('mat-select[formControlName="type"]').first();
-  await expect(sel).toBeVisible({ timeout: 30_000 });
-  await sel.click();
-  await page.locator('mat-option', { hasText: label }).first().click();
-}
-
 async function listHeight(page: Page, testId: string) {
   const box = await page.getByTestId(`${testId}-list`).boundingBox();
   return box?.height ?? 0;
@@ -43,7 +36,6 @@ test('AI Connection allowed roles stay bounded and searchable', async ({
   await page.goto('/dreamfactory/dist/#/ai/connections/create', {
     waitUntil: 'domcontentloaded',
   });
-  await pickType(page, /^\s*AI Connection\s*$/);
   const chips = await expectBounded(page, 'allowed-roles');
 
   // Picking a role keeps the list the same height.
@@ -76,12 +68,11 @@ test('AI Chat setup pickers stay bounded', async ({ page }) => {
   await page.goto('/dreamfactory/dist/#/ai/chat-services/create', {
     waitUntil: 'domcontentloaded',
   });
-  await pickType(page, /^\s*AI Chat\s*$/);
   await expectBounded(page, 'prereqs-roles');
   if (await page.getByTestId('data-services-list').count()) {
     await expectBounded(page, 'data-services');
   }
-  const form = page.locator('mat-sidenav-content');
+  const form = page.locator('main.shell-content');
   const h = await form.evaluate(el => el.scrollHeight);
   // The whole create form, pickers included, fits in a few screens.
   expect(h).toBeLessThan(4000);
@@ -98,14 +89,14 @@ test('Database service Access matrix stays bounded', async ({ page }) => {
   );
   test.skip(!db, 'no database service on this instance');
   await page.goto(
-    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}`,
+    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}?view=settings`,
     { waitUntil: 'domcontentloaded' }
   );
 
   // The Access section is a closed disclosure; open it.
   const header = page
-    .locator('mat-sidenav-content .disclosure__header', {
-      hasText: 'Who can reach this service',
+    .locator('main.shell-content .disclosure__header', {
+      hasText: 'Who can reach this API',
     })
     .first();
   await expect(header).toBeVisible({ timeout: 30_000 });
@@ -159,7 +150,11 @@ test('Access matrix with twelve roles or fewer lists every role', async ({
   // grants, so at most one role reaches the service: the plain grid must
   // still list the other eleven (muted) to prove they have no access.
   // Routed before login so no cached role list escapes the cut.
-  type RoleRow = { name: string; role_service_access_by_role_id?: unknown[] };
+  type RoleRow = {
+    id: number;
+    name: string;
+    role_service_access_by_role_id?: unknown[];
+  };
   let listed: string[] = [];
   await page.route(
     url =>
@@ -170,13 +165,15 @@ test('Access matrix with twelve roles or fewer lists every role', async ({
     async route => {
       const res = await route.fetch();
       const body = await res.json();
+      // Pages ask in different orders: always the same twelve.
       const cut: RoleRow[] = (body.resource ?? [])
+        .sort((a: RoleRow, b: RoleRow) => a.id - b.id)
         .slice(0, 12)
         .map((r: RoleRow, i: number) =>
           i === 0 ? r : { ...r, role_service_access_by_role_id: [] }
         );
       body.resource = cut;
-      listed = cut.map(r => r.name);
+      if (cut.every(r => r.name)) listed = cut.map(r => r.name);
       await route.fulfill({ response: res, json: body });
     }
   );
@@ -189,13 +186,13 @@ test('Access matrix with twelve roles or fewer lists every role', async ({
   );
   test.skip(!db, 'no database service on this instance');
   await page.goto(
-    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}`,
+    `/dreamfactory/dist/#/api-connections/api-types/database/${db.id}?view=settings`,
     { waitUntil: 'domcontentloaded' }
   );
 
   const header = page
-    .locator('mat-sidenav-content .disclosure__header', {
-      hasText: 'Who can reach this service',
+    .locator('main.shell-content .disclosure__header', {
+      hasText: 'Who can reach this API',
     })
     .first();
   await expect(header).toBeVisible({ timeout: 30_000 });

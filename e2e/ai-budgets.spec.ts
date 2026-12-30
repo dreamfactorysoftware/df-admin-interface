@@ -86,10 +86,12 @@ async function answerFeatureWith(
 async function expectEntryPointsHidden(page: Page, probes: () => number) {
   // Wait for the support check to be answered, so "hidden" means decided.
   await expect.poll(probes, { timeout: 15_000 }).toBeGreaterThan(0);
+  await page.getByTestId('menu-everything').click();
+  await expect(page.getByTestId('nav-ai-usage')).toBeVisible();
   await expect(page.getByTestId('nav-ai-budgets')).toHaveCount(0);
 
   await page.goto(`${APP}/ai/usage`);
-  await expect(page.locator('.usage__title h2')).toBeVisible({
+  await expect(page.locator('.usage__controls')).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByTestId('manage-budgets')).toHaveCount(0);
@@ -101,11 +103,9 @@ async function expectEntryPointsHidden(page: Page, probes: () => number) {
     }
   });
   await page.goto(`${APP}/ai`);
-  await expect(
-    page
-      .getByRole('heading', { name: 'Bring AI to your DreamFactory data' })
-      .first()
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('nav-ai-connections')).toBeVisible({
+    timeout: 30_000,
+  });
   // Give the page time to send whatever it is going to send.
   await page.waitForTimeout(1500);
   await expect(page.getByTestId('aliases')).toHaveCount(0);
@@ -139,7 +139,7 @@ test.describe('AI budgets: server support', () => {
   }) => {
     const support = await serverSupport(request);
     const why = `this server does not offer AI budgets to this admin (support check: ${support})`;
-    if (process.env.EXPECT_AI_BUDGETS) {
+    if (process.env['EXPECT_AI_BUDGETS']) {
       expect(support, why).toBe('available');
     } else {
       test.skip(support !== 'available', why);
@@ -147,6 +147,7 @@ test.describe('AI budgets: server support', () => {
     await loginAsAdmin(page);
     await waitForAppReady(page);
 
+    await page.getByTestId('menu-everything').click();
     await expect(page.getByTestId('nav-ai-budgets')).toHaveCount(1, {
       timeout: 15_000,
     });
@@ -167,7 +168,7 @@ test.describe('AI budgets: server support', () => {
     await page.getByTestId('budget-scope-type').click();
     await page.getByRole('option', { name: 'All AI spend' }).click();
     await page.getByTestId('budget-cap').fill('12.5');
-    await page.getByTestId('budget-hard-stop').locator('button').click();
+    await page.getByTestId('budget-hard-stop').getByRole('checkbox').check();
     await expect(page.getByTestId('budget-hard-stop-warning')).toContainText(
       'HTTP 429'
     );
@@ -176,7 +177,8 @@ test.describe('AI budgets: server support', () => {
     const row = page.getByTestId('budget-row').filter({ hasText: REAL_LABEL });
     await expect(row).toContainText('$12.50');
 
-    await row.getByTestId('budget-edit').click();
+    await row.getByTestId('budget-menu').click();
+    await page.getByTestId('budget-edit').click();
     await page.getByTestId('budget-cap').fill('40');
     await page.getByTestId('budget-save').click();
     await expect(row).toContainText('$40.00');
@@ -194,12 +196,13 @@ test.describe('AI budgets: server support', () => {
     };
     await expect.poll(async () => (await stored())?.is_active).toBe(false);
 
-    await row.getByTestId('budget-delete').click();
+    await row.getByTestId('budget-menu').click();
+    await page.getByTestId('budget-delete').click();
     await page.getByTestId('confirm-dialog-confirm').click();
     await expect(row).toHaveCount(0);
     expect(await stored()).toBeUndefined();
 
-    await page.goto(`${APP}/ai`);
+    // The names models are called by stand below the budgets.
     await expect(page.getByTestId('aliases')).toBeVisible({
       timeout: 30_000,
     });

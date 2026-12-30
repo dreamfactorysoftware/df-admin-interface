@@ -1,14 +1,21 @@
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
-import { TranslocoPipe } from '@ngneat/transloco';
 import {
-  Evidence,
-  EvidenceLine,
-  MaskedColumn,
-  Verdict,
-} from '../data-masking.types';
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+} from '@angular/core';
+import { NgFor, NgIf } from '@angular/common';
+import { TranslocoPipe } from '@ngneat/transloco';
+import { Evidence, EvidenceLine, MaskedColumn } from '../data-masking.types';
+import { decidedKey } from '../column-state';
 import { relTime } from '../dm-time';
+import {
+  ColumnGroup,
+  UncheckedWhy,
+  groupOf,
+  uncheckedWhy,
+} from '../column-state';
 
 const clampScore = (n: number) => Math.max(0, Math.min(100, n));
 
@@ -26,19 +33,21 @@ export function receiptLines(
 /**
  * df-evidence-ledger: why a column got its verdict, as a small receipt.
  * Each line is the points it earned; the total sits on a 0-100 bar with the
- * review and mask thresholds notched in. Value shapes are mono chips. Raw
- * values never appear here.
+ * review and mask thresholds notched in. Raw values never appear here.
  */
 @Component({
   selector: 'df-evidence-ledger',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIf, NgFor, NgClass, MatIconModule, TranslocoPipe],
+  imports: [NgIf, NgFor, TranslocoPipe],
   templateUrl: './df-evidence-ledger.component.html',
   styleUrls: ['./df-evidence-ledger.component.scss'],
 })
 export class DfEvidenceLedgerComponent {
   @Input({ required: true }) column!: MaskedColumn;
+  /** The server keeps why a column was marked not sensitive. */
+  @Input() canReason = false;
+  @Output() editReason = new EventEmitter<void>();
 
   get total(): number {
     return clampScore(this.column.evidence?.total ?? 0);
@@ -51,19 +60,24 @@ export class DfEvidenceLedgerComponent {
     };
   }
 
+  private get scanned(): MaskedColumn {
+    return { ...this.column, source: 'detected' };
+  }
+
+  /** Why nothing could be said, or null. */
+  get why(): UncheckedWhy | null {
+    return uncheckedWhy(this.scanned);
+  }
+
   /** What detection alone concluded, before any admin decision. */
-  get detected(): Verdict {
+  get detected(): ColumnGroup {
+    if (this.why) return groupOf({ ...this.scanned, stands: undefined });
     const { review, mask } = this.thresholds;
     return this.total >= mask
       ? 'masked'
       : this.total >= review
         ? 'review'
-        : 'clear';
-  }
-
-  /** The meter wears the column's tier, like its chip and strip tick. */
-  get tierClass(): string {
-    return `dm-tier-${this.column.tier || 'clear'}`;
+        : 'none';
   }
 
   /**
@@ -77,6 +91,7 @@ export class DfEvidenceLedgerComponent {
     return receiptLines(this.column.evidence);
   }
 
+  readonly decidedKey = decidedKey;
   get decidedAgo(): string {
     return relTime(this.column.decidedAt);
   }

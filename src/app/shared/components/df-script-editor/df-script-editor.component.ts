@@ -1,33 +1,34 @@
 import { DatePipe, NgFor, NgIf } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { Component, Inject, Input, OnInit } from '@angular/core';
 import {
   FormControl,
+  FormsModule,
   ReactiveFormsModule,
   Validators,
-  FormsModule,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslocoPipe } from '@ngneat/transloco';
-import {
-  BASE_SERVICE_TOKEN,
-  CACHE_SERVICE_TOKEN,
-} from '../../constants/tokens';
-import { DfBaseCrudService } from '../../services/df-base-crud.service';
-import { readAsText } from '../../utilities/file';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { DfScriptsGithubDialogComponent } from '../df-scripts-github-dialog/df-scripts-github-dialog.component';
-import { DfAceEditorComponent } from '../df-ace-editor/df-ace-editor.component';
-import { Service, ServiceType } from '../../types/service';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { switchMap } from 'rxjs';
-import { AsyncPipe } from '@angular/common';
-import { DfThemeService } from '../../services/df-theme.service';
+import { BASE_SERVICE_TOKEN } from '../../constants/tokens';
+import { DfBaseCrudService } from '../../services/df-base-crud.service';
+import { Service, ServiceType } from '../../types/service';
+import { normalizeError } from '../../utilities/app-error';
+import { readAsText } from '../../utilities/file';
+import { DfAceEditorComponent } from '../df-ace-editor/df-ace-editor.component';
+import { DfDisclosureComponent } from '../df-disclosure/df-disclosure.component';
+import { DfLinkServiceComponent } from '../df-link-service/df-link-service.component';
+import { DfScriptsGithubDialogComponent } from '../df-scripts-github-dialog/df-scripts-github-dialog.component';
 
+/**
+ * A script: typed here, or run from a file. A linked file is read at every
+ * call, so the editor then shows a copy of it.
+ */
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-script-editor',
@@ -35,197 +36,173 @@ import { DfThemeService } from '../../services/df-theme.service';
   styleUrls: ['./df-script-editor.component.scss'],
   standalone: true,
   imports: [
-    MatButtonModule,
-    TranslocoPipe,
-    NgIf,
-    MatFormFieldModule,
-    MatSelectModule,
-    MatCheckboxModule,
-    NgFor,
-    FormsModule,
-    MatDialogModule,
-    MatInputModule,
-    DfAceEditorComponent,
-    AsyncPipe,
     DatePipe,
-    MatIconModule,
+    NgFor,
+    NgIf,
+    FormsModule,
     ReactiveFormsModule,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    TranslocoPipe,
+    DfAceEditorComponent,
+    DfDisclosureComponent,
+    DfLinkServiceComponent,
   ],
 })
 export class DfScriptEditorComponent implements OnInit {
-  @Input() isScript: boolean;
-  @Input() cache: string;
-  @Input() hideScmActions = false;
-  @Input() scmRepository?: FormControl;
-  @Input() scmReference?: FormControl;
   @Input({ required: true }) type: FormControl;
+  @Input({ required: true }) content: FormControl;
   @Input({ required: true }) storageServiceId: FormControl;
   @Input({ required: true }) storagePath: FormControl;
-  @Input({ required: true }) content: FormControl;
+  @Input() scmRepository?: FormControl;
+  @Input() scmReference?: FormControl;
+  /** Script or service whose cached copy can be cleared. */
+  @Input() cache = '';
+  @Input() cacheScope: 'event' | 'service' = 'event';
 
-  storageServices: Array<Service> = [];
-  checked = false;
-  lastRefreshedAt: Date | null = null;
+  storageServices: Service[] = [];
+  /** Those with repositories, which can also be browsed. */
+  sourceControl: Service[] = [];
+  fromFile = false;
+  repositoryOpen = false;
+  loadedAt: Date | null = null;
   refreshError: string | null = null;
 
   constructor(
     private dialog: MatDialog,
-    @Inject(BASE_SERVICE_TOKEN) private fileService: DfBaseCrudService,
-    @Inject(CACHE_SERVICE_TOKEN) private cacheService: DfBaseCrudService,
-    @Inject(BASE_SERVICE_TOKEN) private baseService: DfBaseCrudService,
-    private themeService: DfThemeService
-  ) {
+    @Inject(BASE_SERVICE_TOKEN) private baseService: DfBaseCrudService
+  ) {}
+
+  ngOnInit(): void {
     this.baseService
-      .getAll<{
-        serviceTypes: Array<ServiceType>;
-        services: Array<Service>;
-      }>({
-        additionalParams: [
-          {
-            key: 'group',
-            value: 'source control,file',
-          },
-        ],
+      .getAll<{ serviceTypes: ServiceType[]; services: Service[] }>({
+        additionalParams: [{ key: 'group', value: 'source control,file' }],
       })
-      .subscribe(res => {
-        this.storageServices = res.services;
+      .pipe(untilDestroyed(this))
+      .subscribe(({ services, serviceTypes }) => {
+        this.storageServices = services ?? [];
+        const types = new Set(
+          (serviceTypes ?? [])
+            .filter(type => type.group === 'Source Control')
+            .map(type => type.name)
+        );
+        this.sourceControl = this.storageServices.filter(service =>
+          types.has(service.type)
+        );
+      });
+
+    if (this.storageServiceId.value || this.storagePath.value) {
+      this.fromFile = true;
+      this.storagePath.addValidators([Validators.required]);
+      this.loadedAt = new Date();
+    }
+    // Track the previous value so the path is reset only when a person changes
+    // the service, not when the parent fills in the form.
+    let previous = this.storageServiceId.value;
+    this.storageServiceId.valueChanges
+      .pipe(untilDestroyed(this))
+      .subscribe(value => {
+        const swapped = !!previous && value !== previous && value !== null;
+        previous = value;
+        if (swapped) {
+          this.storagePath.reset();
+        }
+        if (value) {
+          this.storagePath.addValidators([Validators.required]);
+        } else {
+          this.storagePath.removeValidators([Validators.required]);
+        }
+        this.storagePath.updateValueAndValidity();
       });
   }
-  isDarkMode = this.themeService.darkMode$;
-  ngOnInit(): void {
-    if (this.storageServiceId.getRawValue() || this.storagePath.getRawValue()) {
-      this.checked = true;
-      this.storagePath.addValidators([Validators.required]);
-      // The editor is showing the snapshot as loaded right now. The running
-      // script always uses whatever is currently in linked storage, so the
-      // banner date means "when you last pulled it" — not the service row's
-      // last_modified_date, which never bumps for a storage-linked script.
-      this.lastRefreshedAt = new Date();
-    }
-    // Track previous value so we only reset storagePath on a real user-driven
-    // service change, not when the parent patches the form on load/prefill.
-    let prevServiceId: any = this.storageServiceId.getRawValue();
-    this.storageServiceId.valueChanges.subscribe(value => {
-      const isUserSwap =
-        !!prevServiceId && value !== prevServiceId && value !== null;
-      prevServiceId = value;
-      if (isUserSwap) {
-        this.storagePath.reset();
-      }
-      if (value) {
-        this.storagePath.addValidators([Validators.required]);
-      } else if (this.storagePath.hasValidator(Validators.required)) {
-        this.storagePath.removeValidators([Validators.required]);
-      }
-      this.storagePath.updateValueAndValidity();
-    });
-  }
-  onCheckedChange(checked: boolean) {
-    if (!checked) {
-      // Clear the underlying form values when the user opts out of file-based
-      // storage. Without this the inputs are merely hidden by the *ngIf and
-      // the stale storageServiceId/storagePath get re-saved, leaving the
-      // record looking "still attached" on next open.
+
+  trackById = (_: number, service: Service) => service.id;
+
+  /** Off means the script above runs: a hidden link must not be saved. */
+  onFromFile(fromFile: boolean): void {
+    if (!fromFile) {
+      if (this.storageServiceId.value) this.storageServiceId.markAsDirty();
       this.storageServiceId.setValue(null);
       this.storagePath.setValue('');
     }
   }
 
-  fileUpload(event: Event) {
-    const input = event.target as HTMLInputElement;
-    if (input.files) {
-      readAsText(input.files[0]).subscribe(value => {
-        this.content.setValue(value);
-      });
-    }
-  }
-
-  githubImport() {
-    const dialogRef = this.dialog.open(DfScriptsGithubDialogComponent);
-    dialogRef.afterClosed().subscribe(res => {
-      if (res) {
-        this.content.setValue(window.atob(res.data.content));
-      }
-    });
-  }
-
-  viewLatest() {
+  /** A file picked in a repository is linked, not only copied. */
+  onRepositoryFile(): void {
+    this.fromFile = !!this.storageServiceId.value;
+    this.loadedAt = new Date();
     this.refreshError = null;
-    const serviceId = this.storageServiceId.getRawValue();
+  }
+
+  fileUpload(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    readAsText(file).subscribe(value => this.replaceContent(value));
+    // Picking the same file again must fire another change.
+    input.value = '';
+  }
+
+  githubImport(): void {
+    this.dialog
+      .open(DfScriptsGithubDialogComponent)
+      .afterClosed()
+      .subscribe(result => {
+        if (result) this.replaceContent(fromBase64(result.data.content));
+      });
+  }
+
+  private replaceContent(text: string): void {
+    this.content.setValue(text);
+    this.content.markAsDirty();
+  }
+
+  /** Reads the linked file into the editor. */
+  viewLatest(): void {
+    this.refreshError = null;
+    const serviceId = this.storageServiceId.value;
     const service = this.storageServices.find(s => s.id === serviceId);
     if (!service) {
-      this.refreshError = !serviceId
-        ? 'No storage service linked to this script.'
-        : `Storage service (id ${serviceId}) is not available.`;
+      this.refreshError = serviceId
+        ? 'scripts.linked.serviceMissing'
+        : 'scripts.linked.chooseService';
       return;
     }
-    const storagePath = this.storagePath.getRawValue();
-    if (!storagePath) {
-      this.refreshError = 'No file path saved — pick a file first.';
+    const path = this.storagePath.value;
+    if (!path) {
+      this.refreshError = 'scripts.linked.enterPath';
       return;
     }
 
-    const scmRepo = this.scmRepository?.getRawValue();
-    const scmRef = this.scmReference?.getRawValue() || 'main';
-    const isScmLinked = service.type === 'github' && !!scmRepo;
-
-    const filePath = isScmLinked
-      ? `${service.name}/_repo/${scmRepo}?branch=${encodeURIComponent(
-          scmRef
-        )}&content=1&path=${encodeURIComponent(storagePath)}`
-      : `${service.name}/${storagePath}`;
-
-    const markRefreshed = () => {
-      this.lastRefreshedAt = new Date();
-      this.refreshError = null;
-    };
-    const handleError = (err: any) => {
-      this.refreshError =
-        err?.error?.error?.message ??
-        err?.error?.message ??
-        err?.message ??
-        'Refresh failed.';
-    };
-    if (!isScmLinked && filePath.endsWith('.json')) {
-      this.fileService.downloadJson(filePath).subscribe({
-        next: text => {
-          this.content.setValue(text);
-          markRefreshed();
-        },
-        error: handleError,
-      });
-      return;
-    }
-    this.fileService
-      .downloadFile(filePath)
-      .pipe(switchMap(res => readAsText(res as Blob)))
-      .subscribe({
-        next: text => {
-          this.content.setValue(text);
-          markRefreshed();
-        },
-        error: handleError,
-      });
+    const repository = this.scmRepository?.value;
+    const inRepository = service.type === 'github' && !!repository;
+    const filePath = inRepository
+      ? `${service.name}/_repo/${repository}?branch=${encodeURIComponent(
+          this.scmReference?.value || 'main'
+        )}&content=1&path=${encodeURIComponent(path)}`
+      : `${service.name}/${path}`;
+    const text$ =
+      !inRepository && filePath.endsWith('.json')
+        ? this.baseService.downloadJson(filePath)
+        : this.baseService
+            .downloadFile(filePath)
+            .pipe(switchMap(res => readAsText(res as Blob)));
+    text$.pipe(untilDestroyed(this)).subscribe({
+      next: text => {
+        this.replaceContent(text);
+        this.loadedAt = new Date();
+      },
+      error: error => (this.refreshError = normalizeError(error).message),
+    });
   }
+}
 
-  deleteCache() {
-    if (!this.cache) return;
-    this.cacheService
-      .delete(`_event/${this.cache}`, {
-        snackbarSuccess: 'scripts.deleteCacheSuccessMsg',
-      })
-      .subscribe();
-  }
-
-  get showSnapshotBanner(): boolean {
-    return !!this.storageServiceId?.getRawValue() && !!this.lastRefreshedAt;
-  }
-
-  get snapshotDisplayDate(): Date | null {
-    return this.lastRefreshedAt;
-  }
-
-  get snapshotLocked(): boolean {
-    return !this.storageServiceId?.getRawValue();
-  }
+/** GitHub sends UTF-8 bytes in base64; atob alone garbles accents. */
+function fromBase64(text: string): string {
+  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
 }

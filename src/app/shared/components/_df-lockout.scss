@@ -1,0 +1,23 @@
+/* The only page left on screen when a licence or trial has ended. */
+@mixin df-lockout {
+  :host {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: var(--df-gap-item);
+    box-sizing: border-box;
+    width: min(100%, 640px);
+    min-height: 100vh;
+    margin: 0 auto;
+    padding: var(--df-gap-section) var(--df-gap-block);
+  }
+  h1 {
+    margin: 0;
+    font: var(--df-type-page);
+  }
+  p {
+    margin: 0;
+    color: var(--df-text-2);
+    overflow-wrap: anywhere;
+  }
+}

@@ -1,0 +1,63 @@
+@use '../../styles/screens' as *;
+
+#stop-find-note {
+  margin-top: var(--df-gap-word);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+table {
+  width: 100%;
+  margin-top: var(--df-gap-block);
+  border-collapse: collapse;
+}
+
+th {
+  padding: 0 0 var(--df-gap-control);
+  border-bottom: 1px solid var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+  text-align: left;
+
+  + th {
+    text-align: right;
+  }
+}
+
+td {
+  height: var(--df-row);
+  padding: 0;
+  border-bottom: 1px solid var(--df-border);
+  overflow-wrap: anywhere;
+
+  + td {
+    width: 1%;
+    padding-left: var(--df-gap-item);
+    color: var(--df-text-2);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .df-link {
+    min-height: var(--df-row);
+    align-content: center;
+  }
+
+  a.df-link {
+    display: inline-block;
+  }
+
+  .quiet {
+    margin-left: var(--df-gap-control);
+    font: var(--df-type-note);
+  }
+}
+
+.act {
+  margin-top: var(--df-gap-control);
+}
+
+.gap,
+.apis {
+  margin-top: var(--df-gap-section);
+}

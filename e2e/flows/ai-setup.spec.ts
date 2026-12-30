@@ -1,47 +1,53 @@
 import { test, expect } from './support/test';
 import { loginAsRoot, waitForShell } from './support/login';
-import { openRoute, routeOf } from './support/system';
+import { openRoute, pageHeading, routeOf } from './support/system';
 import { content } from './support/ui';
 
-/** The AI setup page (`/ai/setup`): every card opens a page that renders. */
+/** The old address of the AI setup page (`/ai/setup`) opens Everything, and
+ *  every AI page there opens a page that renders. */
 test.describe.configure({ timeout: 900_000 });
 
-const CARDS: { name: string; route: string; shows: RegExp }[] = [
-  { name: 'Connections', route: '/ai/connections', shows: /connection/i },
-  {
-    name: 'Role-Based Access',
-    route: '/api-connections/role-based-access',
-    shows: /role/i,
-  },
-  { name: 'Chat Configuration', route: '/ai/chat-services', shows: /chat/i },
-  { name: 'Conversations', route: '/ai/chat', shows: /AI Chat/ },
-  { name: 'MCP', route: '/ai/mcp', shows: /mcp/i },
-  { name: 'Usage', route: '/ai/usage', shows: /AI Usage Analytics/ },
-];
+const CARDS: { name: string; route: string; opens?: string; shows: RegExp }[] =
+  [
+    {
+      name: 'Model connections',
+      route: '/ai/connections',
+      shows: /connection/i,
+    },
+    { name: 'Chat services', route: '/ai/chat-services', shows: /chat/i },
+    { name: 'Conversations', route: '/ai/chat', shows: /Conversations/ },
+    {
+      name: 'Agents',
+      route: '/ai/mcp',
+      opens: '/agents',
+      shows: /^\s*Agents\s*$/,
+    },
+    { name: 'AI usage', route: '/ai/usage', shows: /usage/i },
+  ];
 
-test('AI setup: every card leads to its page, and Back returns to the setup page', async ({
+test('AI pages: every row leads to its page, and Back returns to the list', async ({
   page,
 }) => {
   await loginAsRoot(page);
   await openRoute(page, '/ai/setup');
   const c = content(page);
-  await expect(c).toContainText('Bring AI to your DreamFactory data', {
-    timeout: 30_000,
-  });
+  const title = pageHeading(page);
+  await expect(title).toHaveText(/^\s*Everything\s*$/, { timeout: 30_000 });
 
   for (const card of CARDS) {
     await test.step(card.name, async () => {
-      const link = c.locator(`a.section-card[aria-label="${card.name}"]`);
-      await expect(link).toHaveAttribute('href', `#${card.route}`);
+      const link = c.getByTestId(`nav${card.route.replace(/\//g, '-')}`);
+      await expect(link).toHaveAttribute(
+        'href',
+        `#${card.opens ?? card.route}`
+      );
       await link.click();
-      await page.waitForURL(u => routeOf(u) === card.route);
+      await page.waitForURL(u => routeOf(u) === (card.opens ?? card.route));
       await waitForShell(page);
-      await expect(content(page)).toContainText(card.shows, {
-        timeout: 60_000,
-      });
+      await expect(title).toHaveText(card.shows, { timeout: 60_000 });
       await page.goBack();
       await page.waitForURL(u => routeOf(u) === '/ai/setup');
-      await expect(c).toContainText('Bring AI to your DreamFactory data');
+      await expect(title).toHaveText(/^\s*Everything\s*$/);
     });
   }
 });

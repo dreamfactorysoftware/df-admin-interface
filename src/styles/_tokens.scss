@@ -1,0 +1,210 @@
+@use './screens' as *;
+
+/* ============================================================
+   Design tokens. The only place colours are defined.
+   Light on :root, dark on .dark-theme, phosphor on top of dark.
+   DfThemeService sets the classes on <body>.
+
+   Colour rule: the interface is ink on paper. Colour means a state:
+   green = allowed/live, orange = open/denied, amber = activity or a
+   warning. The muted category tints only mark API methods, chart series
+   and object types.
+   ============================================================ */
+:root {
+  /* text */
+  --df-text: #141414;
+  --df-text-2: #5c5c59;
+  --df-text-faint: #666662;
+
+  /* surfaces */
+  --df-bg: #f0f0ef; /* page */
+  --df-surface: #fafafa; /* cards, tables */
+  --df-surface-2: #e9e9e7; /* wells, code chips, tracks */
+  --df-field: #ffffff; /* inputs, menus, dialogs */
+  --df-hover: rgba(20, 20, 20, 0.045);
+  --df-code-bg: #141414; /* code panels are black in every theme */
+  --df-code-text: #f0f0ef;
+
+  /* hairlines */
+  --df-border: #d4d4d0;
+  --df-border-strong: #898984; /* inputs: 3:1 on every surface */
+
+  /* ink as accent */
+  --df-accent: #141414;
+  --df-accent-strong: #141414;
+  --df-accent-hover: #34342f;
+  --df-accent-contrast: #ffffff;
+  --df-accent-soft: rgba(20, 20, 20, 0.07);
+
+  /* states: text shades pass AA, the led shades are for lights only */
+  --df-success: #0a773b;
+  --df-danger: #bf380a;
+  --df-danger-soft: rgba(255, 79, 18, 0.09);
+  --df-warning: #86611a;
+  --df-led-on: #17b35c;
+  --df-led-open: #ff4f12;
+  --df-led-busy: #e0b12a;
+  --df-led-off: #b9b9b4;
+  --df-led-housing: #dcdcd8;
+
+  /* categories: brand accent sets (accent on tint) */
+  --df-tint-build-fg: #3d5a7a;
+  --df-tint-system-fg: #7a5714;
+  --df-tint-ai-fg: #1f6b4a;
+  --df-tint-docs-fg: #5f5888;
+
+  /* HTTP methods */
+  --df-verb-get: #3d5a7a;
+  --df-verb-post: #1f6b4a;
+  --df-verb-put: #7a5714;
+  --df-verb-patch: #5f5888;
+  --df-verb-delete: #bf380a;
+
+  /* JSON on the black code panel */
+  --df-json-key: #ffffff;
+  --df-json-string: #a9c9b6;
+  --df-json-number: #dcc48f;
+  --df-json-literal: #adbfd2;
+  --df-json-punct: #8f8f8a;
+
+  /* type */
+  --df-font: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --df-font-mono:
+    'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Each step has one use. Each token carries size and line together:
+     font: var(--df-type-body). In rem (1rem is 10px at the usual setting), so
+     the text size somebody sets in the browser counts. */
+  --df-type-label: 500 1.2rem/1.6rem var(--df-font-mono); /* capitals: buttons */
+  --df-type-small: 400 1.3rem/1.6rem var(--df-font); /* labels, column heads */
+  --df-type-note: 400 1.3rem/2rem var(--df-font); /* small text that runs on */
+  --df-type-code: 400 1.3rem/2rem var(--df-font-mono);
+  --df-type-body: 400 1.5rem/2rem var(--df-font);
+  --df-type-field: var(--df-type-body); /* what is typed */
+  --df-type-lead: 400 1.8rem/2.4rem var(--df-font);
+  --df-type-section: 400 2.2rem/2.8rem var(--df-font); /* h2, dialog title */
+  --df-type-page: 400 3.2rem/4rem var(--df-font); /* page title */
+  --df-type-sentence: 400 4.4rem/5.2rem var(--df-font); /* on top of a page */
+  --df-tracking-section: -0.01em; /* section; from page upwards -0.02em */
+  --df-tracking-page: -0.02em;
+  --df-tracking-label: 0.04em; /* capitals */
+
+  /* space, by what it stands between */
+  --df-gap-word: 4px; /* label and field, name and note */
+  --df-gap-control: 8px; /* framed controls side by side, icon and word */
+  --df-inset: 12px; /* text and the edge of its control, menu or bar */
+  --df-gap-item: 16px; /* columns, words to press, fields, heading and content */
+  --df-gap-block: 24px; /* title and page, form and its buttons, edge of a dialog */
+  --df-gap-section: 40px; /* sections, foot of the page */
+  --df-page-edge: 48px; /* window and page, left and right */
+
+  /* heights and widths */
+  --df-control: 36px; /* button, field, select, joined buttons, menu item */
+  --df-control-word: 24px; /* a word to press */
+  --df-row: 44px; /* at least, line included */
+  --df-row-dense: 32px; /* only where lines are compared */
+  --df-row-fit: 3px; /* above and below: 36 fits into 44, 24 into 32 */
+  --df-head: 36px; /* head of a table */
+  --df-label: calc(1.6rem + var(--df-gap-word)); /* the name above a field */
+  --df-measure: 720px; /* text and forms */
+  --df-field-s: 160px;
+  --df-field-m: 240px;
+  --df-field-l: 360px;
+  --df-scroll: min(60vh, 480px); /* a long thing, then it scrolls */
+
+  /* shape: flat, hairline, nearly square */
+  --df-radius: 4px; /* what floats */
+  --df-radius-sm: 2px; /* controls; everything else 0 */
+  --df-shadow-overlay: 0 12px 32px rgba(20, 20, 20, 0.14);
+
+  /* motion */
+  --df-duration-fast: 100ms;
+  --df-duration-standard: 180ms;
+  --df-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --df-ease-emphasized: cubic-bezier(0.6, 0, 0.2, 1);
+
+  --df-skeleton-bg: rgba(20, 20, 20, 0.07);
+
+  /* a covered value, and a draft */
+  --df-cover: #141414;
+  --df-cover-text: #f0f0ef;
+  --df-cover-edge: #141414;
+  --df-hatch: #898984;
+  --df-draft-edge: #141414;
+}
+
+.dark-theme {
+  color-scheme: dark;
+  --df-text: #ffffff;
+  --df-text-2: #a9a9a4;
+  --df-text-faint: #9e9e99;
+  --df-bg: #141414;
+  --df-surface: #1e1e1c;
+  --df-surface-2: #262624;
+  --df-field: #1a1a18;
+  --df-hover: rgba(255, 255, 255, 0.05);
+  --df-code-bg: #0c0c0b;
+  --df-code-text: #f0f0ef;
+  --df-border: #34342f;
+  --df-border-strong: #6e6e69;
+  --df-accent: #ffffff;
+  --df-accent-strong: #ffffff;
+  --df-accent-hover: #d4d4d0;
+  --df-accent-contrast: #141414;
+  --df-accent-soft: rgba(255, 255, 255, 0.1);
+  --df-success: #3ddc84;
+  --df-danger: #ff7a4a;
+  --df-danger-soft: rgba(255, 79, 18, 0.14);
+  --df-warning: #e0b12a;
+  --df-led-on: #3ddc84;
+  --df-led-off: #4a4a45;
+  --df-led-housing: #2e2e2b;
+  --df-tint-build-fg: #adbfd2;
+  --df-tint-system-fg: #dcc48f;
+  --df-tint-ai-fg: #a9c9b6;
+  --df-tint-docs-fg: #bcb7d4;
+  --df-verb-get: #adbfd2;
+  --df-verb-post: #a9c9b6;
+  --df-verb-put: #dcc48f;
+  --df-verb-patch: #bcb7d4;
+  --df-verb-delete: #ff7a4a;
+  --df-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --df-skeleton-bg: rgba(255, 255, 255, 0.07);
+  --df-cover: #000000;
+  --df-cover-text: #f0f0ef;
+  --df-cover-edge: #7c7c76;
+  --df-hatch: #7c7c76;
+  --df-draft-edge: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --df-duration-fast: 0.01ms;
+    --df-duration-standard: 0.01ms;
+  }
+}
+
+@include narrow {
+  :root {
+    --df-page-edge: 24px;
+  }
+}
+
+@include phone {
+  :root {
+    --df-page-edge: 16px;
+    --df-type-page: 400 2.8rem/3.6rem var(--df-font);
+    --df-type-sentence: 400 3.2rem/4rem var(--df-font);
+  }
+}
+
+/* Fingers need 44px. Every control takes its height from these. */
+@include touch {
+  :root {
+    --df-type-field: 400 1.6rem/2rem var(--df-font); /* below 16px a phone zooms */
+    --df-control: 44px;
+    --df-control-word: 44px;
+    --df-row-dense: 44px;
+    --df-head: 44px;
+  }
+}

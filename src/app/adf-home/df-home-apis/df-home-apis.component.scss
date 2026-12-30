@@ -1,0 +1,145 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+h2 {
+  margin: 0;
+  font: var(--df-type-section);
+}
+.surface {
+  overflow-x: auto;
+}
+th,
+td {
+  white-space: nowrap;
+}
+/* Words wrap before the last column leaves the page; numbers do not. */
+td:not(.calls) {
+  white-space: normal;
+}
+td:not(.calls) > a {
+  display: block;
+  width: fit-content;
+}
+.down {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-control);
+  white-space: normal;
+}
+.none {
+  color: var(--df-text-2);
+}
+.label {
+  display: none;
+}
+.also {
+  display: block;
+  color: var(--df-text-2);
+}
+.calls a {
+  font-variant-numeric: tabular-nums;
+}
+.calls .part {
+  margin-left: var(--df-gap-item);
+  color: var(--df-text-2);
+}
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: var(--df-gap-word);
+  height: 18px; /* design: a picture inside a line */
+  margin-right: var(--df-gap-word);
+
+  i {
+    width: 6px; /* design: seven days beside a number */
+    background: var(--df-text);
+  }
+}
+
+.since {
+  margin: var(--df-gap-control) 0 0;
+  color: var(--df-text-2);
+}
+
+/* One API under the other, every value with its name. */
+@include narrow {
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table,
+  tbody,
+  tr {
+    display: block;
+  }
+  tbody {
+    border-top: 1px solid var(--df-text);
+  }
+  tbody tr {
+    padding: var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+  th,
+  td {
+    border: 0;
+  }
+  tbody th {
+    display: block;
+    height: auto;
+    min-height: var(--df-row);
+    font: var(--df-type-lead);
+  }
+  td {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr); /* design: the longest name of a value */
+    column-gap: var(--df-gap-item);
+    align-items: center;
+    height: auto;
+    padding: var(--df-gap-word) 0;
+
+    // What does not apply to this API needs no line here.
+    &:has(> .none:last-child) {
+      display: none;
+    }
+  }
+  .label {
+    display: block;
+    color: var(--df-text-2);
+  }
+  .also {
+    grid-column: 2;
+  }
+  /* The parts of the calls stand under their number, not under the name. */
+  .calls .part {
+    grid-column: 2;
+    margin-left: 0;
+  }
+}
+
+/* The mark stays at the end of its word. */
+a[data-needs] {
+  white-space: nowrap;
+
+  // Several names need the next line there.
+  @include narrow {
+    white-space: normal;
+  }
+}

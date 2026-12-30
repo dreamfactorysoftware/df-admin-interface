@@ -44,15 +44,23 @@ export function effectiveTotalOf(
 }
 
 /* ------------------------------- system_mcp ------------------------------- */
-import { SYSTEM_MCP_TOOLS } from '../../src/app/adf-services/df-service-details/system-mcp-tools';
+import { systemMcpTools } from '../../src/app/adf-services/df-service-details/system-mcp-tools';
 
-export const SYSTEM_MCP_TOOL_COUNT = SYSTEM_MCP_TOOLS.length;
+/** What a System API server has; one that knows drafts has more. */
+function systemToolsOf(rawConfig: any) {
+  const draftsOnly = rawConfig?.drafts_only;
+  return systemMcpTools(typeof draftsOnly === 'boolean' ? draftsOnly : null);
+}
+
+export function systemMcpToolCount(rawConfig: any): number {
+  return systemToolsOf(rawConfig).length;
+}
 
 export function systemMcpEnabledCount(rawConfig: any): number {
   const disabled = new Set<string>(
     Array.isArray(rawConfig?.disabled_tools) ? rawConfig.disabled_tools : []
   );
-  return SYSTEM_MCP_TOOLS.filter(t => !disabled.has(t.name)).length;
+  return systemToolsOf(rawConfig).filter(t => !disabled.has(t.name)).length;
 }
 
 /* ------------------------------------------------------------------ */

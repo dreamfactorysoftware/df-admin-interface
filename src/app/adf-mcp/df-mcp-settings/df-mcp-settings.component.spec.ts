@@ -5,6 +5,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { TranslocoTestingModule } from '@ngneat/transloco';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { SemanticCatalogApiService } from 'src/app/adf-semantic-catalog/semantic-catalog-api.service';
@@ -15,12 +16,16 @@ import {
   SERVICE_TYPE_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { readOnlyKeys, serializeMcpConfig } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
 import {
   DfMcpHousekeepingDialogComponent,
   McpHousekeepingDialogData,
 } from './df-mcp-housekeeping-dialog.component';
 import { DfMcpSettingsComponent } from './df-mcp-settings.component';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const en = require('src/assets/i18n/en.json');
 
 function makeStore(
   overrides: {
@@ -90,7 +95,15 @@ describe('DfMcpSettingsComponent', () => {
     cacheService.delete.mockReturnValue(of({}));
     semanticApi.overview.mockReturnValue(of([]));
     await TestBed.configureTestingModule({
-      imports: [DfMcpSettingsComponent, RouterTestingModule],
+      imports: [
+        DfMcpSettingsComponent,
+        RouterTestingModule,
+        TranslocoTestingModule.forRoot({
+          langs: { en },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+          preloadLangs: true,
+        }),
+      ],
       providers: [
         provideNoopAnimations(),
         { provide: DfSnackbarService, useValue: snackbar },
@@ -105,8 +118,18 @@ describe('DfMcpSettingsComponent', () => {
   function create(store: McpEditorStore): DfMcpSettingsComponent {
     fixture = TestBed.createComponent(DfMcpSettingsComponent);
     fixture.componentInstance.store = store;
+    // Most controls under test sit in the Advanced section.
+    fixture.componentInstance.advancedOpen = true;
     fixture.detectChanges();
     return fixture.componentInstance;
+  }
+
+  /** What the confirmation is answered with. */
+  function answer(yes: boolean): void {
+    const dialog = fixture.debugElement.injector.get(MatDialog);
+    jest
+      .spyOn(dialog, 'open')
+      .mockReturnValue({ afterClosed: () => of(yes) } as never);
   }
 
   function el(): HTMLElement {
@@ -121,6 +144,26 @@ describe('DfMcpSettingsComponent', () => {
   function textOf(elm: HTMLElement | null): string {
     return (elm?.textContent ?? '').replace(/\s+/g, ' ');
   }
+
+  it('says so when writes are allowed but no write tool is on', () => {
+    const store = makeStore();
+    create(store);
+    const hint = () => textOf(byTestId('mcp-allow-writes-hint'));
+    expect(hint()).toContain('Write tools change records');
+    store.cfg.disabledTools = new Set(readOnlyKeys(store.backendServices[0]));
+    store.touch();
+    fixture.detectChanges();
+    expect(hint()).toContain('No write tool is turned on');
+  });
+
+  it('keeps the rare options closed until asked for', () => {
+    create(makeStore());
+    fixture.componentInstance.advancedOpen = false;
+    fixture.detectChanges();
+    expect(byTestId('mcp-lazy-select')).toBeNull();
+    expect(byTestId('mcp-delete-server')).toBeTruthy();
+    expect(byTestId('mcp-apikey-toggle')).toBeTruthy();
+  });
 
   describe('rename warning', () => {
     it('appears when the draft name differs and disappears when it matches again', () => {
@@ -137,8 +180,8 @@ describe('DfMcpSettingsComponent', () => {
       const warning = byTestId('mcp-rename-warning');
       expect(warning).toBeTruthy();
       expect(textOf(warning)).toContain(
-        'Renaming changes your endpoint URL to …/mcp/warehouse-v2. ' +
-          'Connected clients will break until they update.'
+        'The endpoint becomes …/mcp/warehouse-v2. ' +
+          'Connected clients stop working until you update them.'
       );
 
       input.value = 'warehouse';
@@ -160,7 +203,7 @@ describe('DfMcpSettingsComponent', () => {
       expect(radioInput('mcp-toolstyle-prefixed').checked).toBe(true);
       expect(radioInput('mcp-toolstyle-merged').checked).toBe(false);
       expect(byTestId('mcp-toolstyle-prefixed')!.textContent).toContain(
-        'Server default (per-service names).'
+        '(server default)'
       );
       // Nothing was rewritten on render (migration safety).
       expect(fixture.componentInstance.store.cfg.toolStyle).toBeNull();
@@ -174,7 +217,7 @@ describe('DfMcpSettingsComponent', () => {
       fixture.detectChanges();
       expect(store.cfg.toolStyle).toBe('merged');
       expect(byTestId('mcp-toolstyle-merged')!.textContent).toContain(
-        'Matches the recommended default.'
+        '(recommended)'
       );
 
       radioInput('mcp-toolstyle-prefixed').click();
@@ -183,7 +226,7 @@ describe('DfMcpSettingsComponent', () => {
       expect(store.cfg.toolStyle).not.toBeNull();
       // The explicit value carries no server-default note.
       expect(byTestId('mcp-toolstyle-prefixed')!.textContent).not.toContain(
-        'Server default'
+        'server default'
       );
     });
 
@@ -195,7 +238,7 @@ describe('DfMcpSettingsComponent', () => {
       radioInput('mcp-toolstyle-prefixed').click();
       fixture.detectChanges();
       expect(byTestId('mcp-toolstyle-note')!.textContent).toContain(
-        'Style changes rename emitted tools — preview before saving.'
+        'Tool names change, so clients may need to reconnect.'
       );
 
       store.discard();
@@ -268,19 +311,19 @@ describe('DfMcpSettingsComponent', () => {
       expect(store.dirty()).toBe(true);
     });
 
-    it('the tools need the catalog: without it their switch rests, value kept', () => {
+    it('the tools need the catalog: without it their box rests, value kept', () => {
       const store = makeStore();
       store.cfg.semanticCatalog = true;
       store.cfg.semanticTools = true;
       create(store);
       const tools = () =>
         byTestId('mcp-semantic-tools-toggle')!.querySelector(
-          'button[role="switch"]'
-        ) as HTMLButtonElement;
+          'input[type="checkbox"]'
+        ) as HTMLInputElement;
       expect(tools().disabled).toBe(false);
       flip('mcp-semantic-catalog-toggle');
       expect(tools().disabled).toBe(true);
-      expect(tools().getAttribute('aria-checked')).toBe('true');
+      expect(tools().checked).toBe(true);
       expect(store.cfg.semanticTools).toBe(true);
       flip('mcp-semantic-catalog-toggle');
       expect(tools().disabled).toBe(false);
@@ -331,6 +374,32 @@ describe('DfMcpSettingsComponent', () => {
       expect(byTestId('mcp-semantic-tools-toggle')).toBeTruthy();
     });
 
+    it('lets a System API server only prepare, where the server knows it', () => {
+      const store = makeStore({ type: 'system_mcp' });
+      create(store);
+      expect(byTestId('mcp-drafts-only')).toBeNull();
+      store.cfg.rest = { drafts_only: false };
+      store.savedCfg.rest = { drafts_only: false };
+      store.touch();
+      fixture.detectChanges();
+      expect(store.dirty()).toBe(false);
+      expect(byTestId('mcp-drafts-live')?.textContent).toContain(
+        'It makes changes live by itself'
+      );
+      (
+        byTestId('mcp-drafts-only')?.querySelector('input') as HTMLInputElement
+      ).click();
+      fixture.detectChanges();
+      expect(store.dirty()).toBe(true);
+      const sent = serializeMcpConfig(store.cfg, 'system_mcp');
+      expect(sent['draftsOnly']).toBe(true);
+      expect(sent).not.toHaveProperty('drafts_only');
+      // Clients that are connected keep their connection.
+      expect(store.connectionAffecting()).toBe(false);
+      store.discard();
+      expect(store.draftsOnly).toBe(false);
+    });
+
     it('asks nothing for a system_mcp server, which serves no databases', () => {
       create(makeStore({ type: 'system_mcp' }));
       expect(semanticApi.overview).not.toHaveBeenCalled();
@@ -369,7 +438,7 @@ describe('DfMcpSettingsComponent', () => {
       expect(store.cfg.lazyMode).toBe('off');
     });
 
-    it("the select's option values are the contract tokens with the unchanged labels", async () => {
+    it("the select's option values are the contract tokens with plain labels", async () => {
       create(makeStore());
       const trigger = byTestId('mcp-lazy-select') as HTMLElement;
       trigger.click();
@@ -382,9 +451,9 @@ describe('DfMcpSettingsComponent', () => {
         })
       );
       expect(options).toEqual([
-        { value: 'auto', label: 'Auto — recommended' },
-        { value: 'on', label: 'Always on-demand' },
-        { value: 'off', label: 'Never' },
+        { value: 'auto', label: 'Auto' },
+        { value: 'on', label: 'Always on demand' },
+        { value: 'off', label: 'Always in full' },
       ]);
     });
   });
@@ -409,11 +478,9 @@ describe('DfMcpSettingsComponent', () => {
       const cmp = create(store);
       const card = textOf(byTestId('mcp-housekeeping'));
       expect(card).toContain(
-        '2 saved tool settings reference services that no longer exist.'
+        '2 saved tool settings belong to services that no longer exist.'
       );
-      expect(card).toContain(
-        'Nothing is removed automatically — review before deleting.'
-      );
+      expect(cmp.advancedSummary).toBe('2 unused tool settings');
 
       // The dialog returns only the keys left checked. Spy on the
       // component's own MatDialog (MatDialogModule is component-scoped).
@@ -438,7 +505,7 @@ describe('DfMcpSettingsComponent', () => {
       expect(store.cfg.disabledTools.has('billing_delete_records')).toBe(true);
       expect(store.dirty()).toBe(true);
       expect(snackbar.openSnackBar).toHaveBeenCalledWith(
-        'Removed 1 saved tool setting — save to apply.',
+        'Removed 1 saved tool setting. Save to apply.',
         'success'
       );
       expect(cmp.orphanCount).toBe(1);
@@ -515,11 +582,8 @@ describe('DfMcpSettingsComponent', () => {
     it('confirms and writes 64 hex chars into the draft', () => {
       const store = makeStore();
       create(store);
-      jest.spyOn(window, 'confirm').mockReturnValue(true);
+      answer(true);
       (byTestId('mcp-regenerate-secret') as HTMLButtonElement).click();
-      expect(window.confirm).toHaveBeenCalledWith(
-        'Clients using the old secret will stop connecting. Regenerate?'
-      );
       expect(store.cfg.oauthClientSecret).toMatch(/^[0-9a-f]{64}$/);
       expect(store.dirty()).toBe(true);
     });
@@ -527,7 +591,7 @@ describe('DfMcpSettingsComponent', () => {
     it('does nothing when declined', () => {
       const store = makeStore();
       create(store);
-      jest.spyOn(window, 'confirm').mockReturnValue(false);
+      answer(false);
       (byTestId('mcp-regenerate-secret') as HTMLButtonElement).click();
       expect(store.cfg.oauthClientSecret).toBe('super-secret-value');
       expect(store.dirty()).toBe(false);
@@ -546,15 +610,21 @@ describe('DfMcpSettingsComponent', () => {
       ]);
       expect(cmp.newRedirectUri).toBe('');
 
-      // Duplicates are refused with a warning toast.
+      // Duplicates are refused at the field.
       cmp.newRedirectUri = 'https://example.com/cb';
       cmp.addRedirect();
       expect(store.cfg.redirectUris).toHaveLength(2);
-      expect(snackbar.openSnackBar).toHaveBeenCalledWith(
-        'That redirect URI is already listed.',
-        'warning'
+      fixture.detectChanges();
+      expect(el().querySelector('[role="alert"]')!.textContent).toContain(
+        'This URI is already in the list'
       );
 
+      for (const wrong of ['', 'not a uri', 'example.com/cb']) {
+        cmp.newRedirectUri = wrong;
+        cmp.addRedirect();
+        expect(cmp.redirectError).not.toBe('');
+        expect(store.cfg.redirectUris).toHaveLength(2);
+      }
       cmp.removeRedirect(0);
       expect(store.cfg.redirectUris).toEqual(['https://example.com/cb']);
       expect(store.dirty()).toBe(true);
@@ -602,7 +672,7 @@ describe('DfMcpSettingsComponent', () => {
   });
 
   describe('identity and danger zone', () => {
-    it('active toggle off shows the inactive hint', () => {
+    it('describes the saved server while the switch is not saved', () => {
       const store = makeStore();
       create(store);
       const toggle = byTestId('mcp-set-active')!.querySelector(
@@ -611,12 +681,17 @@ describe('DfMcpSettingsComponent', () => {
       toggle.click();
       fixture.detectChanges();
       expect(store.draftIsActive).toBe(false);
-      expect(el().textContent).toContain(
-        'This server is inactive — the endpoint refuses connections.'
+      expect(textOf(byTestId('mcp-active-text'))).toContain(
+        'Still running. It stops when you save.'
+      );
+      store.markSaved();
+      fixture.detectChanges();
+      expect(textOf(byTestId('mcp-active-text'))).toContain(
+        'Stopped: clients cannot connect.'
       );
     });
 
-    it('both slide-toggles use the primary (DF purple) palette, not the coral accent', () => {
+    it('both boxes use the primary palette', () => {
       create(makeStore());
       expect(byTestId('mcp-set-active')!.getAttribute('color')).toBe('primary');
       expect(byTestId('mcp-apikey-toggle')!.getAttribute('color')).toBe(

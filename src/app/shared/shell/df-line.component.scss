@@ -1,0 +1,108 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 48px; // design: the main way in is taller than a field
+  padding: 0 var(--df-inset);
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  background: var(--df-field);
+}
+
+.on {
+  border-color: var(--df-text);
+  box-shadow: inset 0 0 0 1px var(--df-text);
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--df-text);
+  font: var(--df-type-body);
+  text-overflow: ellipsis;
+
+  &::placeholder {
+    color: var(--df-text-2);
+    opacity: 1;
+  }
+}
+
+button {
+  display: grid;
+  place-items: center;
+  min-width: var(--df-control);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+kbd {
+  margin-left: var(--df-gap-control);
+  padding: 0 var(--df-gap-word);
+  border: 1px solid currentColor;
+  border-radius: var(--df-radius-sm);
+  // design: the sign on a key of the keyboard
+  font: 400 1.2rem/1.6rem var(--df-font-mono);
+}
+
+.word {
+  display: none;
+  font: var(--df-type-body);
+}
+
+.panel {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  right: 0;
+  left: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+@include narrow {
+  .line {
+    height: var(--df-row);
+  }
+
+  // iOS zooms into a field with smaller letters.
+  input {
+    font: var(--df-type-field);
+  }
+}
+
+@include phone {
+  .line {
+    padding: 0 0 0 var(--df-inset);
+  }
+}
+
+// Without a keyboard there is no key to name.
+@include touch {
+  kbd {
+    display: none;
+  }
+
+  .word {
+    display: inline;
+    padding: 0 var(--df-gap-control);
+  }
+}

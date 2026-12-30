@@ -127,7 +127,7 @@ describe('DfSemanticIndexComponent', () => {
     create();
     expect(tableRows().map(r => cells(r)[3])).toEqual([
       'Everything, Claims bot',
-      'Everything',
+      'Everything · nothing approved yet',
     ]);
   });
 
@@ -199,7 +199,7 @@ describe('DfSemanticIndexComponent', () => {
     api.overview.mockReturnValue(throwError(() => ({ status: 500 })));
     create();
     const retry = byTestId('semantic-index-failed')!.querySelector('button')!;
-    expect(text(retry)).toBe('Retry');
+    expect(text(retry)).toBe('Try again');
     api.overview.mockReturnValue(of([CLAIMS, LENDING]));
     retry.click();
     fixture.detectChanges();

@@ -1,7 +1,10 @@
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
-import { emptyListWithError } from 'src/app/shared/utilities/app-error';
+import {
+  emptyListWithError,
+  listErrorHandling,
+} from 'src/app/shared/utilities/app-error';
 import {
   SERVICES_SERVICE_TOKEN,
   SERVICE_TYPE_SERVICE_TOKEN,
@@ -31,7 +34,8 @@ export const servicesResolver =
     if (groups) {
       const filteredGroups = groups.map(grp =>
         serviceTypeService.getAll<GenericListResponse<ServiceType>>({
-          fields: 'name',
+          fields: 'name,label',
+          errorHandling: listErrorHandling(route),
           additionalParams: [
             {
               key: 'group',
@@ -47,6 +51,7 @@ export const servicesResolver =
             .getAll<GenericListResponse<Service>>({
               limit,
               sort: 'name',
+              errorHandling: listErrorHandling(route),
               filter: `${
                 system ? `${PLATFORM_SERVICES_FILTER} and ` : ''
               }(type in ("${serviceTypes.map(src => src.name).join('","')}"))${
@@ -70,6 +75,7 @@ export const servicesResolver =
       .getAll<GenericListResponse<Service>>({
         limit,
         sort: 'name',
+        errorHandling: listErrorHandling(route),
         filter: `${
           system ? PLATFORM_SERVICES_FILTER : ''
         }${filter ? filter : ''}`,

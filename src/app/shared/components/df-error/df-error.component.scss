@@ -1,34 +1,23 @@
-.error-container {
+:host {
+  display: block;
+  max-width: var(--df-measure);
+}
+
+h1 {
+  font: var(--df-type-page);
+  margin: 0;
+}
+
+.error-message {
+  color: var(--df-text-2);
+  font: var(--df-type-body);
+  margin: var(--df-inset) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.error-actions {
   display: flex;
-  flex-direction: row;
-  justify-content: center;
-  width: 100%;
-  padding-top: 10vh;
-
-  .error {
-    max-width: 600px;
-    color: var(--df-text);
-
-    .error-message {
-      color: var(--df-text-2);
-      font-size: 1.4rem;
-
-      .error-status {
-        display: inline-block;
-        margin-right: 8px;
-        padding: 2px 8px;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius-sm);
-        background-color: var(--df-surface-2);
-        color: var(--df-text-muted);
-        font-variant-numeric: tabular-nums;
-      }
-    }
-
-    .error-actions {
-      display: flex;
-      gap: 12px;
-      margin-top: 24px;
-    }
-  }
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+  margin: var(--df-gap-block) 0 var(--df-gap-section);
 }

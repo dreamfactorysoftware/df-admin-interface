@@ -128,10 +128,7 @@ describe('DfSemanticSwitchesComponent', () => {
     expect(api['overview']).not.toHaveBeenCalled();
     expect(api['setSemanticCatalog']).toHaveBeenCalledWith(1, true);
     expect(saved).toEqual([{ id: 1, on: true }]);
-    expect(toast()).toEqual([
-      'Server 1 now gets this catalog. Connected agents get it when they reconnect.',
-      'success',
-    ]);
+    expect(toast()).toEqual(['Switched on', 'success']);
   });
 
   it('other databases without anything approved are no reason to ask', () => {

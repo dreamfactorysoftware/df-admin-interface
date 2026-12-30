@@ -1,0 +1,483 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+  // The bands and the black line run to the edge of the window.
+  --edge: var(--df-page-edge);
+  --band: transparent;
+}
+
+table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  outline: none;
+  color: var(--df-text);
+}
+
+// Their numbers are NAME_WIDTH and KEYLESS_WIDTH in the component.
+col.name {
+  width: 248px;
+}
+
+.counts col.name {
+  width: 228px;
+}
+
+col.keyless {
+  width: 128px;
+}
+
+th,
+td {
+  box-sizing: border-box;
+  height: var(--df-row-dense);
+  padding: var(--df-row-fit) var(--df-gap-item) var(--df-row-fit) 0;
+  border-bottom: 1px solid var(--df-border);
+  font: var(--df-type-lead);
+  text-align: left;
+  vertical-align: middle;
+}
+
+td:last-child {
+  padding-right: 0;
+}
+
+.counts :is(th, td) {
+  font: var(--df-type-body);
+}
+
+// What runs on to the edge of the window has one colour, set by its row.
+th:first-child {
+  /* design: a band runs to the edge of the window */
+  box-shadow: calc(-1 * var(--edge)) 0 0 var(--band);
+}
+
+th:last-child,
+td:last-child {
+  /* design: a band runs to the edge of the window */
+  box-shadow: var(--edge) 0 0 var(--band);
+}
+
+thead th {
+  height: auto;
+  padding-block: var(--df-gap-control);
+  border-bottom-color: var(--df-text);
+  vertical-align: top;
+}
+
+// Who is who stays in sight, however long the list is. An opened sentence above
+// it says how much room it takes.
+/* design: in a low window the head would take the room of the rows */
+@media (min-height: 600px) {
+  thead th {
+    --band: var(--df-bg);
+
+    position: sticky;
+    z-index: 1;
+    top: var(--df-opened-height, 0px);
+    background: var(--df-bg);
+  }
+
+  // Not below the head when the arrows go up.
+  [data-r] {
+    scroll-margin-top: calc(
+      var(--df-opened-height, 0px) + 3 * var(--df-gap-section)
+    );
+  }
+}
+
+.sub {
+  display: block;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+small {
+  font: var(--df-type-note);
+}
+
+th[scope='row'] small {
+  margin-left: var(--df-gap-word);
+}
+
+.nobody,
+.soft {
+  color: var(--df-text-2);
+}
+
+.wrong {
+  color: var(--df-danger) !important;
+}
+
+// A mark with its word stands apart, a bare one belongs to the name.
+.far {
+  margin-left: var(--df-gap-word);
+}
+
+// ---- what can be pressed ----
+
+.turn,
+.w,
+.said button,
+.opens {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+th[scope='row'] {
+  overflow-wrap: anywhere;
+  color: var(--df-text-2);
+  font: var(--df-type-body);
+}
+
+:is(.api, .at, .closed, .found) th[scope='row'] {
+  color: var(--df-text);
+}
+
+// The word of a rule is pressed: it opens its sentence.
+.word,
+.whole {
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+:is(.w, .said button):hover .word,
+.word:hover,
+.whole:hover {
+  text-decoration-color: currentColor;
+}
+
+// A cell is a button over its whole width, so that an empty one can be pressed.
+.w {
+  display: block;
+  width: 100%;
+}
+
+// An empty one has the line without a word, like a form nobody filled in yet.
+.none {
+  display: block;
+  position: relative;
+  color: transparent;
+  font: var(--df-type-note);
+
+  &::after {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 12px;
+    border-bottom: 1px solid var(--df-border-strong);
+    content: '';
+  }
+}
+
+.w:is(:hover, :focus-visible, .at) .none {
+  color: var(--df-text-2);
+
+  &::after {
+    width: 100%;
+    border-color: var(--df-text);
+  }
+}
+
+.w.at .word {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+// The word is what one stands on; an empty cell is it as a whole.
+.w:focus-visible:not(.bare) {
+  outline: none;
+
+  .word {
+    outline: 2px solid var(--df-text);
+    outline-offset: 2px;
+  }
+}
+
+// Only on the column one stands in or points at, so that seven of them do not
+// stand in a row.
+.pin {
+  margin-left: var(--df-gap-control);
+
+  @media (hover: hover) {
+    opacity: 0;
+  }
+
+  .here &,
+  th:hover &,
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+kbd {
+  margin-left: var(--df-gap-control);
+  padding: 0 var(--df-gap-word);
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  font: var(--df-type-label);
+}
+
+// ---- each table has its line ----
+
+.lines .api {
+  --band: var(--df-hover);
+
+  th,
+  td {
+    background: var(--df-hover);
+  }
+}
+
+.across > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+  align-items: center;
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.right {
+  margin-left: auto;
+  text-align: right;
+}
+
+// ---- what no key reads ----
+
+.opens {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.closed .across {
+  padding-inline: var(--df-inset);
+  /* design: in dark a covered bar is seen by its edge */
+  border-block: 1px solid var(--df-cover-edge);
+  background: var(--df-cover);
+
+  > div {
+    color: var(--df-cover-text);
+  }
+}
+
+// ---- folded ----
+
+.counts {
+  tbody td {
+    color: var(--df-text-2);
+  }
+
+  :is(.open, .at) :is(th, td) {
+    color: var(--df-text);
+  }
+
+  :is(.table, .closed, .note, .more) th[scope='row'] {
+    padding-left: var(--df-gap-item);
+  }
+
+  .found {
+    th,
+    td {
+      padding-block: var(--df-gap-control);
+      border-top: 2px solid var(--df-text);
+      border-bottom: 2px solid var(--df-text);
+      color: var(--df-text);
+    }
+
+    th[scope='row'] {
+      font: var(--df-type-lead);
+    }
+
+    small {
+      display: block;
+    }
+  }
+}
+
+// Rows of one height, or their number says nothing about their place.
+.windowed tbody {
+  th,
+  td {
+    // With room for the line around the word in focus.
+    overflow: clip;
+    overflow-clip-margin: 4px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .space td {
+    height: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.lines .found,
+.at:not(.found) {
+  th,
+  td {
+    border-bottom: 2px solid var(--df-text);
+    /* design: the line above belongs to the row before */
+    box-shadow: 0 -2px 0 var(--df-text);
+  }
+}
+
+// ---- a draft ----
+
+.d {
+  padding-left: var(--df-gap-item);
+  border-right: 1px dashed var(--df-draft-edge);
+  border-left: 1px dashed var(--df-draft-edge);
+  background: var(--df-field) !important;
+}
+
+thead .d {
+  border-top: 1px dashed var(--df-draft-edge);
+}
+
+tfoot .d {
+  border-bottom: 1px dashed var(--df-draft-edge);
+}
+
+// ---- below the table ----
+
+tfoot {
+  th,
+  td {
+    height: var(--df-row);
+    border-bottom: 0;
+  }
+}
+
+// What a call without a key gets, where it has no column.
+// What the page puts there stands on a line of its own.
+.last + .foot-slot {
+  display: block;
+}
+
+.last {
+  color: var(--df-text);
+}
+
+.lines .last {
+  font: var(--df-type-lead);
+}
+
+.legend,
+.keyless {
+  margin: var(--df-gap-word) 0 0;
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.legend df-mark {
+  margin-right: var(--df-gap-item);
+}
+
+.many {
+  margin: 0 0 var(--df-gap-item);
+  font: var(--df-type-lead);
+}
+
+.choose {
+  max-width: var(--df-field-l);
+  margin-bottom: var(--df-gap-item);
+}
+
+// ---- a sentence written downwards, for one caller ----
+
+.said {
+  h2 {
+    margin: 0;
+    font: var(--df-type-section);
+  }
+
+  .subs {
+    margin: var(--df-gap-word) 0 0;
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+
+    span + span::before {
+      content: ', ';
+    }
+  }
+
+  section {
+    margin-top: var(--df-gap-block);
+  }
+
+  h3 {
+    margin: 0;
+    border-bottom: 1px solid var(--df-text);
+    font: var(--df-type-body);
+
+    button {
+      min-height: var(--df-control);
+    }
+  }
+
+  p {
+    margin: var(--df-gap-control) 0;
+    font: var(--df-type-lead);
+  }
+
+  .whole,
+  li button {
+    display: block;
+    width: 100%;
+    min-height: var(--df-row);
+    padding: var(--df-gap-control) 0;
+    font: var(--df-type-lead);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    border-bottom: 1px solid var(--df-border);
+  }
+}
+
+// One caller or two at a time, from 868px of its own width downwards.
+:host(.narrow) {
+  col.name,
+  .counts col.name {
+    width: 32%;
+  }
+}
+
+@include touch {
+  .turn {
+    min-height: var(--df-control-word);
+  }
+}
+
+@media (forced-colors: active) {
+  .closed .across {
+    border: 2px solid CanvasText;
+  }
+}
+
+@media print {
+  tr {
+    break-inside: avoid;
+  }
+
+  .closed .across {
+    print-color-adjust: exact;
+  }
+}

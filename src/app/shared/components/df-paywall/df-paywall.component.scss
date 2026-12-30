@@ -1,68 +1,47 @@
-.paywall-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 20px;
+:host {
+  display: block;
 }
+h2 {
+  margin: 0 0 var(--df-gap-control);
+  font: var(--df-type-section);
+}
+.paywall__feature {
+  max-width: var(--df-measure);
+  margin: 0 0 var(--df-gap-item);
+  color: var(--df-text-2);
+}
+.paywall__ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+}
+.paywall__note {
+  max-width: var(--df-measure);
+  margin: var(--df-gap-control) 0 0;
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.paywall__contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-block);
+  margin: var(--df-gap-item) 0;
 
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--df-row);
+    font-family: var(--df-font-mono);
+    font: var(--df-type-body);
+  }
+}
 .calendly-inline-widget {
-  min-width: 320px;
-  width: 100%;
   height: 700px;
-  margin: 20px 0;
-}
-
-// Departure language: flat bordered info card, token type hierarchy.
-// (Scoped to this component; the global .details-section form-layout rule
-// in styles.scss still supplies the flex layout.)
-.details-section {
-  margin: 32px 0;
-  max-width: 690px;
-  width: 100%;
-  background: var(--df-surface);
   border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  padding: 20px 24px;
-}
+  border-radius: var(--df-radius-sm);
+  overflow: hidden;
 
-.info-column {
-  h4 {
-    color: var(--df-text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    margin: 0 0 8px;
-    text-transform: uppercase;
+  &[hidden] {
+    display: none;
   }
-
-  p {
-    color: var(--df-text-2);
-    font-size: 1.4rem;
-    line-height: 1.5;
-    margin: 0;
-  }
-}
-
-.info-columns {
-  display: flex;
-  gap: 32px;
-  justify-content: space-between;
-
-  @media (max-width: 768px) {
-    flex-direction: column;
-  }
-}
-
-.info-column {
-  flex: 1;
-  min-width: 0;
-}
-
-.paywall-contact {
-  width: 100%;
-  text-align: center;
-  padding: 32px 0;
-  margin-top: 20px;
 }

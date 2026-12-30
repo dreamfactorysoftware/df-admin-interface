@@ -1,0 +1,25 @@
+@use '../../styles/screens' as *;
+
+.all,
+ol {
+  margin-top: var(--df-gap-block);
+}
+
+li {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) var(--df-field-s);
+  gap: var(--df-gap-control) var(--df-gap-block);
+  align-items: center;
+  padding: var(--df-gap-item) 0;
+}
+
+.means {
+  font: var(--df-type-lead);
+}
+
+@include narrow {
+  li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}

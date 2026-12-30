@@ -5,13 +5,15 @@ import {
   OnChanges,
   inject,
 } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 import { TranslocoService } from '@ngneat/transloco';
-import { MaskFormat, Tier } from '../data-masking.catalog';
+import { arrivedAs } from 'src/app/shared/access/what-arrives';
+import { MaskFormat } from '../data-masking.catalog';
 import {
   MASK_GLYPH,
   MaskSegment,
   TOKEN_RE,
+  isMaskedText,
   segmentMasked,
 } from '../mask-format';
 
@@ -31,14 +33,12 @@ export function safeMasked(
   value: string,
   format: MaskFormat | null | undefined
 ): string {
-  if (value.includes(MASK_GLYPH)) {
-    return format === 'span' ? capSpan(value) : value;
-  }
-  if (TOKEN_RE.test(value)) return value;
-  // Year only legitimately keeps every character it shows: a bare year.
-  if (format === 'year' && /^\d{2,4}$/.test(value.trim())) return value;
-  // Anything else without a mask in it is a raw value: draw a bar.
-  return FULL_BAR;
+  // Anything without a mask in it is a raw value, and a number in the place
+  // of the stored one reads like a real one: draw a bar.
+  if (/^-?\d+$/.test(value) && arrivedAs(value, true).as === 'covered')
+    return FULL_BAR;
+  if (!isMaskedText(value, format)) return FULL_BAR;
+  return format === 'span' ? capSpan(value) : value;
 }
 
 function capSpan(value: string): string {
@@ -49,10 +49,10 @@ function capSpan(value: string): string {
 
 /**
  * df-masked-value: a masked value drawn like a redacted document. Runs of
- * the mask glyph become solid tier-tinted bars; kept characters stay plain;
+ * the mask glyph become solid bars; kept characters stay plain;
  * typed tokens render as a mono chip, and a null (the null format, or a
  * numeric value under any other format, which the API returns as null) as a
- * tinted `null` chip. A missing value with no format (a review column with
+ * `null` chip. A missing value with no format (a review column with
  * no class, which the server redacts) draws a bar. The visible marks are
  * aria-hidden and the host carries one spoken label ("Masked, ends in 4821").
  */
@@ -60,13 +60,9 @@ function capSpan(value: string): string {
   selector: 'df-masked-value',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIf, NgFor, NgClass],
+  imports: [NgIf, NgFor],
   template: `
-    <span
-      class="mv"
-      [ngClass]="'dm-tier-' + (tier || 'clear')"
-      role="img"
-      [attr.aria-label]="label">
+    <span class="mv" role="img" [attr.aria-label]="label">
       <ng-container *ngIf="isNull; else notNull">
         <span class="mv-null" aria-hidden="true">null</span>
       </ng-container>
@@ -99,7 +95,6 @@ export class DfMaskedValueComponent implements OnChanges {
   private transloco = inject(TranslocoService);
 
   @Input() value: string | null | undefined = null;
-  @Input() tier: Tier | null = null;
   @Input() format: MaskFormat | null | undefined = null;
 
   segments: MaskSegment[] = [];
@@ -146,8 +141,9 @@ export class DfMaskedValueComponent implements OnChanges {
     if (this.isNull) return t(this.nullValue ? 'nullValue' : 'null');
     if (this.token) return t('token', { token: this.shown });
     const bars = this.segments.filter(s => s.kind === 'bar').length;
-    // Never speak a value that is not visibly masked.
-    if (!bars) return t('masked');
+    if (!bars) {
+      return this.shown ? t('as', { value: this.shown }) : t('masked');
+    }
     const last = this.segments[this.segments.length - 1];
     if (last.kind === 'text') {
       const tail = last.text.replace(/[^A-Za-z0-9]/g, '');

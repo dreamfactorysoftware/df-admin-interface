@@ -261,6 +261,8 @@ export interface McpBackendService {
   name: string;
   label: string;
   kind: McpServiceKind;
+  /** Service type: `mysql`. */
+  type?: string;
   active: boolean;
 }
 
@@ -285,6 +287,7 @@ export function toBackendServices(
       name: r.name,
       label: r.label || r.name,
       kind,
+      type: r.type,
       active: r.isActive ?? (r as any).is_active ?? true,
     });
   }
@@ -306,9 +309,10 @@ export interface ServiceFraction {
 
 export function serviceFraction(
   svc: McpBackendService,
-  disabled: ReadonlySet<string>
+  disabled: ReadonlySet<string>,
+  groups = verbGroupsFor(svc.kind)
 ): ServiceFraction {
-  const verbs = verbsFor(svc.kind);
+  const verbs = groups.flatMap(g => g.verbs);
   return {
     on: verbs.filter(v => !disabled.has(toolKey(svc.name, v.verb))).length,
     total: verbs.length,
@@ -339,12 +343,12 @@ export interface AccessState {
 
 export function accessState(
   svc: McpBackendService,
-  disabled: ReadonlySet<string>
+  disabled: ReadonlySet<string>,
+  groups = verbGroupsFor(svc.kind)
 ): AccessState {
-  const f = serviceFraction(svc, disabled);
+  const f = serviceFraction(svc, disabled, groups);
   if (f.on === 0) return { kind: 'zero', label: `0 of ${f.total}` };
   if (f.on === f.total) return { kind: 'full', label: 'Full' };
-  const groups = verbGroupsFor(svc.kind);
   const writeOff = groups
     .filter(g => WRITE_GROUP_KEYS.has(g.key))
     .every(g => groupState(svc, g, disabled) === 'off');
@@ -364,7 +368,9 @@ export function readOnlyKeys(svc: McpBackendService): string[] {
 
 /** All prefixed keys for one service (used by Reset to all / Full access). */
 export function allKeys(svc: McpBackendService): string[] {
-  return verbsFor(svc.kind).map(v => toolKey(svc.name, v.verb));
+  return (
+    svc.kind === 'db' ? dbVerbs({ semanticCatalog: true }) : verbsFor(svc.kind)
+  ).map(v => toolKey(svc.name, v.verb));
 }
 
 /**
@@ -485,6 +491,8 @@ function activeExposed(
 
 export interface EffectiveBreakdown {
   total: number;
+  /** What a client sees them called. */
+  names: string[];
   /** merged: shared verb count; prefixed: sum of per-db enabled verbs. */
   dbTools: number;
   dbServices: number;
@@ -521,35 +529,33 @@ export function effectiveTools(
   const files = activeExposed(cfg, services, 'file');
   const disabled = cfg.disabledTools;
 
-  const served = (s: McpBackendService) =>
-    (s.kind === 'db' ? dbVerbs(cfg) : verbsFor(s.kind)).filter(v =>
-      isVerbServed(cfg, s.name, v.verb)
-    ).length;
-  let dbTools = 0;
-  if (dbs.length) {
-    if (style === 'merged') {
-      for (const v of dbVerbs(cfg)) {
-        if (dbs.some(d => isVerbServed(cfg, d.name, v.verb))) dbTools++;
-      }
-    } else {
-      dbTools = dbs.reduce((a, d) => a + served(d), 0);
-    }
-  }
-  let fileTools = 0;
-  if (files.length) {
-    if (style === 'merged') {
-      for (const v of verbsFor('file')) {
-        if (files.some(f => isVerbServed(cfg, f.name, v.verb))) fileTools++;
-      }
-    } else {
-      fileTools = files.reduce((a, f) => a + served(f), 0);
-    }
-  }
+  // In merged style a verb is one tool for all services of a kind; in prefixed
+  // style every service has its own.
+  const namesOf = (list: McpBackendService[], verbs: readonly McpToolDef[]) =>
+    style === 'merged'
+      ? verbs
+          .filter(v => list.some(s => isVerbServed(cfg, s.name, v.verb)))
+          .map(v => v.verb)
+      : list.flatMap(s =>
+          verbs
+            .filter(v => isVerbServed(cfg, s.name, v.verb))
+            .map(v => emittedDbToolName(style, s.name, v.verb))
+        );
+  const dbNames = namesOf(dbs, dbVerbs(cfg));
+  const fileNames = namesOf(files, verbsFor('file'));
+  const dbTools = dbNames.length;
+  const fileTools = fileNames.length;
   // Global tools disable by their bare name in the same disabled_tools list.
-  const globalTools = GLOBAL_TOOLS.filter(t => !disabled.has(t.verb)).length;
-  const aggregators = aggregatorsFor(dbs.length, files.length).filter(
-    t => !disabled.has(t.verb)
-  ).length;
+  const on = ({ verb }: McpToolDef) => !disabled.has(verb);
+  // Counted as the server counts: what any client is offered.
+  const globalNames = GLOBAL_TOOLS.filter(t => !t.agentsOnly && on(t)).map(
+    t => t.verb
+  );
+  const globalTools = globalNames.length;
+  const aggregatorNames = aggregatorsFor(dbs.length, files.length)
+    .filter(on)
+    .map(t => t.verb);
+  const aggregators = aggregatorNames.length;
   const enabledCustoms = (cfg.customTools ?? []).filter(t =>
     isCustomToolServed(cfg, t)
   );
@@ -597,6 +603,13 @@ export function effectiveTools(
 
   return {
     total,
+    names: [
+      ...dbNames,
+      ...fileNames,
+      ...aggregatorNames,
+      ...enabledCustoms.map(({ name }) => name),
+      ...globalNames,
+    ],
     dbTools,
     dbServices: dbs.length,
     fileTools,
@@ -734,17 +747,37 @@ export interface ServerCatalog {
   count: number | null;
   bytes: number;
   lazy: boolean;
+  /** Each tool with what it takes; missing when only the size was asked for. */
+  tools?: McpServedTool[];
+}
+
+/** One entry of the server's tool list. */
+export interface McpServedTool {
+  name: string;
+  description?: string;
+  inputSchema?: McpToolSchema;
+}
+
+/** The part of JSON Schema that tool arguments use. */
+export interface McpToolSchema {
+  type?: string | string[];
+  description?: string;
+  enum?: Array<string | number>;
+  /** An empty object arrives as an empty list. */
+  properties?: Record<string, McpToolSchema> | [];
+  required?: string[];
+  items?: McpToolSchema;
 }
 
 /** Shape a JSON-RPC tools/list result: a facade answer means lazy engaged. */
 export function serverCatalogFromToolsList(
-  tools: Array<{ name: string }>
+  tools: McpServedTool[]
 ): ServerCatalog | null {
   if (!tools.length) return null;
   const bytes = JSON.stringify({ tools }).length;
   const facade = new Set(LAZY_FACADE_TOOLS.map(t => t.verb));
   const lazy = tools.some(t => facade.has(t.name));
-  return { count: lazy ? null : tools.length, bytes, lazy };
+  return { count: lazy ? null : tools.length, bytes, lazy, tools };
 }
 
 /**
@@ -809,12 +842,32 @@ export function healthLevel(h: McpHealth): HealthLevel {
   return 'error';
 }
 
-/** First non-ok check's message — the APP_URL warning when that is the one. */
-export function healthMessage(h: McpHealth): string {
-  const bad = (h.checks ?? []).find(
-    c => (c.status || '').toLowerCase() !== 'ok' && c.message
-  );
-  return bad?.message ?? '';
+/** An address that means "this very computer" to whoever opens it. */
+export function isLoopback(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname.replace(/^\[|\]$/g, '');
+    return host === 'localhost' || host === '::1' || /^127\./.test(host);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a service on the internet could open this address. */
+export function isPublicAddress(origin: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(origin);
+    return (
+      protocol === 'https:' &&
+      !isLoopback(origin) &&
+      hostname.includes('.') &&
+      !/^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+        hostname
+      ) &&
+      !/\.(local|internal|lan|home|corp)$/.test(hostname)
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** APP_URL origin from the app_url check (no trailing slash), or null. */

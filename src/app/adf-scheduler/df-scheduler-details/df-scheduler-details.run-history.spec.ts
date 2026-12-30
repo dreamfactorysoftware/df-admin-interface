@@ -302,10 +302,6 @@ describe('DfSchedulerDetailsComponent run history', () => {
       expect(empty?.textContent).toContain('It runs every 88 minute(s)');
       expect(text()).toContain('Last success: None');
       expect(text()).toContain('Last failure: None');
-      // Each block takes its own row of the flex-wrapped details section.
-      for (const selector of ['.run-summary', '[data-testid="run-empty"]']) {
-        expect(el.querySelector(selector)?.classList).toContain('full-width');
-      }
     });
 
     it('treats a response without the relation as an empty history', async () => {
@@ -427,7 +423,6 @@ describe('DfSchedulerDetailsComponent run history', () => {
           'Run history could not be loaded.'
         );
         expect(error?.textContent).toContain('Database is gone');
-        expect(error?.classList).toContain('full-width');
         expect(el.querySelector('[data-testid="run-empty"]')).toBeNull();
         expect(rows()).toEqual([]);
 

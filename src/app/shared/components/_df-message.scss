@@ -1,0 +1,47 @@
+// What df-alert (in the page) and df-snackbar (the toast) share: a sentence, its
+// mark, and what you can do about it right behind it. No frame; the toast adds
+// one, because it floats.
+@mixin df-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-gap-item);
+  color: var(--df-text);
+  font: var(--df-type-body);
+
+  .alert-message {
+    flex: 0 1 auto;
+    min-width: 0;
+    /* The cross stays beside it, also on a phone. */
+    max-width: min(
+      var(--df-measure),
+      100% - var(--df-control) - var(--df-gap-item)
+    );
+    overflow-wrap: anywhere;
+    padding: var(--df-gap-control) 0;
+  }
+  button {
+    flex: none;
+  }
+}
+
+@mixin df-toast {
+  @include df-message;
+  flex-wrap: nowrap;
+  min-height: var(--df-row);
+  box-sizing: border-box;
+  padding: 0 var(--df-gap-word) 0 var(--df-gap-item);
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-field);
+  box-shadow: var(--df-shadow-overlay);
+
+  .alert-message {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+  > :last-child {
+    /* design: the cross has its own inner space */
+    margin-left: calc(var(--df-gap-control) - var(--df-gap-item));
+  }
+}

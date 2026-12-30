@@ -1,0 +1,56 @@
+:host {
+  display: grid;
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
+}
+p {
+  margin: 0;
+}
+.task__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+.task__budget {
+  max-width: var(--df-field-m);
+}
+.task__picker {
+  max-width: var(--df-field-l);
+}
+.task__hint {
+  color: var(--df-text-2);
+}
+.task__error {
+  color: var(--df-danger);
+}
+.task__phase {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-control);
+}
+.task__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0;
+
+  dt {
+    color: var(--df-text-2);
+  }
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--df-gap-word) var(--df-gap-item);
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.task__answer {
+  max-height: var(--df-scroll);
+  padding: var(--df-gap-item) 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--df-text);
+  border-bottom: 1px solid var(--df-border);
+  white-space: pre-wrap;
+}

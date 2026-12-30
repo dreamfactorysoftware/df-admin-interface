@@ -1,0 +1,144 @@
+<df-back [to]="page.cameFrom() ?? above"></df-back>
+<h1 class="df-title df-headline" tabindex="-1" data-testid="health-title">
+  {{ headline().text
+  }}<df-mark
+    *ngIf="headline().tone as tone"
+    [tone]="tone"
+    [quiet]="true"
+    [word]="headline().word ?? ''"></df-mark>
+</h1>
+<div class="again">
+  <p class="df-lead" role="status" data-testid="health-at">
+    <ng-container *ngIf="alsoWrong() as also">{{ also }} </ng-container
+    ><ng-container *ngIf="at() as time">{{
+      'home.health.at' | transloco: { time }
+    }}</ng-container>
+  </p>
+  <button
+    mat-stroked-button
+    type="button"
+    data-testid="health-check"
+    [attr.aria-disabled]="checking() || null"
+    (click)="check()">
+    {{ (checking() ? 'home.health.running' : 'home.health.again') | transloco }}
+  </button>
+</div>
+
+<section class="df-section" aria-labelledby="health-server">
+  <h2 id="health-server">{{ 'home.health.page.server' | transloco }}</h2>
+  <p *ngIf="unsaid()">{{ 'home.health.page.unsaid' | transloco }}</p>
+  <ul *ngIf="parts().length" class="df-list" data-testid="health-parts">
+    <li *ngFor="let row of parts(); trackBy: byId">
+      <span class="name"
+        >{{ row.name }}<df-mark [tone]="row.tone" [word]="row.word"></df-mark
+      ></span>
+      <span class="text">{{ row.text }}</span>
+    </li>
+  </ul>
+  <p *ngIf="alerts" class="told">
+    <a class="df-link" [routerLink]="alerts">{{
+      'home.health.page.told' | transloco
+    }}</a>
+  </p>
+</section>
+
+<section
+  *ngIf="setup().length"
+  class="df-section"
+  aria-labelledby="health-setup">
+  <h2 id="health-setup">{{ 'home.health.page.setupTitle' | transloco }}</h2>
+  <ul class="df-list" data-testid="health-setup">
+    <li *ngFor="let row of setup(); trackBy: byId">
+      <span class="name" [id]="'setup-' + row.id" tabindex="-1"
+        >{{ row.name }}<df-mark [tone]="row.tone" [word]="row.word"></df-mark
+      ></span>
+      <span class="text">{{ row.text }}</span>
+      <button
+        *ngIf="row.fix"
+        type="button"
+        class="act"
+        data-testid="setup-open"
+        [attr.aria-expanded]="opened().has(row.id)"
+        [attr.aria-label]="
+          ('home.health.setup.open' | transloco) + ': ' + row.name
+        "
+        (click)="toggle(row)">
+        {{
+          (opened().has(row.id) ? 'hide' : 'home.health.setup.open') | transloco
+        }}
+      </button>
+      <a
+        *ngIf="row.page as page"
+        class="act"
+        data-testid="setup-page"
+        [routerLink]="page.path"
+        [queryParams]="page.query"
+        >{{ 'home.health.setup.email' | transloco }}</a
+      >
+      <button
+        *ngIf="row.mail"
+        type="button"
+        class="act"
+        data-testid="setup-mail"
+        [attr.aria-disabled]="asking() || null"
+        (click)="mailForPasswords(row)">
+        {{ 'home.health.setup.useMail' | transloco }}
+      </button>
+      <df-setup-fix
+        *ngIf="row.fix && opened().has(row.id)"
+        class="fix"
+        [fix]="row.fix"
+        [notes]="row.notes"
+        [busy]="asking()"
+        [said]="again()?.id === row.id ? (again()?.said ?? '') : ''"
+        (again)="askAgain(row)"
+        (confirm)="keySaved(row)"></df-setup-fix>
+    </li>
+  </ul>
+</section>
+
+<section
+  *ngIf="open().length || well().length"
+  class="df-section"
+  aria-labelledby="health-apis">
+  <h2 id="health-apis">{{ 'home.apis' | transloco }}</h2>
+  <ul *ngIf="open().length" class="df-list" data-testid="health-apis">
+    <li *ngFor="let row of open(); trackBy: byId">
+      <span class="name"
+        ><a class="df-link" [routerLink]="row.link">{{ row.name }}</a
+        ><df-mark [tone]="row.tone" [word]="row.word"></df-mark
+      ></span>
+      <span class="text" role="status">{{ row.text }}</span>
+      <button
+        *ngIf="!checking()"
+        type="button"
+        class="act"
+        data-testid="health-one"
+        [attr.aria-disabled]="row.busy || null"
+        [attr.aria-label]="
+          ((row.tone === 'un'
+            ? 'home.health.page.checkIt'
+            : 'home.health.again'
+          ) | transloco) +
+          ': ' +
+          row.name
+        "
+        (click)="one(row)">
+        {{
+          (row.tone === 'un' ? 'home.health.page.checkIt' : 'home.health.again')
+            | transloco
+        }}
+      </button>
+    </li>
+  </ul>
+  <df-disclosure *ngIf="well().length" [title]="wellTitle()">
+    <ul class="df-list">
+      <li *ngFor="let row of well(); trackBy: byId">
+        <span class="name"
+          ><a class="df-link" [routerLink]="row.link">{{ row.name }}</a></span
+        >
+        <span class="text">{{ row.text }}</span>
+      </li>
+    </ul>
+  </df-disclosure>
+</section>

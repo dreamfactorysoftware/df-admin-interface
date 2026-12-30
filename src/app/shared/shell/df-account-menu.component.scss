@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+.account-menu {
+  width: 320px;
+  max-width: calc(100vw - 2 * var(--df-page-edge));
+  max-height: calc(100vh - 80px);
+  padding: var(--df-gap-control) 0;
+  overflow-y: auto;
+  border: 1px solid var(--df-border);
+  border-radius: var(--df-radius);
+  background: var(--df-field);
+  box-shadow: var(--df-shadow-overlay);
+  color: var(--df-text);
+}
+
+.account-name {
+  margin: 0 0 var(--df-gap-control);
+  padding: 0 var(--df-inset) var(--df-gap-control);
+  border-bottom: 1px solid var(--df-border);
+  overflow-wrap: anywhere;
+
+  .mail {
+    display: block;
+    color: var(--df-text-2);
+    font: var(--df-type-small);
+  }
+}
+
+.account-menu > :is(a, button) {
+  display: flex;
+  gap: var(--df-gap-item);
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--df-control);
+  padding: 0 var(--df-inset);
+  border: 0;
+  background: none;
+  color: var(--df-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--df-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: -2px;
+  }
+}
+
+.account-menu > .last {
+  min-height: calc(var(--df-control) + var(--df-gap-control) + 1px);
+  margin-top: var(--df-gap-control);
+  padding-top: var(--df-gap-control);
+  border-top: 1px solid var(--df-border);
+}
+
+.state {
+  color: var(--df-text-2);
+}
+
+df-theme-toggle {
+  padding: var(--df-gap-control) var(--df-inset);
+}

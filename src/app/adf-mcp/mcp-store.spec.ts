@@ -324,7 +324,7 @@ describe('derived shortcuts', () => {
     expect(store.isBareToolEnabled('search')).toBe(true);
     store.setBareTool('search', false);
     expect(store.isBareToolEnabled('search')).toBe(false);
-    expect(store.effective().globalTools).toBe(4);
+    expect(store.effective().globalTools).toBe(3);
   });
 
   it('touch() notifies subscribers and bumps the version', () => {
@@ -361,22 +361,22 @@ describe('memoization (version-keyed derivations)', () => {
 
   it('mutations and markSaved/discard invalidate through the touch bump', () => {
     const store = makeStore({ exposed_services: ['crm'] });
-    expect(store.effective().total).toBe(16 + 5);
-    expect(store.totalTools()).toBe(21);
-    store.setTool('crm', 'create_records', false);
-    expect(store.effective().total).toBe(20);
+    expect(store.effective().total).toBe(16 + 4);
     expect(store.totalTools()).toBe(20);
+    store.setTool('crm', 'create_records', false);
+    expect(store.effective().total).toBe(19);
+    expect(store.totalTools()).toBe(19);
     // savedEffective refreshes when the saved snapshot moves.
     const savedBefore = store.savedEffective();
-    expect(savedBefore.total).toBe(21);
+    expect(savedBefore.total).toBe(20);
     store.markSaved();
     expect(store.savedEffective()).not.toBe(savedBefore);
-    expect(store.savedEffective().total).toBe(20);
-    expect(store.savedTotalTools()).toBe(20);
+    expect(store.savedEffective().total).toBe(19);
+    expect(store.savedTotalTools()).toBe(19);
     store.setTool('crm', 'update_records', false);
-    expect(store.effective().total).toBe(19);
+    expect(store.effective().total).toBe(18);
     store.discard();
-    expect(store.effective().total).toBe(20);
+    expect(store.effective().total).toBe(19);
   });
 
   it('assigning backendServices invalidates the cached math', () => {
@@ -387,5 +387,87 @@ describe('memoization (version-keyed derivations)', () => {
     const after = store.effective();
     expect(after).not.toBe(before);
     expect(after.dbServices).toBe(1);
+  });
+
+  it('knows its tool count once the services are read', () => {
+    const store = makeStore({ exposed_services: ['crm'] });
+    store.backendLoaded = false;
+    expect(store.countKnown).toBe(false);
+    store.backendLoaded = true;
+    expect(store.countKnown).toBe(true);
+  });
+});
+
+describe('a tool by the name a client calls', () => {
+  function store(config: Record<string, unknown>): McpEditorStore {
+    const s = new McpEditorStore();
+    s.init(
+      {
+        id: 1,
+        name: 'agent',
+        label: '',
+        description: '',
+        isActive: true,
+        type: 'mcp',
+        raw: {},
+      },
+      { exposed_services: ['crm', 'hr'], ...config }
+    );
+    s.backendServices = ['crm', 'hr'].map(name => ({
+      name,
+      label: name,
+      kind: 'db' as const,
+      active: true,
+    }));
+    return s;
+  }
+
+  it('turns a shared tool off for every API', () => {
+    const s = store({ tool_style: 'merged' });
+    expect(s.isServedTool('get_table_data')).toBe(true);
+    s.setServedTool('get_table_data', false);
+    expect(s.isServedTool('get_table_data')).toBe(false);
+    expect([...s.cfg.disabledTools].sort()).toEqual([
+      'crm_get_table_data',
+      'hr_get_table_data',
+    ]);
+    s.setServedTool('get_table_data', true);
+    expect(s.dirty()).toBe(false);
+  });
+
+  it('turns a tool of one API off for that API only', () => {
+    const s = store({ tool_style: 'prefixed' });
+    s.setServedTool('hr_get_tables', false);
+    expect([...s.cfg.disabledTools]).toEqual(['hr_get_tables']);
+  });
+
+  it('knows general and custom tools, and says when it knows none', () => {
+    const s = store({ custom_tools: [{ name: 'ping', enabled: true }] });
+    s.setServedTool('list_apis', false);
+    s.setServedTool('ping', false);
+    expect(s.cfg.disabledTools.has('list_apis')).toBe(true);
+    expect(s.isServedTool('ping')).toBe(false);
+    expect(s.isServedTool('gone')).toBeNull();
+  });
+});
+
+describe('answers', () => {
+  const daemon = (status: string) =>
+    ({ checks: [{ id: 'daemon.mcp', status }] }) as McpEditorStore['health'];
+
+  it('follows the check of the server, and says nothing without one', () => {
+    const store = makeStore();
+    expect(store.answers).toBeNull();
+    store.health = daemon('ok');
+    expect(store.answers).toBe(true);
+    store.health = daemon('error');
+    expect(store.answers).toBe(false);
+  });
+
+  it('is false for a stopped server', () => {
+    const store = makeStore();
+    store.health = daemon('ok');
+    store.service.isActive = false;
+    expect(store.answers).toBe(false);
   });
 });

@@ -7,45 +7,46 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { DfBreakpointService } from '../../shared/services/df-breakpoint.service';
-import { AsyncPipe, NgFor, NgIf } from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TableField } from '../df-table-details/df-table-details.types';
 import { Service } from 'src/app/shared/types/service';
 import { UntilDestroy } from '@ngneat/until-destroy';
+import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
 import {
-  AlertType,
-  DfAlertComponent,
-} from 'src/app/shared/components/df-alert/df-alert.component';
-import { catchError, throwError } from 'rxjs';
-import {
-  applyServerErrorsToForm,
-  normalizeError,
-} from 'src/app/shared/utilities/app-error';
+  DfSearchPipe,
+  DfSelectSearchComponent,
+} from 'src/app/shared/components/df-select-search/df-select-search.component';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
+import { fieldError, showSaveErrors } from '../../adf-config/form-errors';
 
 interface BasicOption {
   label: string;
   value: string | number;
-  name?: string;
 }
+
+const TYPES = ['belongs_to', 'has_many', 'has_one', 'many_many'];
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-relationship-details',
   templateUrl: './df-relationship-details.component.html',
-  // Departure form-action treatment, matching the table/field detail screens.
   styles: [
     `
-      .action-bar {
-        justify-content: flex-end;
-        gap: 12px;
-        margin-top: 8px;
-        border-top: 1px solid var(--df-border-2);
+      h2 {
+        margin: var(--df-gap-control) 0 0;
+        font: var(--df-type-lead);
+      }
+      p {
+        margin: 0;
+        color: var(--df-text-2);
       }
     `,
   ],
@@ -56,15 +57,19 @@ interface BasicOption {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     TranslocoPipe,
-    AsyncPipe,
     NgFor,
     NgIf,
     DfAlertComponent,
+    DfDisclosureComponent,
+    DfSearchPipe,
+    DfSelectSearchComponent,
   ],
 })
-export class DfRelationshipDetailsComponent implements OnInit {
+export class DfRelationshipDetailsComponent
+  implements OnInit, HasUnsavedChanges
+{
   relationshipForm: FormGroup;
   type: string;
   dbName: string;
@@ -77,32 +82,28 @@ export class DfRelationshipDetailsComponent implements OnInit {
 
   junctionTableOptions: BasicOption[];
   junctionFieldOptions: BasicOption[];
-  junctionReferenceFieldOptions: BasicOption[];
 
-  typeOptions: BasicOption[] = [
-    { label: 'Belongs To', value: 'belongs_to' },
-    { label: 'Has Many', value: 'has_many' },
-    { label: 'Has One', value: 'has_one' },
-    { label: 'Many To Many', value: 'many_many' },
-  ];
+  typeOptions: BasicOption[] = TYPES.map(value => ({
+    label: `schema.relationships.types.${value}`,
+    value,
+  }));
 
   fieldOptions: BasicOption[];
+
+  alertMsg = '';
+  showApi = false;
 
   trackByValue = (_: number, option: BasicOption): string | number =>
     option.value;
 
-  isXSmallScreen = this.breakpointService.isXSmallScreen;
-  alertMsg = '';
-  showAlert = false;
-  alertType: AlertType = 'error';
+  errorOf = (name: string) => fieldError(this.relationshipForm.controls[name]);
 
   constructor(
     @Inject(BASE_SERVICE_TOKEN)
     private crudService: DfBaseCrudService,
     private fb: FormBuilder,
     private activatedRoute: ActivatedRoute,
-    private router: Router,
-    private breakpointService: DfBreakpointService
+    private router: Router
   ) {
     this.relationshipForm = this.fb.group({
       name: [{ value: null, disabled: true }],
@@ -116,10 +117,10 @@ export class DfRelationshipDetailsComponent implements OnInit {
       refServiceId: [null, Validators.required],
       refTable: [null, Validators.required],
       refField: [null, Validators.required],
-      junctionServiceId: [{ value: null, disabled: true }],
-      junctionTable: [{ value: null, disabled: true }],
-      junctionField: [{ value: null, disabled: true }],
-      junctionRefField: [{ value: null, disabled: true }],
+      junctionServiceId: [{ value: null, disabled: true }, Validators.required],
+      junctionTable: [{ value: null, disabled: true }, Validators.required],
+      junctionField: [{ value: null, disabled: true }, Validators.required],
+      junctionRefField: [{ value: null, disabled: true }, Validators.required],
     });
   }
 
@@ -131,16 +132,15 @@ export class DfRelationshipDetailsComponent implements OnInit {
 
       this.fieldOptions = data['fields'].resource.map((field: TableField) => {
         return {
-          label: field.label,
+          label: field.name,
           value: field.name,
         };
       });
 
       this.serviceOptions = data['services'].resource.map((item: Service) => {
         return {
-          label: this.type === 'edit' ? item.type : item.label,
+          label: item.name,
           value: item.id,
-          name: item.name,
         };
       });
 
@@ -183,22 +183,11 @@ export class DfRelationshipDetailsComponent implements OnInit {
 
         if (data['data'].type === 'many_many') {
           this.relationshipForm.get('junctionServiceId')?.enable();
-          this.relationshipForm
-            .get('junctionServiceId')
-            ?.addValidators([Validators.required]);
           this.relationshipForm.get('junctionTable')?.enable();
-          this.relationshipForm
-            .get('junctionTable')
-            ?.addValidators([Validators.required]);
           this.relationshipForm.get('junctionField')?.enable();
-          this.relationshipForm
-            .get('junctionField')
-            ?.addValidators([Validators.required]);
           this.relationshipForm.get('junctionRefField')?.enable();
-          this.relationshipForm
-            .get('junctionRefField')
-            ?.addValidators([Validators.required]);
         }
+        this.showApi = !!(data['data'].alias || data['data'].description);
       }
     });
 
@@ -260,141 +249,99 @@ export class DfRelationshipDetailsComponent implements OnInit {
       });
   }
 
-  getServiceName(serviceId: number) {
-    const serviceName = this.serviceOptions.find(item => {
-      if (item.value === serviceId) {
-        return item.name;
-      }
-      return null;
-    });
-
-    return serviceName?.name;
-  }
-
-  getTables(source: string, serviceId: number) {
-    if (source === 'reference') {
-      const serviceName = this.getServiceName(serviceId);
-      this.crudService.get(`${serviceName}/_schema`).subscribe((data: any) => {
-        this.referenceTableOptions = data.resource.map(
-          (table: { name: string }) => {
-            return {
-              label: table.name,
-              value: table.name,
-            };
-          }
-        );
+  private getTables(source: 'reference' | 'junction', serviceId: number) {
+    this.crudService
+      .get(`${this.getServiceName(serviceId)}/_schema`)
+      .subscribe((data: any) => {
+        // Another database was chosen meanwhile.
+        if (this.chosen(source, 'ServiceId') !== serviceId) return;
+        const options = this.toOptions(data.resource);
+        if (source === 'reference') this.referenceTableOptions = options;
+        else this.junctionTableOptions = options;
       });
-    } else if (source === 'junction') {
-      const serviceName = this.getServiceName(serviceId);
-      this.crudService.get(`${serviceName}/_schema`).subscribe((data: any) => {
-        this.junctionTableOptions = data.resource.map(
-          (table: { name: string }) => {
-            return {
-              label: table.name,
-              value: table.name,
-            };
-          }
-        );
+  }
+
+  private getFields(
+    source: 'reference' | 'junction',
+    tableName: string,
+    serviceId: number
+  ) {
+    this.crudService
+      .get(`${this.getServiceName(serviceId)}/_schema/${tableName}`)
+      .subscribe((data: any) => {
+        if (
+          this.chosen(source, 'ServiceId') !== serviceId ||
+          this.chosen(source, 'Table') !== tableName
+        ) {
+          return;
+        }
+        const options = this.toOptions(data.field);
+        if (source === 'reference') this.referenceFieldOptions = options;
+        else this.junctionFieldOptions = options;
       });
-    }
   }
 
-  getFields(source: string, tableName: number, serviceId: number) {
-    if (source === 'reference') {
-      const serviceName = this.getServiceName(serviceId);
-
-      this.crudService
-        .get(`${serviceName}/_schema/${tableName}`)
-        .subscribe((data: any) => {
-          this.referenceFieldOptions = data.field.map((field: any) => {
-            return {
-              label: field.label,
-              value: field.name,
-            };
-          });
-        });
-    } else if (source === 'junction') {
-      const serviceName = this.getServiceName(serviceId);
-
-      this.crudService
-        .get(`${serviceName}/_schema/${tableName}`)
-        .subscribe((data: any) => {
-          this.junctionFieldOptions = data.field.map((field: any) => {
-            return {
-              label: field.label,
-              value: field.name,
-            };
-          });
-        });
-    }
+  private chosen(
+    source: 'reference' | 'junction',
+    what: 'ServiceId' | 'Table'
+  ): unknown {
+    const name = source === 'reference' ? 'ref' : 'junction';
+    return this.relationshipForm.get(`${name}${what}`)?.value;
   }
 
-  triggerAlert(type: AlertType, msg: string) {
-    this.alertType = type;
-    this.alertMsg = msg;
-    this.showAlert = true;
+  private getServiceName(serviceId: number) {
+    return this.serviceOptions.find(item => item.value === serviceId)?.label;
+  }
+
+  private toOptions(items: { name: string }[] = []): BasicOption[] {
+    return items.map(({ name }) => ({ label: name, value: name }));
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.relationshipForm.dirty;
   }
 
   goBack() {
-    if (this.type === 'create') {
-      this.router.navigate(['../../'], {
-        relativeTo: this.activatedRoute,
-      });
-    } else if (this.type === 'edit') {
-      this.router.navigate(['../../'], {
-        relativeTo: this.activatedRoute,
-      });
-    }
+    this.router.navigate(['../../'], {
+      relativeTo: this.activatedRoute,
+    });
   }
 
   save() {
     if (this.relationshipForm.invalid) {
+      this.relationshipForm.markAllAsTouched();
       return;
     }
+    this.alertMsg = '';
     const payload = {
       resource: [{ ...this.relationshipForm.getRawValue() }],
     };
-
-    if (this.type === 'create') {
-      this.crudService
-        .create(
-          payload,
-          {
-            snackbarSuccess: 'schema.relationships.alerts.createSuccess',
-          },
-          `${this.dbName}/_schema/${this.tableName}/_related`
-        )
-        .pipe(
-          catchError(err => {
-            const e = normalizeError(err);
-            const leftovers = applyServerErrorsToForm(this.relationshipForm, e);
-            if (leftovers.length || !e.fields.length) {
-              this.triggerAlert(
-                'error',
-                leftovers.length ? leftovers.join(' ') : e.message
-              );
-            }
-            return throwError(() => e);
+    const path = `${this.dbName}/_schema/${this.tableName}/_related`;
+    const save$ =
+      this.type === 'edit'
+        ? this.crudService.patch(path, payload, {
+            errorHandling: 'toast-off',
+            snackbarSuccess: 'schema.relationships.alerts.updateSuccess',
           })
-        )
-        .subscribe(() => {
-          this.goBack();
-        });
-    } else if (this.type === 'edit') {
-      this.crudService
-        .patch(`${this.dbName}/_schema/${this.tableName}/_related`, payload, {
-          snackbarSuccess: 'schema.relationships.alerts.updateSuccess',
-        })
-        .pipe(
-          catchError(err => {
-            const e = normalizeError(err);
-            this.triggerAlert('error', e.message);
-            return throwError(() => e);
-          })
-        )
-        .subscribe(() => {
-          this.goBack();
-        });
-    }
+        : this.crudService.create(
+            payload,
+            {
+              errorHandling: 'toast-off',
+              snackbarSuccess: 'schema.relationships.alerts.createSuccess',
+            },
+            path
+          );
+    save$.subscribe({
+      next: () => {
+        this.relationshipForm.markAsPristine();
+        this.goBack();
+      },
+      error: err => {
+        this.alertMsg = showSaveErrors(this.relationshipForm, err);
+        this.showApi ||= ['alias', 'label', 'description'].some(
+          name => this.relationshipForm.controls[name].invalid
+        );
+      },
+    });
   }
 }

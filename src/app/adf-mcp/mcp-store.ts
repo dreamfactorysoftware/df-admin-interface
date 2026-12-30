@@ -3,8 +3,13 @@
  * instance and hands it to every tab; tabs mutate the draft config through
  * it and call touch(). All effective math funnels through effective().
  */
+import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import { SYSTEM_MCP_TOOLS } from '../adf-services/df-service-details/system-mcp-tools';
+import {
+  SystemMcpTool,
+  systemMcpTools,
+} from '../adf-services/df-service-details/system-mcp-tools';
+import type { Identity, McpContext } from './mcp-context.service';
 import {
   AccessState,
   CatalogStats,
@@ -19,16 +24,21 @@ import {
   effectiveTools,
   exposedRows,
   ExposedRow,
+  isCustomToolEnabled,
   isWriteCapableCustomTool,
   keyBelongsTo,
   orphanedKeys,
   parseMcpConfig,
   readOnlyKeys,
-  serviceFraction,
-  ServiceFraction,
   toolKey,
   withSavedFlags,
 } from './mcp-effective';
+
+import { AGGREGATOR_TOOLS, GLOBAL_TOOLS, groupsOf } from './mcp-catalog';
+
+const GENERAL_TOOLS: ReadonlySet<string> = new Set(
+  [...GLOBAL_TOOLS, ...AGGREGATOR_TOOLS].map(t => t.verb)
+);
 
 export type McpServiceType = 'mcp' | 'system_mcp';
 
@@ -72,7 +82,14 @@ function cfgFingerprint(c: McpConfig): string {
     ao: c.autoOauthService,
     r: [...c.redirectUris],
     ct: c.customTools,
+    od: draftsOnlyIn(c),
   });
+}
+
+/** null where the server does not have the setting, or not yet. */
+function draftsOnlyIn({ rest }: McpConfig): boolean | null {
+  const set = rest?.['draftsOnly'] ?? rest?.['drafts_only'];
+  return typeof set === 'boolean' ? set : null;
 }
 
 /** Memoized derivations, all invalidated together by a version bump. */
@@ -90,6 +107,13 @@ interface McpStoreMemo {
 export interface McpPreviewIdentity {
   roleId?: number;
   appId?: number;
+}
+
+export interface Tried {
+  /** Of the identity. */
+  who: string;
+  at: Date;
+  state: 'ok' | 'refused' | 'failed';
 }
 
 export class McpEditorStore {
@@ -138,9 +162,12 @@ export class McpEditorStore {
 
   /** First-run (arrived with ?created=1). */
   created = false;
-  checklistDismissed = false;
-  copiedUrl = false;
-  copiedClient = false;
+  /** Something was copied, so a call from a client is to be expected. */
+  copied = false;
+  /** For which client; null for any that uses the address. */
+  copiedFor: string | null = null;
+  /** Calls made with a key from this page: not the ones a client made. */
+  ownCalls = 0;
   /** One-shot amber banner on Connect after connection-affecting saves. */
   reconnectBanner = false;
   /**
@@ -151,11 +178,27 @@ export class McpEditorStore {
 
   readonly changes = new Subject<void>();
 
+  /** As whom the page looks at the server; null until the choice is known. */
+  readonly who = signal<Identity | null>(null);
+  readonly context = signal<McpContext | null>(null);
+  /** The last read this page made as somebody, and what came of it. */
+  readonly tried = signal<Tried | null>(null);
+
   /** /_internal/ai/mcp-health report; null until loaded or when unavailable. */
   health: McpHealth | null = null;
   healthChecked = false;
+  /** Whether clients get an answer now; null while nobody knows. */
+  get answers(): boolean | null {
+    const { type, isActive } = this.service;
+    if (!isActive) return false;
+    const daemon = this.health?.checks?.find(c => c.id === `daemon.${type}`);
+    const status = daemon?.status?.toLowerCase();
+    return status === 'ok' ? true : status === 'error' ? false : null;
+  }
   /** The server's own catalog numbers for the SAVED config (null = unavailable). */
   serverCatalog: ServerCatalog | null = null;
+  /** The same for the changes on screen, while they are as in `of`. */
+  private draftCatalog: { of: string; catalog: ServerCatalog } | null = null;
   previewIdentity: McpPreviewIdentity = {};
   /** Set by the shell: refetches serverCatalog for previewIdentity. */
   reloadServerCatalog: () => void = () => undefined;
@@ -177,6 +220,30 @@ export class McpEditorStore {
     this.touch();
   }
 
+  /** The changes on screen that move the size of the list. */
+  draftKey(): string {
+    const { cfg } = this;
+    return JSON.stringify([
+      cfg.exposedServices,
+      [...cfg.disabledTools].sort(),
+      cfg.allowWrites,
+      cfg.semanticCatalog,
+      cfg.semanticTools,
+      cfg.compactResults,
+      cfg.toolStyle,
+    ]);
+  }
+  setDraftCatalog(of: string, catalog: ServerCatalog): void {
+    this.draftCatalog = { of, catalog };
+    this.touch();
+  }
+  private exactDraft(): ServerCatalog | null {
+    const { draftCatalog: draft, cfg } = this;
+    return draft && cfg.lazyMode !== 'on' && draft.of === this.draftKey()
+      ? draft.catalog
+      : null;
+  }
+
   init(service: McpServiceRecord, rawConfig: any): void {
     this.service = service;
     this.cfg = parseMcpConfig(rawConfig);
@@ -188,9 +255,9 @@ export class McpEditorStore {
     // Transient page state must not leak across same-route service
     // switches (the shell re-inits this store on every resolver emission).
     this.created = false;
-    this.checklistDismissed = false;
-    this.copiedUrl = false;
-    this.copiedClient = false;
+    this.copied = false;
+    this.copiedFor = null;
+    this.ownCalls = 0;
     this.reconnectBanner = false;
     this.createdApiKey = null;
     this.touch();
@@ -235,10 +302,58 @@ export class McpEditorStore {
   markSaved(): void {
     this.cfg = withSavedFlags(this.cfg);
     this.savedCfg = cloneCfg(this.cfg);
+    // It described what was saved before; the page asks again.
+    this.serverCatalog = null;
     this.service.name = this.draftName;
     this.service.label = this.draftLabel;
     this.service.description = this.draftDescription;
     this.service.isActive = this.draftIsActive;
+    this.touch();
+  }
+
+  /** Keys were let in by a change of their own, whatever else is unsaved. */
+  keysAllowed(): void {
+    this.cfg.allowApiKeyAuth = this.savedCfg.allowApiKeyAuth = true;
+    this.touch();
+  }
+
+  /** Whether an administrator is asked for a role after signing in; null where
+   *  the server cannot ask. */
+  get roleChoice(): boolean | null {
+    const { rest } = this.savedCfg;
+    const set = rest['signInRoleChoice'] ?? rest['sign_in_role_choice'];
+    return typeof set === 'boolean' ? set : null;
+  }
+
+  roleChoiceSet(on: boolean): void {
+    for (const cfg of [this.cfg, this.savedCfg]) {
+      const { sign_in_role_choice: _, ...rest } = cfg.rest;
+      cfg.rest = { ...rest, signInRoleChoice: on };
+    }
+    this.touch();
+  }
+
+  /** Whether an AI client of the System API only prepares changes. */
+  get draftsOnly(): boolean | null {
+    return this.isSystemMcp ? draftsOnlyIn(this.cfg) : null;
+  }
+
+  /** What a System API server hands out with the setting as it stands here. */
+  systemTools(): ReadonlyArray<SystemMcpTool> {
+    return systemMcpTools(this.draftsOnly);
+  }
+
+  setDraftsOnly(on: boolean): void {
+    const { drafts_only: _, ...rest } = this.cfg.rest;
+    this.cfg.rest = { ...rest, draftsOnly: on };
+    this.touch();
+  }
+
+  /** The same for tools that were turned on. */
+  toolsTurnedOn(names: string[]): void {
+    for (const cfg of [this.cfg, this.savedCfg]) {
+      names.forEach(name => cfg.disabledTools.delete(name));
+    }
     this.touch();
   }
 
@@ -254,8 +369,8 @@ export class McpEditorStore {
   /* ------------ derived shortcuts (all funnel through mcp-effective) --- */
   /* effective/rows/totals are memoized on the version counter: the templates
    * call them many times per change-detection pass, and at 84 services the
-   * uncached math alone blows the frame budget. access()/fraction() stay
-   * uncached — they are cheap per row. */
+   * uncached math alone blows the frame budget. access() stays
+   * uncached — it is cheap per row. */
   effective(): EffectiveBreakdown {
     const m = this.memoFor();
     return (m.effective ??= effectiveTools(this.cfg, this.backendServices));
@@ -267,23 +382,36 @@ export class McpEditorStore {
       this.backendServices
     ));
   }
-  /**
-   * The number every header/tab/delta surface shows. For system_mcp the
-   * catalog is the fixed System API tool list (disabled by bare name);
-   * effectiveTools() only knows the data-plane catalog.
-   */
+  /** Until the services are read, the count is a guess: show none. */
+  get countKnown(): boolean {
+    return this.isSystemMcp || this.backendLoaded;
+  }
+
   totalTools(): number {
     const m = this.memoFor();
     return (m.totalTools ??= this.isSystemMcp
-      ? SYSTEM_MCP_TOOLS.filter(t => !this.cfg.disabledTools.has(t.name)).length
-      : this.effective().total);
+      ? this.systemTools().filter(t => !this.cfg.disabledTools.has(t.name))
+          .length
+      : Math.max(
+          0,
+          this.savedTotalTools() +
+            this.effective().total -
+            this.savedEffective().total
+        ));
   }
+  /**
+   * The number every place on the page shows. What the server really hands
+   * out, where it has said so; it also knows tools made from the catalog.
+   * Until then, and for changes that are not saved, it is worked out here.
+   * What system_mcp has is known here, disabled by bare name.
+   */
   savedTotalTools(): number {
     const m = this.memoFor();
     return (m.savedTotalTools ??= this.isSystemMcp
-      ? SYSTEM_MCP_TOOLS.filter(t => !this.savedCfg.disabledTools.has(t.name))
-          .length
-      : this.savedEffective().total);
+      ? systemMcpTools(draftsOnlyIn(this.savedCfg)).filter(
+          t => !this.savedCfg.disabledTools.has(t.name)
+        ).length
+      : (this.serverCatalog?.count ?? this.savedEffective().total));
   }
   /**
    * Catalog size / lazy decision / tokens per turn. The server's numbers
@@ -292,22 +420,26 @@ export class McpEditorStore {
    */
   catalogStats(): CatalogStats {
     const m = this.memoFor();
-    return (m.catalogStats ??= catalogStats(
+    if (m.catalogStats) return m.catalogStats;
+    const dirty = this.dirty();
+    const exact = dirty ? this.exactDraft() : null;
+    return (m.catalogStats = catalogStats(
       this.totalTools(),
       this.cfg.lazyMode,
-      this.serverCatalog,
-      this.dirty()
+      exact ?? this.serverCatalog,
+      dirty && !exact
     ));
   }
   rows(): ExposedRow[] {
     const m = this.memoFor();
     return (m.rows ??= exposedRows(this.cfg, this.backendServices));
   }
-  fraction(svc: McpBackendService): ServiceFraction {
-    return serviceFraction(svc, this.cfg.disabledTools);
-  }
   access(svc: McpBackendService): AccessState {
-    return accessState(svc, this.cfg.disabledTools);
+    return accessState(
+      svc,
+      this.cfg.disabledTools,
+      groupsOf(this.cfg, svc.kind)
+    );
   }
   orphans(): string[] {
     const m = this.memoFor();
@@ -315,7 +447,7 @@ export class McpEditorStore {
       this.cfg,
       this.backendServices,
       // system_mcp disables tools by bare System API name — never orphans.
-      this.isSystemMcp ? SYSTEM_MCP_TOOLS.map(t => t.name) : []
+      this.isSystemMcp ? systemMcpTools(false).map(t => t.name) : []
     ));
   }
   /** Kind of the live backend service, for key-ownership checks. */
@@ -340,6 +472,47 @@ export class McpEditorStore {
     enabled
       ? this.cfg.disabledTools.delete(verb)
       : this.cfg.disabledTools.add(verb);
+    this.touch();
+  }
+  /** The settings behind the name a client calls: one per API that has the
+   *  tool, or the tool's own. Empty for a name this server does not know. */
+  private keysOfTool(name: string): string[] {
+    if (this.isSystemMcp || GENERAL_TOOLS.has(name)) return [name];
+    const live = this.rows()
+      .map(r => r.svc)
+      .filter((s): s is McpBackendService => !!s);
+    if (this.effective().effectiveStyle === 'merged') {
+      const shared = live
+        .map(s => toolKey(s.name, name))
+        .filter((k, i) => keyBelongsTo(k, live[i].name, live[i].kind));
+      if (shared.length) return shared;
+    }
+    return live.some(s => keyBelongsTo(name, s.name, s.kind)) ? [name] : [];
+  }
+
+  private customTool(name: string): any {
+    return (this.cfg.customTools ?? []).find((t: any) => t?.name === name);
+  }
+
+  /** On if a client gets it from any API; null when it cannot be switched. */
+  isServedTool(name: string): boolean | null {
+    const custom = this.customTool(name);
+    if (custom) return isCustomToolEnabled(custom);
+    const keys = this.keysOfTool(name);
+    return keys.length ? keys.some(k => !this.cfg.disabledTools.has(k)) : null;
+  }
+
+  /** Turns the tool on or off wherever it is offered. */
+  setServedTool(name: string, enabled: boolean): void {
+    const custom = this.customTool(name);
+    if (custom) custom.enabled = enabled;
+    else {
+      for (const k of this.keysOfTool(name)) {
+        enabled
+          ? this.cfg.disabledTools.delete(k)
+          : this.cfg.disabledTools.add(k);
+      }
+    }
     this.touch();
   }
   setServiceFull(svc: McpBackendService): void {

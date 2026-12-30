@@ -1,0 +1,89 @@
+@use '../../../styles/screens' as *;
+
+h2 {
+  margin: 0 0 var(--df-gap-item);
+  font: var(--df-type-section);
+}
+.tried {
+  margin: var(--df-gap-item) 0;
+}
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--df-gap-word);
+  padding: var(--df-gap-control) 0;
+}
+.head,
+.made li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) 168px; /* design: room for a time */
+  align-items: baseline;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.when {
+  text-align: right;
+  white-space: nowrap;
+}
+.data {
+  width: 100%;
+}
+/* What a call led to stands below it, a little in. */
+.made {
+  width: 100%;
+  color: var(--df-text-2);
+
+  li {
+    padding: var(--df-gap-word) 0;
+    border: 0;
+  }
+  code {
+    padding-left: var(--df-gap-item);
+    color: inherit;
+  }
+  df-found-nothing {
+    grid-column: 1 / -1;
+    padding-left: var(--df-gap-item);
+  }
+}
+
+/* design: by its own width, not the window */
+@container (max-width: 760px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .when {
+      grid-row: 1;
+      grid-column: 2;
+    }
+    .who {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+  .made li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: var(--df-gap-word) 0 var(--df-gap-word) var(--df-gap-item);
+
+    code,
+    df-found-nothing {
+      padding: 0;
+    }
+    span:empty {
+      display: none;
+    }
+  }
+}

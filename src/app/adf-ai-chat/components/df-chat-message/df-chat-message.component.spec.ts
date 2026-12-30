@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { TranslocoTestingModule } from '@ngneat/transloco';
 import { ChatMessage } from '../../types/chat';
 import { DfChatMessageComponent } from './df-chat-message.component';
 
@@ -19,7 +20,11 @@ describe('DfChatMessageComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [DfChatMessageComponent, NoopAnimationsModule],
+      imports: [
+        DfChatMessageComponent,
+        NoopAnimationsModule,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+      ],
     });
     fixture = TestBed.createComponent(DfChatMessageComponent);
     component = fixture.componentInstance;
@@ -181,18 +186,19 @@ describe('DfChatMessageComponent', () => {
   });
 
   describe('flags', () => {
-    it('hasToolCalls is true when tool_calls is non-empty', () => {
+    it('names each tool call and its service', () => {
       component.message = msg({
-        tool_calls: [{ name: 'get_table_data' }],
+        content: 'done',
+        tool_calls: [
+          { name: 'get_table_data', service: 'claims', arguments: '{"a":1}' },
+        ],
       });
-      expect(component.hasToolCalls).toBe(true);
-    });
-
-    it('hasToolCalls is false when tool_calls is null/empty', () => {
-      component.message = msg({ tool_calls: null });
-      expect(component.hasToolCalls).toBe(false);
-      component.message = msg({ tool_calls: [] });
-      expect(component.hasToolCalls).toBe(false);
+      fixture.detectChanges();
+      const call = fixture.nativeElement.querySelector('.msg__tool-call');
+      expect(call.textContent.replace(/\s+/g, ' ')).toContain(
+        'Called get_table_data on claims'
+      );
+      expect(call.querySelector('pre').textContent).toContain('"a": 1');
     });
 
     it('hasUsage true when any usage stat present', () => {

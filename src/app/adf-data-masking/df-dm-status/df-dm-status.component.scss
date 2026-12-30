@@ -1,0 +1,10 @@
+:host {
+  display: block;
+}
+
+// What is true now, and below it the one next step.
+.status {
+  display: grid;
+  gap: var(--df-gap-item);
+  justify-items: start;
+}

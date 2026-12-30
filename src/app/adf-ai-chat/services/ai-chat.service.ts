@@ -9,12 +9,14 @@ import {
   CreateSessionPayload,
   SendMessageResponse,
 } from '../types/chat';
+import { toastOff } from 'src/app/shared/utilities/http-contexts';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 
 interface SystemServiceListResponse {
   resource: ChatService[];
 }
 
+/** Every caller shows its errors in the page, so none of these toast. */
 @Injectable({ providedIn: 'root' })
 export class AiChatService {
   private http = inject(HttpClient);
@@ -24,6 +26,7 @@ export class AiChatService {
     return this.http.get<SystemServiceListResponse>(
       `${BASE_URL}/system/service`,
       {
+        context: toastOff(),
         params: {
           filter: 'type = "ai_chat"',
           fields: 'id,name,label,type,description,is_active',
@@ -40,7 +43,7 @@ export class AiChatService {
   ): Observable<{ resource: ChatSession[] }> {
     return this.http.get<{ resource: ChatSession[] }>(
       `${BASE_URL}/${serviceName}/session`,
-      { params: { status } }
+      { context: toastOff(), params: { status } }
     );
   }
 
@@ -52,7 +55,10 @@ export class AiChatService {
   ): Observable<ChatSession> {
     return this.http.get<ChatSession>(
       `${BASE_URL}/${serviceName}/session/${sessionId}`,
-      { params: { message_limit: String(messageLimit) } }
+      {
+        context: toastOff(),
+        params: { message_limit: String(messageLimit) },
+      }
     );
   }
 
@@ -63,7 +69,8 @@ export class AiChatService {
   ): Observable<ChatSession> {
     return this.http.post<ChatSession>(
       `${BASE_URL}/${serviceName}/session`,
-      payload
+      payload,
+      { context: toastOff() }
     );
   }
 
@@ -77,12 +84,15 @@ export class AiChatService {
   ): Observable<SendMessageResponse> {
     return this.http.post<SendMessageResponse>(
       `${BASE_URL}/${serviceName}/session/${sessionId}`,
-      { message }
+      { message },
+      { context: toastOff() }
     );
   }
 
   deleteSession(serviceName: string, sessionId: number): Observable<unknown> {
-    return this.http.delete(`${BASE_URL}/${serviceName}/session/${sessionId}`);
+    return this.http.delete(`${BASE_URL}/${serviceName}/session/${sessionId}`, {
+      context: toastOff(),
+    });
   }
 }
 

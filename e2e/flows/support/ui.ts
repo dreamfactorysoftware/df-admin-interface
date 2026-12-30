@@ -3,9 +3,9 @@ import { expect } from './expect';
 
 /** Building blocks for driving the admin UI the way a person does. */
 
-/** The routed page, without the side navigation and the top bar. */
+/** The routed page, without what stands around it. */
 export const content = (page: Page): Locator =>
-  page.locator('mat-sidenav-content').first();
+  page.getByTestId('shell-content');
 
 /** A dotted token that looks like an untranslated transloco key. */
 const RAW_KEY = /^[a-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9_-]*){1,5}$/;
@@ -114,9 +114,16 @@ export class ListPage {
     );
   }
 
-  /** Wait until the table has left its loading state. */
+  /** What an empty list shows in place of the table. */
+  get emptyState(): Locator {
+    return content(this.page).locator('df-empty-state').first();
+  }
+
+  /** Wait until the list (or its empty state) has left the loading state. */
   async ready(): Promise<void> {
-    await expect(this.table).toBeVisible({ timeout: 60_000 });
+    await expect(this.table.or(this.emptyState)).toBeVisible({
+      timeout: 60_000,
+    });
     await expect(content(this.page).locator('.table-loading-bar')).toHaveCount(
       0,
       { timeout: 60_000 }
@@ -156,21 +163,15 @@ export class ListPage {
 
   /**
    * Run a row action. A list with one action shows it as an icon button; a
-   * list with several puts them behind the row's "Actions" menu.
+   * list with several puts them behind the row's "Actions for ..." menu.
    */
   async rowAction(text: string | RegExp, action: RegExp): Promise<void> {
     const row = this.row(text);
     await expect(row, `one row must match ${text}`).toHaveCount(1);
-    const menu = row.getByRole('button', { name: 'Actions', exact: true });
+    const menu = row.getByRole('button', { name: /^Actions for / });
     if (await menu.count()) {
       await menu.click();
-      // The items carry an aria-label ("Delete row 5"), so match the text
-      // a person reads, not the accessible name.
-      await this.page
-        .getByRole('menuitem')
-        .filter({ hasText: action })
-        .first()
-        .click();
+      await this.page.getByRole('menuitem', { name: action }).first().click();
     } else {
       await row.locator('td.df-row-actions button').first().click();
     }
@@ -276,18 +277,23 @@ export function field(scope: Page | Locator, label: string | RegExp): Locator {
     .first();
 }
 
-/** A slide toggle by its label. Sets it to `on` and verifies. */
+/** A switch counts at once, a checkbox with Save; both by their label. */
+const toggleOf = (scope: Page | Locator, name: string | RegExp): Locator =>
+  scope
+    .getByRole('switch', { name })
+    .or(scope.getByRole('checkbox', { name }))
+    .first();
+
+/** Sets it to `on` and verifies. */
 export async function setToggle(
   scope: Page | Locator,
   label: string | RegExp,
   on: boolean
 ): Promise<void> {
-  const toggle = scope.getByRole('switch', { name: label }).first();
+  const toggle = toggleOf(scope, label);
   await expect(toggle).toBeVisible();
-  if (((await toggle.getAttribute('aria-checked')) === 'true') !== on) {
-    await toggle.click();
-  }
-  await expect(toggle).toHaveAttribute('aria-checked', String(on));
+  if ((await toggle.isChecked()) !== on) await toggle.click();
+  await expect(toggle).toBeChecked({ checked: on });
 }
 
 export async function expectToggle(
@@ -295,9 +301,7 @@ export async function expectToggle(
   label: string | RegExp,
   on: boolean
 ): Promise<void> {
-  await expect(
-    scope.getByRole('switch', { name: label }).first()
-  ).toHaveAttribute('aria-checked', String(on));
+  await expect(toggleOf(scope, label)).toBeChecked({ checked: on });
 }
 
 /** The full text of an Ace editor (not only the lines on screen). */

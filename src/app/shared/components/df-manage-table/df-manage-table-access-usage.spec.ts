@@ -158,7 +158,7 @@ describe('DfManageTableComponent access usage', () => {
     ).toBe(TABLE_ROWS.length);
   });
 
-  it('filters the loaded rows client-side by "Not used in"', () => {
+  it('filters the loaded rows by last use', () => {
     setup(AVAILABLE);
     const state = component.accessUsage;
     if (!state) {
@@ -188,5 +188,39 @@ describe('DfManageTableComponent access usage', () => {
     );
     expect(accessor(TABLE_ROWS[2], 'lastUsed')).toBe(0);
     expect(accessor(TABLE_ROWS[0], 'name')).toBe('recent');
+  });
+
+  it('links the name to the row and names the row menu after it', () => {
+    setup(unavailableAccessUsage());
+    const link = q('a.row-link') as HTMLAnchorElement;
+    expect(link.textContent?.trim()).toBe('recent');
+    expect(component.linkOf(TABLE_ROWS[0])).toEqual([1]);
+    expect(q('.df-row-actions button')?.getAttribute('aria-label')).toContain(
+      'recent'
+    );
+  });
+
+  it('names the row in the delete dialog', () => {
+    setup(unavailableAccessUsage());
+    const open = jest
+      .spyOn(component.dialog, 'open')
+      .mockReturnValue({ afterClosed: () => of(undefined) } as never);
+    component.confirmDelete(TABLE_ROWS[1]);
+    expect(open.mock.calls[0][1]?.data).toMatchObject({ item: 'idle' });
+  });
+
+  it('keeps the name, the light and one more column on a phone', () => {
+    setup(AVAILABLE);
+    expect(component.isWide('name')).toBe(false);
+    expect(component.isWide('lastUsed')).toBe(false);
+    expect(component.isWide('actions')).toBe(false);
+    expect(component.isWide('description')).toBe(true);
+  });
+
+  it('keeps the search when the list reloads after a change', () => {
+    setup(unavailableAccessUsage());
+    expect(component['searchFilter']()).toBeUndefined();
+    component.currentFilter.setValue('idle');
+    expect(component['searchFilter']()).toBe(component.filterQuery('idle'));
   });
 });

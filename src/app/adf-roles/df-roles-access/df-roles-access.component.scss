@@ -1,42 +1,78 @@
-mat-expansion-panel {
-  overflow-x: auto !important;
-}
-.mat-mdc-cell {
-  padding: 8px;
-}
-table {
-  width: 100%;
+@use '../../../styles/screens' as *;
+@use '../../shared/components/df-rows' as *;
+
+:host {
+  display: block;
+  container-type: inline-size;
 }
 
-tr.detail-row {
-  height: 0;
-}
+@include df-rows('access');
 
-tr.element-row:not(.example-expanded-row):hover {
-  background: whitesmoke;
-}
-
-tr.element-row:not(.example-expanded-row):active {
-  background: #efefef;
-}
-
-.element-row td {
-  border-bottom-width: 0;
-}
-
-.element-detail {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 8px;
-  .expandedItems {
-    display: flex;
-    flex-direction: row;
-    gap: 5px;
+/* Each access row is a tbody of its own, so its filters stay with it. */
+.access tbody {
+  tr.detail {
+    td {
+      padding: 0 0 var(--df-gap-control);
+    }
+  }
+  /* Ink only where the list begins, and no line inside a row. */
+  &:not(:first-of-type) {
+    border-top: 0;
+  }
+  tr:has(+ .detail) {
+    border-bottom: 0;
   }
 }
 
-.detail-input {
-  margin-right: 20px;
+.service {
+  width: 20%;
+}
+.path mat-select {
+  font: var(--df-type-code);
+}
+
+.beside {
+  margin-left: var(--df-gap-item);
+  color: var(--df-text-2);
+}
+.note {
+  color: var(--df-text-2);
+}
+
+.filter {
+  display: flex;
+  align-items: baseline;
+  gap: var(--df-gap-control);
+  /* design: three fields and their joining word in one line */
+  max-width: 960px;
+  margin-bottom: var(--df-gap-control);
+
+  .join {
+    flex: 0 0 96px;
+    color: var(--df-text-2);
+  }
+  .operator {
+    flex: 0 0 var(--df-field-s);
+  }
+}
+
+mat-error {
+  margin-top: var(--df-gap-word);
+  font: var(--df-type-small);
+}
+
+@include narrow-part {
+  @include df-rows-stacked('access');
+
+  .access tbody tr.detail {
+    display: block;
+    padding: 0;
+  }
+  .filter {
+    flex-wrap: wrap;
+
+    mat-form-field {
+      flex: 1 1 var(--df-field-s);
+    }
+  }
 }

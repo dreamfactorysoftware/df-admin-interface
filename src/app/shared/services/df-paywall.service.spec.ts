@@ -1,3 +1,4 @@
+import { TranslocoService } from '@ngneat/transloco';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import {
@@ -45,6 +46,10 @@ describe('DfPaywallService: Data Masking and Compliance', () => {
         { provide: DfSystemConfigDataService, useValue: config },
         { provide: DfErrorService, useValue: {} },
         { provide: HttpClient, useValue: http },
+        {
+          provide: TranslocoService,
+          useValue: { load: () => of({}), getActiveLang: () => 'en' },
+        },
       ],
     });
     return TestBed.inject(DfPaywallService);

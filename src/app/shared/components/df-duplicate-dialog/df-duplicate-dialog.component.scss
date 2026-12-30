@@ -1,6 +1,7 @@
 @use '../df-dialog-surface' as *;
+
 @include df-dialog-surface;
 
-.full-width {
-  width: 100%;
+p {
+  margin: 0 0 var(--df-gap-item);
 }

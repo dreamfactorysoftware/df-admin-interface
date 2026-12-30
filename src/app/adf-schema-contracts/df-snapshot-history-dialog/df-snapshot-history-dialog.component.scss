@@ -1,0 +1,22 @@
+@use '../../../styles/screens' as *;
+@use '../../shared/components/df-rows' as *;
+@include df-rows;
+
+p {
+  margin: 0 0 var(--df-gap-item);
+}
+.rows tr.open {
+  border-top: 0;
+}
+.df-code {
+  max-height: var(--df-scroll);
+  // As wide as the table, never the reason it grows.
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+}
+@include phone {
+  .hash {
+    display: none;
+  }
+}

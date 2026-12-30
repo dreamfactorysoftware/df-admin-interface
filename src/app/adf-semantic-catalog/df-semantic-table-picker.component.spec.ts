@@ -168,13 +168,13 @@ describe('DfSemanticTablePickerComponent', () => {
 
   it('marks the field and shows the reason under it', () => {
     setup(['orders']);
-    fixture.componentRef.setInput('error', 'Pick a table.');
+    fixture.componentRef.setInput('error', 'Choose a table');
     fixture.detectChanges();
     const input: HTMLInputElement =
       fixture.nativeElement.querySelector('[data-testid="tp"]');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(
       fixture.nativeElement.querySelector('mat-error').textContent
-    ).toContain('Pick a table.');
+    ).toContain('Choose a table');
   });
 });

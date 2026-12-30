@@ -13,6 +13,7 @@ export const DfCacheResolver: ResolveFn<
   return cacheService
     .getAll<GenericListResponse<CacheType>>({
       fields: '*',
+      errorHandling: 'toast-off',
     })
     .pipe(catchError(err => of(emptyListWithError(err))));
 };

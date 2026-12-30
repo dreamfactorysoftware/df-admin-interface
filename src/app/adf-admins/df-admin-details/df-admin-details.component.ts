@@ -1,3 +1,5 @@
+import { DfServerAddressComponent } from 'src/app/shared/access/df-server-address.component';
+import { DfRequestTextComponent } from 'src/app/shared/components/df-request-text/df-request-text.component';
 import { Component, Inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,27 +10,24 @@ import {
   AdminProfile,
   UserProfileType,
 } from 'src/app/shared/types/user';
-import { DfBreakpointService } from 'src/app/shared/services/df-breakpoint.service';
-import {
-  applyServerErrorsToForm,
-  normalizeError,
-} from 'src/app/shared/utilities/app-error';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { DfUserDetailsBaseComponent } from 'src/app/shared/components/df-user-details/df-user-details-base.component';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { ADMIN_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfLookupKeysComponent } from '../../shared/components/df-lookup-keys/df-lookup-keys.component';
+import { DfDisclosureComponent } from '../../shared/components/df-disclosure/df-disclosure.component';
 import { DfUserAppRolesComponent } from '../../shared/components/df-user-app-roles/df-user-app-roles.component';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRadioModule } from '@angular/material/radio';
-import { NgIf, NgFor, AsyncPipe } from '@angular/common';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { NgIf, NgFor } from '@angular/common';
 import { DfProfileDetailsComponent } from '../../shared/components/df-profile-details/df-profile-details.component';
 import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.component';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { DfErrorDetailComponent } from '../../shared/components/df-error-detail/df-error-detail.component';
+import { TranslocoPipe } from '@ngneat/transloco';
+import { DfPasswordToggleComponent } from 'src/app/shared/components/df-password-toggle/df-password-toggle.component';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { DfPaywallService } from 'src/app/shared/services/df-paywall.service';
 import {
@@ -47,21 +46,23 @@ import {
   standalone: true,
   imports: [
     DfAlertComponent,
+    DfErrorDetailComponent,
     ReactiveFormsModule,
     DfProfileDetailsComponent,
-    MatSlideToggleModule,
     NgIf,
     MatRadioModule,
     MatButtonModule,
-    FontAwesomeModule,
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
     NgFor,
+    DfDisclosureComponent,
     DfUserAppRolesComponent,
     DfLookupKeysComponent,
     RouterLink,
-    AsyncPipe,
+    DfPasswordToggleComponent,
+    DfRequestTextComponent,
+    DfServerAddressComponent,
     TranslocoPipe,
   ],
 })
@@ -72,37 +73,20 @@ export class DfAdminDetailsComponent extends DfUserDetailsBaseComponent<UserProf
     fb: FormBuilder,
     activatedRoute: ActivatedRoute,
     systemConfigDataService: DfSystemConfigDataService,
-    breakpointService: DfBreakpointService,
-    private translateService: TranslocoService,
     @Inject(ADMIN_SERVICE_TOKEN)
-    private adminService: DfBaseCrudService,
+    protected people: DfBaseCrudService,
     private router: Router,
     paywallService: DfPaywallService
   ) {
-    super(
-      fb,
-      activatedRoute,
-      systemConfigDataService,
-      breakpointService,
-      paywallService
-    );
-  }
-
-  sendInvite() {
-    this.adminService
-      .patch(this.currentProfile.id, null, {
-        snackbarSuccess: 'inviteSent',
-      })
-      .subscribe();
+    super(fb, activatedRoute, systemConfigDataService, paywallService);
   }
 
   save() {
-    if (this.userForm.invalid || this.userForm.pristine) {
-      if (this.userForm.invalid) {
-        this.userForm.markAllAsTouched();
-      }
+    if (this.userForm.invalid) {
+      this.userForm.markAllAsTouched();
       return;
     }
+    this.showAlert = false;
     const data: AdminProfile = {
       ...this.userForm.value.profileDetailsGroup,
       isActive: this.userForm.value.isActive,
@@ -112,34 +96,30 @@ export class DfAdminDetailsComponent extends DfUserDetailsBaseComponent<UserProf
       isRestrictedAdmin: this.tabs
         ? this.tabs.controls.some(c => !c.value.checked)
         : false,
-      lookupByUserId: this.userForm.getRawValue().lookupKeys,
+      lookupByUserId: this.lookupKeys,
     };
     if (this.type === 'create') {
       const sendInvite = this.userForm.value['pass-invite'] === 'invite';
       if (!sendInvite) {
         data.password = this.userForm.value.password;
       }
-      this.adminService
+      this.people
         .create<GenericCreateResponse>(
           { resource: [data] },
           {
+            errorHandling: 'toast-off',
             snackbarSuccess: 'admins.alerts.createdSuccess',
             additionalParams: [{ key: 'send_invite', value: sendInvite }],
           }
         )
         .pipe(
           catchError(err => {
-            const e = normalizeError(err);
-            const leftovers = applyServerErrorsToForm(this.userForm, e);
-            const messages = leftovers.length ? leftovers : [e.message];
-            this.triggerAlert(
-              'error',
-              messages.map(m => this.translateService.translate(m)).join(' ')
-            );
-            return throwError(() => e);
+            this.showServerErrors(err);
+            return throwError(() => normalizeError(err));
           })
         )
         .subscribe(res => {
+          this.userForm.markAsPristine();
           this.router.navigate(['../', res.resource[0].id], {
             relativeTo: this.activatedRoute,
           });
@@ -148,31 +128,24 @@ export class DfAdminDetailsComponent extends DfUserDetailsBaseComponent<UserProf
       if (this.userForm.value.setPassword) {
         data.password = this.userForm.value.password;
       }
-      this.adminService
+      this.people
         .update<GenericUpdateResponse, AdminProfile>(
           this.currentProfile.id,
+          data,
           {
-            ...data,
-            password: this.userForm.value.password,
-          },
-          {
+            errorHandling: 'toast-off',
             snackbarSuccess: 'admins.alerts.updateSuccess',
           }
         )
         .pipe(
           catchError(err => {
-            const e = normalizeError(err);
-            this.triggerAlert(
-              'error',
-              this.translateService.translate(e.message)
-            );
-            return throwError(() => e);
+            this.showServerErrors(err);
+            return throwError(() => normalizeError(err));
           })
         )
-        .subscribe(res => {
-          this.router.navigate(['../', res.id], {
-            relativeTo: this.activatedRoute,
-          });
+        .subscribe(() => {
+          this.userForm.markAsPristine();
+          this.router.navigateByUrl(this.cancelRoute);
         });
     }
   }

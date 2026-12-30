@@ -5,6 +5,11 @@ import { DfSnackbarComponent } from 'src/app/shared/components/df-snackbar/df-sn
 import { BehaviorSubject } from 'rxjs';
 import { AppError } from '../utilities/app-error';
 
+export interface SnackbarLink {
+  text: string;
+  path: string;
+}
+
 const ERROR_DEDUPE_WINDOW_MS = 3000;
 
 @Injectable({
@@ -17,13 +22,17 @@ export class DfSnackbarService {
    * stale label can never paint another page's title. Detail components
    * publish it; df-side-nav uses it for the H1 when the last breadcrumb
    * is a raw dynamic segment (e.g. a numeric service id). */
-  pageLabel$ = new BehaviorSubject<{ url: string; label: string } | null>(null);
+  pageLabel$ = new BehaviorSubject<{
+    url: string;
+    label: string;
+    record?: string;
+  } | null>(null);
   private lastErrorToast: { key: string; at: number } | null = null;
 
   constructor(private snackBar: MatSnackBar) {}
 
-  setPageLabel(url: string, label: string): void {
-    this.pageLabel$.next({ url, label });
+  setPageLabel(url: string, label: string, record?: string): void {
+    this.pageLabel$.next({ url, label, record });
   }
 
   /** Error toast for a normalized AppError with a Details action; dedupes
@@ -51,19 +60,25 @@ export class DfSnackbarService {
     });
   }
 
+  dismiss(): void {
+    this.snackBar.dismiss();
+  }
+
   setSnackbarLastEle(config: string, isEditPage: boolean): void {
     this.snackbarLastEle$.next(config);
     this.isEditPage$.next(isEditPage);
   }
 
-  openSnackBar(message: string, alertType: AlertType) {
+  /** `link`: where what it says can be put right. */
+  openSnackBar(message: string, alertType: AlertType, link?: SnackbarLink) {
     this.snackBar.openFromComponent(DfSnackbarComponent, {
-      duration: 5000,
+      duration: link ? 10_000 : 5000,
       horizontalPosition: 'left',
       verticalPosition: 'bottom',
       data: {
         message,
         alertType,
+        ...(link && { link }),
       },
     });
   }

@@ -1,0 +1,187 @@
+<ul class="df-list callers" data-testid="dm-callers">
+  <ng-container
+    *ngFor="let row of reading; trackBy: trackRow"
+    [ngTemplateOutlet]="line"
+    [ngTemplateOutletContext]="{ $implicit: row }"></ng-container>
+  <li
+    *ngIf="values.byCaller && !service"
+    class="caller"
+    data-testid="dm-new-keys">
+    <div class="who">
+      <span class="name">{{ 'dataMasking.callers.newKeys' | transloco }}</span>
+      <span class="about">{{
+        'dataMasking.callers.newKeysAlso' | transloco
+      }}</span>
+    </div>
+    <div class="switch">
+      <df-values-choice
+        [value]="values.newKeys"
+        [locked]="values.newKeys === 'masked' && !values.canGrant"
+        [label]="'dataMasking.callers.newKeys' | transloco"
+        (valueChange)="askDefaults('newKeys', $event)"></df-values-choice>
+      <p *ngIf="newKeysBut(values) as columns" data-testid="dm-new-keys-but">
+        {{ 'giveAccess.values.but' | transloco: { columns } }}
+      </p>
+      <div
+        *ngIf="values.ask && values.canSet"
+        class="suggested"
+        data-testid="dm-defaults">
+        <span>{{
+          'dataMasking.defaults.' + (both ? 'both' : 'keys') | transloco
+        }}</span>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="dm-defaults-mask"
+          (click)="askDefaults(both ? 'both' : 'newKeys', 'masked')">
+          {{ 'dataMasking.defaults.mask' + (both ? 'Both' : '') | transloco }}
+        </button>
+        <button
+          type="button"
+          class="act"
+          data-testid="dm-defaults-keep"
+          [attr.aria-disabled]="saving() || null"
+          (click)="keepReal()">
+          {{ 'dataMasking.defaults.keep' | transloco }}
+        </button>
+      </div>
+      <ng-container
+        [ngTemplateOutlet]="saved"
+        [ngTemplateOutletContext]="{ $implicit: 'defaults' }"></ng-container>
+    </div>
+  </li>
+</ul>
+
+<details *ngIf="quiet.length" class="quiet" data-testid="dm-callers-quiet">
+  <summary>
+    {{
+      'dataMasking.callers.quiet.' + (quiet.length === 1 ? 'one' : 'other')
+        | transloco: { count: quiet.length }
+    }}
+  </summary>
+  <ul class="df-list callers">
+    <ng-container
+      *ngFor="let row of quiet; trackBy: trackRow"
+      [ngTemplateOutlet]="line"
+      [ngTemplateOutletContext]="{ $implicit: row }"></ng-container>
+  </ul>
+</details>
+
+<ng-template #saved let-where>
+  <ng-container *ngIf="at() === where">
+    <p *ngIf="undone()" role="status">
+      {{ 'giveAccess.values.undone' | transloco }}
+    </p>
+    <p *ngIf="previous()" role="status">
+      {{ 'giveAccess.values.changed' | transloco }}
+      <button type="button" class="act" (click)="undo()">
+        {{ 'giveAccess.columns.undo' | transloco }}
+      </button>
+      <df-rehearsal-since [watched]="watched()"></df-rehearsal-since>
+    </p>
+    <p *ngIf="wrong() as text" role="alert" class="wrong">
+      {{ text | transloco }}<i class="df-square no" aria-hidden="true"></i>
+    </p>
+  </ng-container>
+</ng-template>
+
+<ng-template #line let-row>
+  <li class="caller" [attr.data-testid]="'dm-caller-' + row.id">
+    <div class="who">
+      <span class="name" [class.df-name]="!row.ai">{{
+        row.ai
+          ? ('dataMasking.callers.adminsAndAi' | transloco)
+          : row.caller.name
+      }}</span>
+      <span *ngIf="!service || !row.caller.active" class="about">
+        <ng-container *ngIf="!row.caller.active"
+          >{{ 'dataMasking.callers.stopped' | transloco }}
+        </ng-container>
+        <ng-container *ngIf="row.caller.role as name"
+          >{{ 'dataMasking.callers.role' | transloco: { name } }}
+        </ng-container>
+        <ng-container *ngIf="row.caller.createdBy as name"
+          >{{ 'dataMasking.callers.madeBy' | transloco: { name } }}
+        </ng-container>
+        <ng-container
+          *ngIf="row.caller.kind !== 'person' && row.caller.people.length"
+          >{{
+            'dataMasking.callers.people'
+              | transloco: { names: row.caller.people.join(', ') }
+          }}
+        </ng-container>
+        <ng-container *ngIf="lastRead(row.caller) as at">{{
+          'dataMasking.callers.lastRead' | transloco: { when: ago(at) }
+        }}</ng-container>
+      </span>
+    </div>
+    <div class="switch">
+      <df-caller-state
+        *ngIf="service; else all"
+        [who]="row.who"
+        [service]="service"></df-caller-state>
+      <ng-template #all>
+        <df-caller-values [who]="row.who" [shared]="!row.ai"></df-caller-values>
+      </ng-template>
+      <button
+        *ngIf="!service && row.ai && values.byColumn && gives(row.ai)"
+        type="button"
+        class="act"
+        data-testid="dm-mask-ai"
+        [attr.aria-disabled]="saving() || null"
+        (click)="maskAi(row.ai, row)">
+        {{ 'dataMasking.callers.onlyAi' | transloco }}
+      </button>
+      <ng-container
+        [ngTemplateOutlet]="saved"
+        [ngTemplateOutletContext]="{ $implicit: row.id }"></ng-container>
+    </div>
+    <button
+      *ngIf="
+        !service && row.columns.length && (!values.byColumn || row.caller.fixed)
+      "
+      type="button"
+      class="what df-fold"
+      [attr.aria-expanded]="open.has(row.id)"
+      [attr.aria-label]="
+        'dataMasking.callers.whatFor'
+          | transloco: { n: row.columns.length, name: row.caller.name }
+      "
+      (click)="toggle(row)"
+      data-testid="dm-caller-columns">
+      {{
+        'dataMasking.plural.columns.' +
+          (row.columns.length === 1 ? 'one' : 'other')
+          | transloco: { count: row.columns.length }
+      }}
+    </button>
+    <table *ngIf="open.has(row.id)" data-testid="dm-caller-gets">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'dataMasking.columns.column' | transloco }}</th>
+          <th scope="col">{{ 'dataMasking.callers.gets' | transloco }}</th>
+          <th scope="col">{{ 'dataMasking.callers.instead' | transloco }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of row.columns; trackBy: trackColumn">
+          <th scope="row">
+            <span class="df-name">{{ c.column }}</span>
+            <small class="df-name">{{ c.table }}, {{ c.service }}</small>
+          </th>
+          <td>
+            {{ 'arrives.' + wayOf(c) | transloco
+            }}<ng-container *ngIf="c.gets === 'held'"
+              >, {{ 'arrives.undecided' | transloco }}</ng-container
+            >
+          </td>
+          <td>
+            <df-masked-value
+              [value]="c.example"
+              [format]="c.format"></df-masked-value>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </li>
+</ng-template>

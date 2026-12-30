@@ -1,0 +1,53 @@
+@use '../../../../styles/screens' as *;
+@use '../usage-table';
+
+:host {
+  display: block;
+}
+.exp {
+  @include usage-table.surface;
+}
+.exp__table {
+  @include usage-table.table;
+
+  .exp__text {
+    text-align: left;
+  }
+}
+.exp__provider {
+  display: block;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+/* On a phone a call is a record: model and cost, then who, how and when. */
+@include phone {
+  .exp__table {
+    thead {
+      display: none;
+    }
+    tbody {
+      display: block;
+      border-top: 1px solid var(--df-text);
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--df-gap-word) var(--df-gap-item);
+      height: auto;
+      padding: var(--df-gap-control) 0;
+      border-bottom: 1px solid var(--df-border);
+    }
+    th,
+    td {
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+    .exp__model {
+      flex: 1 1 60%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}

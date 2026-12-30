@@ -4,7 +4,27 @@ export interface ServiceType {
   description: string;
   group: string;
   class?: string;
+  /** What it needs on the server; missing where nothing is needed, and on an
+   *  older server. */
+  driver?: Driver;
   configSchema: Array<ConfigSchema>;
+}
+
+/** The extension that a type of connection needs, and how to install it. */
+export interface Driver {
+  loaded: boolean;
+  /** Such as "oci8". */
+  needs?: string;
+  /** Only for one type, not loaded, and an administrator without limits. */
+  fix?: DriverFix;
+}
+
+export interface DriverFix {
+  installation?: 'docker' | 'windows' | 'server';
+  /** A container that is made anew comes without it. */
+  untilRebuild?: boolean;
+  /** Empty where only the maker has it. Each has a command or an address. */
+  commands?: Array<{ do: string; command?: string; url?: string }>;
 }
 
 export interface ConfigSchema {

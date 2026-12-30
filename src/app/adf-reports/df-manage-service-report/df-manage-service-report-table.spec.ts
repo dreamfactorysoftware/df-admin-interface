@@ -44,4 +44,22 @@ describe('DfManageServiceReportTableComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('shows local time and names the row field each column sorts by', () => {
+    // Local parts, so the test holds in every time zone.
+    const moment = new Date(2026, 11, 24, 15, 39, 11).toISOString();
+    const row = {
+      id: 1,
+      serviceId: null,
+      serviceName: 'claims',
+      userEmail: 'admin@example.com',
+      action: 'Service created',
+      requestVerb: 'POST',
+      createdDate: moment,
+      lastModifiedDate: moment,
+    };
+    const [time] = component.columns;
+    expect(time.cell(row)).toBe('Dec 24, 2026, 15:39');
+    component.columns.forEach(c => expect(row).toHaveProperty(c.columnDef));
+  });
 });

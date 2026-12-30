@@ -1,0 +1,26 @@
+@use '../../../styles/screens' as *;
+
+/* Number tables of the usage page (.df-table): names left, numbers right. */
+@mixin surface {
+  overflow-x: auto;
+}
+
+@mixin table {
+  th,
+  td {
+    text-align: right;
+    white-space: nowrap;
+  }
+  th:first-child {
+    text-align: left;
+  }
+
+  @include phone {
+    .wide {
+      display: none;
+    }
+    thead th {
+      white-space: normal;
+    }
+  }
+}

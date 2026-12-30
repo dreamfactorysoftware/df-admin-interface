@@ -87,7 +87,9 @@ async function save(page: Page) {
   );
   await page.getByRole('button', { name: /^(update|save)$/i }).click();
   expect((await saved).ok()).toBe(true);
-  await page.waitForURL(url => !/role-based-access\/\d+/.test(url.toString()));
+  // The page stays, with what the server has now, and nothing left to save.
+  await expect(page.getByText('Role saved')).toBeVisible();
+  expect(page.url()).toMatch(/role-based-access\/\d+$/);
 }
 
 test('Roles: save after adding then removing an access row', async ({
@@ -99,15 +101,18 @@ test('Roles: save after adding then removing an access row', async ({
     const { pageErrors, writes } = await openRole(page, role.id);
     const rows = page.locator(ROW);
 
-    await page
-      .getByRole('button', { name: /new entry/i })
-      .first()
-      .click();
+    await page.getByTestId('role-access-add').click();
     await expect(rows).toHaveCount(3);
     await trash(page).click();
     await expect(rows).toHaveCount(2);
     expect(writes, 'removing a row must not save the role').toEqual([]);
 
+    // The same as before is nothing to save.
+    await page.getByRole('button', { name: /^(update|save)$/i }).click();
+    await expect(page.getByText('Nothing was changed')).toBeVisible();
+    expect(writes).toEqual([]);
+
+    await page.locator('[formcontrolname="description"]').fill('changed');
     await save(page);
     expect(pageErrors).toEqual([]);
     expect(await role.accessRows()).toHaveLength(2);

@@ -1,0 +1,20 @@
+<div class="status" *ngIf="status as s" data-testid="dm-status">
+  <p class="df-lead" role="status" [attr.data-state]="s.light">
+    {{ sentence }}
+  </p>
+  <button
+    *ngIf="step as n"
+    mat-flat-button
+    color="primary"
+    type="button"
+    [disabled]="busy"
+    (click)="next.emit(n)"
+    [attr.data-testid]="'dm-next-' + n">
+    {{
+      'dataMasking.status.next.' +
+        n +
+        (n === 'review' && s.review === 1 ? 'One' : '')
+        | transloco: { count: s.review }
+    }}
+  </button>
+</div>

@@ -1,0 +1,159 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+[mat-dialog-title] {
+  overflow-wrap: anywhere;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-block);
+
+  &[inert] {
+    opacity: 0.6;
+  }
+}
+mat-button-toggle-group {
+  display: flex;
+}
+mat-button-toggle {
+  flex: 1 1 0;
+  box-sizing: border-box;
+  min-width: 50%;
+}
+.level,
+.tables,
+.values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-control);
+}
+.tables.missing .df-list {
+  border-top-color: var(--df-danger);
+}
+.values {
+  outline: none;
+}
+.values-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+p {
+  margin: 0;
+}
+
+/* About ten rows and a half, so that it shows there are more. */
+.scroll {
+  max-height: calc(var(--df-head) + 10.5 * var(--df-row));
+  overflow-y: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  font: inherit;
+  text-align: left;
+}
+tr {
+  height: var(--df-row);
+}
+tbody tr {
+  border-top: 1px solid var(--df-border);
+}
+th,
+td {
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
+}
+thead tr {
+  height: var(--df-head);
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--df-field);
+}
+tbody th {
+  overflow-wrap: anywhere;
+
+  label {
+    margin-right: var(--df-inset);
+    cursor: pointer;
+  }
+}
+.nested {
+  height: auto;
+  border-top: 0;
+
+  &[hidden] {
+    display: none;
+  }
+  td {
+    padding: 0 0 var(--df-gap-item);
+  }
+}
+.tick {
+  width: 1%;
+  padding-right: 0;
+  padding-left: var(--df-gap-item);
+  text-align: right;
+  white-space: nowrap;
+}
+.part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--df-gap-item);
+  min-height: var(--df-row);
+  padding-block: var(--df-gap-word);
+
+  mat-form-field {
+    flex: 0 1 var(--df-field-m);
+  }
+}
+.note {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.exposed .note {
+  color: var(--df-danger);
+}
+.limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--df-gap-item);
+  color: var(--df-text-2);
+}
+.limit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--df-gap-control) var(--df-gap-item);
+
+  .shared {
+    grid-column: 1 / -1;
+    color: var(--df-text-2);
+  }
+}
+.to-check df-decide-columns {
+  margin-top: var(--df-gap-control);
+}
+df-alert {
+  display: block;
+  max-height: 40vh;
+  margin: 0 var(--df-gap-block);
+  overflow-y: auto;
+}
+
+@include phone {
+  th .note {
+    display: block;
+  }
+}

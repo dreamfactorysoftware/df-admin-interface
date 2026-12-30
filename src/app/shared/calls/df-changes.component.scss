@@ -1,0 +1,145 @@
+@use '../../../styles/screens' as *;
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.head,
+.line {
+  display: grid;
+  grid-template-columns:
+    144px minmax(80px, 128px) minmax(0, 5fr) minmax(0, 4fr)
+    minmax(48px, auto);
+  gap: var(--df-gap-word) var(--df-gap-item);
+}
+.head {
+  align-items: center;
+  min-height: var(--df-head);
+  border-bottom: 1px solid var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+.line {
+  position: relative;
+  align-items: baseline;
+  padding: var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-border);
+}
+.line > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.became {
+  font: var(--df-type-lead);
+}
+.what p + p,
+.who p + p,
+.undone p + p {
+  margin-top: var(--df-gap-word);
+}
+.label {
+  display: none;
+}
+.acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--df-gap-item);
+}
+.opens:hover:not(:has([aria-expanded='true'])) {
+  background: var(--df-hover);
+}
+/* A press anywhere on the line opens it, but for what can be pressed itself. */
+.opens a,
+.acts button,
+.open {
+  position: relative;
+  z-index: 1;
+}
+.toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+}
+.since {
+  margin-bottom: var(--df-gap-item);
+  color: var(--df-text-2);
+}
+caption {
+  padding-bottom: var(--df-gap-word);
+  text-align: left;
+}
+.before {
+  grid-column: 1 / -1;
+  padding: var(--df-gap-item) 0 var(--df-gap-control);
+  color: var(--df-text-2);
+}
+.open {
+  display: grid;
+  gap: var(--df-gap-item);
+  margin-top: var(--df-gap-control);
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
+  border-bottom: 1px solid var(--df-border);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+thead th {
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+tbody th {
+  width: 34%;
+  color: var(--df-text-2);
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+@include narrow-part {
+  .head {
+    display: none;
+  }
+  .lines {
+    border-top: 1px solid var(--df-text);
+  }
+  .line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .what,
+  .before {
+    grid-column: 1 / -1;
+  }
+  .when,
+  .who {
+    color: var(--df-text-2);
+  }
+  .who {
+    display: flex;
+    gap: var(--df-gap-word) var(--df-gap-control);
+    text-align: right;
+  }
+  .who p + p {
+    margin-top: 0;
+  }
+  .label {
+    display: inline;
+  }
+}

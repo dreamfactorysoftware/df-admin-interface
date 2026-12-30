@@ -1,27 +1,17 @@
 .admins-visibility {
-  margin-bottom: 16px;
-
-  h3 {
-    margin: 0 0 8px;
-    font-size: 16px;
-    font-weight: 500;
-  }
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
 
   mat-radio-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 24px;
-  }
-
-  .admins-visibility-hint {
-    margin: 4px 0 0;
-    font-size: 13px;
-    opacity: 0.75;
+    gap: 0 var(--df-gap-item);
   }
 }
-
 .admins-read-only {
-  margin: 0 0 16px;
-  font-size: 14px;
-  opacity: 0.8;
+  margin: 0 0 var(--df-gap-item);
+  color: var(--df-text-2);
 }

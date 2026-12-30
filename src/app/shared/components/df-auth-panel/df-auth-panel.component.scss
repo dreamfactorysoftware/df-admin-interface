@@ -1,0 +1,107 @@
+@use '../../../../styles/screens' as *;
+
+/* The same on every theme: white type on ink, white bars where a value stays
+   out of the answer. */
+:host {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: var(--df-gap-section);
+  background: #141414;
+  color: #fff;
+  overflow: hidden;
+}
+df-logo {
+  height: 24px; /* design: height of the logo */
+  color: #fff;
+}
+.scene {
+  align-self: center;
+  display: grid;
+  gap: clamp(32px, 6vh, 64px); /* design: poster beside the form */
+  width: min(100%, 560px);
+  justify-self: center;
+}
+.record {
+  display: grid;
+  gap: 0.22em;
+  /* design: poster beside the form */
+  font-size: clamp(34px, min(4.4vw, 7.6vh), 72px);
+  line-height: 1.1; /* design: poster beside the form */
+  letter-spacing: -0.03em;
+}
+.value {
+  white-space: pre;
+}
+.part {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0.13em 0.03em 0.02em 0;
+    background: #fff;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 220ms cubic-bezier(0.6, 0, 0.2, 1);
+    transition-delay: calc(var(--row) * 45ms);
+  }
+  &.bar {
+    color: transparent;
+    transition: color 0s calc(var(--row) * 45ms + 220ms);
+  }
+  &.bar::after {
+    transform: none;
+    transform-origin: left;
+  }
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #34342f; /* design: ink on every theme */
+}
+li {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: var(--df-gap-item);
+  height: var(--df-row);
+  border-bottom: 1px solid #34342f; /* design: ink on every theme */
+  color: #8f8f8a;
+  font: var(--df-type-body);
+  transition: color 180ms;
+  cursor: default;
+
+  &.on {
+    color: #fff;
+  }
+}
+.led {
+  height: 6px;
+  background: linear-gradient(
+    to right,
+    var(--led, #34342f) 9px,
+    transparent 9px 11px,
+    #34342f 11px
+  );
+}
+.on .led {
+  --led: #17b35c;
+}
+.on.refused .led {
+  --led: #ff4f12;
+}
+@media (prefers-reduced-motion: reduce) {
+  .part::after,
+  li {
+    transition: none;
+  }
+}
+@include narrow {
+  :host {
+    padding: var(--df-gap-item) var(--df-gap-block);
+  }
+  .scene {
+    display: none;
+  }
+}

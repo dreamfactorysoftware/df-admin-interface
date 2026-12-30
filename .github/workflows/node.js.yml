@@ -25,6 +25,7 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
       - run: npm ci
+      - run: npm run lint:design
       # `test:ci` runs every spec (jest.config.ci.js). New specs are picked up
       # automatically; tests blocked by a product defect are `describe.skip`ped
       # with the issue number.

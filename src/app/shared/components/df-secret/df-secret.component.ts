@@ -6,15 +6,14 @@ import {
   inject,
 } from '@angular/core';
 import { AsyncPipe, NgIf } from '@angular/common';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { Subscription } from 'rxjs';
 import { DfPresentationService } from '../../services/df-presentation.service';
 import { maskSecret } from '../../utilities/mask';
 
 /**
  * Renders a secret (API key, token) that hides itself while presentation mode
- * is on, with a per-field eye to reveal it again.
+ * is on, with a word beside it that shows it again.
  *
  * The real value is never written to the DOM while masked, so it cannot be
  * read off a screenshare, out of a screenshot, or by selecting the text.
@@ -25,7 +24,7 @@ import { maskSecret } from '../../utilities/mask';
   selector: 'df-secret',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIf, AsyncPipe, FontAwesomeModule],
+  imports: [NgIf, AsyncPipe, TranslocoPipe],
   template: `
     <ng-container *ngIf="{ on: presentation.on$ | async } as state">
       <code
@@ -37,13 +36,11 @@ import { maskSecret } from '../../utilities/mask';
       <button
         *ngIf="state.on && text"
         type="button"
-        class="df-secret__eye"
-        [attr.aria-label]="revealed ? 'Hide value' : 'Reveal value'"
-        [attr.aria-pressed]="revealed"
-        [title]="revealed ? 'Hide value' : 'Reveal value'"
+        class="act"
+        [attr.aria-label]="(revealed ? 'hideValue' : 'showValue') | transloco"
         data-testid="secret-eye"
         (click)="toggleReveal($event)">
-        <fa-icon [icon]="revealed ? faEyeSlash : faEye"></fa-icon>
+        {{ (revealed ? 'hide' : 'show') | transloco }}
       </button>
     </ng-container>
   `,
@@ -52,7 +49,7 @@ import { maskSecret } from '../../utilities/mask';
       :host {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: var(--df-gap-item);
         max-width: 100%;
       }
       .df-secret__value {
@@ -67,26 +64,9 @@ import { maskSecret } from '../../utilities/mask';
         /* The mask is one token, not text: wrapping it mid-dots reads as a
            rendering bug in a narrow table column. */
         white-space: nowrap;
-        letter-spacing: 2px;
+        letter-spacing: 0.15em;
         user-select: none;
-        color: var(--df-text-muted);
-      }
-      .df-secret__eye {
-        flex: 0 0 auto;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 24px;
-        height: 24px;
-        padding: 0;
-        border: none;
-        border-radius: 4px;
-        background: transparent;
-        color: var(--df-text-muted);
-        cursor: pointer;
-      }
-      .df-secret__eye:hover {
-        color: var(--df-text);
+        color: var(--df-text-2);
       }
     `,
   ],
@@ -100,9 +80,6 @@ export class DfSecretComponent implements OnDestroy {
       ? ''
       : String(this.value);
   }
-
-  readonly faEye = faEye;
-  readonly faEyeSlash = faEyeSlash;
 
   revealed = false;
 

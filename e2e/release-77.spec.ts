@@ -18,9 +18,9 @@ test('service list renders', async ({ page }) => {
   await waitForAppReady(page);
   await page.goto('/dreamfactory/dist/#/api-connections/api-types/network');
   // The manage-services table should render at least the header row.
-  await expect(page.locator('table, mat-table').first()).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(
+    page.locator('df-manage-services-table table').first()
+  ).toBeVisible({ timeout: 15_000 });
 });
 
 test('cURL import populates HTTP service config', async ({ page }) => {
@@ -69,9 +69,12 @@ test('cURL import populates HTTP service config', async ({ page }) => {
     'baseUrl input must be populated from the cURL command'
   ).toHaveValue('https://api.example.com/v1/users', { timeout: 10_000 });
 
-  // Parameters and headers land under Advanced Options, mapped to the
+  // Parameters and headers land under Advanced, mapped to the
   // importing verb (GET).
-  await page.getByRole('button', { name: /advanced options/i }).click();
+  await page
+    .getByTestId('advanced')
+    .getByRole('button', { name: 'Advanced' })
+    .click();
   await expect(
     page.getByRole('row', { name: /^limit 10 .*GET/ }).first()
   ).toBeVisible();

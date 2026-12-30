@@ -8,6 +8,7 @@ import {
   switchMap,
 } from 'rxjs';
 import { UserSession } from '../types/user';
+import { markFor } from '../calls/console-mark';
 import { ROLE_SERVICE_TOKEN } from '../constants/tokens';
 import { DfBaseCrudService } from './df-base-crud.service';
 import { RoleType } from '../types/role';
@@ -89,9 +90,21 @@ export class DfUserDataService {
     return of([]);
   }
 
+  /** The last person of this tab, also after they logged out. */
+  lastUserId?: number;
+
+  /** Between "Log out" and the server's answer. */
+  signingOut = false;
+
   clearToken() {
-    document.cookie = `${this.TOKEN_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/`;
+    this.dropToken();
     this.isLoggedIn = false;
+  }
+
+  /** The token is of no use any more, but the person and the page stay. */
+  dropToken() {
+    markFor(null);
+    document.cookie = `${this.TOKEN_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/`;
   }
 
   get userData(): UserSession | null {
@@ -99,9 +112,11 @@ export class DfUserDataService {
   }
 
   set userData(userData: UserSession | null) {
+    // Whoever hears of the new person may ask the server at once.
+    if (userData) this.token = userData.sessionToken;
     this.userDataSubject.next(userData);
     if (userData) {
-      this.token = userData.sessionToken;
+      this.lastUserId = userData.id;
       this.isLoggedIn = true;
     }
   }

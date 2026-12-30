@@ -101,7 +101,6 @@ export interface TableDiffResponse {
   activeSnapshotHash: string;
   hasDrift: boolean;
   hasBreaking: boolean;
-  summary: DriftSummary;
   changes: DriftChange[];
   candidate: Record<string, unknown> | null;
 }
@@ -139,7 +138,6 @@ export interface TestResponse {
   candidateHash: string;
   hasDrift: boolean;
   hasBreaking: boolean;
-  summary: DriftSummary;
   changes: DriftChange[];
   candidate: Record<string, unknown>;
 }

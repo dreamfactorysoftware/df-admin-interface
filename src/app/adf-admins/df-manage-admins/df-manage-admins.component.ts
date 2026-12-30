@@ -10,15 +10,12 @@ import { HttpClient } from '@angular/common/http';
 import { DfManageAdminsTableComponent } from './df-manage-admins-table.component';
 import { EXPORT_TYPES } from 'src/app/shared/constants/supported-extensions';
 
-import { AsyncPipe, NgFor, NgIf, UpperCasePipe } from '@angular/common';
+import { NgFor, NgIf, UpperCasePipe } from '@angular/common';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatRadioModule } from '@angular/material/radio';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { MatButtonModule } from '@angular/material/button';
-import { faDownload, faUpload } from '@fortawesome/free-solid-svg-icons';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { EMPTY, catchError, combineLatest, finalize, switchMap } from 'rxjs';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
@@ -37,17 +34,14 @@ export const ADMINS_VISIBILITY_URL = `${URLS.SYSTEM}/compliance_setting/admins_v
     DfManageAdminsTableComponent,
     MatButtonModule,
     MatRadioModule,
-    FontAwesomeModule,
     MatMenuModule,
     NgFor,
     NgIf,
     UpperCasePipe,
     TranslocoPipe,
-    AsyncPipe,
   ],
 })
 export class DfManageAdminsComponent implements OnInit {
-  themeService = inject(DfThemeService);
   private readonly userDataService = inject(DfUserDataService);
   private readonly systemConfigDataService = inject(DfSystemConfigDataService);
   private readonly http = inject(HttpClient);
@@ -55,12 +49,9 @@ export class DfManageAdminsComponent implements OnInit {
   private readonly transloco = inject(TranslocoService);
   private readonly destroyRef = inject(DestroyRef);
 
-  faUpload = faUpload;
-  faDownload = faDownload;
   exportTypes = EXPORT_TYPES;
   @ViewChild(DfManageAdminsTableComponent)
   manageAdminTableComponent: DfManageAdminsTableComponent;
-  isDarkMode = this.themeService.darkMode$;
 
   /** Create, edit, delete and import. Viewers get the list read only. */
   canManage = false;
@@ -122,6 +113,8 @@ export class DfManageAdminsComponent implements OnInit {
     if (input.files) {
       this.manageAdminTableComponent.uploadAdminList(input.files);
     }
+    // The same file can be chosen again after a failed import.
+    input.value = '';
   }
 
   downLoadAdminList(type: string) {

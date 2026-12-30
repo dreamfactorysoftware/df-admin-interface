@@ -1,0 +1,20 @@
+@use '../../shared/components/df-dialog-surface' as *;
+@include df-dialog-surface;
+
+/* Room for the first field's floated label. */
+[mat-dialog-content] {
+  padding-top: var(--df-gap-control) !important;
+}
+mat-button-toggle-group {
+  justify-self: start;
+}
+mat-radio-group {
+  display: grid;
+  gap: var(--df-gap-control);
+}
+.mcp-ct-api {
+  display: grid;
+  grid-template-columns: var(--df-field-s) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--df-gap-item);
+}

@@ -1,13 +1,23 @@
 /** Shared Jest helpers for the Data Masking specs. */
 import { Translation, TranslocoTestingModule } from '@ngneat/transloco';
+import { of } from 'rxjs';
+import { DfPaidReadsService } from 'src/app/shared/live/paid-reads.service';
 import { MaskedColumn } from './data-masking.types';
+
+/** No database here sends a bill for a read. */
+export const NO_COST = {
+  provide: DfPaidReadsService,
+  useValue: { ask: () => of(true) },
+};
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const DM: Translation = require('../../assets/i18n/dataMasking/en.json');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const ROOT: Translation = require('../../assets/i18n/en.json');
 
 export function dmTransloco() {
   return TranslocoTestingModule.forRoot({
-    langs: { en: { dataMasking: DM } },
+    langs: { en: { ...ROOT, dataMasking: DM } },
     translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
     preloadLangs: true,
   });

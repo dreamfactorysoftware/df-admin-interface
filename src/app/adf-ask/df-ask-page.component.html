@@ -1,0 +1,248 @@
+<df-link-frame [name]="question()?.for ?? ''">
+  <ng-container *ngIf="done() as said; else asking">
+    <h1 tabindex="-1" class="df-title df-headline" data-testid="ask-title">
+      {{ said.title }}
+    </h1>
+    <p class="df-lead sub">{{ 'deciders.ask.done.close' | transloco }}</p>
+    <dl class="said" data-testid="ask-done">
+      <ng-container *ngFor="let line of said.lines; trackBy: byIndex">
+        <dt>{{ line.name }}</dt>
+        <dd>
+          {{ line.said
+          }}<df-mark
+            [tone]="line.waits ? 'un' : 'on'"
+            [word]="
+              'deciders.ask.done.' + (line.waits ? 'waiting' : 'isLive')
+                | transloco
+            "></df-mark>
+          <span *ngIf="line.why" class="quiet">“{{ line.why }}”</span>
+        </dd>
+      </ng-container>
+    </dl>
+    <p *ngIf="said.again" class="after">{{ said.again }}</p>
+  </ng-container>
+
+  <ng-template #asking>
+    <ng-container *ngIf="question() as q; else closed">
+      <h1 tabindex="-1" class="df-title df-headline" data-testid="ask-title">
+        {{ headline() }}
+      </h1>
+      <p class="df-lead sub" data-testid="ask-who">{{ asked() }}</p>
+      <p class="what">
+        {{ 'deciders.ask.what' | transloco }}
+        <ng-container *ngIf="q.instead_of">{{
+          'deciders.ask.insteadOf' | transloco: { who: q.instead_of }
+        }}</ng-container>
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">
+              {{ 'deciders.ask.value' | transloco }}
+              <small>{{ 'deciders.ask.madeUp' | transloco }}</small>
+            </th>
+            <th scope="col">
+              {{ 'deciders.ask.gets' | transloco }}
+              <small>{{ 'deciders.ask.now' | transloco }}</small>
+            </th>
+            <th scope="col" class="draft">
+              {{ 'deciders.ask.after' | transloco }}
+              <small>{{
+                (nothingChosen()
+                  ? 'deciders.ask.nothingChosen'
+                  : 'deciders.ask.notSent'
+                ) | transloco
+              }}</small>
+            </th>
+            <th scope="col">
+              {{ 'deciders.ask.yours' | transloco }}
+              <small>{{ 'deciders.ask.needs' | transloco }}</small>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let row of rows(); trackBy: byNumber"
+            [attr.data-testid]="'ask-item-' + row.n">
+            <th scope="row">
+              <span class="df-name">{{ row.name }}</span>
+              <small
+                *ngFor="let at of row.where; trackBy: byIndex"
+                class="df-name"
+                >{{ at }}</small
+              >
+            </th>
+            <td [attr.data-label]="'deciders.ask.getsNow' | transloco">
+              <ng-container
+                *ngTemplateOutlet="
+                  value;
+                  context: { look: row.today, text: row.todayText }
+                "></ng-container>
+            </td>
+            <td
+              class="draft"
+              [attr.data-label]="'deciders.ask.after' | transloco">
+              <ng-container
+                *ngTemplateOutlet="
+                  value;
+                  context: after(row.item, row.i)
+                "></ng-container>
+            </td>
+            <td class="answer">
+              <div
+                role="group"
+                [id]="'answer-' + row.n"
+                [attr.aria-label]="row.name">
+                <span class="why" *ngIf="row.item.kind">
+                  <input
+                    class="df-input"
+                    type="text"
+                    maxlength="200"
+                    autocomplete="off"
+                    [id]="'why-' + row.n"
+                    [attr.data-testid]="'ask-why-' + row.n"
+                    [attr.placeholder]="'deciders.ask.why' | transloco"
+                    [attr.aria-label]="
+                      ('deciders.ask.why' | transloco) + ': ' + row.name
+                    "
+                    [attr.aria-invalid]="
+                      (pressed() && lacks(row.item) === 'why') || null
+                    "
+                    [attr.aria-describedby]="'lacks-' + row.n"
+                    [value]="whys()[row.n] || ''"
+                    #why
+                    (input)="write(row.n, why.value)" />
+                </span>
+                <button
+                  *ngFor="let one of row.choices; trackBy: byIndex"
+                  mat-stroked-button
+                  type="button"
+                  class="choice"
+                  [attr.data-testid]="'ask-' + row.n + '-' + one.answer"
+                  [attr.aria-pressed]="chosen()[row.n] === one.answer"
+                  (click)="choose(row.n, one.answer)">
+                  {{ optionText(row.item, one.answer) }}
+                </button>
+                <select
+                  *ngIf="row.others.length"
+                  class="df-input"
+                  [attr.aria-label]="'deciders.ask.other' | transloco"
+                  [attr.data-testid]="'ask-kind-' + row.n"
+                  #other
+                  (change)="choose(row.n, other.value)">
+                  <option value="">
+                    {{ 'deciders.ask.other' | transloco }}
+                  </option>
+                  <option
+                    *ngFor="let one of row.others; trackBy: byIndex"
+                    [value]="one.answer"
+                    [selected]="chosen()[row.n] === one.answer">
+                    {{ optionText(row.item, one.answer) }}
+                  </option>
+                </select>
+              </div>
+              <p class="wrong" [id]="'lacks-' + row.n">
+                <ng-container *ngIf="pressed() && lacks(row.item) as what">{{
+                  'deciders.ask.lacks.' + what | transloco
+                }}</ng-container>
+              </p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="after" *ngIf="anyReal()">
+        <label for="until">{{ 'deciders.ask.again' | transloco }}</label>
+        <input
+          id="until"
+          class="df-input"
+          type="date"
+          data-testid="ask-until"
+          [min]="least"
+          [max]="latest"
+          [value]="until()"
+          #day
+          (change)="until.set(day.value)" />
+        <span class="quiet">{{ 'deciders.ask.stays' | transloco }}</span>
+      </p>
+      <div class="actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="ask-send"
+          [attr.aria-disabled]="busy() || nothingChosen() || null"
+          (click)="send()">
+          {{
+            (busy() ? 'deciders.ask.sending' : 'deciders.ask.send') | transloco
+          }}
+        </button>
+        <span class="quiet">{{ 'deciders.ask.once' | transloco }}</span>
+      </div>
+      <p role="alert" class="wrong none" data-testid="ask-nothing">
+        <ng-container
+          *ngIf="pressed() && nothingChosen() && !missing().length"
+          >{{ 'deciders.ask.lacks.any' | transloco }}</ng-container
+        >
+      </p>
+      <p *ngIf="wrong()" role="alert" class="wrong" data-testid="ask-wrong">
+        {{ wrongText() }}
+      </p>
+      <p *ngFor="let who of callers(); trackBy: byIndex" class="who">
+        {{ who }}
+      </p>
+    </ng-container>
+  </ng-template>
+
+  <ng-template #closed>
+    <h1 tabindex="-1" class="df-title df-headline" data-testid="ask-title">
+      {{
+        (wrong()?.why === 'changed'
+          ? 'deciders.ask.outOfDate'
+          : wrong()
+            ? 'deciders.ask.noQuestion'
+            : 'deciders.ask.title'
+        ) | transloco
+      }}
+    </h1>
+    <p class="df-lead sub" *ngIf="!wrong()">
+      {{ 'deciders.ask.before' | transloco }}
+    </p>
+    <p
+      class="df-lead sub"
+      role="alert"
+      data-testid="ask-wrong"
+      [hidden]="!wrong()">
+      {{ wrongText() }}
+    </p>
+    <div class="actions" *ngIf="again()">
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="ask-open"
+        [attr.aria-disabled]="busy() || null"
+        (click)="open()">
+        {{
+          (busy()
+            ? 'deciders.ask.opening'
+            : wrong()
+              ? 'deciders.ask.tryAgain'
+              : 'deciders.ask.open'
+          ) | transloco
+        }}
+      </button>
+    </div>
+    <p class="what">{{ 'deciders.ask.what' | transloco }}</p>
+  </ng-template>
+</df-link-frame>
+
+<ng-template #value let-look="look" let-text="text">
+  <df-covered
+    *ngIf="look?.bar"
+    [chars]="look.bar"
+    [word]="'deciders.ask.covered' | transloco"></df-covered>
+  <ng-container *ngIf="look && !look.bar">{{ look.text }}</ng-container>
+  <span *ngIf="!look" class="quiet">{{ text }}</span>
+</ng-template>

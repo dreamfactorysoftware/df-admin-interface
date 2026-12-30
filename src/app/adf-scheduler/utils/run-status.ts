@@ -82,3 +82,16 @@ export function runPhase(
   if (run.finishedAt) return 'finished';
   return rs?.isRunning && rs.lastRun?.id === run.id ? 'running' : 'unfinished';
 }
+
+/** How often a task runs, in the largest unit that needs no fraction. */
+export function describeFrequency(minutes: number): TranslatableText {
+  const [unit, n] =
+    minutes >= 1440 && minutes % 1440 === 0
+      ? ['days', minutes / 1440]
+      : minutes >= 60 && minutes % 60 === 0
+        ? ['hours', minutes / 60]
+        : ['minutes', minutes];
+  return n === 1 && unit === 'days'
+    ? { key: 'scheduler.every.day' }
+    : { key: `scheduler.every.${unit}`, params: { n } };
+}

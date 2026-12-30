@@ -28,7 +28,6 @@ describe('DfAiChatComponent (polling lifecycle)', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    jest.spyOn(window, 'confirm').mockReturnValue(true);
     api = {
       listChatServices: jest.fn().mockReturnValue(of({ resource: [] })),
       listSessions: jest.fn().mockReturnValue(of({ resource: [] })),
@@ -49,6 +48,8 @@ describe('DfAiChatComponent (polling lifecycle)', () => {
         paramMap: of({ get: () => null }),
       },
       router: {},
+      location: { replaceState: () => undefined },
+      dialog: { open: () => ({ afterClosed: () => of(true) }) },
       cdr: { markForCheck: () => undefined },
       // resolveRate() (fired by selectService) reads this.http; act-as scope
       // chips read this.scope. Neither is exercised by these poll tests, so a
@@ -131,6 +132,26 @@ describe('DfAiChatComponent (polling lifecycle)', () => {
     expect(component['pollTimer']).toBeNull();
     expect(component['inFlightSends']).toBe(0);
     expect(component.awaitingAssistant).toBe(false);
+  });
+
+  it('a failed send keeps the text', () => {
+    const send1 = new Subject<unknown>();
+    api.sendMessage.mockReturnValueOnce(send1.asObservable());
+    const input = { value: '' };
+    component.input = input as DfAiChatComponent['input'];
+    component.send('how many open claims?');
+    send1.error(new Error('no model'));
+    expect(component.errorMessage).toBe('err');
+    expect(input.value).toBe('how many open claims?');
+  });
+
+  it('opens the chat from the address, not the most recent one', () => {
+    Object.assign(component, { activeSession: null, requestedSessionId: 42 });
+    api.listSessions.mockReturnValue(
+      of({ resource: [baseSession, { ...baseSession, id: 42 }] })
+    );
+    component['loadSessions']();
+    expect(api.getSession).toHaveBeenCalledWith('demo', 42);
   });
 
   it('deleting the active session stops polling', () => {

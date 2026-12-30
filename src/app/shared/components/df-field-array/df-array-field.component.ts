@@ -1,5 +1,12 @@
-import { AsyncPipe, NgFor, NgIf } from '@angular/common';
-import { Component, Input, OnInit, forwardRef } from '@angular/core';
+import { NgFor, NgIf } from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  Input,
+  OnInit,
+  forwardRef,
+  inject,
+} from '@angular/core';
 import {
   ControlValueAccessor,
   FormArray,
@@ -13,23 +20,14 @@ import { ConfigSchema } from '../../types/service';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faCircleInfo,
-  faPlus,
-  faTrashCan,
-} from '@fortawesome/free-solid-svg-icons';
+import { MatIconModule } from '@angular/material/icon';
 import { DfDynamicFieldComponent } from '../df-dynamic-field/df-dynamic-field.component';
-import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { map } from 'rxjs';
-import { MatCardModule } from '@angular/material/card';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfVerbPickerComponent } from '../df-verb-picker/df-verb-picker.component';
-import { MatSelectModule } from '@angular/material/select';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { DfThemeService } from '../../services/df-theme.service';
-@UntilDestroy({ checkProperties: true })
+import { DfFieldInfoComponent } from '../df-field-info/df-field-info.component';
+
+/** Any number of values, or of rows of values, in one config field. */
 @Component({
   selector: 'df-array-field',
   templateUrl: './df-array-field.component.html',
@@ -48,39 +46,30 @@ import { DfThemeService } from '../../services/df-theme.service';
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    FontAwesomeModule,
+    MatIconModule,
     DfDynamicFieldComponent,
+    DfFieldInfoComponent,
     NgIf,
-    MatTableModule,
-    MatCardModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfVerbPickerComponent,
-    MatSelectModule,
-    AsyncPipe,
   ],
 })
 export class DfArrayFieldComponent implements OnInit, ControlValueAccessor {
   @Input() schema: ConfigSchema;
   fieldArray: FormArray;
-  faPlus = faPlus;
-  faTrashCan = faTrashCan;
-  faCircleInfo = faCircleInfo;
 
   onChange: (value: any) => void;
   onTouched: () => void;
-  dataSource: MatTableDataSource<any>;
 
-  updateDataSource() {
-    this.dataSource = new MatTableDataSource(this.fieldArray.controls);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor(private fb: FormBuilder) {}
+
+  /** Plain values, one per row, instead of rows with columns. */
+  get isList(): boolean {
+    return this.schema.items === 'string';
   }
 
-  constructor(
-    private fb: FormBuilder,
-    private themeService: DfThemeService
-  ) {}
-
-  isDarkMode = this.themeService.darkMode$;
   get controls() {
     return this.fieldArray.controls as FormControl[];
   }
@@ -91,41 +80,25 @@ export class DfArrayFieldComponent implements OnInit, ControlValueAccessor {
     }
   }
 
-  get schemas() {
-    return this.schema.type === 'array'
-      ? (this.schema.items as Array<ConfigSchema>)
-      : ([
-          {
-            name: 'key',
-            label: this.schema.object?.key.label,
-            type: this.schema.object?.key.type,
-          },
-          {
-            name: 'value',
-            label: this.schema.object?.value.label,
-            type: this.schema.object?.value.type,
-          },
-        ] as Array<ConfigSchema>);
+  // One array per schema: a new one on every check would rebuild the cells.
+  private columns: ConfigSchema[] = [];
+  private columnsOf?: ConfigSchema;
+  get schemas(): ConfigSchema[] {
+    if (this.columnsOf !== this.schema) {
+      this.columnsOf = this.schema;
+      this.columns =
+        this.schema.type === 'array'
+          ? (this.schema.items as ConfigSchema[])
+          : ([
+              { name: 'key', ...this.schema.object?.key },
+              { name: 'value', ...this.schema.object?.value },
+            ] as ConfigSchema[]);
+    }
+    return this.columns;
   }
 
-  // Memoized on the schema input reference: mat-table re-diffs its column
-  // defs when *matHeaderRowDef receives a new array, so allocating one per
-  // CD cycle forced a re-diff on every tick.
-  private _displayedColumns: string[] = [];
-  private _displayedColumnsSchema?: ConfigSchema;
-  get displayedColumns() {
-    if (this._displayedColumnsSchema !== this.schema) {
-      this._displayedColumnsSchema = this.schema;
-      const columns =
-        this.schema.type === 'array'
-          ? this.schema.items === 'string'
-            ? [this.schema.name]
-            : this.schemas.map(s => s.name)
-          : ['key', 'value'];
-      columns.push('actions');
-      this._displayedColumns = columns;
-    }
-    return this._displayedColumns;
+  trackByName(_: number, column: ConfigSchema): string {
+    return column.name;
   }
 
   getFormGroup(index: number) {
@@ -148,7 +121,6 @@ export class DfArrayFieldComponent implements OnInit, ControlValueAccessor {
 
   initialize() {
     this.fieldArray = this.fb.array([]);
-    this.updateDataSource();
   }
 
   // Rebuilds the rows in place. Replacing `fieldArray` here would orphan the
@@ -164,9 +136,7 @@ export class DfArrayFieldComponent implements OnInit, ControlValueAccessor {
     if (value && Array.isArray(value) && this.schema.type === 'array') {
       value.forEach(v =>
         this.fieldArray.push(
-          this.schema.items === 'string'
-            ? new FormControl(v)
-            : this.createGroup(v),
+          this.isList ? new FormControl(v) : this.createGroup(v),
           { emitEvent: false }
         )
       );
@@ -181,7 +151,6 @@ export class DfArrayFieldComponent implements OnInit, ControlValueAccessor {
         )
       );
     }
-    this.updateDataSource();
   }
 
   registerOnChange(fn: any): void {
@@ -198,10 +167,7 @@ export class DfArrayFieldComponent implements OnInit, ControlValueAccessor {
           return value;
         })
       )
-      .subscribe(value => {
-        this.onChange(value);
-        this.updateDataSource();
-      });
+      .subscribe(value => this.onChange(value));
   }
 
   registerOnTouched(fn: any): void {
@@ -213,11 +179,17 @@ export class DfArrayFieldComponent implements OnInit, ControlValueAccessor {
   }
 
   add() {
-    if (this.schema.items === 'string') {
+    if (this.isList) {
       this.fieldArray.push(new FormControl(''));
     } else {
       this.fieldArray.push(this.createGroup());
     }
+    // Type into the new row straight away.
+    setTimeout(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>('tbody tr:last-child input')
+        ?.focus()
+    );
   }
 
   remove(index: number) {

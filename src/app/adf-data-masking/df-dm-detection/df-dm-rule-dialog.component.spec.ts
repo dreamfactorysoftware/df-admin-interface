@@ -187,7 +187,7 @@ describe('DfDmRuleDialogComponent', () => {
   });
 
   it(
-    'what is still typed counts for the preview and Add rule',
+    'what is still typed counts for the preview and Create rule',
     fa(() => {
       setup();
       type('emp_ssn');
@@ -249,7 +249,7 @@ describe('DfDmRuleDialogComponent', () => {
     );
 
     it(
-      'Enter in an empty input is left to the form (Add rule)',
+      'Enter in an empty input is left to the form (Create rule)',
       fa(() => {
         setup();
         expect(press('Enter').defaultPrevented).toBe(false);
@@ -387,7 +387,7 @@ describe('DfDmRuleDialogComponent', () => {
     );
 
     it(
-      'an example in any script is masked before anything is sent',
+      'an example in any script is covered before anything is sent',
       fa(() => {
         setup();
         choose('value', 'looksLike');
@@ -727,6 +727,27 @@ describe('DfDmRuleDialogComponent', () => {
   });
 
   it(
+    'Create rule names what is still missing and saves nothing',
+    fa(() => {
+      setup();
+      q<HTMLButtonElement>('dm-rule-save')!.click();
+      settle();
+      expect(q('dm-rule-error')!.textContent!.trim()).toBe(
+        'Enter what to match'
+      );
+      expect(el.querySelector('.terms')!.classList).toContain('is-invalid');
+      type('emp_ssn');
+      expect(q('dm-rule-error')!.textContent!.trim()).toBe(
+        'Choose a class to mask as'
+      );
+      cmp.cls = 'national_id';
+      settle();
+      expect(q('dm-rule-error')).toBeNull();
+      expect(save).not.toHaveBeenCalled();
+    })
+  );
+
+  it(
     'too many terms for one rule says so and sends nothing',
     fa(() => {
       setup();
@@ -737,7 +758,7 @@ describe('DfDmRuleDialogComponent', () => {
       paste(long.join(','));
       tick(300);
       expect(cmp.pattern.length).toBeGreaterThan(500);
-      expect(q('dm-rule-error')!.textContent).toBe(
+      expect(q('dm-rule-error')!.textContent!.trim()).toBe(
         'Too many terms for one rule'
       );
       expect(el.querySelector('.terms')!.classList).toContain('is-invalid');
@@ -781,7 +802,9 @@ describe('DfDmRuleDialogComponent', () => {
       tick(300);
       f.detectChanges();
       const preview = q('dm-rule-preview')!;
-      expect(preview.textContent).toContain('lookbehind is not fixed length');
+      expect(q('dm-rule-error')!.textContent).toContain(
+        'lookbehind is not fixed length'
+      );
       expect(preview.textContent).not.toContain('Matches 0 columns');
       expect(rx().classList).toContain('is-invalid');
       expect(cmp.canSave).toBe(false);

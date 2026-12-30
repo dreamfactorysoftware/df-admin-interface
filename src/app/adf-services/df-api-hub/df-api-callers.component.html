@@ -1,0 +1,138 @@
+<ul class="df-list" *ngIf="rows().length || servers().length; else nobody">
+  <li
+    *ngFor="let row of shown(); trackBy: trackRow"
+    class="caller"
+    [attr.data-testid]="'caller-' + row.caller.keyId"
+    [attr.data-state]="row.light">
+    <a
+      class="name df-link df-name"
+      [routerLink]="['/api-connections/api-keys', row.caller.keyId]"
+      >{{ row.caller.name }}</a
+    >
+    <span class="quiet">{{ row.reach.key | transloco: row.reach.params }}</span>
+    <span class="quiet limit"
+      ><ng-container *ngIf="row.limit as limit"
+        ><a
+          *ngIf="row.limitId as id; else noLimit"
+          [routerLink]="['/api-security/rate-limiting', id]"
+          [attr.data-testid]="'caller-limit-' + row.caller.keyId"
+          >{{ limit.key | transloco: limit.params }}</a
+        ><ng-template #noLimit>{{
+          limit.key | transloco: limit.params
+        }}</ng-template></ng-container
+      ></span
+    >
+    <span class="use" [class.quiet]="row.light !== 'ok' && row.light !== 'open'"
+      ><a
+        *ngIf="row.opens; else use"
+        routerLink="/activity"
+        [queryParams]="{
+          key: row.caller.keyId,
+          api: api$().name,
+          tests: row.tests,
+        }"
+        [attr.data-testid]="'caller-calls-' + row.caller.keyId"
+        ><ng-container [ngTemplateOutlet]="use"></ng-container></a
+      ><ng-template #use
+        ><ng-container
+          *ngFor="let part of row.use; let last = last; trackBy: trackText"
+          >{{ part.key | transloco: part.params
+          }}{{ last ? '' : ', ' }}</ng-container
+        ></ng-template
+      ><i
+        *ngIf="row.light === 'open' || row.light === 'warn'"
+        class="df-square"
+        aria-hidden="true"
+        [attr.data-st]="row.light"></i
+    ></span>
+    <button
+      mat-icon-button
+      type="button"
+      class="menu"
+      [matMenuTriggerFor]="menu"
+      [attr.aria-label]="'actionsFor' | transloco: { name: row.caller.name }">
+      <mat-icon svgIcon="more_vert"></mat-icon>
+    </button>
+    <mat-menu #menu="matMenu">
+      <button
+        *ngIf="canShow && row.caller.active"
+        mat-menu-item
+        type="button"
+        (click)="showAs.emit(row.caller.keyId)">
+        {{ 'services.hub.showAs' | transloco }}
+      </button>
+      <a
+        mat-menu-item
+        [routerLink]="['/api-connections/api-keys', row.caller.keyId]"
+        >{{ 'services.hub.openKey' | transloco }}</a
+      >
+      <a
+        *ngIf="row.caller.roleId as roleId"
+        mat-menu-item
+        [routerLink]="['/api-connections/role-based-access', roleId]"
+        >{{ 'services.hub.openRole' | transloco }}</a
+      >
+      <button
+        mat-menu-item
+        type="button"
+        data-testid="caller-stop"
+        [disabled]="busy() === row.caller.keyId"
+        (click)="toggle(row.caller)">
+        {{
+          (row.caller.active ? 'services.hub.stop' : 'services.hub.start')
+            | transloco
+        }}
+      </button>
+      <button
+        mat-menu-item
+        type="button"
+        class="df-menu-last"
+        data-testid="caller-delete"
+        [disabled]="busy() === row.caller.keyId"
+        (click)="remove(row.caller)">
+        {{ 'delete' | transloco }}
+      </button>
+    </mat-menu>
+    <df-caller-values
+      *ngIf="row.who as who"
+      class="values"
+      [who]="who"></df-caller-values>
+  </li>
+  <li
+    *ngFor="let agent of servers(); trackBy: trackAgent"
+    class="caller"
+    [attr.data-testid]="'caller-agent-' + agent.id"
+    [attr.data-state]="context$().down ? 'idle' : 'ok'">
+    <a class="name df-link df-name" [routerLink]="['/ai/mcp', agent.id]">{{
+      agent.label || agent.name
+    }}</a>
+    <span *ngIf="!agent.ways.length" class="quiet agents">{{
+      agent.keys?.length
+        ? ('services.hub.agentsAs' | transloco: { name: agent.keys })
+        : ((agent.keys === ''
+            ? 'services.hub.agentsSignIn'
+            : 'services.hub.agents'
+          ) | transloco)
+    }}</span>
+    <div *ngFor="let way of agent.ways; trackBy: trackWay" class="values">
+      <span class="quiet">{{
+        'services.hub.agentsAs' | transloco: { name: way.name }
+      }}</span>
+      <df-caller-values [who]="way.who"></df-caller-values>
+    </div>
+  </li>
+</ul>
+<button
+  *ngIf="rows().length > shown().length"
+  mat-button
+  type="button"
+  class="more"
+  (click)="all.set(true)">
+  {{ 'services.hub.showAll' | transloco: { count: rows().length } }}
+</button>
+
+<ng-template #nobody>
+  <p class="none" data-testid="callers-none">
+    {{ 'services.hub.nobody' | transloco }}
+  </p>
+</ng-template>

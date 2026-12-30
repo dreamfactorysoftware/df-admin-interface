@@ -1,13 +1,13 @@
 /**
- * Settings tab: Identity, Authentication (redirect URIs, API-key toggle,
- * auto OAuth picker, regenerate secret), Serving (tool naming, catalog
- * delivery, scope note), Housekeeping (orphan review, cache flush),
- * Full configuration viewer, Danger zone.
- *
- * The shell owns Save: every control here mutates the draft through the
- * McpEditorStore and calls touch(), and the dirty bar picks it up. The one
- * permitted direct API call on this tab is the manual cache flush.
+ * Settings tab. The shell owns Save: every control mutates the draft through
+ * the McpEditorStore and calls touch(), and the save bar picks it up. The one
+ * direct write on this tab is the manual cache flush.
  */
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
+import {
+  MatCheckboxChange,
+  MatCheckboxModule,
+} from '@angular/material/checkbox';
 import { CommonModule } from '@angular/common';
 import {
   Component,
@@ -26,12 +26,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioChange, MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
-import {
-  MatSlideToggleChange,
-  MatSlideToggleModule,
-} from '@angular/material/slide-toggle';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { forkJoin } from 'rxjs';
 import { SemanticCatalogApiService } from 'src/app/adf-semantic-catalog/semantic-catalog-api.service';
@@ -39,6 +35,7 @@ import {
   exposesService,
   overviewTotals,
 } from 'src/app/adf-semantic-catalog/semantic-catalog';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
 import {
   CACHE_SERVICE_TOKEN,
   SERVICES_SERVICE_TOKEN,
@@ -53,7 +50,9 @@ import {
   normalizeLazyMode,
   serializeMcpConfig,
 } from '../mcp-effective';
+import { adminText } from '../mcp-context.service';
 import { McpEditorStore } from '../mcp-store';
+import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
 import {
   DfMcpHousekeepingDialogComponent,
   McpHousekeepingDialogData,
@@ -94,6 +93,7 @@ function randomHex64(): string {
   styleUrls: ['./df-mcp-settings.component.scss'],
   imports: [
     CommonModule,
+    DfDisclosureComponent,
     FormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -101,9 +101,9 @@ function randomHex64(): string {
     MatInputModule,
     MatRadioModule,
     MatSelectModule,
-    MatSlideToggleModule,
-    MatTooltipModule,
+    MatCheckboxModule,
     RouterLink,
+    TranslocoPipe,
   ],
 })
 export class DfMcpSettingsComponent implements OnInit, OnChanges {
@@ -114,8 +114,17 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['store'] && !changes['store'].firstChange) {
       this.newRedirectUri = '';
+      this.redirectError = '';
       this.allCatalogs = false;
     }
+  }
+
+  /** As at the top of the page and in the form that makes a server. */
+  get adminLine(): string {
+    const context = this.store.context();
+    return context && !this.store.isSystemMcp
+      ? adminText(this.store, context)
+      : '';
   }
 
   /** OAuth-group services on this instance, for the Auto OAuth picker. */
@@ -128,6 +137,8 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
   allCatalogs = false;
 
   newRedirectUri = '';
+  redirectError = '';
+  advancedOpen = false;
   flushingCache = false;
 
   constructor(
@@ -221,7 +232,18 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     this.store.touch();
   }
 
-  setActive(event: MatSlideToggleChange): void {
+  /** About the saved server first, then about what a save would change. */
+  get activeText(): string {
+    const { service, draftIsActive } = this.store;
+    if (service.isActive === draftIsActive) {
+      return service.isActive ? '' : 'Stopped: clients cannot connect.';
+    }
+    return service.isActive
+      ? 'Still running. It stops when you save.'
+      : 'Still stopped. It starts when you save.';
+  }
+
+  setActive(event: MatCheckboxChange): void {
     this.store.draftIsActive = event.checked;
     this.store.touch();
   }
@@ -229,12 +251,14 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
   /* --------------------------- authentication --------------------------- */
   addRedirect(): void {
     const value = this.newRedirectUri.trim();
-    if (!value) return;
+    if (!isAddress(value)) {
+      this.redirectError = value
+        ? 'This is not an address. It starts with https:// or the name of the program, such as cursor://'
+        : 'Enter the callback address that the client shows';
+      return;
+    }
     if (this.store.cfg.redirectUris.includes(value)) {
-      this.snackbarService.openSnackBar(
-        'That redirect URI is already listed.',
-        'warning'
-      );
+      this.redirectError = 'This URI is already in the list';
       return;
     }
     this.store.cfg.redirectUris.push(value);
@@ -265,27 +289,32 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     );
   }
 
-  setAllowApiKey(event: MatSlideToggleChange): void {
+  setAllowApiKey(event: MatCheckboxChange): void {
     this.store.cfg.allowApiKeyAuth = event.checked;
     this.store.touch();
   }
 
-  setRequireRoleAccess(event: MatSlideToggleChange): void {
+  setRequireRoleAccess(event: MatCheckboxChange): void {
     this.store.cfg.requireRoleAccess = event.checked;
     this.store.touch();
   }
 
-  setAllowWrites(event: MatSlideToggleChange): void {
+  /** The switch allows what the Tools tab turns on, and nothing is on there. */
+  get noWriteTool(): boolean {
+    return this.store.backendLoaded && this.store.effective().readOnly;
+  }
+
+  setAllowWrites(event: MatCheckboxChange): void {
     this.store.cfg.allowWrites = event.checked;
     this.store.touch();
   }
 
-  setSemanticTools(event: MatSlideToggleChange): void {
+  setSemanticTools(event: MatCheckboxChange): void {
     this.store.cfg.semanticTools = event.checked;
     this.store.touch();
   }
 
-  setSemanticCatalog(event: MatSlideToggleChange): void {
+  setSemanticCatalog(event: MatCheckboxChange): void {
     this.store.cfg.semanticCatalog = event.checked;
     this.store.touch();
   }
@@ -300,22 +329,25 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
 
   trackByCatalog = (_: number, c: CatalogRow) => c.service;
 
-  setCompactResults(event: MatSlideToggleChange): void {
+  setCompactResults(event: MatCheckboxChange): void {
     this.store.cfg.compactResults = event.checked;
     this.store.touch();
   }
 
   regenerateSecret(): void {
-    const ok = window.confirm(
-      'Clients using the old secret will stop connecting. Regenerate?'
-    );
-    if (!ok) return;
-    this.store.cfg.oauthClientSecret = randomHex64();
-    this.store.touch(); // dirty bar picks it up — the shell owns Save
-    this.snackbarService.openSnackBar(
-      'New client secret generated — save to apply.',
-      'success'
-    );
+    mcpConfirm(this.dialog, {
+      title: 'Replace the client secret?',
+      text: 'Clients using the old secret stop connecting once you save.',
+      action: 'Replace secret',
+    }).subscribe(yes => {
+      if (!yes) return;
+      this.store.cfg.oauthClientSecret = randomHex64();
+      this.store.touch(); // dirty bar picks it up — the shell owns Save
+      this.snackbarService.openSnackBar(
+        'New client secret made. Save to apply.',
+        'success'
+      );
+    });
   }
 
   /* ------------------------------- serving ------------------------------ */
@@ -358,6 +390,12 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
   }
 
   /* ---------------------------- housekeeping ---------------------------- */
+  /** Leftover settings are worth a look, so the closed section names them. */
+  get advancedSummary(): string | null {
+    const n = this.orphanCount;
+    return n ? `${n} unused tool ${n === 1 ? 'setting' : 'settings'}` : null;
+  }
+
   get orphanCount(): number {
     // Before the backend catalog loads, orphan detection would be a guess.
     return this.store.backendLoaded ? this.store.orphans().length : 0;
@@ -371,7 +409,10 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
         DfMcpHousekeepingDialogComponent,
         McpHousekeepingDialogData,
         string[]
-      >(DfMcpHousekeepingDialogComponent, { data: { keys }, width: '480px' })
+      >(DfMcpHousekeepingDialogComponent, {
+        data: { keys },
+        ...DF_DIALOG.small,
+      })
       .afterClosed()
       .subscribe(selected => {
         if (!selected || selected.length === 0) return;
@@ -380,7 +421,7 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
         this.snackbarService.openSnackBar(
           `Removed ${selected.length} saved tool setting${
             selected.length === 1 ? '' : 's'
-          } — save to apply.`,
+          }. Save to apply.`,
           'success'
         );
       });
@@ -407,5 +448,15 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     const out = serializeMcpConfig(this.store.cfg, this.store.service.type);
     if (out['oauthClientSecret']) out['oauthClientSecret'] = SECRET_MASK;
     return JSON.stringify(out, null, 2);
+  }
+}
+
+/** Programs on a computer have schemes of their own. */
+function isAddress(value: string): boolean {
+  if (!/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(value)) return false;
+  try {
+    return !!new URL(value);
+  } catch {
+    return false;
   }
 }

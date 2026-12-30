@@ -1,116 +1,40 @@
+@use '../../styles/screens' as *;
+
 .budgets {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 20px 24px 40px;
-  max-width: 1400px;
-  margin: 0 auto;
-  width: 100%;
-  /* Padding counts toward the width, so the page does not run past its card. */
-  box-sizing: border-box;
+  display: grid;
+  gap: var(--df-gap-block);
+  min-width: 0;
 
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-
-  &__title {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    h2 {
-      margin: 0;
-      font-size: 2rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--df-text);
-    }
-  }
-
-  &__title-icon {
-    display: inline-flex;
-    padding: 6px 10px;
-    font-size: 1.6rem;
-    color: var(--df-tint-ai-fg);
-    background: var(--df-tint-ai-bg);
-    border-radius: var(--df-radius-sm);
-  }
-
-  &__title-hint {
-    font-size: 1.4rem;
-    color: var(--df-text-muted);
-    cursor: help;
-  }
-
-  &__controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-
-    fa-icon {
-      margin-right: 6px;
-    }
-  }
-
-  &__form h3 {
-    margin: 0 0 16px;
-    color: var(--df-text);
-  }
-
-  &__fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 8px 16px;
-    align-items: start;
-  }
-
-  &__wide {
-    grid-column: 1 / -1;
-  }
-
-  &__warning,
-  &__error {
+  p {
     margin: 0;
-    padding: 10px 12px;
-    border-radius: var(--df-radius-sm);
+  }
+
+  &__controls,
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--df-gap-control) var(--df-gap-item);
   }
 
   &__error {
     color: var(--df-danger);
-    background: var(--df-danger-soft);
-  }
-
-  &__warning {
-    color: var(--df-warning);
-    background: var(--df-warning-soft);
-    border: 1px solid var(--df-warning-border);
   }
 
   &__muted {
-    margin: 0;
-    color: var(--df-text-muted);
+    color: var(--df-text-2);
   }
 
   /* Whole-page states: not available, no access, check failed. */
   &__state {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 24px;
-    color: var(--df-text);
-    background: var(--df-surface-2);
-    border: 1px solid var(--df-border-2);
-    border-radius: var(--df-radius);
+    display: grid;
+    justify-items: start;
+    gap: var(--df-gap-control);
+    max-width: var(--df-measure);
 
-    h3,
-    p {
+    h2 {
       margin: 0;
+      font: var(--df-type-lead);
     }
 
     p {
@@ -118,84 +42,21 @@
     }
   }
 
+  &__form {
+    margin-top: 0;
+  }
+
   &__scope {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    margin-bottom: 16px;
-    border: 1px solid var(--df-border-2);
-    border-radius: var(--df-radius-sm);
-  }
-
-  &__scope-head {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  &__scope-label {
-    font-weight: 600;
-    color: var(--df-text);
-  }
-
-  &__scope-selected {
-    color: var(--df-text-2);
-  }
-
-  &__form-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  &__form-problem {
-    margin-right: auto;
-  }
-
-  &__toolbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
+    display: grid;
+    gap: var(--df-gap-control);
   }
 
   &__filter {
-    min-width: 240px;
-    min-height: 38px;
-    padding: 0 12px;
-    font: inherit;
-    color: var(--df-text);
-    background: var(--df-surface);
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-
-    &:focus {
-      outline: none;
-      border-color: var(--df-accent);
-    }
-
-    &::placeholder {
-      color: var(--df-text-muted);
-    }
+    width: var(--df-field-m);
   }
 
   &__more {
-    align-self: flex-start;
-  }
-
-  &__loading {
-    display: flex;
-    justify-content: center;
-    padding: 32px;
-  }
-
-  &__empty {
-    margin: 0;
-    color: var(--df-text-muted);
+    justify-self: start;
   }
 
   &__table-wrap {
@@ -203,17 +64,7 @@
   }
 
   &__table {
-    width: 100%;
-    border-collapse: collapse;
-    color: var(--df-text);
-
-    th,
-    td {
-      padding: 10px 12px;
-      text-align: left;
-      white-space: nowrap;
-      border-bottom: 1px solid var(--df-border);
-    }
+    white-space: nowrap;
 
     /* A 256 character label must not push the table off the page. */
     .budgets__label {
@@ -221,32 +72,73 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-
-    th {
-      font-weight: 600;
-      color: var(--df-text-muted);
-    }
-
-    .num {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
   }
 
   &__blocking {
-    margin-left: 6px;
-    padding: 2px 8px;
-    font-size: 0.85em;
-    color: var(--df-danger);
-    background: var(--df-danger-soft);
-    border-radius: var(--df-radius-sm);
+    margin-left: var(--df-gap-control);
   }
+}
 
-  &__row-actions {
-    text-align: right;
+/* A phone has no room for nine columns: each budget is a record of its own,
+   its figures beside what they are. */
+@include phone {
+  .budgets__table {
+    white-space: normal;
 
-    fa-icon {
-      font-size: 1rem;
+    &,
+    tbody {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tbody {
+      border-top: 1px solid var(--df-text);
+    }
+    tr {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--df-gap-control) var(--df-gap-item);
+      padding: var(--df-inset) 0;
+      border-bottom: 1px solid var(--df-border);
+    }
+    td,
+    td.num {
+      height: auto;
+      padding: 0;
+      border: 0;
+      text-align: left;
+    }
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--df-text-2);
+      font: var(--df-type-small);
+    }
+    td.budgets__label {
+      grid-column: 1 / 3;
+      max-width: none;
+      align-self: center;
+    }
+    td.budgets__row-actions {
+      grid-column: 3;
+      grid-row: 1;
+      width: auto;
+      justify-self: end;
+    }
+    td:nth-child(2) {
+      grid-column: 1 / -1;
+      color: var(--df-text-2);
+    }
+    /* The figures stand together, then how it is set. */
+    td:nth-child(3) {
+      order: 1;
+    }
+    td:nth-child(7) {
+      order: 2;
+    }
+    td:nth-child(8) {
+      order: 3;
     }
   }
 }

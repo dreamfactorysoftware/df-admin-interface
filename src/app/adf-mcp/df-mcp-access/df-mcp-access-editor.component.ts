@@ -1,5 +1,5 @@
 /**
- * Access editor dialog, opened from the Tools rail's Access section: creates
+ * Access editor dialog, opened from the Tools tab: creates
  * a role, adds an existing one, or edits a role's reach across the exposed
  * services. One segmented control per backend (No access by default), rows
  * grouped by type with "Read on all", a filter above six backends, optional
@@ -7,10 +7,12 @@
  * Every save also grants the MCP server itself; nothing is written until
  * the admin saves. Returns true when something was saved.
  */
+import { TranslocoPipe } from '@ngneat/transloco';
 import { CommonModule } from '@angular/common';
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
@@ -20,9 +22,8 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { catchError, of, switchMap } from 'rxjs';
+import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
 import {
   AccessChange,
@@ -39,9 +40,16 @@ import {
   summaryText,
 } from '../mcp-access';
 import { DfMcpAccessApiService, McpRole } from '../mcp-access-api.service';
+import { McpAgentApiService } from '../mcp-agent-api.service';
 import { McpServiceKind } from '../mcp-catalog';
 import { McpBackendService } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
+import {
+  DfRealValuesService,
+  RealValues,
+  Values,
+} from 'src/app/shared/access/df-real-values.service';
+import { DfValuesChoiceComponent } from 'src/app/shared/access/df-values-choice.component';
 import { DfSecretComponent } from 'src/app/shared/components/df-secret/df-secret.component';
 
 export interface McpAccessEditorData {
@@ -50,11 +58,15 @@ export interface McpAccessEditorData {
   /** Exposed backends that carry a service id. */
   backends: McpBackendService[];
   allowWrites: boolean;
+  /** Create: begin with read on every API. */
+  readAll?: boolean;
   roles: McpRole[];
   /** The role being edited (edit mode). */
   role?: McpRole;
   /** Roles already granted the server (excluded from add). */
   grantedIds: Set<number>;
+  /** Who gets real values; missing or null: not known. */
+  values?: RealValues | null;
 }
 
 interface EditorRow {
@@ -69,7 +81,9 @@ export const ROLE_ROUTE = '/api-connections/role-based-access';
   selector: 'df-mcp-access-editor',
   standalone: true,
   imports: [
+    TranslocoPipe,
     DfSecretComponent,
+    DfValuesChoiceComponent,
     CommonModule,
     FormsModule,
     MatButtonModule,
@@ -78,7 +92,7 @@ export const ROLE_ROUTE = '/api-connections/role-based-access';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatTooltipModule,
+    MatButtonToggleModule,
     RouterLink,
   ],
   templateUrl: './df-mcp-access-editor.component.html',
@@ -99,6 +113,9 @@ export class DfMcpAccessEditorComponent {
   roleId: number | null = null;
   name = '';
   createKey = false;
+  /** What a new role gets of personal data; null where nothing masks. */
+  values: Values | null = null;
+  readonly canGrant: boolean;
   levels: Record<number, AccessLevel> = {};
   /** Ticked tables per backend id; missing / empty = whole API. */
   tables: Record<number, string[]> = {};
@@ -112,7 +129,12 @@ export class DfMcpAccessEditorComponent {
   error = '';
   /** Set once a create-with-key save succeeds: the key screen shows. */
   done = false;
+  /** The role is there, but could not be masked: it gets no key. */
+  unmasked = false;
   apiKey: string | null = null;
+
+  private agentApi = inject(McpAgentApiService);
+  private realValues = inject(DfRealValuesService);
 
   constructor(
     public dialogRef: MatDialogRef<DfMcpAccessEditorComponent, boolean>,
@@ -127,20 +149,34 @@ export class DfMcpAccessEditorComponent {
       this.roleId = data.role.id;
       this.seed(data.role);
     }
-    if (data.mode === 'create') this.name = roleNameFrom(this.serviceLabel);
+    this.canGrant = !!data.values?.canGrant;
+    if (data.mode === 'create') {
+      if (data.values?.present && data.values.canSet) this.values = 'masked';
+      this.name = roleNameFrom(this.serviceLabel);
+      if (data.readAll) {
+        for (const b of data.backends) this.levels[b.id as number] = 'read';
+      }
+    }
+    this.atFirst = this.picks();
+  }
+
+  private readonly atFirst: string;
+
+  private picks(): string {
+    const { roleId, name, createKey, values, levels, tables } = this;
+    const limits = Object.entries(tables).filter(([, names]) => names.length);
+    return JSON.stringify([roleId, name, createKey, values, levels, limits]);
+  }
+
+  /** Something was picked that closing would lose. */
+  get unsaved(): boolean {
+    return !this.done && this.picks() !== this.atFirst;
   }
 
   get title(): string {
-    if (this.mode === 'create') return `Create a role for ${this.serviceLabel}`;
+    if (this.mode === 'create') return `New role for ${this.serviceLabel}`;
     if (this.mode === 'add') return `Add a role to ${this.serviceLabel}`;
     return `Edit access to ${this.serviceLabel}`;
-  }
-
-  get hint(): string {
-    if (this.mode === 'edit') {
-      return 'Per exposed service. No access removes the role’s row for that service.';
-    }
-    return 'The role is granted this MCP server. Pick what else it may reach — No access is the default.';
   }
 
   private ids(): number[] {
@@ -207,7 +243,7 @@ export class DfMcpAccessEditorComponent {
   }> {
     return [
       { kind: 'db', label: 'Databases', rows: this.rowsOf('db') },
-      { kind: 'file', label: 'File stores', rows: this.rowsOf('file') },
+      { kind: 'file', label: 'File storage', rows: this.rowsOf('file') },
     ];
   }
 
@@ -321,7 +357,9 @@ export class DfMcpAccessEditorComponent {
     });
   }
 
+  /** A role that exists is used elsewhere too; a new one is not yet. */
   get touchesApis(): boolean {
+    if (this.mode === 'create') return false;
     const s = summarizeAccessChanges(this.changes, this.serviceId);
     return s.read.length + s.rw.length + s.deltas.length > 0;
   }
@@ -351,13 +389,27 @@ export class DfMcpAccessEditorComponent {
               rows
             )
             .pipe(
+              // Before the first key, so that nothing goes out unmasked.
               switchMap(id =>
-                this.createKey
+                (this.values === 'masked'
+                  ? this.realValues.maskRole(id)
+                  : of(null)
+                ).pipe(
+                  map(() => id),
+                  catchError(() => {
+                    this.unmasked = true;
+                    return of(id);
+                  })
+                )
+              ),
+              switchMap(id =>
+                this.createKey && !this.unmasked
                   ? // The role exists now: a failed key must not look like a
                     // failed save (a retry would create the role twice).
-                    this.api
-                      .createAppKey(`${name}_app`, id)
-                      .pipe(catchError(() => of(null)))
+                    this.api.createAppKey(`${name}_app`, id).pipe(
+                      catchError(() => of(null)),
+                      switchMap(key => this.letKeysIn(key))
+                    )
                   : of(null)
               )
             )
@@ -365,7 +417,7 @@ export class DfMcpAccessEditorComponent {
     op$.subscribe({
       next: key => {
         this.saving = false;
-        if (this.mode === 'create' && this.createKey) {
+        if (this.mode === 'create' && (this.createKey || this.unmasked)) {
           this.apiKey = (key as string | null) ?? null;
           if (this.apiKey) this.data.store.createdApiKey = this.apiKey;
           this.done = true;
@@ -378,6 +430,17 @@ export class DfMcpAccessEditorComponent {
         this.error = normalizeError(err).message;
       },
     });
+  }
+
+  /** A key is of no use while the server takes none. */
+  private letKeysIn(key: string | null): Observable<string | null> {
+    const { store } = this.data;
+    if (!key || store.savedCfg.allowApiKeyAuth) return of(key);
+    return this.agentApi.allowKeys(store).pipe(
+      map(() => key),
+      // The key exists: the last page says that the server does not take it.
+      catchError(() => of(key))
+    );
   }
 
   copyKey(): void {

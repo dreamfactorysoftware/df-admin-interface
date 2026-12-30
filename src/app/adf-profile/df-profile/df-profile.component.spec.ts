@@ -6,6 +6,9 @@ import { DfProfileComponent } from './df-profile.component';
 import { DfProfileService } from '../services/df-profile.service';
 import { UserProfile } from 'src/app/shared/types/user';
 import { DfPasswordService } from 'src/app/adf-user-management/services/df-password.service';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
+import { of } from 'rxjs';
 import { createTestBedConfig } from 'src/app/shared/utilities/testbed-config';
 
 const mockProfile: Partial<UserProfile> = {
@@ -154,5 +157,56 @@ describe('DfProfileComponent', () => {
     component.updatePassword();
 
     expect(passwordServiceSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the session when a new email address renews it', () => {
+    component.profileForm.patchValue({
+      profileDetailsGroup: { email: 'new@test.com' },
+      currentPassword: 'password',
+    });
+    component.updateProfile();
+    const request = TestBed.inject(HttpTestingController).expectOne(
+      ({ method }) => method === 'PUT'
+    );
+    expect(request.request.body.currentPassword).toBe('password');
+    request.flush({ success: true, sessionToken: 'next' });
+    expect(TestBed.inject(DfUserDataService).token).toBe('next');
+    expect(component.profileForm.contains('currentPassword')).toBe(false);
+  });
+
+  it('asks for an answer when only the question is filled in', () => {
+    const save = jest.spyOn(DfProfileService.prototype, 'saveProfile');
+    component.securityQuestionForm.patchValue({ securityQuestion: 'Drink?' });
+    component.updateSecurityQuestion();
+    expect(save).not.toHaveBeenCalled();
+    expect(
+      component.securityQuestionForm.get('securityAnswer')?.hasError('required')
+    ).toBe(true);
+  });
+
+  it('does not accept a confirmation that no longer matches', () => {
+    component.updatePasswordForm.patchValue({
+      oldPassword: 'password',
+      newPassword: 'sixteen-chars-pw',
+      confirmPassword: 'sixteen-chars-pw',
+    });
+    component.updatePasswordForm.patchValue({
+      newPassword: 'another-sixteen-chars-pw',
+    });
+    expect(component.updatePasswordForm.valid).toBe(false);
+  });
+
+  it('counts input in any of its forms as unsaved until it is saved', () => {
+    expect(component.hasUnsavedChanges()).toBe(false);
+    component.updatePasswordForm.get('oldPassword')?.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBe(true);
+    component.updatePasswordForm.reset();
+    component.profileForm.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBe(true);
+    jest
+      .spyOn(DfProfileService.prototype, 'saveProfile')
+      .mockReturnValueOnce(of({ success: true }) as never);
+    component.updateProfile();
+    expect(component.hasUnsavedChanges()).toBe(false);
   });
 });

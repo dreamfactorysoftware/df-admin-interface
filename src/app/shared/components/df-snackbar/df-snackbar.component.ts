@@ -1,23 +1,16 @@
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, ViewEncapsulation } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_SNACK_BAR_DATA,
   MatSnackBarRef,
 } from '@angular/material/snack-bar';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { AlertType } from '../df-alert/df-alert.component';
-import { IconProp } from '@fortawesome/fontawesome-svg-core';
-
-import {
-  faCheckCircle,
-  faExclamationCircle,
-  faInfoCircle,
-  faXmark,
-  faXmarkCircle,
-} from '@fortawesome/free-solid-svg-icons';
+import { MatIconModule } from '@angular/material/icon';
+import { ALERT_TONE, AlertType } from '../df-alert/df-alert.component';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { NgIf } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { DF_DIALOG } from '../../constants/dialog';
 import { AppError } from '../../utilities/app-error';
 import { DfErrorDetailDialogComponent } from '../df-error-detail/df-error-detail-dialog.component';
 
@@ -25,20 +18,23 @@ import { DfErrorDetailDialogComponent } from '../df-error-detail/df-error-detail
   selector: 'df-snackbar',
   templateUrl: './df-snackbar.component.html',
   styleUrls: ['./df-snackbar.component.scss'],
+  // The toast has its own surface, so Material's container around it has to go.
+  encapsulation: ViewEncapsulation.None,
   standalone: true,
   imports: [
     MatButtonModule,
-    FontAwesomeModule,
+    MatIconModule,
     TranslocoPipe,
     NgIf,
     MatDialogModule,
+    RouterLink,
   ],
 })
 export class DfSnackbarComponent {
-  faXmark = faXmark;
   message: string;
   alertType: AlertType = 'success';
   error: AppError | null = null;
+  link: { text: string; path: string } | null = null;
   constructor(
     public snackBarRef: MatSnackBarRef<DfSnackbarComponent>,
     private dialog: MatDialog,
@@ -47,29 +43,19 @@ export class DfSnackbarComponent {
     this.message = data.message;
     this.alertType = data.alertType;
     this.error = data.error ?? null;
+    this.link = data.link ?? null;
   }
 
   openDetails(): void {
     this.dialog.open(DfErrorDetailDialogComponent, {
       data: { error: this.error },
-      maxWidth: '640px',
+      ...DF_DIALOG.middle,
     });
     this.snackBarRef.dismiss();
   }
 
-  get icon(): IconProp {
-    switch (this.alertType) {
-      case 'success':
-        return faCheckCircle;
-      case 'error':
-        return faXmarkCircle;
-      case 'warning':
-        return faExclamationCircle;
-      case 'info':
-        return faInfoCircle;
-      default:
-        return faInfoCircle;
-    }
+  get tone(): string | undefined {
+    return ALERT_TONE[this.alertType];
   }
 
   onAction(): void {

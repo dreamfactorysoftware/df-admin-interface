@@ -21,6 +21,7 @@ export const schemaResolver: ResolveFn<
       `${dbName}/_schema`,
       {
         fields: ['name', 'label'].join(','),
+        errorHandling: 'toast-off',
       }
     )
     .pipe(catchError(err => of(emptyListWithError(err))));

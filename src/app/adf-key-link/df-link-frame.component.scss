@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  box-sizing: border-box;
+  min-height: 100vh;
+  background: var(--df-bg);
+  color: var(--df-text);
+}
+
+header {
+  display: flex;
+  gap: var(--df-gap-block);
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: 56px; /* design: as high as the top of the app on a phone */
+  padding: 0 var(--df-page-edge);
+  border-bottom: 1px solid var(--df-text);
+
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
+}
+
+df-logo {
+  flex: none;
+  height: 22px; /* design: the drawing of the name */
+}
+
+main {
+  padding: var(--df-gap-block) var(--df-page-edge) var(--df-gap-section);
+
+  &:focus {
+    outline: none;
+  }
+}

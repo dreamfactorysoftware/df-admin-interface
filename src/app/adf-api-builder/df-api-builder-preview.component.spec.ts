@@ -15,19 +15,23 @@ describe('DfApiBuilderPreviewComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('summarizes the public response contract', () => {
+  it('shows the route, the result and the steps behind it', () => {
     component.routeLabel = 'GET /people';
-    component.sourceSummary = 'Returns records from people_db.people.';
-    component.fieldNames = ['id', 'full_name'];
-    component.relationshipNames = ['skills'];
     component.canPreview = true;
+    component.previewResult = '{ "full_name": "Ada" }';
+    component.previewStale = true;
+    component.trace = [
+      { key: 'people', method: 'GET', ok: false, error: 'No such table' },
+    ];
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('GET /people');
-    expect(text).toContain('full_name');
-    expect(text).toContain('skills');
-    expect(text).toContain('Related datasets');
+    expect(fixture.nativeElement.querySelector('pre').textContent).toBe(
+      '{ "full_name": "Ada" }'
+    );
+    expect(text).toContain('The endpoint changed since this result.');
+    expect(text).toContain('No such table');
   });
 
   it('emits a preview request from the primary preview action', () => {

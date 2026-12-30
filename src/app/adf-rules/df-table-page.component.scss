@@ -1,0 +1,150 @@
+@use '../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+p {
+  margin: 0;
+}
+
+.df-lead {
+  margin-top: var(--df-gap-word);
+}
+
+.small {
+  margin-top: var(--df-gap-item);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  margin: var(--df-gap-item) 0 var(--df-gap-block);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+th,
+td {
+  box-sizing: border-box;
+  height: var(--df-row);
+  padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-border);
+  font: var(--df-type-body);
+  text-align: left;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+
+  &:last-child {
+    padding-right: 0;
+  }
+}
+
+thead th {
+  border-bottom-color: var(--df-text);
+
+  &:first-child {
+    width: 280px;
+  }
+
+  small {
+    display: block;
+  }
+
+  .act {
+    margin-right: var(--df-gap-item);
+  }
+}
+
+df-covered {
+  margin-right: var(--df-gap-control);
+}
+
+td df-mark {
+  margin-left: var(--df-gap-control);
+}
+
+small,
+td {
+  color: var(--df-text-2);
+}
+
+small {
+  font: var(--df-type-note);
+}
+
+tbody small {
+  margin-left: var(--df-gap-control);
+}
+
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--df-control-word);
+}
+
+@include phone {
+  // One column of the table after the other, each with who gets it.
+  table,
+  thead,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+
+  thead th,
+  thead th:first-child {
+    width: auto;
+    height: auto;
+    padding: 0 0 var(--df-gap-control);
+    border: 0;
+  }
+
+  thead {
+    border-bottom: 1px solid var(--df-text);
+  }
+
+  tbody tr {
+    padding: var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+
+  tbody th,
+  td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  td {
+    margin-top: var(--df-gap-word);
+  }
+
+  td:empty {
+    display: none;
+  }
+
+  td[data-who]::before {
+    content: attr(data-who) ': ';
+    color: var(--df-text);
+  }
+}

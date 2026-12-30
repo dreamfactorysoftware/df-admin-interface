@@ -60,23 +60,32 @@ describe('DfServiceHealthPanelComponent', () => {
     component.serviceName = 'mysql-db';
     fixture.detectChanges();
 
-    expect(component.health?.level).toBe('danger');
+    expect(component.health?.level).toBe('warning');
     expect(component.health?.rules.map(r => r.id)).toEqual(['noAccess']);
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.health-panel')).toBeTruthy();
-    expect(el.querySelector('.health-panel__fix')).toBeTruthy();
+    expect(el.querySelector('section')).toBeTruthy();
+    expect(el.querySelector('li a')).toBeTruthy();
   });
 
-  it('collapses to the compact healthy line when every rule passes', () => {
+  it('takes no room when every rule passes and there is nothing to connect to', () => {
     setup([7]);
     component.serviceId = 7;
     component.serviceName = 'mysql-db';
     fixture.detectChanges();
 
     expect(component.health?.level).toBe('success');
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.health-panel__ok')).toBeTruthy();
-    expect(el.querySelector('.health-panel')).toBeNull();
+    expect(fixture.nativeElement.textContent.trim()).toBe('');
+  });
+
+  it('leaves role access to the page when only the connection is wanted', () => {
+    setup([]);
+    component.connectionOnly = true;
+    component.serviceId = 7;
+    component.serviceName = 'mysql-db';
+    fixture.detectChanges();
+
+    expect(component.health?.rules.map(r => r.id)).toEqual(['noAccess']);
+    expect(component.rules).toEqual([]);
   });
 
   it('renders nothing without a service id (the create flow)', () => {
@@ -116,15 +125,27 @@ describe('DfServiceHealthPanelComponent', () => {
     expect(component.probe).toBe('failed');
     expect(component.level).toBe('danger');
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.health-panel__ok')).toBeNull();
+    expect(el.querySelector('.ok')).toBeNull();
     // Headline stays generic (driver internals are scrubbed out of `message`
     // app-wide); the raw text is reachable through the detail expander.
-    expect(el.querySelector('.health-panel__detail')).toBeTruthy();
     expect(el.querySelector('df-error-detail')).toBeTruthy();
     expect(component.probeError?.status).toBe(500);
     expect(JSON.stringify(component.probeError?.raw)).toContain(
       'Access denied for user'
     );
+  });
+
+  it('does not ask an API that is switched off', () => {
+    setup([]);
+    component.serviceId = 7;
+    component.serviceName = 'dvdstore';
+    component.serviceGroup = 'Database';
+    component.active = false;
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectNone(r =>
+      r.url.endsWith('/dvdstore/_schema')
+    );
+    expect(fixture.nativeElement.textContent.trim()).toBe('');
   });
 
   it('passes when the probe answers', () => {
@@ -142,9 +163,7 @@ describe('DfServiceHealthPanelComponent', () => {
 
     expect(component.probe).toBe('ok');
     expect(component.level).toBe('success');
-    expect(
-      fixture.nativeElement.querySelector('.health-panel__ok')
-    ).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.ok')).toBeTruthy();
   });
 
   it('does not probe a type with no mapped endpoint', () => {

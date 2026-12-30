@@ -1,0 +1,43 @@
+<section *ngIf="shown() as s" class="df-section" data-testid="key-addresses">
+  <h2 id="key-addresses">{{ 'apps.addresses.title' | transloco }}</h2>
+  <div class="wide">
+    <table aria-labelledby="key-addresses">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'apps.addresses.address' | transloco }}</th>
+          <th scope="col">{{ 'apps.addresses.first' | transloco }}</th>
+          <th scope="col">{{ 'apps.addresses.last' | transloco }}</th>
+          <th scope="col" class="n">
+            {{ 'apps.addresses.calls' | transloco }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let line of s.lines; trackBy: trackLine">
+          <th scope="row">
+            <code>{{ line.address }}</code>
+            <span *ngIf="line.isNew" class="new" data-testid="address-new">{{
+              'apps.addresses.new' | transloco
+            }}</span>
+          </th>
+          <td>{{ line.first }}</td>
+          <td>{{ line.last }}</td>
+          <td class="n">
+            <small *ngIf="line.refused">{{
+              'apps.facts.refusedToo' | transloco: { count: line.refused }
+            }}</small>
+            {{ line.calls }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p *ngIf="s.since || s.more">
+    <ng-container *ngIf="s.more">{{
+      'apps.addresses.more' | transloco: { n: most }
+    }}</ng-container
+    >&ngsp;<ng-container *ngIf="s.since">{{
+      'apps.addresses.since' | transloco: { since: s.since }
+    }}</ng-container>
+  </p>
+</section>

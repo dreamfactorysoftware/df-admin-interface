@@ -2,7 +2,6 @@ import { test, expect } from './support/test';
 import { loginAsRoot } from './support/login';
 import { uniqueName } from './support/names';
 import {
-  allowAceModeDefect,
   arrayField,
   arrayRows,
   expandOptions,
@@ -23,14 +22,9 @@ import { content, field } from './support/ui';
  */
 test.describe.configure({ timeout: 900_000 });
 
-test.beforeEach(({ watch }) => {
-  allowAceModeDefect(watch);
-});
-
 const LIST = SERVICE_LISTS.network;
 const TYPE = 'HTTP Service';
-const BASE_URL_LABEL =
-  'Base URL (required if not defined in Service Definition)';
+const BASE_URL_LABEL = 'Base URL';
 
 test('HTTP service: an empty form is not sent, the missing name is marked', async ({
   page,
@@ -41,10 +35,7 @@ test('HTTP service: an empty form is not sent, the missing name is marked', asyn
   const f = serviceForm(page);
   const mark = watch.writes.length;
   await f.save.click();
-  await expectFieldInvalid(
-    f.name,
-    'the required Namespace field is marked invalid'
-  );
+  await expectFieldInvalid(f.name, 'the required Name field is marked invalid');
   expect(routeOf(new URL(page.url()))).toBe(`${LIST}/create`);
   await expectNoWrite(
     page,
@@ -72,7 +63,10 @@ test('HTTP service: Import from cURL fills the base URL, parameters, headers and
   await page.getByTestId('open-curl-import').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await expect(page.getByTestId('curl-import-submit')).toBeDisabled();
+  // Nothing to import yet: Import says so at the field and stays open.
+  await page.getByTestId('curl-import-submit').click();
+  await expect(dialog.locator('mat-error')).toBeVisible();
+  await expect(dialog).toBeVisible();
   await page
     .getByTestId('curl-import-command')
     .fill(
@@ -111,7 +105,7 @@ test('HTTP service: Import from cURL fills the base URL, parameters, headers and
       await expect(cells.nth(1).locator('input')).toHaveValue(v);
     }
   }
-  await expect(arrayRows(arrayField(page, 'CURL Options'))).toHaveCount(0);
+  await expect(arrayRows(arrayField(page, 'CURL options'))).toHaveCount(0);
 
   const id = await saveNewService(page, api, name);
   const { config } = await api.get('service', id);

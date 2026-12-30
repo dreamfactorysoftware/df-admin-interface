@@ -10,7 +10,6 @@ import {
   effectiveTools,
   estimateCatalog,
   healthLevel,
-  healthMessage,
   parseMcpConfig,
   serializeMcpConfig,
   serverCatalogFromToolsList,
@@ -302,8 +301,6 @@ describe('health helpers', () => {
     expect(healthLevel(report)).toBe('warn');
     expect(healthLevel({ status: 'ok', checks: [] })).toBe('ok');
     expect(healthLevel({ status: 'fail', checks: [] })).toBe('error');
-    expect(healthMessage(report)).toContain('APP_URL');
-    expect(healthMessage({ status: 'ok', checks: [] })).toBe('');
   });
 
   it('APP_URL origin without trailing slash', () => {

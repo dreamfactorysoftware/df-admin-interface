@@ -9,37 +9,29 @@ import {
 } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { TranslocoPipe, translate } from '@ngneat/transloco';
+import { translate } from '@ngneat/transloco';
 import { ConfigSchema } from '../../types/service';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { faCircleInfo } from '@fortawesome/free-solid-svg-icons';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { DfThemeService } from 'src/app/shared/services/df-theme.service';
-import { AsyncPipe } from '@angular/common';
+import { DfFieldInfoComponent } from '../df-field-info/df-field-info.component';
+
 type Verb = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-@UntilDestroy({ checkProperties: true })
+
 @Component({
   selector: 'df-verb-picker',
   templateUrl: './df-verb-picker.component.html',
   standalone: true,
   imports: [
-    TranslocoPipe,
     MatSelectModule,
     MatFormFieldModule,
     ReactiveFormsModule,
     NgFor,
     NgIf,
-    MatTooltipModule,
-    FontAwesomeModule,
-    AsyncPipe,
+    DfFieldInfoComponent,
   ],
 })
 export class DfVerbPickerComponent implements ControlValueAccessor, DoCheck {
   @Input() type: 'number' | 'verb' | 'verb_multiple' = 'verb';
   @Input() schema: Partial<ConfigSchema>;
   @Input() showLabel = true;
-  faCircleInfo = faCircleInfo;
   control = new FormControl();
 
   verbs = [
@@ -71,15 +63,15 @@ export class DfVerbPickerComponent implements ControlValueAccessor, DoCheck {
   ];
 
   onChange: (value: number | Verb | Array<Verb>) => void;
-  onTouched: () => void;
+  onTouched: () => void = () => undefined;
 
-  constructor(
-    @Self() public controlDir: NgControl,
-    private themeService: DfThemeService
-  ) {
+  constructor(@Self() public controlDir: NgControl) {
     controlDir.valueAccessor = this;
   }
-  isDarkMode = this.themeService.darkMode$;
+
+  get multiple(): boolean {
+    return this.type !== 'verb';
+  }
 
   ngDoCheck(): void {
     if (
@@ -88,10 +80,15 @@ export class DfVerbPickerComponent implements ControlValueAccessor, DoCheck {
     ) {
       this.control.addValidators(Validators.required);
     }
+    // The form marks its own control; the visible one follows.
+    if (this.controlDir.touched && !this.control.touched) {
+      this.control.markAsTouched();
+    }
   }
 
   writeValue(value?: number | Verb | Array<Verb>): void {
     if (!value) {
+      this.control.setValue(this.multiple ? [] : null, { emitEvent: false });
       return;
     }
     if (this.type === 'number' && typeof value === 'number') {

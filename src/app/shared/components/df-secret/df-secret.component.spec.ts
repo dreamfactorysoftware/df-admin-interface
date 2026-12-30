@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslocoTestingModule } from '@ngneat/transloco';
 import { DfSecretComponent } from './df-secret.component';
 import { DfPresentationService } from '../../services/df-presentation.service';
 import { MASK } from '../../utilities/mask';
@@ -18,7 +19,10 @@ describe('DfSecretComponent', () => {
     localStorage.clear();
     document.body.className = '';
     await TestBed.configureTestingModule({
-      imports: [DfSecretComponent],
+      imports: [
+        DfSecretComponent,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+      ],
     }).compileComponents();
     presentation = TestBed.inject(DfPresentationService);
     fixture = TestBed.createComponent(DfSecretComponent);
@@ -42,7 +46,7 @@ describe('DfSecretComponent', () => {
     expect(fixture.nativeElement.innerHTML).not.toContain(KEY);
   });
 
-  it('offers an eye only while masking, and reveals on click', () => {
+  it('offers to show it only while masking, and reveals on click', () => {
     presentation.set(true);
     fixture.detectChanges();
     expect(eye()).not.toBeNull();

@@ -1,5 +1,12 @@
-import { Component, OnInit, inject } from '@angular/core';
 import {
+  Component,
+  OnInit,
+  ViewChild,
+  ViewContainerRef,
+  inject,
+} from '@angular/core';
+import {
+  AbstractControl,
   FormArray,
   FormBuilder,
   FormControl,
@@ -9,20 +16,28 @@ import {
 import { AlertType } from '../df-alert/df-alert.component';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { ActivatedRoute } from '@angular/router';
-import { DfBreakpointService } from 'src/app/shared/services/df-breakpoint.service';
+import {
+  AppError,
+  applyServerErrorsToForm,
+  normalizeError,
+} from '../../utilities/app-error';
 import { matchValidator } from '../../validators/match.validator';
 import { MatCheckboxChange } from '@angular/material/checkbox';
 import { UserProfileType } from '../../types/user';
+import { URLS } from 'src/app/shared/constants/urls';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { uniqueNameValidator } from '../../validators/unique-name.validator';
 import { noWhitespaceValidator } from '../../validators/no-whitespace.validator';
 import { AppType } from 'src/app/shared/types/apps';
 import { RoleType } from '../../types/role';
-import { faEnvelope } from '@fortawesome/free-solid-svg-icons';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { DfPaywallService } from '../../services/df-paywall.service';
-import { of, switchMap } from 'rxjs';
-import { DfThemeService } from '../../services/df-theme.service';
+import { finalize, of, switchMap } from 'rxjs';
+import { TranslocoService } from '@ngneat/transloco';
+import { inviteState } from 'src/app/adf-users/people';
+import { DfBaseCrudService } from '../../services/df-base-crud.service';
+import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
+import { DfServerAddressService } from '../../access/df-server-address.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 
 @UntilDestroy({ checkProperties: true })
@@ -30,19 +45,22 @@ import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
   selector: 'df-user-details',
   template: '',
 })
-export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
+export abstract class DfUserDetailsBaseComponent<T>
+  implements OnInit, HasUnsavedChanges
+{
   abstract userType: UserProfileType;
   userForm: FormGroup;
   currentProfile: T;
   loginAttribute = 'email';
-  faEnvelope = faEnvelope;
   type = 'create';
-  isSmallScreen = this.breakpointService.isSmallScreen;
   alertMsg = '';
   showAlert = false;
   alertType: AlertType = 'error';
   apps: Array<AppType>;
   roles: Array<RoleType>;
+  /** The areas a restricted admin may open; shown when some are off. */
+  areasOpen = false;
+  private savedLookupKeyIds: number[] = [];
 
   accessByTabs = [
     { control: 'apps' },
@@ -62,7 +80,6 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
     private fb: FormBuilder,
     public activatedRoute: ActivatedRoute,
     private systemConfigDataService: DfSystemConfigDataService,
-    private breakpointService: DfBreakpointService,
     private paywallService: DfPaywallService
   ) {
     this.userForm = this.fb.group({
@@ -80,9 +97,7 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
       appRoles: this.fb.array([]),
     });
   }
-  themeService = inject(DfThemeService);
   snackbarService = inject(DfSnackbarService);
-  isDarkMode = this.themeService.darkMode$;
 
   get cancelRoute() {
     let route = `/${ROUTES.ADMIN_SETTINGS}/`;
@@ -95,7 +110,87 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
     return route;
   }
 
-  abstract sendInvite(): void;
+  hasUnsavedChanges(): boolean {
+    return this.userForm.dirty;
+  }
+
+  /** The people of this page: users or admins. */
+  protected abstract people: DfBaseCrudService;
+
+  @ViewChild('reach', { read: ViewContainerRef, static: true })
+  private reach?: ViewContainerRef;
+
+  /** Above the form of somebody there is: what they can read, and with what. */
+  private async showReach(id: number): Promise<void> {
+    const { DfPersonReachComponent } =
+      await import('./df-person-reach.component');
+    this.reach?.clear();
+    this.reach
+      ?.createComponent(DfPersonReachComponent)
+      .setInput(
+        'of',
+        `${this.userType === 'admins' ? URLS.SYSTEM_ADMIN : URLS.SYSTEM_USER}/${id}`
+      );
+  }
+
+  /** What stopped the last invitation. */
+  inviteError: AppError | null = null;
+  inviting = false;
+  /** Creating somebody failed because the invitation could not be sent. */
+  notInvited = false;
+  signInOpen = false;
+  private server = inject(DfServerAddressService);
+  private transloco = inject(TranslocoService);
+
+  sendInvite(): void {
+    const { id } = this.currentProfile as { id: number };
+    this.inviteError = null;
+    this.inviting = true;
+    this.people
+      .patch(id, null, {
+        // Without it the server answers and sends nothing.
+        additionalParams: [{ key: 'send_invite', value: true }],
+        errorHandling: 'toast-off',
+        snackbarSuccess: 'inviteSent',
+      })
+      .pipe(finalize(() => (this.inviting = false)))
+      .subscribe({
+        error: (err: unknown) => (this.inviteError = normalizeError(err)),
+      });
+  }
+
+  inviteState = inviteState;
+
+  /** A new person gets the password from whoever creates them. */
+  passwordInstead(): void {
+    this.showAlert = this.notInvited = false;
+    this.userForm.patchValue(
+      this.type === 'create'
+        ? { 'pass-invite': 'password' }
+        : { setPassword: true }
+    );
+    setTimeout(() =>
+      document
+        .querySelector<HTMLInputElement>('.user-details-set-password')
+        ?.focus()
+    );
+  }
+
+  /** What somebody needs to sign in, but for the password. */
+  get signInText(): string {
+    if (!this.signInOpen) return '';
+    const { email, username } = this.userForm.getRawValue().profileDetailsGroup;
+    return this.transloco.translate('userManagement.invite.text', {
+      address: `${this.server.origin()}${window.location.pathname}`,
+      name: this.loginAttribute === 'username' ? username : email,
+    });
+  }
+
+  toggleSignIn(): void {
+    this.signInOpen = !this.signInOpen;
+    if (this.signInOpen) this.server.load().subscribe();
+  }
+
   abstract save(): void;
 
   ngOnInit(): void {
@@ -125,6 +220,7 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
       }
       if (type === 'edit') {
         this.currentProfile = data;
+        void this.showReach(data.id);
         this.userForm.patchValue({
           profileDetailsGroup: {
             username: data.username,
@@ -158,6 +254,7 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
                 control.patchValue({ checked: true });
               }
             });
+            this.areasOpen = !this.allTabsSelected;
           }
         }
         if (this.userType === 'users') {
@@ -179,6 +276,9 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
           }
         }
         if (data.lookupByUserId.length > 0) {
+          this.savedLookupKeyIds = data.lookupByUserId.map(
+            (item: any) => item.id
+          );
           data.lookupByUserId.forEach((item: any) => {
             (this.userForm.controls['lookupKeys'] as FormArray).push(
               new FormGroup({
@@ -231,6 +331,11 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
       'confirmPassword',
       new FormControl('', [Validators.required, matchValidator('password')])
     );
+    this.userForm
+      .get('password')
+      ?.valueChanges.subscribe(() =>
+        this.userForm.get('confirmPassword')?.updateValueAndValidity()
+      );
   }
 
   removePasswordControls() {
@@ -244,6 +349,7 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
 
   selectAllTabs(event: MatCheckboxChange) {
     this.changeAllTabs(event.checked);
+    this.tabs.markAsDirty();
   }
 
   changeAllTabs(checked: boolean) {
@@ -254,6 +360,23 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
 
   get allTabsSelected() {
     return this.tabs.controls.every(control => control.value.checked);
+  }
+
+  get selectedTabCount() {
+    return this.tabs.controls.filter(control => control.value.checked).length;
+  }
+
+  trackByControl = (_: number, control: AbstractControl) => control;
+
+  /** A saved key is only deleted when it is sent without its user. */
+  get lookupKeys() {
+    const keys: any[] = this.userForm.getRawValue().lookupKeys;
+    return [
+      ...keys,
+      ...this.savedLookupKeyIds
+        .filter(id => !keys.some(key => key.id === id))
+        .map(id => ({ id, userId: null })),
+    ];
   }
 
   buildTabs() {
@@ -271,5 +394,35 @@ export abstract class DfUserDetailsBaseComponent<T> implements OnInit {
     this.alertType = type;
     this.alertMsg = msg;
     this.showAlert = true;
+  }
+
+  /** At the field where one can be named, next to the save button otherwise. */
+  protected showServerErrors(err: unknown) {
+    const e = normalizeError(err);
+    this.notInvited =
+      this.userForm.value['pass-invite'] === 'invite' &&
+      /invite/i.test(e.message);
+    if (this.notInvited) {
+      this.triggerAlert('error', 'userManagement.invite.notCreated');
+      return;
+    }
+    const fields = e.fields.map(field => ({
+      ...field,
+      message: field.message.replace(/^Invalid data supplied\.\s*/, ''),
+    }));
+    const rest = applyServerErrorsToForm(
+      this.userForm.get('profileDetailsGroup') as FormGroup,
+      { ...e, fields }
+    );
+    const unmatched = applyServerErrorsToForm(this.userForm, {
+      ...e,
+      fields: fields.filter(field => rest.includes(field.message)),
+    });
+    if (unmatched.length || !fields.length) {
+      this.triggerAlert(
+        'error',
+        unmatched.length ? unmatched.join('\n') : e.message
+      );
+    }
   }
 }

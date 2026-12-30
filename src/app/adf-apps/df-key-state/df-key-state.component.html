@@ -1,0 +1,306 @@
+<div class="state" *ngIf="state() as state" [attr.data-word]="state.word">
+  <div class="words" role="status">
+    <strong
+      ><span data-testid="key-state">{{
+        'apps.state.' + state.word + '.word' | transloco: { n: state.refused }
+      }}</span
+      ><i
+        *ngIf="state.light !== 'ok'"
+        class="df-square"
+        aria-hidden="true"
+        [attr.data-st]="state.light"></i
+    ></strong>
+    <span
+      ><ng-container *ngIf="!plain.has(state.word)">{{
+        'apps.state.' + (isOwn ? 'own' : state.word) + '.text' | transloco
+      }}</ng-container>
+      <ng-container *ngIf="state.word === 'stoppedCalled' && denied() as at"
+        >{{ 'apps.state.stoppedCalled.when' | transloco: { ago: ago(at) } }}
+      </ng-container>
+      <ng-container *ngIf="stoppedBy() as by"
+        >&ngsp;<span data-testid="key-stopped-by">{{
+          'apps.stoppedBy.' + by.key
+            | transloco
+              : {
+                  name: by.params?.['name'],
+                  when: by.when.key | transloco: by.when.params,
+                }
+        }}</span>
+        <ng-container *ngIf="by.note"
+          >&ngsp;<q data-testid="key-stop-note">{{ by.note }}</q></ng-container
+        ></ng-container
+      ></span
+    >
+  </div>
+  <button
+    *ngIf="state.word === 'roleOff'"
+    mat-stroked-button
+    type="button"
+    data-testid="key-start-role"
+    [disabled]="busy()"
+    (click)="startRole()">
+    {{ 'apps.state.startRole' | transloco }}
+    <span class="df-name">{{ app.roleByRoleId?.name }}</span>
+  </button>
+  <button
+    *ngIf="startsNew()"
+    mat-flat-button
+    color="primary"
+    type="button"
+    data-testid="key-toggle"
+    [disabled]="busy()"
+    (click)="toggle()">
+    {{ 'apps.replaced.startAndHandOver' | transloco }}
+  </button>
+  <!-- After a stop the page made for it is the next step. -->
+  <a
+    *ngIf="goesOn(); else stepsWord"
+    mat-flat-button
+    color="primary"
+    data-testid="key-stop-steps"
+    [routerLink]="stopPath()"
+    >{{ 'apps.stop.next' | transloco }}</a
+  >
+  <button
+    *ngIf="!startsNext() && !startsNew()"
+    mat-stroked-button
+    type="button"
+    data-testid="key-toggle"
+    [disabled]="busy()"
+    (click)="toggle()">
+    {{ (app.isActive ? 'apps.stop.action' : 'apps.stop.start') | transloco }}
+  </button>
+  <button
+    *ngIf="goesOn()"
+    mat-button
+    type="button"
+    data-testid="key-leaked"
+    (click)="replace.emit()">
+    {{ 'apps.stop.leaked' | transloco }}
+  </button>
+  <ng-template #stepsWord>
+    <a
+      *ngIf="replaceable"
+      mat-button
+      data-testid="key-stop-steps"
+      [routerLink]="stopPath()"
+      >{{ 'apps.stop.steps' | transloco }}</a
+    >
+  </ng-template>
+</div>
+
+<ng-template #steps>
+  <div class="steps">
+    <p *ngIf="stoppedUse() as line" class="check" data-testid="key-stopped-use">
+      {{ line }}
+    </p>
+
+    <!-- The way from the old key to the new one, until an app calls with it. -->
+    <ol
+      *ngIf="replaced() || oldLines()"
+      class="df-list way"
+      data-testid="key-replaced">
+      <li *ngIf="(app.isActive || startsNext()) && way()">
+        <span role="status"
+          ><span data-testid="key-replaced-hand-over">{{
+            'apps.replaced.' + (startsNext() ? 'off' : (handed() ?? 'handOver'))
+              | transloco: { at: openedAt() }
+          }}</span
+          ><i
+            class="df-square"
+            aria-hidden="true"
+            [attr.data-st]="
+              startsNext() || !handed() || handed() === 'linkOpen'
+                ? 'warn'
+                : 'ok'
+            "></i
+        ></span>
+        <button
+          *ngIf="startsNext(); else handItOver"
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="key-toggle"
+          [disabled]="busy()"
+          (click)="toggle()">
+          {{ 'apps.replaced.startAndHandOver' | transloco }}
+        </button>
+        <ng-template #handItOver>
+          <button
+            *ngIf="handed(); else handFirst"
+            mat-stroked-button
+            type="button"
+            data-testid="key-replaced-show"
+            (click)="handOver.emit(app.isActive)">
+            {{ 'apps.replaced.show' | transloco }}
+          </button>
+          <ng-template #handFirst>
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              data-testid="key-replaced-show"
+              (click)="handOver.emit(app.isActive)">
+              {{ 'apps.replaced.show' | transloco }}
+            </button>
+          </ng-template>
+        </ng-template>
+      </li>
+      <li *ngIf="replacedBy() as by">
+        <span data-testid="key-replaced-by">{{
+          'apps.replacedBy.' + by.key
+            | transloco
+              : {
+                  name: by.params?.['name'],
+                  when: by.when.key | transloco: by.when.params,
+                }
+        }}</span>
+      </li>
+      <li *ngIf="oldLines() as old">
+        <span role="status"
+          ><span data-testid="key-old">{{ old.text }}</span
+          ><i
+            class="df-square"
+            aria-hidden="true"
+            [attr.data-st]="old.light"></i
+        ></span>
+        <button
+          *ngIf="!old.key.ended"
+          mat-stroked-button
+          type="button"
+          data-testid="key-old-end"
+          [disabled]="busy()"
+          (click)="endOld(old.key)">
+          {{ 'apps.old.action' | transloco }}
+        </button>
+      </li>
+      <li *ngIf="oldLines()?.first as first">
+        <span
+          ><span data-testid="key-new-called">{{ first }}</span
+          ><i class="df-square on" aria-hidden="true"></i
+        ></span>
+      </li>
+      <li *ngIf="oldLine() as line">
+        <span role="status"
+          ><span data-testid="key-replaced-old">{{
+            'apps.replaced.old.' + line.key
+              | transloco
+                : {
+                    time: replaced()?.old?.time,
+                    status: replaced()?.old?.status,
+                  }
+          }}</span
+          ><i
+            class="df-square"
+            aria-hidden="true"
+            [attr.data-st]="line.light"></i
+        ></span>
+      </li>
+      <li *ngIf="newLine() as line">
+        <span role="status"
+          ><span data-testid="key-replaced-new"
+            ><ng-container *ngIf="said.has(line.key); else named">{{
+              'apps.replaced.newKey.' + line.key | transloco: line.params
+            }}</ng-container
+            ><ng-template #named
+              >{{ 'apps.replaced.new' | transloco }}
+              {{
+                'apps.check.' + line.key | transloco: line.params
+              }}</ng-template
+            ></span
+          ><i
+            class="df-square"
+            aria-hidden="true"
+            [attr.data-st]="line.light"></i
+        ></span>
+      </li>
+    </ol>
+
+    <p
+      class="check"
+      *ngIf="!way() && !tested() && checkLine() as line"
+      role="status"
+      data-testid="key-check"
+      [class.odd]="line.light === 'open'">
+      {{ 'apps.check.' + line.key | transloco: line.params }}
+      <df-status-meaning
+        *ngIf="line.why as why"
+        [status]="why.status"
+        [sent]="why.sent"></df-status-meaning>
+    </p>
+
+    <df-rehearsal-since
+      *ngIf="watched() as since"
+      [watched]="since"></df-rehearsal-since>
+
+    <df-key-watch
+      *ngIf="
+        (!app.isActive && !startsNew()) || (replaced() && !oldKey()?.works)
+      "
+      [key]="app"
+      [replaced]="app.isActive"></df-key-watch>
+
+    <df-key-refusal
+      *ngIf="
+        listed() === false && state()?.word === 'refused' && caller() as refused
+      "
+      data-testid="key-refusal"
+      [caller]="refused"
+      [callers]="callers()"
+      (fixed)="onFixed($event)"></df-key-refusal>
+  </div>
+</ng-template>
+<ng-container *ngIf="!stepsBelow" [ngTemplateOutlet]="steps"></ng-container>
+
+<!-- What the key may do comes before what it did. -->
+<ng-content></ng-content>
+
+<ng-container *ngIf="log() as l; else counted">
+  <df-key-use
+    *ngIf="!l.onlyTested; else onlyTests"
+    [appId]="app.id"
+    [created]="app.createdDate"
+    [week]="l"
+    [about]="about()"
+    [version]="logVersion()"></df-key-use>
+  <!-- Its tests are under Calls. -->
+  <ng-template #onlyTests>
+    <p *ngIf="l.since" class="since" data-testid="key-since">{{ l.since }}</p>
+  </ng-template>
+</ng-container>
+<ng-template #counted>
+  <dl
+    *ngIf="listed() === false && caller() as facts"
+    class="df-numeric"
+    data-testid="key-facts">
+    <ng-container *ngIf="facts.usageKnown">
+      <div *ngIf="facts.calls !== null">
+        <dt>{{ 'apps.facts.calls' | transloco }}</dt>
+        <dd>
+          {{ facts.calls
+          }}<small *ngIf="ownCount() as count">{{
+            'apps.facts.own' | transloco: { count }
+          }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>{{ 'apps.facts.lastUsed' | transloco }}</dt>
+        <dd *ngIf="facts.lastUsedAt as at; else never">
+          {{ ago(at)
+          }}<small *ngIf="facts.lastService">{{
+            facts.lastStatus
+              ? facts.lastService + ', ' + facts.lastStatus
+              : facts.lastService
+          }}</small>
+        </dd>
+        <ng-template #never
+          ><dd>{{ 'accessUsage.never' | transloco }}</dd></ng-template
+        >
+      </div>
+      <div *ngIf="refusedAt() as at">
+        <dt>{{ 'apps.facts.lastRefused' | transloco }}</dt>
+        <dd>{{ ago(at) }}</dd>
+      </div>
+    </ng-container>
+  </dl>
+</ng-template>

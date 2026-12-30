@@ -1,9 +1,10 @@
 import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgIf } from '@angular/common';
 import { DfSystemConfigDataService } from '../../services/df-system-config-data.service';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { TranslocoModule } from '@ngneat/transloco';
 import { trialFromEnvironment } from '../../utilities/trial';
+import { DfBannerHeightDirective } from '../df-banner-height.directive';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -11,11 +12,11 @@ import { trialFromEnvironment } from '../../utilities/trial';
   templateUrl: './df-engagement-banner.component.html',
   styleUrls: ['./df-engagement-banner.component.scss'],
   standalone: true,
-  imports: [CommonModule, TranslocoModule],
+  imports: [NgIf, TranslocoModule, DfBannerHeightDirective],
 })
 export class DfEngagementBannerComponent implements OnInit {
   showBanner = false;
-  calendlyUrl =
+  readonly calendlyUrl =
     'https://calendly.com/dreamfactory-platform/expert-consultation-lab-setup';
 
   constructor(private systemConfigService: DfSystemConfigDataService) {}
@@ -26,16 +27,11 @@ export class DfEngagementBannerComponent implements OnInit {
       .subscribe(environment => {
         const license = environment.platform?.license?.toUpperCase();
         const isTrial = environment.platform?.isTrial ?? false;
-        // Docker trial instances render <df-trial-banner> instead; both are
-        // position:fixed top:0, so never show the two together.
+        // Docker trials show <df-trial-banner> instead; never both.
         const hasTrialInfo = trialFromEnvironment(environment) !== null;
 
         this.showBanner =
           (license === 'OPEN SOURCE' || isTrial) && !hasTrialInfo;
       });
-  }
-
-  openCalendly() {
-    window.open(this.calendlyUrl, '_blank');
   }
 }

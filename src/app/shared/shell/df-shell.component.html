@@ -1,0 +1,75 @@
+<div
+  class="frame"
+  [class.signed-in]="signedIn()"
+  [style.--df-scrollbar]="scrollbar()">
+  <ng-container *ngIf="signedIn()">
+    <div
+      *ngIf="
+        ((license$ | async)?.msg === 'Expired' ||
+          (license$ | async)?.msg === 'Unknown') &&
+        (trial$ | async) === null
+      "
+      class="strip license-expired"
+      role="alert">
+      {{ 'licenseExpired.header' | transloco }}
+      {{ 'licenseExpired.subHeader' | transloco }}
+    </div>
+    <div *ngIf="noRole$ | async" class="strip app-role-missing" role="alert">
+      <span>{{ 'appRoleMissing.header' | transloco }}</span>
+      <span> {{ 'appRoleMissing.subHeader' | transloco }}</span>
+    </div>
+    <header class="top" data-testid="shell-top">
+      <a class="logo" routerLink="/" aria-label="DreamFactory">
+        <df-logo></df-logo>
+      </a>
+      <df-line *ngIf="hasLine()"></df-line>
+      <df-shell-menu *ngIf="!phone()"></df-shell-menu>
+      <div class="me">
+        <button
+          *ngIf="presentation.on$ | async"
+          type="button"
+          class="act masked-chip"
+          [attr.aria-label]="'presentation.turnOff' | transloco"
+          (click)="presentation.set(false)">
+          {{ 'presentation.on' | transloco }}
+        </button>
+        <div class="account">
+          <button
+            #me
+            type="button"
+            data-testid="account"
+            [attr.aria-label]="
+              ('shell.account' | transloco) + (name() ? ': ' + name() : '')
+            "
+            [attr.aria-expanded]="accountOpen()"
+            (click)="toggleAccount(me)">
+            {{ name() || ('shell.account' | transloco) }}
+          </button>
+          <div class="drop"><ng-container #accountSlot></ng-container></div>
+        </div>
+      </div>
+    </header>
+  </ng-container>
+
+  <div class="below">
+    <div *ngIf="!signedIn()" class="art">
+      <ng-container *ngComponentOutlet="signInArt()"></ng-container>
+    </div>
+    <main
+      #main
+      id="main"
+      class="shell-content"
+      data-testid="shell-content"
+      tabindex="-1">
+      <div class="page">
+        <df-page-head *ngIf="signedIn()"></df-page-head>
+        <ng-content></ng-content>
+      </div>
+    </main>
+  </div>
+
+  <df-shell-menu
+    *ngIf="signedIn() && phone()"
+    class="bottom"
+    [class.away]="typing()"></df-shell-menu>
+</div>

@@ -6,6 +6,7 @@ import {
   submitLogin,
   waitForShell,
 } from './support/login';
+import { uniqueName } from './support/names';
 import { expectNoWrite, openRoute, routeOf } from './support/system';
 import { content, expectRealText } from './support/ui';
 
@@ -33,7 +34,7 @@ test('login with valid credentials lands on Home with the shell', async ({
     'session_token cookie must be set after login'
   ).toBe(body.session_token);
   // The shell shows the navigation, not the login form.
-  await expect(page.getByTestId('nav-group-api-connections')).toBeVisible();
+  await expect(page.getByTestId('menu-everything')).toBeVisible();
   await expect(loginForm(page).email).toHaveCount(0);
 });
 
@@ -47,10 +48,6 @@ test('wrong password shows an inline error and does not log in', async ({
     url: SESSION,
     reason: 'deliberate wrong password',
   });
-  watch.allowConsole(
-    /Invalid credentials supplied/,
-    'df-admin-interface#582: the app logs the refused login as an unhandled error'
-  );
   await page.goto(`${APP}#/auth/login`);
   const res = await submitLogin(page, {
     email: ROOT_ADMIN.email,
@@ -123,15 +120,16 @@ test('logout ends the session and protected pages ask for login again', async ({
   watch.allowHttp({
     status: [400, 401, 403],
     method: 'GET',
-    url: /^\/(api\/v2\/system\/(role|service|service_type)|_internal\/ai\/usage)\b/,
-    reason: 'df-admin-interface#580: data requests sent during and after logout',
+    url: /^\/(api\/v2|_internal)\//,
+    reason:
+      'df-admin-interface#580: data requests sent during and after logout',
     optional: true,
   });
-  await page.locator('button.profile-icon').click();
+  await page.getByTestId('account').click();
   const loggedOut = page.waitForResponse(
     r => SESSION.test(r.url()) && r.request().method() === 'DELETE'
   );
-  await page.getByRole('menuitem', { name: /^\s*log\s*out\s*$/i }).click();
+  await page.getByTestId('logout').click();
   expect((await loggedOut).ok(), 'DELETE session must succeed').toBe(true);
 
   await page.waitForURL(u => u.hash.startsWith('#/auth/login'));
@@ -164,11 +162,13 @@ test('logout ends the session and protected pages ask for login again', async ({
   await expect(loginForm(page).email).toBeVisible();
 });
 
-test('an expired session redirects to login and returns to the page', async ({
+test('an expired session asks to log in again, and the login page returns to the page', async ({
   page,
   api,
   watch,
 }) => {
+  // The list needs a row, and a new server has no role.
+  await api.create('role', { name: uniqueName('role'), is_active: true });
   await loginAsRoot(page);
   await openRoute(page, '/api-connections/role-based-access');
   await expect(content(page).locator('table[mat-table]')).toBeVisible();
@@ -184,20 +184,26 @@ test('an expired session redirects to login and returns to the page', async ({
   expect(killed.ok(), 'server-side logout of the browser session').toBe(true);
 
   watch.allowHttp({
-    status: [401, 403],
-    url: /\/api\/v2\//,
+    // 400: the page has let go of the token that is of no use any more.
+    status: [400, 401, 403],
+    url: /^\/(api\/v2|_internal)\//,
     reason: 'the browser session was expired on the server on purpose',
   });
   // The next thing the user does needs the API.
+  await page.getByTestId('menu-everything').click();
   const apiKeys = page.getByTestId('nav-api-connections-api-keys');
-  await expect(
-    apiKeys,
-    'the navigation group of the current page is open'
-  ).toBeVisible();
-  await apiKeys.click();
+  await expect(apiKeys).toBeVisible();
+  const dialog = page.getByTestId('session-dialog');
+  // A request of the page itself may have found out before the click.
+  await apiKeys.click({ timeout: 5_000 }).catch(async error => {
+    if (!(await dialog.isVisible())) throw error;
+  });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('session-other-way').click();
   await page.waitForURL(u => u.hash.startsWith('#/auth/login'), {
     timeout: 20_000,
   });
+  await expect(page.getByText('Your session ended')).toBeVisible();
   await expect(loginForm(page).email).toBeVisible();
   const returnUrl = new URLSearchParams(
     new URL(page.url()).hash.split('?')[1] ?? ''
@@ -205,7 +211,7 @@ test('an expired session redirects to login and returns to the page', async ({
   expect(
     returnUrl,
     'the login page must remember the page the user was on or going to'
-  ).toMatch(/^\/api-connections\/(api-keys|role-based-access)/);
+  ).toMatch(/^\/api-connections\/(api-keys|role-based-access)|^\/everything$/);
 
   const res = await submitLogin(page, ROOT_ADMIN);
   expect(res.ok()).toBe(true);
@@ -213,6 +219,8 @@ test('an expired session redirects to login and returns to the page', async ({
     timeout: 20_000,
   });
   await waitForShell(page);
+  // Everything is a list of links: the next page has the data.
+  if (returnUrl === '/everything') await apiKeys.click();
   await expect(
     content(page).locator('table[mat-table]'),
     'the page the user returns to must load its data with the new session'

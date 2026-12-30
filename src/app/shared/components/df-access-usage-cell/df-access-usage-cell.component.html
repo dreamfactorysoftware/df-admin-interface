@@ -2,25 +2,24 @@
   class="df-usage"
   data-testid="access-usage-cell"
   [class.df-usage--muted]="view.muted"
+  tabindex="0"
   [matTooltip]="tooltip"
   matTooltipClass="df-usage-tooltip">
+  <span class="df-usage__label">{{
+    view.relative ?? ('accessUsage.never' | transloco)
+  }}</span>
   <ng-container *ngIf="view.warning">
-    <fa-icon
-      class="df-usage__warning"
+    <i
+      class="df-square un"
       data-testid="access-usage-warning"
-      aria-hidden="true"
-      [icon]="faTriangleExclamation"></fa-icon>
+      aria-hidden="true"></i>
     <span class="cdk-visually-hidden">{{
       'accessUsage.disabledButAttempted' | transloco
     }}</span>
   </ng-container>
-  <span class="df-usage__label">{{
-    view.relative ?? ('accessUsage.never' | transloco)
-  }}</span>
 </span>
 <df-badge
   *ngIf="view.unreferenced"
   data-testid="access-usage-unreferenced"
-  variant="warning"
-  [dot]="false"
+  variant="neutral"
   [label]="'accessUsage.unreferenced' | transloco"></df-badge>

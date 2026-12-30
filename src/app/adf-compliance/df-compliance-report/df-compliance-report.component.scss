@@ -1,0 +1,326 @@
+@use '../../../styles/screens' as *;
+
+.back {
+  margin-bottom: var(--df-gap-block);
+}
+
+.bar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+  margin-bottom: var(--df-gap-block);
+}
+
+.api {
+  width: var(--df-field-m);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.page {
+  > :not(.sheet) {
+    max-width: 960px; // design: tables, as wide as the paper takes them
+  }
+}
+
+.missing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-block);
+
+  p {
+    margin: 0;
+  }
+}
+
+.title {
+  font: var(--df-type-section);
+  margin: 0 0 var(--df-gap-control);
+}
+
+.scope {
+  color: var(--df-text-2);
+  margin: 0 0 var(--df-gap-block);
+  max-width: var(--df-measure);
+}
+
+.facts,
+.short {
+  display: grid;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  grid-template-columns: 128px minmax(0, 1fr);
+  margin: 0;
+
+  dt {
+    color: var(--df-text-2);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+section {
+  margin-top: var(--df-gap-section);
+}
+
+// Everything after it only backs it up.
+.first section {
+  margin-top: var(--df-gap-block);
+}
+
+.after {
+  margin-top: var(--df-gap-control);
+}
+
+h3 {
+  break-after: avoid;
+  font: var(--df-type-lead);
+  letter-spacing: 0;
+  margin: 0 0 var(--df-gap-control);
+}
+
+p {
+  margin: 0 0 var(--df-gap-control);
+  max-width: var(--df-measure);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--df-border);
+  font-weight: 400;
+  // A narrow column keeps its words whole; only long names of columns break.
+  overflow-wrap: break-word;
+  padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+:is(th, td):last-child {
+  padding-right: 0;
+}
+
+td:has(code.long) {
+  width: 24%;
+}
+
+td code {
+  overflow-wrap: anywhere;
+
+  // It says by itself where it can break.
+  &.long {
+    overflow-wrap: break-word;
+  }
+}
+
+thead th {
+  border-bottom-color: var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+tr {
+  break-inside: avoid;
+}
+
+.checks {
+  .state {
+    white-space: nowrap;
+    width: 136px;
+  }
+
+  .refs {
+    width: 200px;
+
+    span {
+      display: block;
+    }
+  }
+}
+
+.reads {
+  margin-top: var(--df-gap-item);
+
+  caption {
+    padding-bottom: var(--df-gap-control);
+    text-align: left;
+  }
+
+  // Three words, three numbers, and the rest for the note.
+  th:nth-child(-n + 3) {
+    white-space: nowrap;
+  }
+
+  code {
+    display: block;
+  }
+}
+
+.num {
+  text-align: right;
+}
+
+.unchecked {
+  border-top: 1px solid var(--df-text);
+
+  th {
+    width: 30%;
+  }
+}
+
+// Room to write a result by hand.
+.manual th:last-child {
+  width: 40%;
+}
+
+.muted,
+.refs {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.kind {
+  display: block;
+}
+
+.muted,
+.manual .refs {
+  display: block;
+}
+
+// Links in one sentence, told apart.
+.look + .look {
+  margin-left: var(--df-gap-item);
+}
+
+@include phone {
+  .bar > :is(button, .api) {
+    width: 100%;
+  }
+
+  .facts,
+  .short {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--df-gap-word);
+
+    dd {
+      margin-bottom: var(--df-gap-control);
+    }
+  }
+
+  section {
+    overflow-x: auto;
+  }
+
+  table:not(.reads, .checks, .manual, .unchecked) {
+    min-width: 520px;
+  }
+
+  // The references go below the check.
+  .checks {
+    border-top: 1px solid var(--df-text);
+    display: block;
+
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+
+    td {
+      border: 0;
+      padding: 0;
+      width: auto;
+    }
+
+    tr {
+      border-bottom: 1px solid var(--df-border);
+      padding: var(--df-gap-control) 0;
+    }
+  }
+}
+
+// On paper: only the copy under the body (see beforePrint).
+@media screen {
+  ::ng-deep .cp-sheet {
+    display: none;
+  }
+}
+
+@media print {
+  ::ng-deep body.cp-printing {
+    > *:not(.cp-sheet) {
+      display: none !important;
+    }
+
+    print-color-adjust: exact;
+  }
+
+  ::ng-deep html:has(body.cp-printing),
+  ::ng-deep body.cp-printing {
+    background: none;
+    height: auto;
+    overflow: visible;
+  }
+
+  .page > :not(.sheet) {
+    max-width: none;
+  }
+
+  // Nothing to follow on paper.
+  .look {
+    display: none;
+  }
+
+  .facts,
+  .short {
+    grid-template-columns: 128px minmax(0, 1fr);
+  }
+
+  .title,
+  .scope {
+    break-after: avoid;
+  }
+
+  .facts {
+    break-inside: avoid;
+  }
+
+  .first {
+    border: 0;
+    padding: 0;
+  }
+
+  section {
+    overflow: visible;
+  }
+
+  table {
+    min-width: 0;
+  }
+
+  @page {
+    margin: 16mm;
+  }
+}
+
+// A name is read as text; only its letters are the clear ones.
+td code.df-name,
+code.df-name.df-name {
+  font: inherit;
+}

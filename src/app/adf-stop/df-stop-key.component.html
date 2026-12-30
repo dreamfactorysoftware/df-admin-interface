@@ -1,0 +1,510 @@
+<ng-container *ngIf="state() === 'ready' && now() as it; else other">
+  <!-- Whose key it is, and what goes down with it. -->
+  <ng-container *ngIf="phase() === 'key'">
+    <div class="facts" data-testid="stop-key">
+      <p *ngIf="start()" class="df-mono quiet">{{ start() }}</p>
+      <h1 class="df-title df-headline" tabindex="-1">
+        {{
+          (undone()
+            ? agentsStay()
+              ? 'stop.undone.partly'
+              : 'stop.undone.title'
+            : 'stop.key.title'
+          ) | transloco: { name: name(), agents: agentsStay() }
+        }}
+      </h1>
+      <ng-container *ngTemplateOutlet="agentsDown"></ng-container>
+      <p *ngIf="undone()" class="df-lead" role="status">
+        {{ triedLine() || ('stop.tried.trying' | transloco) }}
+      </p>
+      <ng-container *ngIf="!undone()">
+        <p class="df-lead">{{ lastUse() }}</p>
+        <p *ngIf="fromLine()" class="small" data-testid="stop-from">
+          {{ fromLine() }}
+        </p>
+      </ng-container>
+
+      <div class="reach" data-testid="stop-reach">
+        <ng-container *ngIf="reach() as r; else noReach">
+          <p *ngIf="reachesNothing()">{{ 'stop.reach.nothing' | transloco }}</p>
+          <ng-container *ngIf="r.reads.length">
+            <p>{{ 'stop.reach.reads' | transloco }}</p>
+            <ul>
+              <li *ngFor="let line of r.reads; trackBy: byPlace">{{ line }}</li>
+            </ul>
+          </ng-container>
+          <ng-container *ngIf="r.calls.length">
+            <p>{{ 'stop.reach.calls' | transloco }}</p>
+            <ul>
+              <li *ngFor="let line of r.calls; trackBy: byPlace">{{ line }}</li>
+            </ul>
+          </ng-container>
+          <ng-container *ngIf="r.writes.length; else noWrites">
+            <p>{{ 'stop.reach.writes' | transloco }}</p>
+            <ul>
+              <li *ngFor="let line of r.writes; trackBy: byPlace">
+                {{ line }}
+              </li>
+            </ul>
+          </ng-container>
+          <ng-template #noWrites>
+            <p *ngIf="r.reads.length && !r.calls.length">
+              {{ 'stop.reach.noWrites' | transloco }}
+            </p>
+          </ng-template>
+        </ng-container>
+        <ng-template #noReach>
+          <p class="quiet">
+            {{
+              (reachState() === 'loading'
+                ? 'stop.reach.loading'
+                : 'stop.reach.notKnown'
+              ) | transloco
+            }}
+          </p>
+        </ng-template>
+      </div>
+
+      <ng-container *ngIf="steps().length">
+        <h2>{{ 'stop.steps.title' | transloco }}</h2>
+        <ng-container *ngTemplateOutlet="happened"></ng-container>
+      </ng-container>
+    </div>
+
+    <div class="do">
+      <p *ngIf="own()" class="df-lead" data-testid="stop-own">
+        {{ 'stop.key.own' | transloco }}
+      </p>
+      <ng-container *ngIf="!own()">
+        <p *ngIf="!undone()" class="df-lead" data-testid="stop-consequence">
+          {{
+            (unused() ? 'stop.down.unused' : 'stop.down.will')
+              | transloco: { name: name(), owner: owner() }
+          }}
+          <ng-container *ngIf="through().length">{{
+            'stop.down.through' | transloco: { names: through().join(', ') }
+          }}</ng-container>
+        </p>
+        <ng-container *ngTemplateOutlet="wrong"></ng-container>
+      </ng-container>
+      <div class="actions">
+        <button
+          *ngIf="!own()"
+          mat-flat-button
+          type="button"
+          color="primary"
+          data-testid="stop-confirm"
+          [attr.aria-disabled]="busy() ? true : null"
+          (click)="$event.detail < 2 && stop()">
+          <df-named
+            [key]="busy() === 'stop' ? 'stop.stopping' : 'stop.stop'"
+            [names]="{ name: name() }"></df-named>
+        </button>
+        <a class="act" [routerLink]="stopRoute" data-testid="stop-other">{{
+          (undone() ? 'stop.another' : 'stop.notThis') | transloco
+        }}</a>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- Refused from now on. -->
+  <ng-container *ngIf="phase() === 'stopped'">
+    <div class="facts" data-testid="stop-stopped">
+      <h1 class="df-title df-headline" tabindex="-1">
+        {{ 'stop.stopped.title' | transloco: { name: name() }
+        }}<df-mark
+          *ngIf="refused()"
+          tone="on"
+          [word]="'stop.tried.mark' | transloco"></df-mark
+        ><df-mark
+          *ngIf="letIn()"
+          tone="no"
+          [word]="'stop.tried.markIn' | transloco"></df-mark>
+      </h1>
+      <p *ngIf="half()" class="wrong" role="alert" data-testid="stop-half">
+        {{ 'stop.half.title' | transloco }} {{ half() }}
+      </p>
+      <p class="df-lead" role="status" data-testid="stop-tried">
+        {{
+          triedLine() ||
+            (tried() === 'trying' ? ('stop.tried.trying' | transloco) : '')
+        }}
+        <button
+          *ngIf="tried() !== 'trying'"
+          type="button"
+          class="act"
+          data-testid="stop-try"
+          (click)="tryIt()">
+          {{
+            (triedLine() ? 'stop.tried.again' : 'stop.tried.try') | transloco
+          }}
+        </button>
+      </p>
+      <df-status-meaning
+        *ngIf="refusedWith() as last"
+        [status]="last.status"
+        [sent]="last.sent"></df-status-meaning>
+      <p class="df-lead" data-testid="stop-others">
+        {{ others() }}
+        <a
+          *ngIf="it.tried?.calls"
+          class="act"
+          routerLink="/activity"
+          [queryParams]="{ key: it.key.keyId, outcome: 'refused' }"
+          >{{ 'stop.others.look' | transloco }}</a
+        >
+      </p>
+
+      <ng-container *ngIf="steps().length"
+        ><ng-container *ngTemplateOutlet="happened"></ng-container
+      ></ng-container>
+
+      <div *ngIf="reach() as r" class="reach">
+        <p>
+          {{
+            (reachesNothing()
+              ? 'stop.stopped.nothingEither'
+              : 'stop.stopped.nothing'
+            ) | transloco
+          }}
+        </p>
+        <ul class="struck">
+          <li *ngFor="let line of r.reads; trackBy: byPlace">
+            <s>{{ line }}</s>
+          </li>
+          <li *ngFor="let line of r.calls; trackBy: byPlace">
+            <s>{{ line }}</s>
+          </li>
+          <li *ngFor="let line of r.writes; trackBy: byPlace">
+            <s>{{ 'stop.report.write' | transloco: { what: line } }}</s>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="do">
+      <p class="df-lead">
+        {{ 'stop.down.until' | transloco: { name: name(), owner: owner() } }}
+      </p>
+      <ng-container *ngTemplateOutlet="wrong"></ng-container>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="stop-replace"
+        aria-describedby="stop-replace-note"
+        [attr.aria-disabled]="busy() ? true : null"
+        (click)="$event.detail < 2 && askReplace()">
+        {{
+          (busy() === 'replace'
+            ? 'stop.replace.busy'
+            : canMail()
+              ? 'stop.replace.send'
+              : 'stop.replace.make'
+          ) | transloco: { owner: owner() }
+        }}
+      </button>
+      <p id="stop-replace-note" class="small quiet">
+        {{ 'stop.replace.note' | transloco }}
+      </p>
+      <df-key-watch [key]="{ id: it.key.keyId, name: name() }"></df-key-watch>
+      <div class="words">
+        <ng-container *ngTemplateOutlet="reportWord"></ng-container>
+        <button
+          type="button"
+          class="act"
+          data-testid="stop-undo"
+          [attr.aria-expanded]="asksUndo()"
+          [attr.aria-disabled]="busy() ? true : null"
+          (click)="$event.detail < 2 && askUndo()">
+          {{
+            (busy() === 'undo' ? 'stop.undo.busy' : 'stop.undo.do') | transloco
+          }}
+        </button>
+      </div>
+      <!-- It lets the old key in again, so that is asked once. -->
+      <div
+        *ngIf="asksUndo()"
+        class="undo"
+        role="group"
+        aria-labelledby="stop-undo-note"
+        data-testid="stop-undo-ask">
+        <p id="stop-undo-note">
+          {{ 'stop.undo.sure' | transloco: { name: name() } }}
+          <ng-container *ngIf="agentsBack() as names">{{
+            'stop.agents.back' | transloco: { names }
+          }}</ng-container>
+          <ng-container *ngIf="agentsStay() as names">{{
+            'stop.agents.stay' | transloco: { names }
+          }}</ng-container>
+        </p>
+        <div class="actions">
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="stop-undo-no"
+            (click)="asksUndo.set(false)">
+            {{ 'stop.undo.no' | transloco }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="stop-undo-yes"
+            [attr.aria-disabled]="busy() ? true : null"
+            (click)="$event.detail < 2 && undo()">
+            {{ 'stop.undo.yes' | transloco }}
+          </button>
+        </div>
+      </div>
+      <ng-container *ngTemplateOutlet="reportText"></ng-container>
+    </div>
+  </ng-container>
+
+  <!-- The new key is on its way. -->
+  <ng-container *ngIf="phase() === 'waiting'">
+    <div class="facts" data-testid="stop-waiting">
+      <h1 class="df-title df-headline" tabindex="-1">
+        <ng-container *ngIf="it.called; else notYet"
+          >{{ 'stop.waiting.called' | transloco: { name: name() }
+          }}<df-mark
+            tone="on"
+            [word]="'stop.waiting.calledMark' | transloco"></df-mark
+        ></ng-container>
+        <ng-template #notYet
+          >{{
+            (fetched()
+              ? 'stop.waiting.fetched'
+              : it.owner
+                ? 'stop.waiting.notFetched'
+                : 'stop.waiting.nobody'
+            ) | transloco: { owner: owner(), name: name() }
+          }}<df-mark
+            tone="un"
+            [word]="'stop.waiting.mark' | transloco"></df-mark
+        ></ng-template>
+      </h1>
+      <p *ngIf="!it.called" class="df-lead">
+        {{ 'stop.waiting.on' | transloco }}
+        {{ 'stop.down.until' | transloco: { name: name(), owner: owner() } }}
+      </p>
+      <ng-container *ngTemplateOutlet="agentsDown"></ng-container>
+      <ng-container *ngTemplateOutlet="happened"></ng-container>
+      <p class="small" data-testid="stop-others">
+        {{ others() }}
+        <a
+          *ngIf="it.tried?.calls"
+          class="act"
+          routerLink="/activity"
+          [queryParams]="{ key: it.key.keyId, outcome: 'refused' }"
+          >{{ 'stop.others.look' | transloco }}</a
+        >
+      </p>
+    </div>
+
+    <div class="do">
+      <ng-container *ngTemplateOutlet="wrong"></ng-container>
+      <ng-container *ngIf="!it.called && !fetched()">
+        <ng-container *ngIf="link() as open; else noLink">
+          <ng-container *ngIf="deputy() as next">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              data-testid="stop-deputy"
+              aria-describedby="stop-deputy-note"
+              [attr.aria-disabled]="busy() ? true : null"
+              (click)="sendToDeputy(next.id, next.name)">
+              {{ 'stop.link.deputy' | transloco: { name: next.name } }}
+            </button>
+            <p id="stop-deputy-note" class="small">
+              {{ 'stop.link.deputyNote' | transloco: { owner: owner() } }}
+            </p>
+          </ng-container>
+          <!-- Who gets it, how often and how long, before it leaves. -->
+          <p id="stop-share-note" role="status" data-testid="stop-share-note">
+            {{
+              'stop.link.' + (sent() ?? 'note')
+                | transloco: { until: linkUntil() }
+            }}
+          </p>
+          <!-- The link has it. It can go without, and says so. -->
+          <df-server-address
+            [forOthers]="true"
+            [canLeave]="true"></df-server-address>
+          <div class="actions">
+            <button
+              mat-stroked-button
+              type="button"
+              data-testid="stop-share"
+              aria-describedby="stop-share-note"
+              (click)="share(open)">
+              {{ 'stop.link.share' | transloco }}
+            </button>
+            <button
+              *ngIf="sent()"
+              type="button"
+              class="act"
+              data-testid="stop-link-more"
+              [attr.aria-disabled]="busy() ? true : null"
+              (click)="anotherLink()">
+              {{ 'stop.link.more' | transloco }}
+            </button>
+          </div>
+        </ng-container>
+        <ng-template #noLink>
+          <ng-container *ngIf="made()?.apiKey as secret; else more">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              data-testid="stop-copy-key"
+              (click)="copy(secret)">
+              {{ 'stop.link.copyKey' | transloco }}
+            </button>
+            <p class="small">{{ 'stop.link.copyKeyNote' | transloco }}</p>
+          </ng-container>
+          <ng-template #more>
+            <button
+              *ngIf="canLink()"
+              mat-flat-button
+              color="primary"
+              type="button"
+              data-testid="stop-link"
+              [attr.aria-disabled]="busy() ? true : null"
+              (click)="anotherLink()">
+              {{
+                (it.link ? 'stop.link.another' : 'stop.link.make') | transloco
+              }}
+            </button>
+            <p *ngIf="canLink() && it.link?.state === 'open'" class="small">
+              {{ 'stop.link.anotherNote' | transloco }}
+            </p>
+          </ng-template>
+        </ng-template>
+      </ng-container>
+      <df-key-watch
+        [key]="{ id: it.key.keyId, name: name() }"
+        [replaced]="true"></df-key-watch>
+      <div class="words">
+        <ng-container *ngTemplateOutlet="reportWord"></ng-container>
+        <button
+          type="button"
+          class="act"
+          data-testid="stop-again"
+          (click)="asksAgain.set(true)">
+          {{ 'stop.waiting.stopNew' | transloco }}
+        </button>
+      </div>
+      <ng-container *ngTemplateOutlet="reportText"></ng-container>
+    </div>
+  </ng-container>
+</ng-container>
+
+<ng-template #agentsDown>
+  <p
+    *ngFor="let agent of now()?.agents; trackBy: byId"
+    class="df-lead"
+    data-testid="stop-agent-down">
+    {{ 'stop.agents.down' | transloco: { name: agent.name } }}
+    <button
+      type="button"
+      class="act"
+      data-testid="stop-start-agent"
+      [attr.aria-disabled]="busy() ? true : null"
+      (click)="startAgent(agent)">
+      <df-named
+        key="stop.agents.start"
+        [names]="{ name: agent.name }"></df-named>
+    </button>
+  </p>
+</ng-template>
+
+<ng-template #happened>
+  <ol class="df-list steps" data-testid="stop-steps">
+    <li
+      *ngFor="let step of steps(); trackBy: byPlace"
+      [class.quiet]="step.mark === 'un'">
+      <span class="quiet">{{ timeOf(step.at) }}</span>
+      <span
+        >{{ 'stop.steps.' + step.key | transloco: step.params
+        }}<df-mark
+          *ngIf="step.mark as tone"
+          [tone]="tone"
+          [quiet]="true"
+          [word]="
+            (tone === 'on' ? 'stop.steps.done' : 'stop.steps.open') | transloco
+          "></df-mark
+      ></span>
+    </li>
+  </ol>
+</ng-template>
+
+<ng-template #reportWord>
+  <button
+    type="button"
+    class="act"
+    data-testid="stop-report"
+    [attr.aria-disabled]="busy() ? true : null"
+    (click)="writeReport()">
+    {{ 'stop.report.make' | transloco }}
+  </button>
+</ng-template>
+
+<ng-template #reportText>
+  <div *ngIf="report() as text" class="report">
+    <textarea
+      class="df-input"
+      readonly
+      rows="12"
+      data-testid="stop-report-text"
+      [attr.aria-label]="'stop.report.make' | transloco"
+      [value]="text"></textarea>
+    <button mat-stroked-button type="button" (click)="copy(text)">
+      {{ 'stop.report.copy' | transloco }}
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #wrong>
+  <p
+    *ngIf="error() as text"
+    class="wrong"
+    role="alert"
+    data-testid="stop-error">
+    {{ text | transloco }}
+  </p>
+</ng-template>
+
+<ng-template #other>
+  <div class="facts">
+    <p *ngIf="state() === 'loading'" class="df-lead quiet" role="status">
+      {{ 'stop.loading' | transloco }}
+    </p>
+    <ng-container *ngIf="state() === 'gone'">
+      <h1 class="df-title df-headline" tabindex="-1">
+        {{ 'stop.gone.title' | transloco }}
+      </h1>
+      <p class="df-lead">{{ 'stop.gone.text' | transloco }}</p>
+    </ng-container>
+    <ng-container *ngIf="state() === 'failed'">
+      <h1 class="df-title df-headline" tabindex="-1">
+        {{ 'stop.failed.key' | transloco }}
+      </h1>
+      <p class="df-lead">{{ 'stop.failed.text' | transloco }}</p>
+    </ng-container>
+  </div>
+  <div *ngIf="state() !== 'loading'" class="do">
+    <button
+      *ngIf="state() === 'failed'"
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="stop-again"
+      (click)="read(true)">
+      {{ 'stop.failed.again' | transloco }}
+    </button>
+    <a mat-stroked-button [routerLink]="stopRoute">{{
+      'stop.gone.list' | transloco
+    }}</a>
+  </div>
+</ng-template>

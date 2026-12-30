@@ -1,0 +1,144 @@
+<ng-container *transloco="let t; scope: 'compare'; read: 'compare'">
+  <div class="tools" *ngIf="sheet() as data">
+    <mat-form-field
+      *ngIf="apis.length > 1"
+      class="api"
+      appearance="outline"
+      subscriptSizing="dynamic">
+      <mat-label>{{ t('sheet.api') }}</mat-label>
+      <mat-select
+        [value]="loading()?.service ?? data.service"
+        (valueChange)="choose($event)"
+        data-testid="compare-sheet-api">
+        <mat-option
+          *ngFor="let api of apis; trackBy: trackIndex"
+          [value]="api.service"
+          >{{ api.label }}</mat-option
+        >
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field
+      *ngIf="tables().length > 1"
+      class="api"
+      appearance="outline"
+      subscriptSizing="dynamic">
+      <mat-label>{{ t('sheet.table') }}</mat-label>
+      <mat-select
+        [value]="loading()?.table ?? data.subject.table"
+        (valueChange)="chooseTable($event)"
+        data-testid="compare-sheet-table">
+        <mat-option
+          *ngFor="let table of tables(); trackBy: trackIndex"
+          [value]="table"
+          >{{ table }}</mat-option
+        >
+      </mat-select>
+    </mat-form-field>
+    <span class="state" role="status">{{
+      loading() ? t('sheet.loading') : failed() ? t('sheet.failed') : ''
+    }}</span>
+    <button
+      *ngIf="picture().personal && !data.sample"
+      mat-stroked-button
+      type="button"
+      data-testid="compare-sheet-values"
+      [attr.aria-pressed]="shown()"
+      (click)="shown.set(!shown())">
+      {{ t(shown() ? 'cover' : 'show') }}
+    </button>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      [disabled]="!!loading()"
+      data-testid="compare-sheet-print"
+      (click)="print()">
+      {{ t('sheet.print') }}
+    </button>
+    <button mat-button type="button" mat-dialog-close>
+      {{ t('sheet.close') }}
+    </button>
+  </div>
+  <article
+    *ngIf="sheet() as data"
+    class="page"
+    [attr.aria-busy]="!!loading()"
+    data-testid="compare-sheet">
+    <df-logo></df-logo>
+    <h1 mat-dialog-title class="df-title">
+      {{ t('sheet.title', { api: data.api }) }}
+    </h1>
+    <p class="about">{{ t('sheet.what') }}</p>
+    <p class="about">
+      {{ t('sheet.about', { table: data.subject.table, at: at() }) }}
+      <span *ngIf="data.sample">{{ t('sample') }}&ngsp;</span>
+      <span *ngIf="picture().more.length">{{
+        t('sheet.more', { names: picture().more.join(', ') })
+      }}</span>
+    </p>
+    <df-compare-picture
+      [picture]="picture()"
+      [table]="data.subject.table"
+      [person]="data.person"
+      [shown]="shown()"></df-compare-picture>
+    <p
+      *ngIf="notAsked() as names"
+      class="after"
+      data-testid="compare-not-asked">
+      {{ t('sheet.notAsked', { names }) }}
+    </p>
+    <div class="facts">
+      <section>
+        <h2>{{ t('sheet.readers', { table: data.subject.table }) }}</h2>
+        <dl>
+          <div *ngFor="let group of groups(); trackBy: trackIndex">
+            <dt>{{ t('sheet.' + group.sight) }}</dt>
+            <dd>
+              <span
+                *ngFor="
+                  let name of group.names.slice(0, most);
+                  trackBy: trackIndex
+                "
+                >{{ words(name) }}</span
+              >
+              <span *ngIf="group.names.length > most">{{
+                t('sheet.others', { count: group.names.length - most })
+              }}</span>
+            </dd>
+          </div>
+        </dl>
+        <p
+          *ngIf="withoutRole() as names"
+          class="after"
+          data-testid="compare-sheet-without-role">
+          {{ t('sheet.withoutRole', { names }) }}
+        </p>
+      </section>
+      <section
+        *ngIf="data.compliance as c"
+        data-testid="compare-sheet-compliance">
+        <h2>{{ t('sheet.compliance', { name: c.name }) }}</h2>
+        <p>{{ t('sheet.checks', { pass: c.pass, checked: c.checked }) }}</p>
+        <ol *ngIf="c.open.length">
+          <li *ngFor="let item of c.open; trackBy: trackIndex">
+            {{ item.title }}
+            <small>{{ t('sheet.acts.' + item.who) }}</small>
+          </li>
+        </ol>
+      </section>
+      <section *ngIf="open().length" data-testid="compare-sheet-open">
+        <h2>{{ t('sheet.open') }}</h2>
+        <ul>
+          <li *ngFor="let item of open(); trackBy: trackIndex">
+            {{ words(item) }}
+            <df-new-keys-real
+              *ngIf="item.key === 'newKeysReal'"
+              [bare]="true"
+              [values]="data.subject.values"
+              (changed)="reread()"></df-new-keys-real>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </article>
+</ng-container>

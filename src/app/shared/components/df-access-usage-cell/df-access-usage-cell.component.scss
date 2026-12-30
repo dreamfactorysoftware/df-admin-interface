@@ -1,23 +1,12 @@
-// Token-driven so light, dark, and phosphor all stay legible.
-:host {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--df-space-2);
-  white-space: nowrap;
-}
-
+:host,
 .df-usage {
   display: inline-flex;
   align-items: center;
-  gap: var(--df-space-2);
+  white-space: nowrap;
 }
-
-// Never used or stale: quiet, not alarming.
 .df-usage--muted {
-  color: var(--df-text-faint);
+  color: var(--df-text-2);
 }
-
-// Inactive credential still being sent.
-.df-usage__warning {
-  color: var(--df-warning);
+:host {
+  gap: var(--df-gap-item);
 }

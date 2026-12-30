@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { DfForgotPasswordComponent } from './df-forgot-password.component';
+import {
+  DfForgotPasswordComponent,
+  withoutMail,
+} from './df-forgot-password.component';
 import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from '../../../transloco-loader';
 import { ActivatedRoute } from '@angular/router';
@@ -289,5 +292,87 @@ describe('DfForgotPasswordComponent - Email Reset', () => {
     expect(
       component.forgetPasswordForm.controls['email'].validator
     ).toBeTruthy();
+  });
+});
+
+describe('Forgotten password without email', () => {
+  const reset = (
+    administrators: boolean,
+    users: boolean,
+    commandFor: 'all' | 'users' = 'all'
+  ) => ({
+    byMail: { administrators, users },
+    installation: 'docker' as const,
+    command: 'reset it',
+    commandFor,
+  });
+
+  it('says nothing with email, or on a server that does not tell', () => {
+    expect(withoutMail()).toBeNull();
+    expect(withoutMail(reset(true, true))).toBeNull();
+  });
+
+  it('offers the command to whom it serves', () => {
+    expect(withoutMail(reset(false, false))).toMatchObject({
+      who: 'everybody',
+      command: 'reset it',
+      askAdmin: false,
+    });
+    expect(withoutMail(reset(false, false, 'users'))).toMatchObject({
+      command: 'reset it',
+      askAdmin: true,
+    });
+    expect(withoutMail(reset(false, true, 'users'))).toMatchObject({
+      who: 'administrators',
+      command: null,
+      askAdmin: true,
+    });
+    expect(withoutMail(reset(true, false, 'users'))).toMatchObject({
+      who: 'users',
+      command: 'reset it',
+      askAdmin: false,
+    });
+  });
+
+  it('shows it before anything is typed, and claims no email after', () => {
+    TestBed.configureTestingModule({
+      imports: [
+        DfForgotPasswordComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+      ],
+      providers: [
+        provideTransloco({
+          config: { defaultLang: 'en', availableLangs: ['en'] },
+          loader: TranslocoHttpLoader,
+        }),
+        { provide: ActivatedRoute, useValue: { data: {} } },
+        { provide: DfAuthService, useValue: authServiceMock },
+        { provide: DfPasswordService, useValue: passwordServiceMock },
+        {
+          provide: DfSystemConfigDataService,
+          useValue: {
+            environment$: of({
+              authentication: {
+                loginAttribute: 'email',
+                passwordReset: reset(false, false),
+              },
+            }),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(DfForgotPasswordComponent);
+    fixture.detectChanges();
+    const note = fixture.nativeElement.querySelector('[data-testid=no-mail]');
+    expect(note.textContent).toContain('reset it');
+    passwordServiceMock.requestPasswordReset.mockReturnValue(of(noQuestion));
+    fixture.componentInstance.forgetPasswordForm.patchValue({
+      email: 'somebody@example.com',
+    });
+    fixture.componentInstance.requestReset();
+    expect(fixture.componentInstance.alertMsg).toBe(
+      'userManagement.alerts.noResetEmail'
+    );
   });
 });

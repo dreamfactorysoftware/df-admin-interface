@@ -1,9 +1,10 @@
-import { Routes } from '@angular/router';
+import { Router, Routes } from '@angular/router';
 import { routes as appRoutes } from 'src/app/routes';
 import { ROUTES } from '../types/routes';
 import {
   accessibleRoutes,
   generateBreadcrumb,
+  isLeaving,
   recordLabelFromRouteData,
   transformRoutes,
 } from './route';
@@ -21,21 +22,9 @@ describe('Route Utilities', () => {
       {
         path: '/test',
         route: 'test',
-        icon: '',
-        subRoutes: [{ path: '/test/child', route: 'child', icon: '' }],
+        subRoutes: [{ path: '/test/child', route: 'child' }],
       },
     ]);
-  });
-
-  it('should give an icon to top-level pillar routes only', () => {
-    const routes: Routes = [
-      { path: ROUTES.HOME, children: [{ path: ROUTES.HOME }] },
-    ];
-
-    const result = transformRoutes(routes);
-
-    expect(result[0].icon).toBe(`assets/img/nav/${ROUTES.HOME}.svg`);
-    expect(result[0].subRoutes?.[0].icon).toBe('');
   });
 
   it('should filter and transform routes based on allowed tabs', () => {
@@ -100,6 +89,21 @@ describe('Route Utilities', () => {
     expect(database).toEqual({ label: 'my-claims' });
   });
 
+  it.each([
+    ['/alerts', ['alerts']],
+    ['/agents', ['ai', 'agents']],
+    ['/admin-settings/logs', ['system-settings', 'logs']],
+    [
+      '/admin-settings/logs/view/app.log',
+      ['system-settings', 'logs', 'app.log'],
+    ],
+    ['/system-settings/config/cache', ['system-settings', 'cache']],
+  ])('names the pages above %s', (url, labels) => {
+    expect(generateBreadcrumb(appRoutes, url).map(c => c.label)).toEqual(
+      labels
+    );
+  });
+
   describe('recordLabelFromRouteData', () => {
     it('should read the record name resolved under `data`', () => {
       expect(
@@ -133,5 +137,20 @@ describe('Route Utilities', () => {
       expect(recordLabelFromRouteData({ data: 'paywall' })).toBeUndefined();
       expect(recordLabelFromRouteData(undefined)).toBeUndefined();
     });
+  });
+});
+
+describe('isLeaving', () => {
+  const router = (to: string | null) =>
+    ({
+      url: '/home/show?api=claims',
+      getCurrentNavigation: () => (to ? { extractedUrl: to } : null),
+      serializeUrl: (url: string) => url,
+    }) as unknown as Router;
+
+  it('knows another page from another state of this one', () => {
+    expect(isLeaving(router('/api-security/deciders'))).toBe(true);
+    expect(isLeaving(router('/home/show?api=loans'))).toBe(false);
+    expect(isLeaving(router(null))).toBe(false);
   });
 });

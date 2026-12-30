@@ -12,7 +12,8 @@ import { DfApi, E2E_SERVICE_PREFIX } from './fixtures/df-api';
  * curl command still pastes into Postman and works.
  */
 
-const HEX_KEY = /\b[0-9a-f]{32,64}\b/;
+// Cells follow each other without a space in the text of a table.
+const HEX_KEY = /[0-9a-f]{32,64}/;
 const MASK = '••••••••••••';
 /** A DreamFactory API key (hex) or a session JWT — either may appear in a
  *  generated snippet depending on which identity is selected. */
@@ -21,21 +22,42 @@ const CREDENTIAL =
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-async function setPresentation(page: Page, on: boolean) {
+/** The toggle sits in the account menu. */
+async function openToggle(page: Page) {
+  await page.getByTestId('account').click({ timeout: 10_000 });
   const toggle = page.getByTestId('presentation-toggle');
-  await expect(toggle).toBeVisible({ timeout: 10_000 });
-  const isOn = (await toggle.getAttribute('aria-pressed')) === 'true';
-  if (isOn !== on) {
+  await expect(toggle).toBeVisible();
+  return toggle;
+}
+
+async function setPresentation(page: Page, on: boolean) {
+  const toggle = await openToggle(page);
+  if ((await toggle.getAttribute('aria-pressed')) !== String(on)) {
     await toggle.click();
   }
   await expect(toggle).toHaveAttribute('aria-pressed', String(on));
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeHidden();
+}
+
+/** Home has a table too, so wait for the list of this page. */
+async function waitForApiKeys(page: Page) {
+  await expect(
+    page.locator('df-manage-apps-table table tbody tr').first()
+  ).toBeVisible({ timeout: 15_000 });
 }
 
 async function gotoApiKeys(page: Page) {
   await page.goto('/dreamfactory/dist/#/api-connections/api-keys');
-  await expect(page.locator('table tbody tr').first()).toBeVisible({
-    timeout: 15_000,
-  });
+  await waitForApiKeys(page);
+}
+
+/** Keys are covered until somebody asks for one. Shows the first one. */
+async function showKey(page: Page) {
+  const show = page.getByTestId('api-key-show').first();
+  await show.click();
+  await expect(page.locator('table')).toContainText(HEX_KEY);
+  return show;
 }
 
 const OIDC_SERVICE = `${E2E_SERVICE_PREFIX}presentation_oidc`;
@@ -74,9 +96,10 @@ test.describe('presentation mode', () => {
   test('the toggle is reachable from every page and starts off', async ({
     page,
   }) => {
-    const toggle = page.getByTestId('presentation-toggle');
-    await expect(toggle).toBeVisible({ timeout: 15_000 });
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(await openToggle(page)).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
   });
 
   test('API keys disappear from the DOM, not just from view', async ({
@@ -84,11 +107,9 @@ test.describe('presentation mode', () => {
   }) => {
     await gotoApiKeys(page);
 
-    // Baseline: the page really is leaking keys before the toggle.
-    const before = await page.locator('table').innerText();
-    expect(before, 'page must show real keys with the toggle off').toMatch(
-      HEX_KEY
-    );
+    // Covered from the start; one is shown, so that there is one to hide.
+    expect(await page.locator('table').innerHTML()).not.toMatch(HEX_KEY);
+    await showKey(page);
 
     await setPresentation(page, true);
 
@@ -102,29 +123,25 @@ test.describe('presentation mode', () => {
     expect(html, 'the key must be absent from the markup').not.toMatch(HEX_KEY);
   });
 
-  test('the per-field eye reveals one key without navigating away', async ({
-    page,
-  }) => {
+  test('"Show" uncovers one key without navigating away', async ({ page }) => {
     await gotoApiKeys(page);
-
-    // Capture a real key first, with masking off, to compare against.
-    const rowText = await page.locator('table tbody tr').first().innerText();
-    const realKey = rowText.match(HEX_KEY)?.[0];
-    expect(realKey, 'needed a real key to compare against').toBeTruthy();
-
     await setPresentation(page, true);
 
-    const row = page.locator('table tbody tr').first();
-    const eye = page.getByTestId('secret-eye').first();
-    await expect(eye).toBeVisible();
-
-    await eye.click();
-    await expect(row).toContainText(realKey as string);
-    // Table rows navigate on click; the eye must not take the list with it.
+    const table = page.locator('table');
+    const show = await showKey(page);
+    const keys = (await table.innerText()).match(new RegExp(HEX_KEY, 'g'));
+    expect(keys, 'only the one that was asked for').toHaveLength(1);
+    // Table rows navigate on click; the button must not take the list with it.
     expect(page.url()).toContain('/api-connections/api-keys');
 
-    await eye.click();
-    await expect(row).not.toContainText(realKey as string);
+    await show.click();
+    await expect(table).not.toContainText(HEX_KEY);
+
+    // The clipboard gets the real key while the screen does not.
+    await page.getByTestId('api-key-copy').first().click();
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toBe(keys?.[0]);
+    await expect(table).not.toContainText(HEX_KEY);
   });
 
   test('curl snippets mask the credentials but copy the real command', async ({
@@ -142,12 +159,19 @@ test.describe('presentation mode', () => {
     await expect(snippet).toBeVisible({ timeout: 20_000 });
     await expect(snippet).toContainText('curl');
 
-    // The real command, captured before anything is masked.
-    const realSnippet = await snippet.innerText();
+    // As yourself there is nothing secret in the command, so send as a key.
+    await page.getByTestId('try-it-identity').click();
+    await page.getByRole('option').nth(1).click();
+    // Covered at any time, not only while presenting.
+    await expect(snippet).toContainText(MASK);
+    await copy.click();
+    const realSnippet = await page.evaluate(() =>
+      navigator.clipboard.readText()
+    );
     const credential = realSnippet.match(CREDENTIAL)?.[0];
     expect(
       credential,
-      'the snippet must carry a credential for this test to mean anything'
+      'the copy must carry a credential for this test to mean anything'
     ).toBeTruthy();
 
     await setPresentation(page, true);
@@ -179,6 +203,8 @@ test.describe('presentation mode', () => {
     const row = page.locator('table tbody tr', { hasText: OIDC_SERVICE });
     await expect(row.first()).toBeVisible({ timeout: 25_000 });
     await row.first().click();
+    // The list has a text input too: its search.
+    await page.waitForURL(/authentication\/\d+/);
 
     const secret = page.locator('input[type="text"]').first();
     await expect(secret).toBeVisible({ timeout: 15_000 });
@@ -215,7 +241,8 @@ test.describe('presentation mode', () => {
     test(`no credential survives on ${route}`, async ({ page }) => {
       await setPresentation(page, false);
       await page.goto(`/dreamfactory/dist/#${route}`);
-      await page.waitForLoadState('networkidle');
+      await waitForApiKeys(page);
+      await showKey(page);
       const before = await page.locator('body').innerText();
       expect(
         before,
@@ -224,7 +251,7 @@ test.describe('presentation mode', () => {
 
       await setPresentation(page, true);
       await page.goto(`/dreamfactory/dist/#${route}`);
-      await page.waitForLoadState('networkidle');
+      await waitForApiKeys(page);
 
       const after = await page.locator('body').innerText();
       expect(after, `${route} still shows a credential`).not.toMatch(
@@ -244,19 +271,52 @@ test.describe('presentation mode', () => {
       timeout: 15_000,
     });
 
-    await expect(page.getByTestId('presentation-toggle')).toHaveAttribute(
+    await expect(await openToggle(page)).toHaveAttribute(
       'aria-pressed',
       'true'
     );
     expect(await page.locator('table').innerText()).not.toMatch(HEX_KEY);
   });
 
-  test('turning it off puts the keys back', async ({ page }) => {
+  test('a link shows its key only when asked, whoever is signed in', async ({
+    page,
+  }) => {
+    const key = 'ab'.repeat(32);
+    // The server's part is played: a link is used up by opening it.
+    await page.route('**/system/key_link/open', route =>
+      route.fulfill({
+        json: {
+          name: 'E2E app',
+          api_key: key,
+          active: true,
+          can: [],
+          made_by: 'Ada',
+          expires_at: '2027-01-01 08:00:00',
+        },
+      })
+    );
+    await page.goto('/dreamfactory/dist/#/key/T0ken');
+    await page.getByTestId('key-page-show').click();
+    await expect(page.getByTestId('key-page-reveal')).toBeVisible();
+    expect(await page.locator('body').innerHTML()).not.toMatch(HEX_KEY);
+
+    await page.getByTestId('key-page-copy').click();
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toBe(key);
+    expect(await page.locator('body').innerHTML()).not.toMatch(HEX_KEY);
+
+    await page.getByTestId('key-page-reveal').click();
+    await expect(page.getByTestId('key-page-key')).toHaveText(key);
+  });
+
+  test('turning it off leaves the keys covered', async ({ page }) => {
     await gotoApiKeys(page);
+    await showKey(page);
     await setPresentation(page, true);
     expect(await page.locator('table').innerText()).not.toMatch(HEX_KEY);
 
     await setPresentation(page, false);
-    expect(await page.locator('table').innerText()).toMatch(HEX_KEY);
+    expect(await page.locator('table').innerText()).not.toMatch(HEX_KEY);
+    await showKey(page);
   });
 });

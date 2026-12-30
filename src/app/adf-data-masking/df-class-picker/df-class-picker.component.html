@@ -1,20 +1,20 @@
 <button
   type="button"
   class="chip"
-  [ngClass]="'dm-tier-' + tier"
   [class.is-review]="verdict === 'review'"
   [class.is-clear]="verdict === 'clear'"
   [disabled]="disabled"
   [attr.tabindex]="tabIndex"
+  #trigger="matMenuTrigger"
   [matMenuTriggerFor]="menu"
   data-testid="dm-class-chip">
-  <mat-icon *ngIf="tier === 'restricted'" class="chip-lock" aria-hidden="true"
-    >lock</mat-icon
-  >
   <span class="chip-label" [attr.title]="label">{{
     labelKey | transloco
   }}</span>
-  <mat-icon class="chip-caret" aria-hidden="true">expand_more</mat-icon>
+  <mat-icon
+    class="chip-caret"
+    aria-hidden="true"
+    svgIcon="expand_more"></mat-icon>
 </button>
 
 <!-- Items render only when the menu opens: a wide table has one picker
@@ -22,11 +22,7 @@
 <mat-menu #menu="matMenu" class="dm-class-menu" xPosition="after">
   <ng-template matMenuContent>
     <ng-container *ngFor="let g of groups">
-      <div
-        class="menu-group"
-        [ngClass]="'dm-tier-' + g.tier"
-        role="presentation">
-        <span class="menu-dot" aria-hidden="true"></span>
+      <div class="menu-group" role="presentation">
         {{ 'dataMasking.tiers.' + g.tier | transloco }}
       </div>
       <button
@@ -41,8 +37,7 @@
             *ngIf="verdict !== 'clear' && c.id === cls"
             class="menu-check"
             aria-hidden="true"
-            >check</mat-icon
-          >
+            svgIcon="check"></mat-icon>
         </span>
       </button>
     </ng-container>
@@ -50,18 +45,25 @@
     <button
       mat-menu-item
       type="button"
-      [class.is-current]="verdict === 'clear'"
+      [class.is-current]="verdict === 'clear' && !open"
       data-testid="dm-class-none"
       (click)="choose(null)">
       <span class="menu-item">
         {{ 'dataMasking.notSensitive' | transloco }}
         <mat-icon
-          *ngIf="verdict === 'clear'"
+          *ngIf="verdict === 'clear' && !open"
           class="menu-check"
           aria-hidden="true"
-          >check</mat-icon
-        >
+          svgIcon="check"></mat-icon>
       </span>
+    </button>
+    <button
+      *ngIf="canUndecide"
+      mat-menu-item
+      type="button"
+      data-testid="dm-undecide"
+      (click)="undecide.emit()">
+      {{ 'dataMasking.undecide' | transloco }}
     </button>
   </ng-template>
 </mat-menu>

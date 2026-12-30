@@ -131,9 +131,9 @@ interface Col extends FixColumn {
 const ME = { admin_id: 1, name: 'Kevin Admin', email: 'admin@dmui.local' };
 const ADMINS = [
   ME,
-  { admin_id: 2, name: 'Priya Shah', email: 'priya@example.com' },
+  { admin_id: 2, name: 'Paula Reed', email: 'paula@example.com' },
   { admin_id: 3, name: 'Marco Rossi', email: 'marco@example.com' },
-  { admin_id: 4, name: 'Dana Okafor', email: 'dana@example.com' },
+  { admin_id: 4, name: 'Dora Olsen', email: 'dora@example.com' },
   { admin_id: 5, name: 'Lee Chen', email: 'lee@example.com' },
 ];
 const HOUR = 3_600_000;
@@ -327,10 +327,10 @@ function buildState(opts: DataMaskingMockOptions) {
     decide(
       'crm.CustomerContacts.AccountName',
       'username',
-      'Priya Shah',
+      'Paula Reed',
       iso(2 * DAY)
     );
-    decide('crm.CustomerContacts.LeadSource', null, 'Priya Shah', iso(2 * DAY));
+    decide('crm.CustomerContacts.LeadSource', null, 'Paula Reed', iso(2 * DAY));
     decide(
       'crm.hr_staff.salary',
       'financial_personal',
@@ -388,10 +388,10 @@ function buildState(opts: DataMaskingMockOptions) {
       'scan',
       `Scan finished: ${total} columns in ${fx.services.length} databases`
     );
-    ev(26 * HOUR, 'Priya Shah', 'mode', 'Masking set to Preview');
+    ev(26 * HOUR, 'Paula Reed', 'mode', 'Masking set to Preview');
     ev(
       27 * HOUR,
-      'Priya Shah',
+      'Paula Reed',
       'rule',
       'Added a column name rule for National ID',
       '(^|_)(ssn|nino|bsn)($|_)',
@@ -399,21 +399,21 @@ function buildState(opts: DataMaskingMockOptions) {
     );
     ev(
       2 * DAY,
-      'Priya Shah',
+      'Paula Reed',
       'decision',
       'Kept masked as Username',
       'crm.CustomerContacts.AccountName'
     );
     ev(
       2 * DAY + 60_000,
-      'Priya Shah',
+      'Paula Reed',
       'decision',
       'Marked not sensitive',
       'crm.CustomerContacts.LeadSource'
     );
     ev(
       3 * DAY,
-      'Dana Okafor',
+      'Dora Olsen',
       'blocked',
       'A filter on a masked column ran on masked values',
       'crm.CustomerContacts.EMail'

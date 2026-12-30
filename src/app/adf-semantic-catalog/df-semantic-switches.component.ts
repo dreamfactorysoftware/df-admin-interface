@@ -27,16 +27,14 @@ import { confirmSemantic } from './df-semantic-confirm-dialog.component';
 import {
   SemanticMcpServer,
   Translate,
-  exposesService,
-  overviewTotals,
+  listed,
+  othersOf,
   serverMessage,
 } from './semantic-catalog';
 import { SemanticCatalogApiService } from './semantic-catalog-api.service';
 
 /** More servers than this are folded behind "Show all". */
 const FOLD_ABOVE = 3;
-/** Names spelled out when a switch reaches other databases. */
-const NAMES_SHOWN = 5;
 
 /**
  * Who gets this catalog: one switch per MCP server that serves the database,
@@ -62,6 +60,8 @@ export class DfSemanticSwitchesComponent implements OnChanges {
   @Input({ required: true }) service = '';
   /** The running MCP servers that serve this database. */
   @Input({ required: true }) servers: SemanticMcpServer[] = [];
+  /** Those switched on just now: connected clients get it with a new start. */
+  @Input() begun: number[] = [];
   /** A server's switch was saved. */
   @Output() switched = new EventEmitter<{ id: number; on: boolean }>();
 
@@ -150,14 +150,7 @@ export class DfSemanticSwitchesComponent implements OnChanges {
     if (server.exposes?.every(name => name === here)) return of(true);
     return this.api.overview().pipe(
       switchMap(rows => {
-        const others = rows
-          .filter(
-            r =>
-              r.service.toLowerCase() !== here &&
-              exposesService(server, r.service) &&
-              overviewTotals(r).approved > 0
-          )
-          .map(r => r.label || r.service);
+        const others = othersOf(server, here, rows);
         if (!others.length) return of(true);
         if (this.dialog.openDialogs.length) return of(false);
         const way = on ? 'on' : 'off';
@@ -165,25 +158,11 @@ export class DfSemanticSwitchesComponent implements OnChanges {
           title: this.t(`switch.${way}Title`, { server: server.label }),
           message: this.t(`switch.${way}Also`, {
             server: server.label,
-            names: this.listed(others),
+            names: listed(others, this.t, this.transloco.getActiveLang()),
           }),
           confirm: this.t(`switch.${way}Confirm`),
         });
       })
-    );
-  }
-
-  private listed(names: string[]): string {
-    const rest = names.length - NAMES_SHOWN;
-    return new Intl.ListFormat(this.transloco.getActiveLang(), {
-      type: 'conjunction',
-    }).format(
-      rest > 1
-        ? [
-            ...names.slice(0, NAMES_SHOWN),
-            this.t('switch.more', { count: rest }),
-          ]
-        : names
     );
   }
 }

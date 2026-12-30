@@ -35,10 +35,13 @@ type EditField = 'scope' | 'description';
 export class DfAaScopesComponent {
   readonly store = inject(AauthStore);
   private router = inject(Router);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   query = '';
   editing: { roleId: number; field: EditField } | null = null;
   draft = '';
+  /** Why the scope name was not saved. */
+  refused: string | null = null;
 
   @ViewChild('editInput') set editInput(el: ElementRef<HTMLInputElement>) {
     if (el) {
@@ -72,11 +75,23 @@ export class DfAaScopesComponent {
 
   edit(s: AauthScope, field: EditField): void {
     this.editing = { roleId: s.roleId, field };
+    this.refused = null;
     this.draft = (field === 'scope' ? s.scope : s.description) ?? '';
   }
 
-  cancel(): void {
-    this.editing = null;
+  /** Enter and Escape hand the focus back to the cell. */
+  leave(s: AauthScope, save: boolean): void {
+    const cell = this.editing?.field === 'scope' ? 'name' : 'desc';
+    if (save) this.commit(s);
+    else this.editing = null;
+    if (this.editing) return;
+    setTimeout(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>(
+          `[data-testid="aa-scope-${s.roleId}"] [data-testid="aa-scope-${cell}"]`
+        )
+        ?.focus()
+    );
   }
 
   commit(s: AauthScope): void {
@@ -88,11 +103,11 @@ export class DfAaScopesComponent {
       this.editing = null;
       return;
     }
-    const ok =
+    this.refused =
       e.field === 'scope'
         ? this.store.updateScope(s.roleId, { scope: next })
         : this.store.updateScope(s.roleId, { description: next || null });
-    if (ok) this.editing = null;
+    if (!this.refused) this.editing = null;
   }
 
   toggle(s: AauthScope, enabled: boolean): void {

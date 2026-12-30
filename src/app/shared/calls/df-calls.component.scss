@@ -1,0 +1,227 @@
+@use '../../../styles/screens' as *;
+@use '../../../styles/drawings' as *;
+
+.line {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.2fr) minmax(0, 2.4fr) minmax(0, 1.8fr)
+    168px;
+  /* The last one holds the longest time, with a year and seconds. */
+  align-items: center;
+  gap: 0 var(--df-gap-item);
+  width: 100%;
+  min-height: calc(var(--df-row) - 1px);
+  padding: var(--df-gap-control) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+
+  /* An open one is no longer the thing to press. */
+  &:hover:not([aria-expanded='true']) {
+    background: var(--df-hover);
+  }
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+.line--named {
+  grid-template-columns:
+    minmax(0, 2.4fr) minmax(0, 1.8fr)
+    168px;
+}
+.who .df-name,
+.table,
+.path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.what {
+  display: flex;
+  align-items: baseline;
+  gap: var(--df-gap-control);
+  min-width: 0;
+}
+/* The arrow of a fold, as in styles/_base.scss: the button is the whole line,
+   the arrow stands behind its first word. */
+.opens::after {
+  @include arrow;
+  @include arrow-behind;
+  align-self: center;
+}
+[aria-expanded='true'] .opens::after {
+  @include arrow-down;
+}
+.table {
+  flex: none;
+  max-width: 50%;
+}
+.path {
+  min-width: 0;
+  color: var(--df-text-2);
+}
+/* The tool and its server, and the path below them. */
+.what--tool {
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-control);
+
+  .path {
+    flex-basis: 100%;
+  }
+}
+.note {
+  margin-left: var(--df-gap-word);
+}
+.when {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tests {
+  margin-top: var(--df-gap-item);
+}
+.before {
+  padding: var(--df-gap-item) 0 var(--df-gap-control);
+  border-bottom: 1px solid var(--df-border);
+  color: var(--df-text-2);
+}
+
+.open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--df-gap-control);
+  padding: var(--df-gap-word) 0 var(--df-gap-block);
+}
+.open .act {
+  margin-right: var(--df-gap-control);
+}
+.links .act,
+.decide .act,
+.open > .act {
+  margin-right: 0;
+}
+.scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+.details {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    height: var(--df-row-dense);
+    padding: 0 var(--df-gap-item) 0 0;
+    border-bottom: 1px solid var(--df-border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  th {
+    color: var(--df-text-2);
+    font: var(--df-type-small);
+  }
+  th:last-child,
+  td:last-child {
+    padding-right: 0;
+  }
+  .asked {
+    min-width: 160px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .num {
+    text-align: right;
+  }
+}
+.via {
+  display: block;
+}
+.decide,
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control);
+}
+.decide:has(.act),
+.links {
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+
+/* Two rows of text to a line, and one fact per row where it is opened. */
+@include phone-part {
+  .line,
+  .line--named {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .who {
+    grid-row: 1;
+  }
+  .what {
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 0 var(--df-gap-control);
+  }
+  .table {
+    max-width: 100%;
+  }
+  /* Room for the arrow, so that it never stands on a line of its own. */
+  .path {
+    max-width: calc(100% - var(--df-gap-section));
+  }
+  .end {
+    grid-column: 1 / -1;
+  }
+  .when {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .line--named .what {
+    grid-column: 1;
+  }
+  .details {
+    &,
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tr {
+      padding: var(--df-gap-control) 0;
+      border-bottom: 1px solid var(--df-border);
+    }
+    td {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--df-gap-control);
+      height: auto;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .num {
+      text-align: left;
+    }
+    td[data-label]::before {
+      content: attr(data-label);
+      width: 120px;
+      color: var(--df-text-2);
+    }
+    code {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}

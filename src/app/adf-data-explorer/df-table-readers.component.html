@@ -1,0 +1,184 @@
+<ng-container *transloco="let t; scope: 'dataExplorer'">
+  <div class="panel-head">
+    <h3>{{ t('dataExplorer.readers.title') }}</h3>
+    <button
+      mat-icon-button
+      type="button"
+      [attr.aria-label]="t('dataExplorer.close')"
+      (click)="closeClicked.emit()">
+      <mat-icon svgIcon="close"></mat-icon>
+    </button>
+  </div>
+
+  <df-skeleton *ngIf="!readers" variant="line" [count]="6"></df-skeleton>
+
+  <ng-container *ngIf="readers as all">
+    <p class="data" *ngIf="columnsKnown">
+      {{
+        personalNames
+          ? t('dataExplorer.readers.holds', { columns: personalNames })
+          : undecided
+            ? ''
+            : t('dataExplorer.readers.noPersonal')
+      }}
+      <ng-container *ngIf="undecided">{{
+        t('dataExplorer.personal.check', { columns: undecided })
+      }}</ng-container>
+    </p>
+
+    <section
+      *ngFor="let group of groups; trackBy: trackGroup"
+      [attr.data-testid]="'readers-' + group.kind">
+      <h4>{{ t('dataExplorer.readers.group.' + group.kind) }}</h4>
+      <p class="quiet" *ngIf="!group.rows">
+        {{ t('dataExplorer.readers.failed.' + group.kind) }}
+      </p>
+      <p
+        class="quiet"
+        *ngIf="
+          group.rows &&
+          !group.rows.length &&
+          !(group.kind === 'person' && all.peopleWithoutRole.length)
+        ">
+        {{ t('dataExplorer.readers.none.' + group.kind) }}
+      </p>
+      <ul *ngIf="group.rows?.length" class="df-list">
+        <li *ngFor="let row of group.rows; trackBy: trackRow">
+          <span class="who" [class.alone]="row.ways.length">
+            <a
+              *ngIf="row.reader.link as link; else plain"
+              class="df-link df-name"
+              [routerLink]="link"
+              >{{ row.reader.name }}</a
+            >
+            <ng-template #plain
+              ><span class="df-name">{{ row.reader.name }}</span></ng-template
+            >
+          </span>
+          <ng-container *ngIf="!row.ways.length; else ways">
+            <ng-container
+              *ngTemplateOutlet="
+                sight;
+                context: { $implicit: row.reader.sight, light: row.light }
+              "></ng-container>
+            <span class="quiet how">
+              <ng-container *ngIf="group.kind !== 'admin' || row.through">
+                <span *ngIf="group.kind !== 'person'; else person">{{
+                  t('dataExplorer.readers.through.' + group.kind, {
+                    names: row.through,
+                  })
+                }}</span>
+                <ng-template #person>
+                  <span *ngFor="let words of row.person">{{ words }}</span>
+                </ng-template>
+                <span *ngIf="row.reader.changes">{{
+                  t('dataExplorer.readers.changesToo')
+                }}</span>
+                <span *ngIf="row.reader.someRows">{{
+                  t('dataExplorer.readers.someRows')
+                }}</span>
+                <span *ngIf="group.kind === 'key' && row.reader.usageKnown">{{
+                  row.used
+                    ? t(
+                        'dataExplorer.readers.' +
+                          (row.reader.tested ? 'lastTest' : 'used'),
+                        { when: row.used }
+                      )
+                    : t('dataExplorer.readers.never')
+                }}</span>
+              </ng-container>
+            </span>
+          </ng-container>
+          <ng-template #ways>
+            <ng-container *ngFor="let w of row.ways; trackBy: trackWay">
+              <span class="quiet how way">
+                <span>{{
+                  t('dataExplorer.readers.way.' + w.way.by, {
+                    name: w.way.name,
+                  })
+                }}</span>
+                <span
+                  *ngIf="w.way.changes"
+                  class="changes"
+                  data-testid="readers-changes">
+                  {{ t('dataExplorer.readers.changesToo') }}</span
+                >
+                <span *ngIf="w.way.someRows">{{
+                  t('dataExplorer.readers.someRows')
+                }}</span>
+              </span>
+              <ng-container
+                *ngTemplateOutlet="
+                  sight;
+                  context: { $implicit: w.way.sight, light: w.light }
+                "></ng-container>
+            </ng-container>
+          </ng-template>
+        </li>
+      </ul>
+      <ng-container *ngIf="group.kind === 'key'">
+        <p class="quiet" *ngIf="all.stopped.length">
+          {{
+            t('dataExplorer.readers.stopped', { names: all.stopped.join(', ') })
+          }}
+        </p>
+        <p
+          class="quiet"
+          *ngFor="let role of all.unusedRoles; trackBy: trackRole">
+          <a
+            class="df-link df-name"
+            [routerLink]="['/api-connections/role-based-access', role.id]"
+            >{{ role.name }}</a
+          >
+          {{ t('dataExplorer.readers.unusedRole') }}
+        </p>
+        <p class="quiet" *ngIf="all.roleless.length">
+          {{
+            t('dataExplorer.readers.roleless', {
+              names: all.roleless.join(', '),
+            })
+          }}
+        </p>
+      </ng-container>
+      <p
+        class="quiet"
+        *ngIf="group.kind === 'person' && all.peopleWithoutRole.length">
+        {{
+          t('dataExplorer.readers.peopleWithoutRole', {
+            names: all.peopleWithoutRole.join(', '),
+          })
+        }}
+      </p>
+    </section>
+
+    <div class="actions">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="readers-export"
+        (click)="exportCsv()">
+        {{ t('dataExplorer.readers.export') }}
+      </button>
+      <button
+        *ngIf="canGive"
+        class="act"
+        type="button"
+        data-testid="readers-give"
+        (click)="giveAccess.emit()">
+        {{ t('dataExplorer.readers.give') }}
+      </button>
+    </div>
+    <p class="quiet" role="status">
+      <ng-container *ngIf="exported">{{
+        t('dataExplorer.readers.exported', { file: exported })
+      }}</ng-container>
+    </p>
+  </ng-container>
+
+  <ng-template #sight let-sight let-light="light">
+    <span class="sight" *ngIf="sight !== 'none'" [attr.data-sight]="sight">
+      {{ t('dataExplorer.readers.sight.' + sight)
+      }}<i *ngIf="light === 'idle'" class="df-square un" aria-hidden="true"></i>
+    </span>
+  </ng-template>
+</ng-container>

@@ -1,5 +1,7 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, APIRequestContext, Page } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
+import { DfApi } from './fixtures/df-api';
+import { createMcpFixtures, destroyMcpFixtures } from './fixtures/mcp-fixtures';
 
 /**
  * Regression guard for component styles that leak onto the rest of the app.
@@ -7,11 +9,14 @@ import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
  * Angular 16 keeps a component's <style> in <head> for the whole session once
  * the component has rendered (REMOVE_STYLES_ON_COMPONENT_DESTROY is false until
  * v17), so any ::ng-deep rule without a :host prefix is effectively global from
- * then on. The Data Explorer used to clip the shell's mat-sidenav-content this
+ * then on. The Data Explorer used to clip the shell's content this
  * way, which removed the page scrollbar everywhere until a hard refresh.
  */
 
-const SHELL_SCROLLER = 'mat-sidenav-content.sidenav-content';
+// Databases of its own, one of them with a table.
+const PREFIX = 'e2e_fxstyle_';
+const DB = `${PREFIX}db`;
+const SHELL_SCROLLER = 'main.shell-content';
 
 async function shellOverflowY(page: Page) {
   return page
@@ -23,11 +28,9 @@ async function openExplorerTable(page: Page) {
   await page.goto('/dreamfactory/dist/#/api-connections/data-explorer', {
     waitUntil: 'domcontentloaded',
   });
-  const db = page
-    .locator('.db-item', {
-      has: page.locator('.db-type', { hasText: /sqlite/i }),
-    })
-    .first();
+  // The page opens a database by itself; the list is one step back.
+  await page.locator('.explorer-back').click({ timeout: 20_000 });
+  const db = page.locator(`.db-item[title="${DB}"]`);
   await expect(db).toBeVisible({ timeout: 20_000 });
   await db.click();
   const table = page.locator('.table-item').first();
@@ -39,6 +42,26 @@ async function openExplorerTable(page: Page) {
 }
 
 test.describe('component style leaks', () => {
+  let http: APIRequestContext;
+  let api: DfApi;
+  let dbId = 0;
+
+  test.beforeAll(async ({ playwright }, testInfo) => {
+    const { baseURL } = testInfo.project.use;
+    http = await playwright.request.newContext({ baseURL });
+    api = await DfApi.login(http);
+    dbId = (await createMcpFixtures(api, PREFIX)).dbId;
+    await api.post(`/api/v2/${DB}/_schema`, {
+      resource: [{ name: 'orders', field: [{ name: 'id', type: 'id' }] }],
+    });
+  });
+
+  test.afterAll(async () => {
+    await api.deletePath(`/api/v2/${DB}/_schema/orders`);
+    await destroyMcpFixtures(api, PREFIX);
+    await http.dispose();
+  });
+
   test.beforeEach(async ({ page }) => {
     await loginAsAdmin(page);
     await waitForAppReady(page);
@@ -49,21 +72,20 @@ test.describe('component style leaks', () => {
   }) => {
     await openExplorerTable(page);
 
-    // The explorer still clips its own sidenav content...
-    const inner = page.locator(
-      '.explorer-sidenav-container > .mat-drawer-content'
-    );
-    await expect(inner).toBeVisible();
-    expect(await inner.evaluate(el => getComputedStyle(el).overflowY)).toBe(
-      'hidden'
-    );
+    // The explorer scrolls its own table list...
+    await expect(page.locator('.explorer-content')).toBeVisible();
+    expect(
+      await page
+        .locator('.explorer-list')
+        .evaluate(el => getComputedStyle(el).overflowY)
+    ).toBe('auto');
     // ...but never the shell's scroller, even while it is on screen.
     expect(await shellOverflowY(page)).toBe('auto');
 
     // Leave for a long page: the shell must still scroll.
-    await page.evaluate(() => {
-      location.hash = '#/api-connections/api-types/database/5';
-    });
+    await page.evaluate(id => {
+      location.hash = `#/api-connections/api-types/database/${id}`;
+    }, dbId);
     await page.waitForSelector('df-service-details', { timeout: 20_000 });
     expect(await shellOverflowY(page)).toBe('auto');
 
@@ -71,7 +93,7 @@ test.describe('component style leaks', () => {
     const unscoped = await page.evaluate(
       () =>
         Array.from(document.head.querySelectorAll('style')).filter(s =>
-          /(^|[},])\s*\.mat-(sidenav|drawer)-content[^{,]*\{[^}]*overflow:\s*hidden/.test(
+          /(^|[},])\s*\.shell-content(?!\[_ng)[^{,]*\{[^}]*overflow:\s*hidden/.test(
             s.textContent || ''
           )
         ).length
@@ -88,8 +110,13 @@ test.describe('component style leaks', () => {
         waitUntil: 'domcontentloaded',
       }
     );
+    await page
+      .getByTestId('role-paths')
+      .getByRole('button')
+      .first()
+      .click({ timeout: 20_000 });
     await page.waitForSelector('df-roles-access', { timeout: 20_000 });
-    await page.getByRole('button', { name: /create a new entry/i }).click();
+    await page.getByTestId('role-access-add').click();
     const select = page.locator('df-roles-access mat-select').first();
     await expect(select).toBeVisible({ timeout: 10_000 });
     await select.click();

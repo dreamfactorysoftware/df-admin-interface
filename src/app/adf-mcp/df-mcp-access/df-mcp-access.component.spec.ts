@@ -3,13 +3,22 @@
  * editor's allow_writes block, table limits, and create-with-key feeding the
  * store key that Connect snippets fill.
  */
+import {
+  provideRealValues,
+  realValues,
+} from 'src/app/shared/access/real-values.fixture';
+import { TableReadersService } from 'src/app/adf-data-explorer/services/table-readers.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslocoTestingModule } from '@ngneat/transloco';
+import { McpContextService } from '../mcp-context.service';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { DfRealValuesService } from 'src/app/shared/access/df-real-values.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfMcpAccessApiService, McpRole } from '../mcp-access-api.service';
+import { McpAgentApiService } from '../mcp-agent-api.service';
 import { McpBackendService } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
 import {
@@ -19,6 +28,7 @@ import {
 import {
   DfMcpAccessComponent,
   buildAccessRows,
+  throughRole,
 } from './df-mcp-access.component';
 
 const SERVER_ID = 15;
@@ -112,6 +122,22 @@ describe('buildAccessRows', () => {
   });
 });
 
+describe('throughRole', () => {
+  const list = [
+    { by: 'key' as const, id: 1, name: 'Portal', roleIds: [2] },
+    { by: 'person' as const, id: 1, name: 'Paula', roleIds: [2, 3] },
+  ];
+
+  it('names keys and people, and a stopped key as stopped', () => {
+    const row = { roleId: 2, keyName: 'Portal', keyStopped: false };
+    expect(throughRole(row, list)).toBe('key Portal, Paula signed in');
+    expect(throughRole({ ...row, keyStopped: true }, [])).toBe(
+      'key Portal (stopped)'
+    );
+    expect(throughRole({ ...row, keyName: null }, [])).toBe('');
+  });
+});
+
 describe('DfMcpAccessComponent', () => {
   let fixture: ComponentFixture<DfMcpAccessComponent>;
   let api: ReturnType<typeof apiStub>;
@@ -120,12 +146,26 @@ describe('DfMcpAccessComponent', () => {
   beforeEach(async () => {
     api = apiStub();
     await TestBed.configureTestingModule({
-      imports: [DfMcpAccessComponent],
+      imports: [
+        DfMcpAccessComponent,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+      ],
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
         { provide: DfMcpAccessApiService, useValue: api },
+        provideRealValues(),
         { provide: DfSnackbarService, useValue: snackbar },
+        {
+          provide: TableReadersService,
+          useValue: { sources: () => of({ keys: [], people: [], roles: [] }) },
+        },
+        {
+          provide: McpContextService,
+          useValue: {
+            load: () => of({ tables: new Map([['crm', ['orders', 'staff']]]) }),
+          },
+        },
       ],
     }).compileComponents();
   });
@@ -172,6 +212,28 @@ describe('DfMcpAccessComponent', () => {
     ]);
   });
 
+  it('says what a role can do on each API through this server', () => {
+    api.roles.mockReturnValue(
+      of([
+        role(1, 'reader', [
+          { serviceId: SERVER_ID, component: '*', verbMask: 1 },
+          { serviceId: 50, component: '_table/orders/*', verbMask: 31 },
+        ]),
+      ]) as any
+    );
+    const cmp = render(makeStore({ allow_writes: false }));
+    expect(cmp.does[1].map(d => [d.api, d.words.key])).toEqual([
+      // The role may write, the server does not let it.
+      ['CRM', 'access.words.readsOne'],
+      ['Files', 'access.words.none'],
+    ]);
+  });
+
+  it('tells the editor when writes are off for the server', () => {
+    expect(render(makeStore()).allowWrites).toBe(true);
+    expect(render(makeStore({ allow_writes: false })).allowWrites).toBe(false);
+  });
+
   it('only offers exposed services that carry an id to the editor', () => {
     const store = makeStore();
     store.backendServices = [
@@ -185,6 +247,13 @@ describe('DfMcpAccessComponent', () => {
 });
 
 describe('DfMcpAccessEditorComponent', () => {
+  const agentApi = {
+    allowKeys: jest.fn((store: McpEditorStore) => {
+      store.keysAllowed();
+      return of({});
+    }),
+  };
+
   let api: ReturnType<typeof apiStub>;
   const dialogRef = { close: jest.fn() };
 
@@ -192,11 +261,16 @@ describe('DfMcpAccessEditorComponent', () => {
     api = apiStub();
     dialogRef.close.mockReset();
     await TestBed.configureTestingModule({
-      imports: [DfMcpAccessEditorComponent],
+      imports: [
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+        DfMcpAccessEditorComponent,
+      ],
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
+        { provide: McpAgentApiService, useValue: agentApi },
         { provide: DfMcpAccessApiService, useValue: api },
+        ...provideRealValues(),
         { provide: MatDialogRef, useValue: dialogRef },
         {
           provide: MAT_DIALOG_DATA,
@@ -241,6 +315,10 @@ describe('DfMcpAccessEditorComponent', () => {
     );
     expect(api.createAppKey).toHaveBeenCalledWith('warehouse_access_app', 77);
     expect(store.createdApiKey).toBe('k3y');
+    // The key works at once: the server takes keys from now on.
+    expect(agentApi.allowKeys).toHaveBeenCalledWith(store);
+    expect(store.savedCfg.allowApiKeyAuth).toBe(true);
+    expect(store.dirty()).toBe(false);
     fixture.detectChanges();
     expect(
       fixture.nativeElement.querySelector('[data-testid="mcp-access-key"]')
@@ -249,13 +327,24 @@ describe('DfMcpAccessEditorComponent', () => {
     expect(dialogRef.close).not.toHaveBeenCalled(); // key screen first
   });
 
+  it('knows when closing would lose something', async () => {
+    const { cmp } = await make({ readAll: true });
+    expect(cmp.unsaved).toBe(false);
+    cmp.setLevel(row(cmp, 'crm'), 'none');
+    expect(cmp.unsaved).toBe(true);
+    cmp.setLevel(row(cmp, 'crm'), 'read');
+    expect(cmp.unsaved).toBe(false);
+    cmp.name = 'Readers';
+    expect(cmp.unsaved).toBe(true);
+  });
+
   it('blocks read-write when the server blocks writes', async () => {
     const { cmp, fixture } = await make({ allowWrites: false });
     cmp.setLevel(row(cmp, 'crm'), 'rw');
     expect(cmp.levels[50]).toBe('none');
     fixture.detectChanges();
     const rw = fixture.nativeElement.querySelector(
-      '[data-backend="crm"] [data-level="rw"]'
+      '[data-backend="crm"] [data-level="rw"] button'
     ) as HTMLButtonElement;
     expect(rw.disabled).toBe(true);
   });
@@ -283,7 +372,41 @@ describe('DfMcpAccessEditorComponent', () => {
         component: '_table/',
         verb_mask: 1,
       }),
+      expect.objectContaining({ component: '_schema/orders/*', verb_mask: 1 }),
+      expect.objectContaining({ component: '_spec', verb_mask: 1 }),
     ]);
+  });
+
+  it('masks a new role before it gets a key, unless real values were chosen', async () => {
+    const values = realValues([], { present: true, canSet: true });
+    const { cmp, fixture } = await make({ values });
+    const service = TestBed.inject(DfRealValuesService);
+    const mask = service.maskRole as jest.Mock;
+    mask.mockReturnValue(of({}));
+    expect(cmp.values).toBe('masked');
+    cmp.setLevel(row(cmp, 'crm'), 'read');
+    cmp.createKey = true;
+    cmp.save();
+    expect(mask).toHaveBeenCalledWith(77);
+    expect(mask.mock.invocationCallOrder[0]).toBeLessThan(
+      api.createAppKey.mock.invocationCallOrder[0]
+    );
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('not shown again');
+  });
+
+  it('makes no key for a role that could not be masked, and says so', async () => {
+    const values = realValues([], { present: true, canSet: true });
+    const { cmp, fixture } = await make({ values });
+    const service = TestBed.inject(DfRealValuesService);
+    (service.maskRole as jest.Mock).mockReturnValue(throwError(() => 'no'));
+    cmp.createKey = true;
+    cmp.save();
+    fixture.detectChanges();
+    expect(api.createAppKey).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain(
+      'It could not be covered, so it has no key yet.'
+    );
   });
 
   it('edit mode patches only the diff and closes on save', async () => {

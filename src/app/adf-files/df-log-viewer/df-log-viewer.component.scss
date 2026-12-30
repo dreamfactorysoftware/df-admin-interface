@@ -1,0 +1,85 @@
+@use '../../../styles/screens' as *;
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  padding-bottom: var(--df-gap-item);
+
+  .df-numeric {
+    color: var(--df-text-2);
+  }
+}
+.one {
+  margin: 0;
+  padding-bottom: var(--df-gap-item);
+}
+.search {
+  width: var(--df-field-m);
+}
+.switches {
+  display: flex;
+  gap: var(--df-gap-item);
+  margin-left: auto;
+}
+li {
+  display: grid;
+  grid-template-columns: 172px 72px minmax(0, 1fr);
+  gap: var(--df-gap-word) var(--df-gap-item);
+  box-sizing: border-box;
+  min-height: var(--df-row);
+  padding-block: var(--df-gap-control);
+}
+.time,
+.level {
+  color: var(--df-text-2);
+}
+.level.strong {
+  color: var(--df-text);
+}
+.message {
+  overflow-wrap: anywhere;
+}
+summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--df-gap-control);
+  cursor: pointer;
+}
+/* A long message is cut until it is opened. */
+details:not([open]) .message {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+pre {
+  max-height: var(--df-scroll);
+  margin: var(--df-gap-control) 0 0;
+  overflow: auto;
+  color: var(--df-text-2);
+  font: var(--df-type-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.more {
+  margin-top: var(--df-gap-item);
+}
+
+@include phone {
+  .search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+  .switches {
+    margin-left: 0;
+  }
+  li {
+    grid-template-columns: auto 1fr;
+
+    > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+}

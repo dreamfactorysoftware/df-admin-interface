@@ -25,19 +25,41 @@ describe('DfBadgeComponent', () => {
     expect(component.variantClass).toBe('df-badge--success');
   });
 
-  it('renders the label and the dot by default', () => {
-    component.label = 'Active';
+  const host = (): HTMLElement => fixture.nativeElement;
+  const mark = () => host().querySelector('.df-square')?.className;
+
+  it('marks a state behind its word and leaves a plain label plain', () => {
+    fixture.componentRef.setInput('label', 'Broken');
+    fixture.componentRef.setInput('variant', 'danger');
     fixture.detectChanges();
-    const host: HTMLElement = fixture.nativeElement;
-    expect(host.querySelector('.df-badge__label')?.textContent).toContain(
-      'Active'
+    expect(host().querySelector('.df-badge__label')?.textContent).toContain(
+      'Broken'
     );
-    expect(host.querySelector('.df-badge__dot')).toBeTruthy();
+    expect(mark()).toBe('df-square no');
+    fixture.componentRef.setInput('variant', 'warning');
+    fixture.detectChanges();
+    expect(mark()).toBe('df-square un');
+    fixture.componentRef.setInput('variant', 'success');
+    fixture.detectChanges();
+    expect(mark()).toBe('df-square on');
+    fixture.componentRef.setInput('variant', 'ai');
+    fixture.detectChanges();
+    expect(mark()).toBeUndefined();
+    expect(host().querySelector('.port')).toBeNull();
   });
 
-  it('hides the dot when dot is false', () => {
-    component.dot = false;
+  it('shows the two lamps for a connection only', () => {
+    fixture.componentRef.setInput('variant', 'danger');
+    fixture.componentRef.setInput('connection', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.df-badge__dot')).toBeNull();
+    expect(host().querySelector('.port')?.getAttribute('data-st')).toBe('open');
+    expect(mark()).toBeUndefined();
+  });
+
+  it('has no mark when dot is false', () => {
+    fixture.componentRef.setInput('variant', 'danger');
+    fixture.componentRef.setInput('dot', false);
+    fixture.detectChanges();
+    expect(mark()).toBeUndefined();
   });
 });

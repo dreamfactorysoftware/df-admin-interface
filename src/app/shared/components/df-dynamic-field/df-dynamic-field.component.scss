@@ -1,0 +1,11 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-control);
+  min-height: var(--df-control);
+}
+.file {
+  min-width: 0;
+  color: var(--df-text-2);
+  overflow-wrap: anywhere;
+}

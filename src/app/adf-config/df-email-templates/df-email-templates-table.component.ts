@@ -70,12 +70,18 @@ export class DfEmailTemplatesTableComponent extends DfManageTableComponent<Email
   filterQuery = getFilterQuery('emailTemplates');
 
   override deleteRow(row: EmailTemplateRow): void {
-    this.emailTemplateService.delete(row.id).subscribe(() => {
-      this.refreshTable();
-    });
+    this.emailTemplateService
+      .delete(row.id, {
+        snackbarSuccess: 'emailTemplates.alerts.deleteSuccess',
+      })
+      .subscribe(() => this.refreshTable());
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
     this.fetchTable(this.emailTemplateService, { limit, offset, filter });
   }
 }

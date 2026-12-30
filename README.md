@@ -17,6 +17,7 @@ DreamFactory is a secure, self-hosted enterprise data access platform that provi
     - [Lint](#lint)
     - [Lint and Fix](#lint-and-fix)
     - [Format](#format)
+    - [Design](#design)
 - [Running the tests](#running-the-tests)
   - [Run Unit Tests](#run-unit-tests)
   - [Run and Watch Unit Tests](#run-and-watch-unit-tests)
@@ -75,6 +76,10 @@ npm run lint:fix
 ```
 npm run prettier
 ```
+
+#### Design
+
+`npm run lint` also checks that styles use the design system. How to use it: [docs/design-system.md](docs/design-system.md).
 
 ## Running the tests
 

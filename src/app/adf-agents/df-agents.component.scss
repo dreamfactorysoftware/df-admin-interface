@@ -1,0 +1,118 @@
+@use '../../styles/screens' as *;
+
+.ag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+h2 {
+  margin: 0;
+  font: var(--df-type-section);
+}
+
+/* ---- requests ---- */
+.ag-pending {
+  margin-bottom: var(--df-gap-section);
+
+  h2 {
+    margin-bottom: var(--df-gap-item);
+  }
+}
+.ag-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control);
+  padding: var(--df-gap-control) 0;
+
+  p {
+    flex: 1 1 260px;
+    margin: 0;
+  }
+}
+.ag-note,
+.ag-empty {
+  color: var(--df-text-2);
+}
+.ag-empty {
+  margin: 0;
+}
+
+/* ---- form ---- */
+.ag-form {
+  margin-bottom: var(--df-gap-section);
+
+  .df-actions {
+    margin-top: var(--df-gap-control);
+  }
+}
+.ag-error {
+  margin: 0;
+  color: var(--df-danger);
+}
+
+/* ---- tables ---- */
+df-disclosure,
+.ag-scroll + .ag-scroll {
+  margin-top: var(--df-gap-section);
+}
+.ag-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
+
+  h2 {
+    margin-right: auto;
+  }
+}
+.ag-scroll {
+  overflow-x: auto;
+}
+.nowrap {
+  white-space: nowrap;
+}
+small {
+  display: block;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+.ag-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--df-gap-item);
+  white-space: nowrap;
+}
+.ag-off {
+  display: none;
+  color: var(--df-text-2);
+}
+.ag-reach td {
+  padding-bottom: var(--df-gap-block);
+}
+
+.ag-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0 0 var(--df-gap-item);
+
+  dt {
+    color: var(--df-text-2);
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+// Its page says it as well; that an agent is stopped stands below its name.
+@include phone {
+  .through {
+    display: none;
+  }
+  .ag-off {
+    display: block;
+  }
+}

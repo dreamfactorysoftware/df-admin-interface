@@ -1,0 +1,227 @@
+<div class="head">
+  <div class="address">
+    <span class="light"
+      ><span class="port" aria-hidden="true" [attr.data-st]="light().is"
+        ><i class="lk"></i><i class="ac"></i></span
+      >{{ light().says | transloco }}</span
+    >
+    <code data-testid="api-base-url">{{ baseUrl }}</code>
+    <button
+      mat-button
+      type="button"
+      data-testid="api-base-url-copy"
+      (click)="copyUrl()">
+      <span class="cdk-visually-hidden" *ngIf="!copied()">{{
+        'services.summary.copyUrl' | transloco
+      }}</span>
+      <span [attr.aria-hidden]="!copied() || null">{{
+        (copied() ? 'errors.copied' : 'artifactCard.copy') | transloco
+      }}</span>
+    </button>
+    <span class="type" *ngIf="typeLabel">{{ typeLabel }}</span>
+  </div>
+  <div class="actions">
+    <span class="ways">
+      <a
+        mat-button
+        data-testid="hub-docs"
+        [routerLink]="['/api-connections/api-docs', service.name]"
+        (click)="rememberForDocs()"
+        >{{ 'services.hub.docs' | transloco }}</a
+      >
+      <a
+        mat-button
+        data-testid="hub-settings"
+        routerLink="."
+        [queryParams]="{ view: 'settings' }"
+        >{{ 'services.hub.settings' | transloco }}</a
+      >
+    </span>
+    <!-- Without a key there is nothing to hand over. -->
+    <button
+      *ngIf="keys().length"
+      mat-stroked-button
+      type="button"
+      data-testid="hub-copy"
+      (click)="copyForDeveloper()">
+      {{ 'services.hub.copy.button' | transloco }}
+    </button>
+    <!-- While the API answers nobody, its settings are what to open. -->
+    <button
+      *ngIf="useContext().down; else mainly"
+      mat-stroked-button
+      type="button"
+      data-testid="hub-give-access"
+      (click)="giveAccess()">
+      {{ 'services.hub.giveAccess' | transloco }}
+    </button>
+    <ng-template #mainly>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="hub-give-access"
+        (click)="giveAccess()">
+        {{ 'services.hub.giveAccess' | transloco }}
+      </button>
+    </ng-template>
+  </div>
+</div>
+
+<p class="about" *ngIf="service.description">{{ service.description }}</p>
+
+<p class="off" *ngIf="!service.isActive" data-testid="hub-off">
+  {{ 'services.hub.off' | transloco }}
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    (click)="openSettings.emit()">
+    {{ 'services.hub.openSettings' | transloco }}
+  </button>
+</p>
+
+<!-- The same words as on Home; until these are known, what the check says. -->
+<df-api-problem class="health" [apiId]="service.id">
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    data-testid="hub-problem-settings"
+    (click)="openSettings.emit()">
+    {{ 'services.hub.openSettings' | transloco }}
+  </button>
+</df-api-problem>
+<df-service-health-panel
+  *ngIf="!quiet()"
+  class="health"
+  [hidden]="saidByHome()"
+  [serviceId]="service.id"
+  [serviceName]="service.name"
+  [serviceGroup]="group"
+  [active]="service.isActive"
+  [deprecated]="$any(service).deprecated"
+  [connectionOnly]="true"
+  [findingsOnly]="true"
+  (probed)="probed($event)">
+  <button
+    fix
+    mat-flat-button
+    color="primary"
+    type="button"
+    data-testid="hub-fix-connection"
+    (click)="openSettings.emit()">
+    {{ 'services.hub.openSettings' | transloco }}
+  </button>
+</df-service-health-panel>
+
+<div
+  #live
+  class="live"
+  *ngIf="isDatabase && service.isActive && probe() !== 'failed'">
+  <!-- What a press can cost is said before it. -->
+  <p *ngIf="holdsRows()" class="held" data-testid="hub-rows-held">
+    {{ 'charged.held' | transloco: { api: label } }}
+    <button mat-stroked-button type="button" (click)="readRows()">
+      {{ 'charged.once' | transloco }}
+    </button>
+  </p>
+  <df-live-data
+    *ngIf="!quiet()"
+    [serviceName]="service.name"
+    [label]="label"
+    [compare]="compare()"
+    [version]="version()"
+    [keyId]="showAs()"
+    (giveAccess)="giveAccess()"
+    (changed)="readCallers(true)"
+    (openSettings)="openSettings.emit()"></df-live-data>
+</div>
+<nav
+  *ngIf="isDatabase"
+  class="also"
+  [attr.aria-label]="'services.summary.links' | transloco">
+  <a
+    class="df-link"
+    routerLink="/api-connections/data-explorer"
+    [queryParams]="{ service: service.name }"
+    >{{ 'services.hub.explorer' | transloco }}</a
+  >
+  <a class="df-link" [routerLink]="['/admin-settings/schema', service.name]">{{
+    'schema' | transloco
+  }}</a>
+  <a
+    class="df-link"
+    *ngIf="semanticAvailable$ | async"
+    data-testid="semantic-jump"
+    [routerLink]="[semanticPath, service.name]"
+    >{{ 'services.semanticCatalog' | transloco }}</a
+  >
+</nav>
+
+<section class="df-section" data-testid="hub-callers">
+  <h2>{{ 'services.hub.callers' | transloco }}</h2>
+  <div class="unread" *ngIf="callersError() as error; else known">
+    <p role="alert">{{ 'services.hub.callersFailed' | transloco }}</p>
+    <button mat-stroked-button type="button" (click)="readCallers(true)">
+      {{ 'retry' | transloco }}
+    </button>
+    <df-error-detail [error]="error"></df-error-detail>
+  </div>
+  <ng-template #known>
+    <df-api-callers
+      *ngIf="callers() as list; else reading"
+      [callers]="list"
+      [tables]="tables()"
+      [limits]="limits()"
+      [service]="service"
+      [context]="useContext()"
+      [agents]="agents()"
+      [canShow]="isDatabase"
+      (changed)="callersChanged()"
+      (showAs)="showRowsAs($event)"></df-api-callers>
+    <ng-template #reading>
+      <div class="df-list reading" aria-busy="true"></div>
+    </ng-template>
+  </ng-template>
+</section>
+
+<!-- Goes again where the server keeps no such list. -->
+<section
+  class="df-section"
+  [hidden]="callsListed() === false"
+  data-testid="hub-calls">
+  <h2>{{ 'services.hub.calls' | transloco }}</h2>
+  <df-calls
+    [filter]="callFilter"
+    [max]="8"
+    [named]="callsNamed"
+    [version]="callsVersion()"
+    (available)="callsListed.set($event)"
+    (changed)="accessChanged()"></df-calls>
+  <p *ngIf="tests() as t" class="tests">
+    <a
+      class="df-link"
+      routerLink="/activity"
+      [queryParams]="testsQuery()"
+      data-testid="hub-tests"
+      >{{
+        (t.n === 1 ? 'services.hub.test' : 'services.hub.tests')
+          | transloco: { count: t.count }
+      }}</a
+    >
+  </p>
+</section>
+
+<df-charged-rows
+  [serviceId]="service.id"
+  [label]="label"
+  (is)="charged.set($event ?? unsaid())"></df-charged-rows>
+
+<df-api-protection
+  [version]="version()"
+  [service]="service"
+  [isDatabase]="isDatabase"
+  [tables]="tables()"
+  [callers]="callers()"
+  [limits]="limits()"></df-api-protection>

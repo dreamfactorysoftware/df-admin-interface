@@ -1,0 +1,539 @@
+<ng-container *ngIf="proves() as what; else whole">
+  <a
+    class="back"
+    [routerLink]="[]"
+    [queryParams]="{ key: what.key }"
+    data-testid="proof-calls"
+    ><span aria-hidden="true">← </span>{{ 'shell.menu.calls' | transloco }}</a
+  >
+  <df-call-proof
+    [page]="true"
+    [keyId]="what.key"
+    [api]="what.api"
+    [table]="what.table"></df-call-proof>
+</ng-container>
+
+<ng-template #whole>
+  <df-activity-totals *ngIf="logged()[view()] === false; else log">
+  </df-activity-totals>
+</ng-template>
+
+<ng-template #log>
+  <div class="activity" data-testid="activity">
+    <header class="head">
+      <h1 class="df-title" data-testid="activity-title">
+        <ng-container *ngFor="let word of title(); trackBy: trackPlace"
+          ><button
+            *ngIf="word.slot as slot; else plain"
+            type="button"
+            class="word"
+            (click)="choose(slot)">
+            <ng-container *ngTemplateOutlet="plain"></ng-container></button
+          ><ng-template #plain>{{ word.text }}</ng-template></ng-container
+        >
+      </h1>
+      <a
+        *ngIf="view() === 'calls' && key()"
+        mat-button
+        data-testid="calls-try"
+        [routerLink]="[]"
+        [queryParams]="{ try: 'key:' + key(), api: api(), table: table() }"
+        >{{ 'stop.proof.try' | transloco }}</a
+      >
+      <button
+        *ngIf="logged()[view()]"
+        mat-button
+        type="button"
+        [attr.data-testid]="'export-' + view()"
+        [attr.aria-label]="'Export ' + view() + ' as CSV'"
+        [attr.aria-disabled]="saving()"
+        (click)="view() === 'calls' ? exportCalls() : exportChanges()">
+        Export CSV
+      </button>
+      <button
+        mat-button
+        type="button"
+        data-testid="activity-read-again"
+        (click)="refresh()">
+        {{ 'readAgain' | transloco }}
+      </button>
+    </header>
+
+    <section *ngIf="view() === 'calls'; else changesView" aria-label="Calls">
+      <ng-container *ngIf="logged().calls">
+        <ng-container
+          [ngTemplateOutlet]="line"
+          [ngTemplateOutletContext]="{ of: 'calls-filters' }"></ng-container>
+        <div
+          id="calls-filters"
+          class="controls"
+          [class.is-open]="filtersOpen()">
+          <div class="bar">
+            <div class="df-segments" role="group" aria-label="Outcome">
+              <button
+                type="button"
+                data-testid="outcome-all"
+                [attr.aria-pressed]="
+                  !asked().length &&
+                  !pages() &&
+                  !tests() &&
+                  personalIn() !== 'real'
+                "
+                (click)="show({})">
+                Calls
+                <span *ngIf="counts() as c" class="df-numeric">{{
+                  c.all
+                }}</span>
+              </button>
+              <!-- Five times nothing says no more than once. -->
+              <button
+                *ngFor="
+                  let o of onlyTests() ? [] : outcomes;
+                  trackBy: trackFirst
+                "
+                type="button"
+                [attr.data-testid]="'outcome-' + o[0]"
+                [attr.aria-pressed]="!tests() && asked().includes(o[0])"
+                (click)="show({ outcome: o[0] })">
+                {{ o[1] }}
+                <span *ngIf="counts() as c" class="df-numeric">{{
+                  c[o[0]]
+                }}</span>
+              </button>
+            </div>
+            <div
+              class="df-segments"
+              role="group"
+              aria-label="Not in these numbers">
+              <button
+                *ngIf="fieldsSince() !== undefined"
+                type="button"
+                data-testid="outcome-real"
+                [attr.aria-pressed]="personalIn() === 'real'"
+                (click)="show({ personal: 'real' })">
+                Real values given
+              </button>
+              <button
+                type="button"
+                data-testid="outcome-tests"
+                [attr.aria-pressed]="tests()"
+                (click)="show({ tests: 1 })">
+                Tests
+                <span class="df-numeric">{{ testCount() }}</span>
+              </button>
+            </div>
+            <ng-container [ngTemplateOutlet]="period"></ng-container>
+            <button
+              *ngIf="filtered()"
+              mat-button
+              type="button"
+              data-testid="calls-clear"
+              (click)="clear()">
+              Show all
+            </button>
+          </div>
+
+          <div class="filters">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Key</mat-label>
+              <mat-select
+                data-testid="calls-key"
+                [ngModel]="key() ?? ''"
+                (ngModelChange)="go({ key: $event || null })">
+                <mat-option value="">Every key</mat-option>
+                <mat-option
+                  *ngFor="let k of keyChoices(); trackBy: trackId"
+                  [value]="k.id"
+                  >{{ k.name }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Person</mat-label>
+              <mat-select
+                data-testid="calls-person"
+                [ngModel]="person() ?? ''"
+                (ngModelChange)="go({ person: $event || null })">
+                <mat-option value="">Everybody</mat-option>
+                <mat-option
+                  *ngFor="let p of personChoices(); trackBy: trackId"
+                  [value]="p.id"
+                  >{{ p.name }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>API</mat-label>
+              <mat-select
+                data-testid="calls-api"
+                [ngModel]="api()"
+                (ngModelChange)="setApi($event)">
+                <mat-option value="">Every API</mat-option>
+                <mat-option
+                  *ngFor="let a of apiChoices(); trackBy: trackName"
+                  [value]="a.name"
+                  >{{ a.label }}</mat-option
+                >
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Table</mat-label>
+              <input
+                matInput
+                type="search"
+                list="activity-tables"
+                data-testid="calls-table"
+                [ngModel]="table()"
+                (ngModelChange)="typed({ table: $event.trim() || null })" />
+              <datalist id="activity-tables">
+                <option
+                  *ngFor="let t of tables(); trackBy: trackText"
+                  [value]="t"></option>
+              </datalist>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Request number</mat-label>
+              <input
+                matInput
+                type="search"
+                autocomplete="off"
+                data-testid="calls-number"
+                [ngModel]="number()"
+                (ngModelChange)="typed({ number: $event.trim() || null })" />
+            </mat-form-field>
+            <mat-form-field
+              *ngIf="fieldsSince() !== undefined || knowsSlow()"
+              appearance="outline"
+              subscriptSizing="dynamic">
+              <mat-label>Answer</mat-label>
+              <mat-select
+                data-testid="calls-fields"
+                [ngModel]="slow() ? 'slow' : personalIn()"
+                (ngModelChange)="setAnswer($event)">
+                <mat-option value="">Every answer</mat-option>
+                <mat-option *ngIf="knowsSlow()" value="slow">{{
+                  'callLog.slow' | transloco
+                }}</mat-option>
+                <ng-container *ngIf="fieldsSince() !== undefined">
+                  <mat-option
+                    *ngFor="let p of kindsOfPersonal; trackBy: trackFirst"
+                    [value]="p[0]"
+                    >{{ p[1] }}</mat-option
+                  >
+                </ng-container>
+              </mat-select>
+            </mat-form-field>
+            <mat-checkbox
+              *ngIf="
+                fieldsSince() === undefined && (personal() || onlyPersonal())
+              "
+              data-testid="calls-personal"
+              [ngModel]="onlyPersonal()"
+              (ngModelChange)="go({ personal: $event ? 1 : null })"
+              >Personal data</mat-checkbox
+            >
+            <mat-checkbox
+              *ngIf="fieldsSince() === undefined && (notesReal() || onlyReal())"
+              data-testid="calls-real"
+              [ngModel]="onlyReal()"
+              (ngModelChange)="go({ personal: $event ? 'real' : null })"
+              >Real values given</mat-checkbox
+            >
+            <mat-checkbox
+              data-testid="calls-agents"
+              [ngModel]="agents()"
+              (ngModelChange)="go({ agents: $event ? 1 : null })"
+              >AI agents</mat-checkbox
+            >
+          </div>
+        </div>
+        <p
+          *ngIf="onlyPersonal() && personal() === null"
+          class="note"
+          data-testid="personal-unknown">
+          Which tables hold personal data could not be read. All calls are
+          shown.
+        </p>
+
+        <p *ngIf="linkNote() as text" class="note" data-testid="link-note">
+          {{ text }}
+        </p>
+        <p
+          *ngIf="personalNote() || personalIn() === 'real'"
+          class="note"
+          data-testid="personal-since">
+          {{ personalNote() }}
+          <ng-container *ngIf="personalIn() === 'real'">{{
+            'stop.realHolds' | transloco
+          }}</ng-container>
+        </p>
+        <p *ngIf="slow() && !number()" class="note" data-testid="slow-note">
+          {{ 'callLog.slowNote' | transloco }}
+        </p>
+        <p *ngIf="onlyReal()" class="note" data-testid="real-note">
+          {{
+            notesReal() === false
+              ? 'This server does not record how personal data went out.'
+              : 'Calls of which this is not known are not in the list.'
+          }}
+        </p>
+
+        <df-disclosure
+          *ngIf="totalsNote() as note"
+          class="totals"
+          title="Totals"
+          [summary]="note">
+          <div class="df-segments by" role="group" aria-label="Totals">
+            <button
+              type="button"
+              [attr.aria-pressed]="totalsBy() === 'key'"
+              (click)="totalsBy.set('key')">
+              Per key
+            </button>
+            <button
+              type="button"
+              [attr.aria-pressed]="totalsBy() === 'api'"
+              (click)="totalsBy.set('api')">
+              Per API
+            </button>
+          </div>
+          <div class="table" tabindex="0" role="region" aria-label="Totals">
+            <table class="df-table">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    {{ totalsBy() === 'key' ? 'Caller' : 'API' }}
+                  </th>
+                  <th scope="col" class="num">Calls</th>
+                  <th
+                    *ngFor="let o of outcomes; trackBy: trackFirst"
+                    scope="col"
+                    class="num">
+                    {{ o[1] }}
+                  </th>
+                  <th scope="col">Last call</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  *ngFor="let row of totalRows(); trackBy: trackTotal"
+                  data-testid="total-row">
+                  <th scope="row">
+                    <button
+                      *ngIf="row.opens; else plain"
+                      type="button"
+                      class="df-link df-name"
+                      (click)="open(row.total, null)">
+                      {{ row.name }}
+                    </button>
+                    <ng-template #plain
+                      ><span class="df-name">{{ row.name }}</span></ng-template
+                    >
+                  </th>
+                  <td class="num">
+                    {{ row.total.calls.toLocaleString('en-US') }}
+                  </td>
+                  <td
+                    *ngFor="let o of outcomes; trackBy: trackFirst"
+                    class="num"
+                    [class.quiet]="!row.total[o[0]]">
+                    <button
+                      *ngIf="row.total[o[0]] && row.opens; else number"
+                      type="button"
+                      class="df-link"
+                      [attr.aria-label]="
+                        row.name + ', ' + o[1] + ': ' + row.total[o[0]]
+                      "
+                      (click)="open(row.total, o[0])">
+                      {{ row.total[o[0]].toLocaleString('en-US') }}
+                    </button>
+                    <ng-template #number>{{
+                      row.total[o[0]].toLocaleString('en-US')
+                    }}</ng-template>
+                  </td>
+                  <td>{{ row.last }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </df-disclosure>
+      </ng-container>
+
+      <div class="list">
+        <p *ngIf="pages() && !number()" class="note" data-testid="pages-only">
+          Only what admins read on these pages.
+          <button
+            type="button"
+            class="df-link"
+            (click)="go({ pages: null, personal: null })">
+            Back to all calls
+          </button>
+        </p>
+        <!-- Its lines do not say how personal data went out, and the refused
+             ones gave none. -->
+        <df-agent-doings
+          *ngIf="agents() && !number() && !personalIn() && !onlyReal()"
+          class="doings"
+          [filter]="callFilter()"
+          [version]="version()"
+          (counted)="tools.set($event)"
+          (stopped)="refresh()"></df-agent-doings>
+        <!-- Without the scan the list would show every call for a moment. -->
+        <p *ngIf="onlyTests()" class="note" data-testid="only-tests">
+          {{ 'callsOnlyTests' | transloco }}
+        </p>
+        <df-calls
+          *ngIf="
+            !settling() &&
+            (!onlyPersonal() || personal() !== undefined) &&
+            (!asksFields() || probed())
+          "
+          [filter]="callFilter()"
+          [only]="callTest()"
+          [single]="true"
+          [open]="!!number()"
+          [version]="version()"
+          (changed)="refreshNumbers()"
+          (filled)="filled.set($event)"
+          (available)="onLog('calls', $event)">
+          <p
+            *ngIf="adminReads() as n"
+            beside
+            class="note"
+            data-testid="admin-reads">
+            Left out: {{ n.toLocaleString('en-US') }}
+            {{ n === 1 ? 'read' : 'reads' }} of personal data by administrators.
+            <button
+              type="button"
+              class="act"
+              (click)="go({ pages: 1, personal: 'any' })">
+              Show
+            </button>
+          </p>
+        </df-calls>
+        <p *ngIf="!number()" class="note foot" data-testid="calls-left-out">
+          <!-- An empty list has its own dates. -->
+          <span *ngIf="filled()" data-testid="calls-kept"
+            >{{ kept() }} {{ zone }}</span
+          >
+          <button
+            *ngIf="!pages() && !tests() && personalIn() !== 'real'"
+            type="button"
+            class="df-link"
+            data-testid="calls-pages"
+            (click)="go({ pages: 1, outcome: null, show: null })">
+            Read by admins on these pages
+          </button>
+        </p>
+      </div>
+    </section>
+
+    <ng-template #changesView>
+      <section aria-label="Changes">
+        <ng-container
+          *ngIf="logged().changes"
+          [ngTemplateOutlet]="line"
+          [ngTemplateOutletContext]="{ of: 'changes-filters' }"></ng-container>
+        <div
+          *ngIf="logged().changes"
+          id="changes-filters"
+          class="filters controls"
+          [class.is-open]="filtersOpen()">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Who</mat-label>
+            <mat-select
+              data-testid="changes-by"
+              [ngModel]="by()"
+              (ngModelChange)="go({ by: $event || null })">
+              <mat-option value="">Everybody</mat-option>
+              <mat-option
+                *ngFor="let p of authorChoices(); trackBy: trackFirst"
+                [value]="p[0]"
+                >{{ p[1] }}</mat-option
+              >
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>What</mat-label>
+            <mat-select
+              data-testid="changes-type"
+              [ngModel]="type()"
+              (ngModelChange)="go({ type: $event || null })">
+              <mat-option value="">Everything</mat-option>
+              <mat-option
+                *ngFor="let t of kinds; trackBy: trackFirst"
+                [value]="t[0]"
+                >{{ t[1] }}</mat-option
+              >
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Find by name</mat-label>
+            <input
+              matInput
+              type="search"
+              data-testid="activity-search"
+              [ngModel]="find()"
+              (ngModelChange)="typed({ q: $event.trim() || null })" />
+          </mat-form-field>
+          <ng-container [ngTemplateOutlet]="period"></ng-container>
+          <button *ngIf="filtered()" mat-button type="button" (click)="clear()">
+            Show all
+          </button>
+        </div>
+        <df-skeleton
+          *ngIf="waits(); else changes"
+          variant="table-row"
+          [count]="6"></df-skeleton>
+        <ng-template #changes>
+          <df-changes
+            class="list"
+            [filter]="changeFilter()"
+            [only]="changeTest()"
+            [version]="version()"
+            [several]="severalAdmins()"
+            (counted)="changesCounted.set($event)"
+            (available)="onLog('changes', $event)"></df-changes>
+        </ng-template>
+      </section>
+    </ng-template>
+  </div>
+</ng-template>
+
+<ng-template #line let-of="of">
+  <div class="filtered">
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="filter-open"
+      [attr.aria-controls]="of"
+      [attr.aria-expanded]="filtersOpen()"
+      (click)="filtersOpen.set(!filtersOpen())">
+      Filter
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #period>
+  <div class="df-segments period" role="group" aria-label="Period">
+    <button
+      *ngIf="from() as since"
+      type="button"
+      data-testid="days-since"
+      [attr.aria-pressed]="!(view() === 'calls' && number())">
+      {{ since.words }}
+    </button>
+    <button
+      *ngFor="let p of periods; trackBy: trackFirst"
+      type="button"
+      [attr.data-testid]="'days-' + p[0]"
+      [attr.aria-pressed]="
+        days() === p[0] && !from() && !(view() === 'calls' && number())
+      "
+      (click)="
+        go({ days: p[0] === 7 ? null : p[0], since: null, until: null })
+      ">
+      {{ p[1] }}
+    </button>
+  </div>
+</ng-template>

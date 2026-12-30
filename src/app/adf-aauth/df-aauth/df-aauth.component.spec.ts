@@ -16,6 +16,7 @@ import {
 } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
+import { DataExplorerService } from 'src/app/adf-data-explorer/services/data-explorer.service';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfAauthComponent } from './df-aauth.component';
@@ -54,6 +55,10 @@ describe('DfAauthComponent', () => {
       imports: [DfAauthComponent, aauthTransloco(), NoopAnimationsModule],
       providers: [
         provideRouter([]),
+        {
+          provide: DataExplorerService,
+          useValue: { getDatabaseServices: () => of([]) },
+        },
         { provide: DfAauthApiService, useValue: api },
         {
           provide: DfSnackbarService,
@@ -82,12 +87,17 @@ describe('DfAauthComponent', () => {
     );
     await create();
     expect(q('aa-issuer-error')?.textContent).toContain(
-      'Set DF_AAUTH_ISSUER to an https URL'
+      'Set DF_AAUTH_ISSUER in the .env file'
     );
     const input = el().querySelector(
       '[data-testid="aa-enabled"] button'
     ) as HTMLButtonElement;
     expect(input.disabled).toBe(true);
+
+    api.agents.mockReturnValue(of([]));
+    await openTab('agents');
+    expect(q('aa-agents-empty')).toBeTruthy();
+    expect(q('empty-state-action')).toBeNull();
   });
 
   it('shows a retry state when the backend is missing', async () => {
@@ -158,6 +168,7 @@ describe('DfAauthComponent', () => {
     tick();
     expect(api.updateScope).toHaveBeenCalledWith(1, { scope: 'sales.orders' });
     expect(q('aa-scope-input')).toBeNull();
+    expect(document.activeElement).toBe(q('aa-scope-name'));
 
     (qa('aa-scope-desc')[1] as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -168,7 +179,41 @@ describe('DfAauthComponent', () => {
     fixture.detectChanges();
     expect(api.updateScope).toHaveBeenCalledTimes(1);
     flush();
+    expect(document.activeElement).toBe(qa('aa-scope-desc')[1]);
   }));
+
+  it('says at the field why a scope name is refused, until it changes', async () => {
+    await create();
+    (q('aa-scope-name') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const input = q('aa-scope-input') as HTMLInputElement;
+    const type = (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    type('Bad Scope!');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    expect(q('aa-scope-error')?.textContent).toContain('lowercase');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(api.updateScope).not.toHaveBeenCalled();
+
+    type('good');
+    fixture.detectChanges();
+    expect(q('aa-scope-error')).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('offers to add a description where a scope has none', async () => {
+    await create();
+    const empty = Array.from(qa('aa-scope-desc')).filter(b =>
+      b.classList.contains('empty')
+    );
+    expect(empty.length).toBeGreaterThan(0);
+    const text = empty[0].textContent?.trim() ?? '';
+    expect(text).not.toBe('');
+    expect(empty[0].getAttribute('aria-label')).toMatch(`${text}: `);
+  });
 
   it('toggles a scope', async () => {
     await create();

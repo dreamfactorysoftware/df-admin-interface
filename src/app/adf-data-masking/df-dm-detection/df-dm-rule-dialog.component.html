@@ -17,7 +17,7 @@
 
   <div class="sentence">
     <mat-select
-      class="dm-select op"
+      class="df-select op"
       name="op"
       [ngModel]="op"
       (ngModelChange)="setOp($event)"
@@ -30,7 +30,7 @@
 
     <textarea
       *ngIf="op === 'regex'; else chips"
-      class="input mono regex"
+      class="input mono"
       name="pattern"
       rows="1"
       cdkTextareaAutosize
@@ -39,8 +39,8 @@
       autocomplete="off"
       spellcheck="false"
       [attr.maxlength]="maxPattern"
-      [class.is-invalid]="invalid"
-      [attr.aria-invalid]="invalid"
+      [class.is-invalid]="invalid || missingTerm"
+      [attr.aria-invalid]="invalid || missingTerm"
       [attr.aria-label]="sentence"
       [ngModel]="regex"
       (ngModelChange)="setRegex($event)"
@@ -51,7 +51,7 @@
     <ng-template #chips>
       <div
         class="terms"
-        [class.is-invalid]="invalid"
+        [class.is-invalid]="invalid || missingTerm"
         matAutocompleteOrigin
         #origin="matAutocompleteOrigin"
         (mousedown)="focusTerms($event)">
@@ -66,9 +66,8 @@
                 'dataMasking.detection.removeTerm' | transloco: { term: term }
               "
               (click)="removeTerm(i)">
-              <mat-icon aria-hidden="true">close</mat-icon>
-            </button></span
-          >
+              <mat-icon aria-hidden="true" svgIcon="close"></mat-icon></button
+          ></span>
           <span *ngIf="!last" class="or">{{
             'dataMasking.detection.or' | transloco
           }}</span>
@@ -80,7 +79,7 @@
           name="terms"
           spellcheck="false"
           [attr.maxlength]="maxPattern"
-          [attr.aria-invalid]="invalid"
+          [attr.aria-invalid]="invalid || missingTerm"
           [attr.aria-label]="sentence"
           [(ngModel)]="text"
           (ngModelChange)="changed()"
@@ -109,13 +108,22 @@
     </ng-template>
   </div>
 
+  <p
+    *ngIf="wrongAt === 'match'"
+    class="bad"
+    role="alert"
+    data-testid="dm-rule-error">
+    {{ problem }}
+  </p>
+
   <div class="field">
     <span class="label" id="dm-rule-class-label">{{
       'dataMasking.detection.maskAs' | transloco
     }}</span>
     <mat-select
       aria-labelledby="dm-rule-class-label"
-      class="dm-select"
+      class="df-select"
+      [class.is-invalid]="missingClass"
       name="class"
       [(ngModel)]="cls"
       (ngModelChange)="saveError = null"
@@ -136,10 +144,10 @@
     role="status"
     aria-live="polite"
     data-testid="dm-rule-preview">
-    <ng-container *ngIf="problem as p; else ok">
-      <span class="bad" data-testid="dm-rule-error">{{ p }}</span>
-    </ng-container>
-    <ng-template #ok>
+    <span *ngIf="wrongAt === 'class'" class="bad" data-testid="dm-rule-error">{{
+      problem
+    }}</span>
+    <ng-container *ngIf="!wrongAt">
       <!-- Empty until the sentence has a term: no count for no rule. -->
       <ng-container *ngIf="preview">
         <strong class="df-numeric">{{
@@ -160,20 +168,20 @@
           </li>
         </ul>
       </ng-container>
-    </ng-template>
+    </ng-container>
   </div>
 </form>
-<div mat-dialog-actions align="end">
-  <button mat-button type="button" mat-dialog-close>
-    {{ 'dataMasking.cancel' | transloco }}
-  </button>
+<div mat-dialog-actions>
   <button
     mat-flat-button
     color="primary"
     type="submit"
     form="dm-rule-form"
-    [disabled]="!canSave"
+    [disabled]="saving"
     data-testid="dm-rule-save">
     {{ 'dataMasking.detection.addRule' | transloco }}
+  </button>
+  <button mat-button type="button" mat-dialog-close>
+    {{ 'dataMasking.cancel' | transloco }}
   </button>
 </div>

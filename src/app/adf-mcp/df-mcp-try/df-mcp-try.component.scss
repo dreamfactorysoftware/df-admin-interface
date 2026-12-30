@@ -1,0 +1,91 @@
+@use '../mcp';
+
+.mcp-try {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+.mcp-try-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--df-gap-item) var(--df-gap-block);
+
+  h2 {
+    margin: 0;
+    font: var(--df-type-section);
+  }
+}
+.mcp-try-body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--df-gap-control) var(--df-gap-block) var(--df-gap-block);
+  overflow-y: auto;
+}
+.mcp-try-form {
+  mat-form-field {
+    width: 100%;
+  }
+  p {
+    margin: 0;
+  }
+}
+.mcp-try-note {
+  margin-top: var(--df-gap-control) !important;
+}
+.mcp-try-problem {
+  color: var(--df-danger);
+}
+.mcp-try-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+.mcp-try-answer {
+  margin-top: var(--df-gap-block);
+
+  p {
+    margin: 0 0 var(--df-gap-control);
+  }
+  pre {
+    max-height: 60vh;
+    margin: 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.mcp-try-answer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-control);
+
+  h3 {
+    margin: 0;
+    font: var(--df-type-lead);
+  }
+}
+.mcp-try-table {
+  max-height: 60vh;
+  overflow: auto;
+
+  th,
+  td {
+    max-width: var(--df-field-l);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    background: var(--df-bg);
+    font: var(--df-type-code);
+  }
+}

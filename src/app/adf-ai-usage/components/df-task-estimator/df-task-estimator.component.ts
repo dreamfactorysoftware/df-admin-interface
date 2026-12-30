@@ -3,29 +3,21 @@ import { HttpClient } from '@angular/common/http';
 import { Component, EventEmitter, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faCalculator,
-  faCircleCheck,
-  faCircleInfo,
-  faPlay,
-  faTriangleExclamation,
-} from '@fortawesome/free-solid-svg-icons';
 import { firstValueFrom } from 'rxjs';
 import { BASE_URL } from 'src/app/shared/constants/urls';
-import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
+import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import { silent } from 'src/app/shared/utilities/http-contexts';
 import {
   AiChatService,
   ChatService,
 } from 'src/app/adf-ai-chat/services/ai-chat.service';
 import { UsageService } from '../../services/usage.service';
-import { estimateCost, formatUSD } from '../../utils/cost';
+import { estimateCost, formatRate, formatUSD } from '../../utils/cost';
 import {
   ActualComparison,
   BudgetVerdict,
@@ -65,7 +57,7 @@ interface RunState {
    *  computed here from returned token counts while server rows lag. */
   actualSource: 'server' | 'client' | null;
   comparison: ActualComparison | null;
-  error: string | null;
+  error: AppError | null;
 }
 
 /**
@@ -88,537 +80,14 @@ interface RunState {
     CommonModule,
     FormsModule,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
+    MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
-    MatTooltipModule,
-    FontAwesomeModule,
+    DfErrorDetailComponent,
   ],
-  template: `
-    <mat-card class="taskest">
-      <mat-card-content>
-        <header class="taskest__head">
-          <h4 class="taskest__title">
-            Task cost estimator
-            <fa-icon
-              class="taskest__title-hint"
-              [icon]="faCircleInfo"
-              matTooltip="Describe a task in plain language. The agents router picks the registered agent for it, and the usage meter's own 90-day history prices the task before anything runs. Estimating costs nothing; spend only happens if you click Run."
-              matTooltipPosition="above"></fa-icon>
-          </h4>
-          <span class="taskest__total" *ngIf="est">
-            ≈ {{ formatUsd(est.costLow) }} – {{ formatUsd(est.costHigh) }}
-          </span>
-        </header>
-        <p class="taskest__hint">
-          What would this task cost before you run it? Routing picks the agent,
-          the meter's history prices it, and nothing is spent until you click
-          Run.
-        </p>
-
-        <textarea
-          class="taskest__task"
-          rows="2"
-          aria-label="Task description"
-          placeholder="e.g. Reconcile last week's invoices against purchase orders"
-          [(ngModel)]="task"
-          [disabled]="busy"
-          (keydown.enter)="$event.preventDefault(); estimate()"></textarea>
-
-        <div class="taskest__controls">
-          <input
-            class="taskest__budget"
-            type="number"
-            min="0"
-            step="0.01"
-            aria-label="Budget in dollars (optional)"
-            placeholder="Budget $ (optional)"
-            [(ngModel)]="budgetInput" />
-          <button
-            type="button"
-            mat-stroked-button
-            [disabled]="busy || !task.trim()"
-            (click)="estimate()">
-            <fa-icon [icon]="faCalculator"></fa-icon>
-            <span>{{ busy ? 'Estimating…' : 'Estimate' }}</span>
-          </button>
-        </div>
-
-        <div *ngIf="busy" class="taskest__phase">
-          <mat-spinner diameter="18"></mat-spinner>
-          <span>{{ phase }}</span>
-        </div>
-
-        <!-- Routing outcome -->
-        <div *ngIf="route?.routedTo" class="taskest__routed">
-          <fa-icon class="taskest__ok" [icon]="faCircleCheck"></fa-icon>
-          <span>
-            Would route to
-            <strong>{{ route!.routedTo!.name }}</strong>
-            <span class="taskest__reason"> — {{ route!.reason }}</span>
-          </span>
-        </div>
-        <div class="taskest__scores" *ngIf="route?.scores?.length">
-          <span
-            class="taskest__score"
-            *ngFor="let s of route!.scores; trackBy: trackScore">
-            {{ s.name }} · {{ s.score }}
-          </span>
-        </div>
-
-        <!-- Router down / no match / routed agent without a chat persona -->
-        <div *ngIf="fallbackReason" class="taskest__warn">
-          <fa-icon [icon]="faTriangleExclamation"></fa-icon>
-          <span>{{ fallbackReason }}</span>
-        </div>
-        <mat-form-field
-          *ngIf="showManualPicker"
-          appearance="outline"
-          class="taskest__picker">
-          <mat-label>Chat service</mat-label>
-          <mat-select
-            [ngModel]="manualServiceId"
-            (ngModelChange)="onManualServiceChange($event)">
-            <mat-option
-              *ngFor="let s of manualServices; trackBy: trackService"
-              [value]="s.id">
-              {{ s.label || s.name }}
-            </mat-option>
-          </mat-select>
-        </mat-form-field>
-        <p
-          *ngIf="fallbackReason && !busy && manualServicesError"
-          class="taskest__empty">
-          Could not load the chat service list — hit Estimate to retry.
-        </p>
-        <p
-          *ngIf="
-            fallbackReason &&
-            !busy &&
-            !manualServicesError &&
-            manualServices.length === 0
-          "
-          class="taskest__empty">
-          No active AI Chat services are configured, so there is nothing to
-          estimate against.
-        </p>
-
-        <!-- Calibration + estimate -->
-        <div *ngIf="calibFailed && !busy" class="taskest__warn">
-          <fa-icon [icon]="faTriangleExclamation"></fa-icon>
-          <span>Not enough metered history to calibrate an estimate.</span>
-        </div>
-
-        <ng-container *ngIf="calib && est">
-          <table class="taskest__table">
-            <tbody>
-              <tr>
-                <th>Model</th>
-                <td>
-                  {{ calib!.model || 'unknown model'
-                  }}{{ calib!.provider ? ' · ' + calib!.provider : '' }}
-                </td>
-              </tr>
-              <tr>
-                <th>Est. input tokens</th>
-                <td>{{ tokenRange(est!.inputLow, est!.inputHigh) }}</td>
-              </tr>
-              <tr>
-                <th>Est. output tokens</th>
-                <td>{{ tokenRange(est!.outputLow, est!.outputHigh) }}</td>
-              </tr>
-              <tr>
-                <th>Rates</th>
-                <td>
-                  <ng-container *ngIf="calib!.rateSource === 'live'">
-                    {{ formatRate(calib!.rates.inputPer1k) }} /
-                    {{ formatRate(calib!.rates.outputPer1k) }} per 1k (live)
-                  </ng-container>
-                  <ng-container *ngIf="calib!.rateSource === 'blended'">
-                    {{ formatRate(calib!.rates.inputPer1k) }} per 1k (blended
-                    from metered history)
-                  </ng-container>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="taskest__cal">
-            {{
-              calib!.source === 'app'
-                ? 'Calibrated from ' +
-                  calib!.requests +
-                  ' metered calls for this agent (90d).'
-                : 'Calibrated from ' +
-                  calib!.requests +
-                  ' metered calls on the AI connection behind the chat service (90d).'
-            }}
-            One task ≈ {{ toolLoop.low }}–{{ toolLoop.high }} model calls
-            (observed tool loop), so this is a range, not a quote.
-          </p>
-
-          <div
-            class="taskest__verdict"
-            [attr.data-verdict]="verdict"
-            [ngSwitch]="verdict">
-            <span *ngSwitchCase="'none'">No budget set — estimate only.</span>
-            <span *ngSwitchCase="'within'">
-              <fa-icon [icon]="faCircleCheck"></fa-icon>
-              Worth running — even the high estimate
-              {{ formatUsd(est!.costHigh) }} fits your
-              {{ formatUsd(budget!) }} budget.
-            </span>
-            <span *ngSwitchCase="'over'">
-              <fa-icon [icon]="faTriangleExclamation"></fa-icon>
-              Over budget — the high estimate
-              {{ formatUsd(est!.costHigh) }} exceeds your
-              {{ formatUsd(budget!) }} budget.
-            </span>
-          </div>
-        </ng-container>
-
-        <!-- Run for real — the budget gate is visual, never a hard block -->
-        <div class="taskest__run" *ngIf="runTargetName">
-          <button
-            type="button"
-            mat-stroked-button
-            [disabled]="busy || run?.busy || !task.trim()"
-            (click)="runTask()">
-            <fa-icon [icon]="faPlay"></fa-icon>
-            <span>{{
-              verdict === 'over' ? 'Run anyway' : 'Run for real'
-            }}</span>
-          </button>
-          <span class="taskest__run-cap">
-            Runs through {{ runTargetName }} and meters real spend.
-          </span>
-        </div>
-
-        <ng-container *ngIf="run">
-          <div *ngIf="run!.busy" class="taskest__phase">
-            <mat-spinner diameter="18"></mat-spinner>
-            <span>{{ run!.phase }}</span>
-          </div>
-          <div *ngIf="run!.error" class="taskest__warn">
-            <fa-icon [icon]="faTriangleExclamation"></fa-icon>
-            <span>{{ run!.error }}</span>
-          </div>
-          <div *ngIf="run!.warning" class="taskest__warn">
-            <fa-icon [icon]="faTriangleExclamation"></fa-icon>
-            <span>{{ run!.warning }}</span>
-          </div>
-          <div *ngIf="run!.content" class="taskest__answer">
-            {{ run!.content }}
-          </div>
-
-          <div *ngIf="run!.actualCost !== null && est" class="taskest__compare">
-            <div class="taskest__tile">
-              <span class="taskest__tile-label">Estimated</span>
-              <span class="taskest__tile-value">
-                {{ formatUsd(est!.costLow) }} – {{ formatUsd(est!.costHigh) }}
-              </span>
-            </div>
-            <div class="taskest__tile">
-              <span class="taskest__tile-label">Actual</span>
-              <span
-                class="taskest__tile-value"
-                [class.taskest__tile-value--over]="
-                  run!.comparison?.kind === 'above'
-                ">
-                {{ formatUsd(run!.actualCost!) }}
-              </span>
-            </div>
-          </div>
-          <p *ngIf="comparisonText" class="taskest__delta">
-            {{ comparisonText }}
-          </p>
-          <p *ngIf="run!.actualCost !== null && !est" class="taskest__delta">
-            Actual spend: {{ formatUsd(run!.actualCost!) }} (no estimate to
-            compare against).
-          </p>
-          <p *ngIf="run!.actualSource" class="taskest__cal">
-            {{
-              run!.actualSource === 'server'
-                ? 'Actual = server-metered rows from the usage log.'
-                : 'Actual computed from returned token counts; server rows pending.'
-            }}
-            <ng-container *ngIf="run!.inputTokens !== null">
-              {{ run!.inputTokens | number }} in /
-              {{ run!.outputTokens | number }} out tokens.
-            </ng-container>
-          </p>
-        </ng-container>
-      </mat-card-content>
-    </mat-card>
-  `,
-  styles: [
-    `
-      /* Token-only chrome like the sibling cost panel; the warning amber is
-         aliased locally per theme (no global --df-warning in light/dark). */
-      .taskest {
-        --taskest-warning: #9a5b00;
-
-        mat-card-content {
-          padding: 20px;
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-        }
-
-        &__head {
-          display: flex;
-          align-items: baseline;
-          justify-content: space-between;
-          gap: 12px;
-        }
-        &__title {
-          margin: 0;
-          font-size: 1.5rem;
-          font-weight: 600;
-          letter-spacing: -0.01em;
-          color: var(--df-text);
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-        &__title-hint {
-          color: var(--df-text-muted);
-          font-size: 1.3rem;
-          cursor: help;
-        }
-        &__total {
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 2rem;
-          font-weight: 700;
-          color: var(--df-success);
-          white-space: nowrap;
-        }
-        &__hint {
-          margin: 0;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-          line-height: 1.5;
-        }
-
-        &__task {
-          width: 100%;
-          resize: vertical;
-          padding: 10px 12px;
-          background: var(--df-surface);
-          border: 1px solid var(--df-border);
-          border-radius: var(--df-radius-sm);
-          color: var(--df-text);
-          font: inherit;
-          font-size: 1.4rem;
-          line-height: 1.5;
-          transition:
-            border-color 0.2s ease,
-            box-shadow 0.2s ease;
-
-          &:focus {
-            outline: none;
-            border-color: var(--df-accent);
-            box-shadow: 0 0 0 2px var(--df-accent-soft);
-          }
-        }
-
-        &__controls {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          flex-wrap: wrap;
-        }
-        &__budget {
-          width: 160px;
-          padding: 8px 10px;
-          background: var(--df-surface);
-          border: 1px solid var(--df-border);
-          border-radius: var(--df-radius-sm);
-          color: var(--df-text);
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 1.3rem;
-          text-align: right;
-          transition:
-            border-color 0.2s ease,
-            box-shadow 0.2s ease;
-
-          &:focus {
-            outline: none;
-            border-color: var(--df-accent);
-            box-shadow: 0 0 0 2px var(--df-accent-soft);
-          }
-        }
-
-        &__phase {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-        }
-
-        &__routed {
-          display: flex;
-          align-items: baseline;
-          gap: 8px;
-          font-size: 1.4rem;
-          color: var(--df-text);
-        }
-        &__ok {
-          color: var(--df-success);
-        }
-        &__reason {
-          color: var(--df-text-muted);
-        }
-        &__scores {
-          display: flex;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-        &__score {
-          font-size: 1.2rem;
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          color: var(--df-text-2);
-          background: var(--df-surface);
-          border: 1px solid var(--df-border-2);
-          border-radius: 999px;
-          padding: 2px 10px;
-        }
-
-        &__warn {
-          display: flex;
-          align-items: baseline;
-          gap: 8px;
-          font-size: 1.3rem;
-          color: var(--df-warning, var(--taskest-warning));
-        }
-        &__empty {
-          margin: 0;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-          font-style: italic;
-        }
-        &__picker {
-          max-width: 320px;
-        }
-
-        &__table {
-          border-collapse: collapse;
-          font-size: 1.4rem;
-          color: var(--df-text);
-
-          th {
-            text-align: left;
-            padding: 8px 24px 8px 0;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--df-text-muted);
-            font-weight: 600;
-            white-space: nowrap;
-            vertical-align: baseline;
-          }
-          td {
-            padding: 8px 0;
-            font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          }
-          tr + tr th,
-          tr + tr td {
-            border-top: 1px solid var(--df-border-2);
-          }
-        }
-        &__cal {
-          margin: 0;
-          font-size: 1.2rem;
-          color: var(--df-text-muted);
-          line-height: 1.5;
-        }
-
-        &__verdict {
-          font-size: 1.4rem;
-          color: var(--df-text-2);
-
-          span {
-            display: flex;
-            align-items: baseline;
-            gap: 8px;
-          }
-          &[data-verdict='within'] {
-            color: var(--df-success);
-          }
-          &[data-verdict='over'] {
-            color: var(--df-warning, var(--taskest-warning));
-          }
-        }
-
-        &__run {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          flex-wrap: wrap;
-          padding-top: 4px;
-          border-top: 1px solid var(--df-border-2);
-        }
-        &__run-cap {
-          font-size: 1.2rem;
-          color: var(--df-text-muted);
-        }
-        &__answer {
-          font-size: 1.3rem;
-          color: var(--df-text);
-          background: var(--df-surface);
-          border: 1px solid var(--df-border-2);
-          border-radius: var(--df-radius-sm);
-          padding: 12px;
-          white-space: pre-wrap;
-          max-height: 200px;
-          overflow-y: auto;
-        }
-
-        &__compare {
-          display: flex;
-          gap: 12px;
-          flex-wrap: wrap;
-        }
-        &__tile {
-          flex: 1 1 160px;
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-          background: var(--df-surface);
-          border: 1px solid var(--df-border-2);
-          border-radius: var(--df-radius-sm);
-          padding: 12px;
-        }
-        &__tile-label {
-          font-size: 11px;
-          text-transform: uppercase;
-          letter-spacing: 0.06em;
-          color: var(--df-text-muted);
-          font-weight: 600;
-        }
-        &__tile-value {
-          font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
-          font-size: 1.6rem;
-          font-weight: 700;
-          color: var(--df-success);
-
-          &--over {
-            color: var(--df-warning, var(--taskest-warning));
-          }
-        }
-        &__delta {
-          margin: 0;
-          font-size: 1.3rem;
-          color: var(--df-text-2);
-        }
-      }
-
-      :host-context(.dark-theme) .taskest {
-        --taskest-warning: #ffb74d;
-      }
-    `,
-  ],
+  templateUrl: './df-task-estimator.component.html',
+  styleUrls: ['./df-task-estimator.component.scss'],
 })
 export class DfTaskEstimatorComponent {
   private http = inject(HttpClient);
@@ -656,12 +125,6 @@ export class DfTaskEstimatorComponent {
 
   readonly toolLoop = TOOL_LOOP;
 
-  faCalculator = faCalculator;
-  faCircleCheck = faCircleCheck;
-  faCircleInfo = faCircleInfo;
-  faPlay = faPlay;
-  faTriangleExclamation = faTriangleExclamation;
-
   /** ESTIMATE — spends $0: one router call plus meter reads. */
   async estimate(): Promise<void> {
     const task = this.task.trim();
@@ -690,7 +153,7 @@ export class DfTaskEstimatorComponent {
         // 404 (df-agents not installed), 403 (not a sysadmin), or any other
         // failure: degrade to the manual picker, never a dead panel.
         this.routeError =
-          'Task routing is unavailable — pick a chat service to estimate against.';
+          'Tasks cannot be routed on this server. Pick a chat service to estimate with.';
       }
 
       if (!this.route?.routedTo) {
@@ -787,7 +250,7 @@ export class DfTaskEstimatorComponent {
         // response) — no token counts means no honest cost comparison. The
         // orchestrator still logs an error row, so refresh the dashboard.
         run.warning =
-          'The chat service returned no token counts, so actual cost cannot be compared.';
+          'The chat service returned no token counts, so there is no actual cost to compare.';
         this.ran.emit();
         return;
       }
@@ -813,10 +276,7 @@ export class DfTaskEstimatorComponent {
       }
       this.ran.emit();
     } catch (err) {
-      const message = normalizeError(err).message;
-      run.error = message.startsWith('errors.')
-        ? 'The run failed — check the chat service configuration.'
-        : message;
+      run.error = normalizeError(err);
     } finally {
       run.busy = false;
       // What-if sessions are throwaway — clean up (best-effort) so runs
@@ -848,13 +308,13 @@ export class DfTaskEstimatorComponent {
     }
     if (this.route && !this.route.routedTo) {
       return (
-        'No agent takes this task — ' +
+        'No agent takes this task: ' +
         (this.route.reason || 'no registered agent matches') +
-        '. Pick a chat service to estimate against.'
+        '. Pick a chat service to estimate with.'
       );
     }
     if (this.route?.routedTo && !this.route.chatServiceId) {
-      return 'The routed agent has no chat service configured — pick one to run against.';
+      return 'This agent has no chat service. Pick one to run the task with.';
     }
     return null;
   }
@@ -886,17 +346,16 @@ export class DfTaskEstimatorComponent {
       return null;
     }
     if (c.kind === 'within') {
-      return 'Actual is within the estimate range.';
+      return 'Within the estimate';
     }
     if (c.kind === 'above') {
-      return `+${c.pct}% vs the high estimate.`;
+      return `${c.pct}% above the high estimate`;
     }
-    return `−${c.pct}% vs the low estimate.`;
+    return `${c.pct}% below the low estimate`;
   }
 
   tokenRange(low: number, high: number): string {
     return (
-      '~' +
       roundTokens(low).toLocaleString() +
       ' – ' +
       roundTokens(high).toLocaleString()
@@ -907,11 +366,7 @@ export class DfTaskEstimatorComponent {
     return formatUSD(v);
   }
 
-  /** Per-1k rates sit well below a cent, where formatUSD would collapse to
-   *  "<$0.01" — 3 significant digits keeps them honest ($0.003). */
-  formatRate(v: number): string {
-    return Number.isFinite(v) ? '$' + parseFloat(v.toPrecision(3)) : '$—';
-  }
+  readonly formatRate = formatRate;
 
   trackScore(_: number, s: { id: number }): number {
     return s.id;

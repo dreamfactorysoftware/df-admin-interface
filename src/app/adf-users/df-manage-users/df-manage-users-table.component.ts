@@ -1,5 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, Inject } from '@angular/core';
+import { Component, Inject, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   DfManageTableComponent,
@@ -14,6 +14,11 @@ import { USER_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
 import { UntilDestroy } from '@ngneat/until-destroy';
+import { Names, NamesService, inviteState, rolesPerKey } from '../people';
+
+type UserListRow = UserRow &
+  Pick<UserProfile, 'confirmed' | 'expired' | 'userToAppToRoleByUserId'>;
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-manage-users-table',
@@ -25,7 +30,7 @@ import { UntilDestroy } from '@ngneat/until-destroy';
   standalone: true,
   imports: DfManageTableModules,
 })
-export class DfManageUsersTableComponent extends DfManageTableComponent<UserRow> {
+export class DfManageUsersTableComponent extends DfManageTableComponent<UserListRow> {
   override emptyStateMessage = 'emptyState.users.message';
   override emptyStateActionLabel = 'emptyState.users.action';
   constructor(
@@ -39,10 +44,38 @@ export class DfManageUsersTableComponent extends DfManageTableComponent<UserRow>
   ) {
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
     this.enableAccessUsage('user', { header: 'accessUsage.lastActive' });
+    inject(NamesService)
+      .read()
+      .subscribe(names => (this.names = names));
   }
-  override columns = USER_COLUMNS;
+  /** The state says more than the shared column, and the roles come before it. */
+  override columns = [
+    ...USER_COLUMNS.filter(
+      ({ columnDef }) => !['registration', 'actions'].includes(columnDef)
+    ),
+    {
+      columnDef: 'roles',
+      cell: (row: UserListRow) =>
+        rolesPerKey(row, this.names).join(', ') ||
+        this.translate('users.noRole'),
+      header: 'users.roles',
+    },
+    {
+      columnDef: 'state',
+      cell: (row: UserListRow) =>
+        this.translate(`userManagement.invite.${inviteState(row)}`),
+      header: 'registration',
+    },
+    { columnDef: 'actions' },
+  ];
 
-  mapDataToTable(data: Array<UserProfile>): UserRow[] {
+  private names: Names = { keys: new Map(), roles: new Map() };
+  private translate = (key: string): string =>
+    this._translateService.translate(key);
+
+  protected override compactColumns = ['lastUsed'];
+
+  mapDataToTable(data: Array<UserProfile>): UserListRow[] {
     return data.map((user: UserProfile) => {
       return {
         id: user.id,
@@ -51,6 +84,9 @@ export class DfManageUsersTableComponent extends DfManageTableComponent<UserRow>
         firstName: user.firstName,
         lastName: user.lastName,
         registration: user.confirmed,
+        confirmed: user.confirmed,
+        expired: user.expired,
+        userToAppToRoleByUserId: user.userToAppToRoleByUserId ?? [],
         active: user.isActive,
       };
     });
@@ -58,7 +94,7 @@ export class DfManageUsersTableComponent extends DfManageTableComponent<UserRow>
 
   filterQuery = getFilterQuery('user');
 
-  override deleteRow(row: UserRow): void {
+  override deleteRow(row: UserListRow): void {
     this.userService
       .delete(row.id, { snackbarSuccess: 'users.alerts.deleteSuccess' })
       .subscribe(() => {
@@ -66,8 +102,17 @@ export class DfManageUsersTableComponent extends DfManageTableComponent<UserRow>
       });
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
-    this.fetchTable(this.userService, { limit, offset, filter });
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
+    this.fetchTable(this.userService, {
+      limit,
+      offset,
+      filter,
+      related: 'user_to_app_to_role_by_user_id',
+    });
   }
 
   uploadUserList(files: FileList) {

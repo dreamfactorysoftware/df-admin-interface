@@ -1,0 +1,139 @@
+@use '../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-block);
+  align-items: center;
+  margin-bottom: var(--df-gap-block);
+}
+
+.lead {
+  margin: 0 0 var(--df-gap-item);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 408px));
+  gap: 0 var(--df-gap-section);
+  justify-content: space-between;
+}
+
+section + section {
+  margin-top: var(--df-gap-section);
+}
+
+h2 {
+  margin: 0;
+  padding-bottom: var(--df-gap-control);
+  outline: none;
+  font: var(--df-type-section);
+}
+
+// One came here by the address of this group.
+.asked {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+li > button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+li > a,
+.row,
+li > button {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 52% minmax(0, 1fr) auto;
+  gap: var(--df-gap-control);
+  align-items: center;
+  min-height: calc(var(--df-row) - 1px); // and the line below it
+  color: var(--df-text-2);
+  font: var(--df-type-body);
+  text-decoration: none;
+}
+
+.word {
+  color: var(--df-text);
+}
+
+:is(a, button) > .word {
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+:is(a, button):hover > .word {
+  text-decoration-color: currentColor;
+}
+
+// Four words, one below which the line stands: they need more than the
+// middle column has.
+li.row {
+  grid-template-columns: auto minmax(0, 1fr);
+
+  :is(df-theme-toggle, df-copy) {
+    justify-self: end;
+  }
+}
+
+.fact {
+  grid-column: 3;
+  font: var(--df-type-note);
+  white-space: nowrap;
+}
+
+// A sentence has the line below for itself.
+li > a:has(.long) {
+  padding-top: var(--df-gap-word);
+}
+
+.fact.long {
+  grid-column: 1 / -1;
+  margin-top: calc(-1 * var(--df-gap-control));
+  padding-bottom: var(--df-gap-word);
+  white-space: normal;
+}
+
+.hit .word {
+  font: var(--df-type-lead);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+@include narrow {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    gap: var(--df-gap-section) var(--df-gap-block);
+
+    // The long one stands alone, the two short ones share the other half.
+    > :first-child {
+      grid-row: 1 / span 2;
+    }
+  }
+}
+
+@include phone {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+
+    > :first-child {
+      grid-row: auto;
+    }
+  }
+}

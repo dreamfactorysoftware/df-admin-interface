@@ -1,0 +1,123 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--df-gap-item) var(--df-gap-block);
+}
+.address,
+.actions,
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  min-width: 0;
+}
+.actions {
+  row-gap: var(--df-gap-control);
+}
+.light {
+  flex: none;
+
+  > .port {
+    margin-right: var(--df-gap-control);
+  }
+}
+code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.type,
+.about {
+  color: var(--df-text-2);
+}
+.about {
+  max-width: var(--df-measure);
+  margin: var(--df-gap-item) 0 0;
+}
+.health {
+  display: block;
+
+  &:not(:empty) {
+    margin-top: var(--df-gap-block);
+  }
+  &[hidden] {
+    display: none;
+  }
+}
+df-api-problem:not(:has(.df-list)) {
+  display: none;
+}
+.live {
+  margin-top: var(--df-gap-block);
+}
+.off,
+.held,
+.unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: var(--df-gap-block) 0 0;
+
+  > * {
+    margin: 0;
+  }
+  > df-error-detail {
+    flex: 1 0 100%;
+  }
+}
+.held {
+  margin-top: 0;
+}
+.unread {
+  margin-top: 0;
+}
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  margin-top: var(--df-gap-item);
+}
+/* Keeps its place while the keys are read. */
+.reading {
+  min-height: var(--df-row);
+}
+.tests {
+  margin: var(--df-gap-item) 0 0;
+  color: var(--df-text-2);
+}
+
+@include phone {
+  .address {
+    width: 100%;
+
+    /* The light and its word stand above a long address. */
+    .light {
+      flex-basis: 100%;
+    }
+    code {
+      flex: 1 1 0;
+    }
+    .type {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
+  .actions {
+    width: 100%;
+
+    > button {
+      flex: 1 1 auto;
+    }
+  }
+  .ways {
+    flex: 1 0 100%;
+  }
+}

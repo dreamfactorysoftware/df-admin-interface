@@ -5,10 +5,11 @@
  * the end of the run.
  *
  * Now uses the NavPage page-object which depends on data-testid
- * attributes added to df-side-nav.component.html in this branch.
+ * attributes of the pages listed on Everything.
  */
 import { test, expect, Page } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
+import { DfApi } from './fixtures/df-api';
 import { NavPage } from './fixtures/nav';
 
 type Finding = { journey: string; step: string; detail: string };
@@ -49,7 +50,7 @@ test('journey: event-scripts create', async ({ page }) => {
   await addBtn.click();
   await page
     .waitForLoadState('networkidle', { timeout: 8_000 })
-    .catch(() => {});
+    .catch(() => undefined);
 
   // Service dropdown
   const svcSel = page.locator('mat-select').first();
@@ -65,16 +66,14 @@ test('journey: event-scripts create', async ({ page }) => {
   }
   report(J, 'service dropdown', `${svcOptions.length} options`);
   await page
-    .locator('mat-option')
-    .filter({ hasText: /^db$/ })
-    .first()
-    .click()
-    .catch(() => {});
+    .getByRole('option', { name: 'db', exact: true })
+    .click({ timeout: 10_000 })
+    .catch(() => undefined);
   await page.waitForTimeout(500);
 
   // Script Type
   const typeSel = page.locator('mat-select').nth(1);
-  await typeSel.click().catch(() => {});
+  await typeSel.click().catch(() => undefined);
   const typeOptions = await page.locator('mat-option').allTextContents();
   if (typeOptions.length === 0) {
     report(J, 'script type', 'zero options after picking db');
@@ -90,7 +89,7 @@ test('journey: event-scripts create', async ({ page }) => {
 
   // Script Method
   const methodSel = page.locator('mat-select').nth(2);
-  await methodSel.click().catch(() => {});
+  await methodSel.click().catch(() => undefined);
   const methodOptions = await page.locator('mat-option').allTextContents();
   if (methodOptions.length === 0) {
     report(J, 'script method', 'zero options after picking type');
@@ -119,7 +118,7 @@ test('journey: event-scripts create', async ({ page }) => {
         { timeout: 10_000 }
       )
       .catch(() => null),
-    saveBtn.click().catch(() => {}),
+    saveBtn.click().catch(() => undefined),
   ]);
   if (!saveResp) {
     report(J, 'save', 'no POST /system/event_script fired');
@@ -128,10 +127,14 @@ test('journey: event-scripts create', async ({ page }) => {
     report(J, 'save', `HTTP ${saveResp.status()}: ${body.slice(0, 180)}`);
   } else {
     report(J, 'save', `OK ${saveResp.status()}`);
+    // Leave nothing behind: the script that was just stored.
+    const saved = new URL(saveResp.url()).pathname;
+    const api = await DfApi.login(page.request);
+    await api.deletePath(saved);
   }
 });
 
-test('journey: api-connections > database list + create form', async ({
+test('journey: api-connections > list of APIs + create form', async ({
   page,
 }) => {
   const J = 'api-db';
@@ -140,14 +143,16 @@ test('journey: api-connections > database list + create form', async ({
   await setupPage(page);
   const nav = new NavPage(page);
   try {
-    await nav.goto('/api-connections/api-types/database');
+    await nav.goto('/api-connections/api-types');
   } catch (e: any) {
     report(J, 'nav', `nav.goto failed: ${e.message.split('\n')[0]}`);
     return;
   }
   report(J, 'nav', `ok → ${page.url()}`);
 
-  const addBtn = page.getByTestId('manage-table-create');
+  const addBtn = page
+    .locator('main')
+    .getByRole('link', { name: 'Create Database API' });
   if (!(await addBtn.isVisible().catch(() => false))) {
     report(J, '+ button', 'not visible on list');
     return;
@@ -155,16 +160,17 @@ test('journey: api-connections > database list + create form', async ({
   await addBtn.click();
   await page
     .waitForLoadState('networkidle', { timeout: 8_000 })
-    .catch(() => {});
+    .catch(() => undefined);
   report(J, 'create form', `URL: ${page.url()}`);
 
-  const typeSel = page.locator('mat-select').first();
-  if (!(await typeSel.isVisible().catch(() => false))) {
-    report(J, 'type picker', 'no mat-select');
+  const typeSearch = page.getByTestId('service-type-search');
+  if (!(await typeSearch.isVisible().catch(() => false))) {
+    report(J, 'type picker', 'no type search');
     return;
   }
-  await typeSel.click();
-  const types = await page.locator('mat-option').count();
+  const types = await page
+    .locator('button[data-testid^="service-type-"]')
+    .count();
   report(J, 'type picker', `${types} service-type options`);
 });
 
@@ -193,10 +199,12 @@ test('journey: roles list + create form', async ({ page }) => {
   await addBtn.click();
   await page
     .waitForLoadState('networkidle', { timeout: 8_000 })
-    .catch(() => {});
+    .catch(() => undefined);
   report(J, 'create form', `URL: ${page.url()}`);
 
-  const inputs = await page.locator('input[type="text"], mat-select').count();
+  const form = page.locator('main.shell-content form');
+  await form.waitFor({ timeout: 10_000 }).catch(() => null);
+  const inputs = await form.locator('input, textarea, mat-select').count();
   report(J, 'create form inputs', `${inputs} inputs/selects`);
 });
 
@@ -225,7 +233,7 @@ test('journey: admin users list + create form', async ({ page }) => {
   await addBtn.click();
   await page
     .waitForLoadState('networkidle', { timeout: 8_000 })
-    .catch(() => {});
+    .catch(() => undefined);
   report(J, 'create form', `URL: ${page.url()}`);
 });
 
@@ -251,7 +259,7 @@ test('journey: api-keys list + create form', async ({ page }) => {
   await addBtn.click();
   await page
     .waitForLoadState('networkidle', { timeout: 8_000 })
-    .catch(() => {});
+    .catch(() => undefined);
   report(J, 'create form', `URL: ${page.url()}`);
 });
 

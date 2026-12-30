@@ -1,3 +1,4 @@
+import { TableReadersService } from 'src/app/adf-data-explorer/services/table-readers.service';
 import {
   HttpClientTestingModule,
   HttpTestingController,
@@ -10,6 +11,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import {
   BehaviorSubject,
+  EMPTY,
   NEVER,
   Observable,
   Subject,
@@ -72,11 +74,15 @@ const overviewRow = (
 ): SemanticOverviewRow => ({
   service,
   label,
+  type: 'pgsql',
   counts: approvedTerms ? { term: { approved: approvedTerms } } : {},
 });
 
 const httpError = (status: number, message = `error ${status}`) =>
   throwError(() => ({ status, raw: { error: { message } } }));
+
+/** Who may connect is worked out in semantic-reach. */
+const sources$ = NEVER;
 
 describe('DfSemanticCatalogComponent', () => {
   let fixture: ComponentFixture<DfSemanticCatalogComponent>;
@@ -87,6 +93,9 @@ describe('DfSemanticCatalogComponent', () => {
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   /** What the confirmation dialog answers. */
   let agree: boolean;
+  /** What the address says beside the database. */
+  let from: Record<string, string> = {};
+  afterEach(() => (from = {}));
 
   interface Setup {
     entries?: SemanticEntry[];
@@ -137,6 +146,7 @@ describe('DfSemanticCatalogComponent', () => {
     params = new BehaviorSubject(convertToParamMap({ service: 'db' }));
     TestBed.configureTestingModule({
       imports: [
+        HttpClientTestingModule,
         DfSemanticCatalogComponent,
         NoopAnimationsModule,
         RouterTestingModule,
@@ -145,7 +155,14 @@ describe('DfSemanticCatalogComponent', () => {
       providers: [
         { provide: SemanticCatalogApiService, useValue: api },
         { provide: DfSnackbarService, useValue: snackbar },
-        { provide: ActivatedRoute, useValue: { paramMap: params } },
+        { provide: TableReadersService, useValue: { sources: () => sources$ } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: params,
+            snapshot: { queryParamMap: convertToParamMap(from) },
+          },
+        },
       ],
     });
     if (!o.realDialog) {
@@ -260,6 +277,33 @@ describe('DfSemanticCatalogComponent', () => {
       );
     });
 
+    it('reads nothing of a database that costs money before a yes', () => {
+      setup({
+        overview: () =>
+          of([{ ...overviewRow('db', 'Sales'), type: 'snowflake' }]),
+      });
+      expect(api['seedDryRun']).not.toHaveBeenCalled();
+      expect(api['tables']).not.toHaveBeenCalled();
+      const yes = fixture.nativeElement.querySelector(
+        '[data-testid="semantic-gaps-agree"]'
+      );
+      expect(yes).not.toBeNull();
+      yes.click();
+      expect(api['tables']).toHaveBeenCalledWith('db');
+    });
+
+    it('waits for the kind of database before it lists its tables', () => {
+      const overview = new Subject<SemanticOverviewRow[]>();
+      setup({ entries: [approved(1)], overview: () => overview });
+      dialog.open.mockReturnValue({ afterClosed: () => EMPTY });
+      component.add('metric');
+      expect(api['tables']).not.toHaveBeenCalled();
+      expect(dialog.open).not.toHaveBeenCalled();
+      overview.next([overviewRow('db', 'Claims')]);
+      expect(api['tables']).toHaveBeenCalledWith('db');
+      expect(dialog.open).toHaveBeenCalled();
+    });
+
     it('404 for the catalog and the overview: not installed', () => {
       setup({ list: () => httpError(404), overview: () => httpError(404) });
       expect(text(q('semantic-missing'))).toContain('is not installed');
@@ -301,10 +345,9 @@ describe('DfSemanticCatalogComponent', () => {
       });
       expect(heading(left())).toBe('Drafts 2');
       expect(names(left())).toEqual(['term_0003', 'term_0002']);
-      expect(heading(right())).toBe('Agents see 1');
+      expect(heading(right())).toBe('For agents 1');
       expect(names(right())).toEqual(['term_0001']);
       expect(q('semantic-approve', right())).toBeNull();
-      expect(right().classList).toContain('side--live');
     });
 
     it('orders the groups, what is out of date first and terms last', () => {
@@ -328,43 +371,33 @@ describe('DfSemanticCatalogComponent', () => {
       ).toEqual(['Out of date', 'Metrics', 'Queries', 'Notes', 'Terms']);
     });
 
-    it.each<[string, Setup, string, boolean]>([
-      ['a server sends it', {}, 'Agents see 1', true],
+    it.each<[string, Setup, string]>([
+      ['a server sends it', {}, 'For agents 1'],
       [
         'the switch is off',
         { servers: [server({ semanticCatalog: false })] },
         'Agents don’t see these 1',
-        false,
       ],
       [
         'the server that sends it is not running',
         { servers: [server({ isActive: false })] },
         'Agents don’t see these 1',
-        false,
       ],
       [
         'the server that sends it serves another database',
         { servers: [server({ exposes: ['other'] })] },
         'Agents don’t see these 1',
-        false,
       ],
-      [
-        'there is no server',
-        { servers: [] },
-        'Agents don’t see these 1',
-        false,
-      ],
-      ['servers cannot be listed', { servers: null }, 'Approved 1', false],
-    ])('tells the truth when %s', (_, o, title, live) => {
+      ['there is no server', { servers: [] }, 'Agents don’t see these 1'],
+      ['servers cannot be listed', { servers: null }, 'Approved 1'],
+    ])('tells the truth when %s', (_, o, title) => {
       setup({ entries: [approved(1)], ...o });
       expect(heading(right())).toBe(title);
-      expect(right().classList.contains('side--live')).toBe(live);
     });
 
     it('agents see nothing until something is approved, switch or not', () => {
       setup({ entries: [entry(1)] });
       expect(heading(right())).toBe('Agents see nothing yet');
-      expect(right().classList).not.toContain('side--live');
       expect(q('semantic-switch')).not.toBeNull();
     });
 
@@ -387,23 +420,29 @@ describe('DfSemanticCatalogComponent', () => {
     const ways = (from: ParentNode) =>
       Array.from(
         from.querySelectorAll<HTMLElement>('[data-testid^="semantic-add-"]')
-      ).map(b => text(b.querySelector('span:not(.way__count)')));
+      ).map(text);
+    /** The ways behind the Add button. */
+    const menuWays = () => {
+      click(q('semantic-add'));
+      return ways(document);
+    };
 
     it('an empty catalog offers every way, with what the comments would give', () => {
       setup({
         comments: () => of({ entries: [{}, {}, {}], failed: [{}] }),
       });
-      expect(heading(left())).toBe('Add');
-      expect(ways(left())).toEqual([
+      expect(heading(left())).toBe('Meanings');
+      expect(ways(left())).toEqual(['Use 3 comments from the database']);
+      expect(ways(left().ownerDocument)).toHaveLength(1);
+      click(q('semantic-add'));
+      expect(ways(document).slice(1)).toEqual([
         'Draft with AI',
-        'Use column comments',
-        'Define a metric',
-        'Save a query',
-        'Write a note',
-        'Define a term',
+        'Create metric',
+        'Create query',
+        'Create note',
+        'Create term',
         'Import JSON',
       ]);
-      expect(text(q('semantic-add-comments'))).toContain('3');
       expect(q('semantic-search')).toBeNull();
       expect(q('semantic-page-menu')).toBeNull();
     });
@@ -416,9 +455,8 @@ describe('DfSemanticCatalogComponent', () => {
       'keeps the column comments, without a number, when %s',
       (_, comments) => {
         setup({ comments });
-        expect(ways(left())).toHaveLength(7);
-        expect(q('semantic-add-comments')).not.toBeNull();
-        expect(left().querySelector('.way__count')).toBeNull();
+        expect(ways(left())).toEqual([]);
+        expect(menuWays()).toHaveLength(7);
       }
     );
 
@@ -430,7 +468,7 @@ describe('DfSemanticCatalogComponent', () => {
       api['seed'].mockReturnValue(
         of({ candidates, created: 0, skipped: candidates, entries: [] })
       );
-      click(q('semantic-add-comments'));
+      pick(q('semantic-add'), 'semantic-add-comments');
       expect(toasts()).toEqual([['warning', message]]);
     });
 
@@ -440,22 +478,21 @@ describe('DfSemanticCatalogComponent', () => {
         comments: () => of({ entries: [{}, {}] }),
       });
       agree = false;
-      click(q('semantic-delete-all'));
+      pick(q('semantic-page-menu'), 'semantic-delete-all');
       expect(dialog.open.mock.calls[0][1].data.title).toBe('Delete 2 drafts?');
       expect(api['remove']).not.toHaveBeenCalled();
       agree = true;
-      click(q('semantic-delete-all'));
+      pick(q('semantic-page-menu'), 'semantic-delete-all');
       expect(api['remove'].mock.calls.map(c => c[1])).toEqual([1, 2]);
       expect(toasts()).toEqual([['success', '2 deleted']]);
       expect(names(right())).toEqual(['term_0003']);
-      expect(ways(left())).toHaveLength(7);
-      expect(text(left().querySelector('.way__count'))).toBe('2');
+      expect(ways(left())).toEqual(['Use 2 comments from the database']);
     });
 
     it('delete all leaves out-of-date entries, and shows what was refused', () => {
       setup({ entries: [entry(1), entry(2), entry(3, { status: 'stale' })] });
       api['remove'].mockReturnValueOnce(httpError(403, 'not allowed'));
-      click(q('semantic-delete-all'));
+      pick(q('semantic-page-menu'), 'semantic-delete-all');
       expect(api['remove'].mock.calls.map(c => c[1])).toEqual([1, 2]);
       expect(names(left()).sort()).toEqual(['term_0001', 'term_0003']);
       expect(text(row(1))).toContain('not allowed');
@@ -469,10 +506,10 @@ describe('DfSemanticCatalogComponent', () => {
       const answer = new Subject<unknown>();
       setup({ entries: [approved(1), approved(2)], comments: () => answer });
       pick(q('semantic-more', row(1)), 'semantic-delete');
-      expect(ways(left())).toHaveLength(7);
+      expect(ways(left())).toEqual([]);
       answer.next({ entries: [{}] });
       fixture.detectChanges();
-      expect(text(left().querySelector('.way__count'))).toBe('1');
+      expect(ways(left())).toEqual(['Use 1 comment from the database']);
     });
 
     it('a second click while the comments are being added sends nothing', () => {
@@ -498,8 +535,8 @@ describe('DfSemanticCatalogComponent', () => {
     it('can be used again after it failed', () => {
       setup({ entries: [approved(1)] });
       api['seed'].mockReturnValue(httpError(500));
-      click(q('semantic-add-comments'));
-      click(q('semantic-add-comments'));
+      pick(q('semantic-add'), 'semantic-add-comments');
+      pick(q('semantic-add'), 'semantic-add-comments');
       expect(api['seed']).toHaveBeenCalledTimes(2);
     });
 
@@ -535,11 +572,9 @@ describe('DfSemanticCatalogComponent', () => {
     it('does not count for a catalog that has entries, but still offers it', () => {
       setup({ entries: [approved(1)] });
       expect(api['seedDryRun']).not.toHaveBeenCalled();
-      expect(heading(left())).toBe('Nothing to review');
-      expect(text(q('semantic-add-comments'))).toContain('Use column comments');
-      expect(
-        q('semantic-add-comments')!.querySelector('.way__count')
-      ).toBeNull();
+      expect(heading(left())).toBe('Nothing to confirm');
+      expect(ways(left())).toEqual([]);
+      expect(menuWays()).toContain('Use column comments');
     });
 
     it('with drafts the same ways are in the Add menu', () => {
@@ -555,9 +590,9 @@ describe('DfSemanticCatalogComponent', () => {
         afterClosed: () => of(undefined),
         beforeClosed: () => of(undefined),
       }));
-      click(q('semantic-add-metric'));
-      click(q('semantic-add-ai'));
-      click(q('semantic-add-import'));
+      pick(q('semantic-add'), 'semantic-add-metric');
+      pick(q('semantic-add'), 'semantic-add-ai');
+      pick(q('semantic-add'), 'semantic-add-import');
       expect(dialog.open.mock.calls.map(c => [c[0], c[1].data])).toEqual([
         [
           DfSemanticEntryDialogComponent,
@@ -571,14 +606,14 @@ describe('DfSemanticCatalogComponent', () => {
         [DfSemanticDraftDialogComponent, { service: 'db', tables: ['orders'] }],
         [DfSemanticImportDialogComponent, { service: 'db' }],
       ]);
-      // The table list is read once.
-      expect(api['tables']).toHaveBeenCalledTimes(1);
+      // Read once by the columns on the page and once by the dialogs.
+      expect(api['tables']).toHaveBeenCalledTimes(2);
     });
 
     it('puts a saved entry on its side', () => {
       setup({});
       dialog.open.mockReturnValue({ afterClosed: () => of(entry(5)) });
-      click(q('semantic-add-term'));
+      pick(q('semantic-add'), 'semantic-add-term');
       expect(heading(left())).toBe('Drafts 1');
       dialog.open.mockReturnValue({ afterClosed: () => of(approved(6)) });
       pick(q('semantic-add'), 'semantic-add-term');
@@ -664,13 +699,107 @@ describe('DfSemanticCatalogComponent', () => {
       click(q('semantic-approve', row(2)));
       expect(names(right())).toEqual(['term_0002']);
       expect(row(2).classList).toContain('entry--fresh');
-      expect(toasts()).toEqual([['success', 'term_0002 approved']]);
+      expect(toasts()).toEqual([
+        [
+          'success',
+          'term_0002 approved. It goes through Data agent, to agents whose role allows it.',
+        ],
+      ]);
       expect(document.activeElement).toBe(q('semantic-approve', row(3)));
       click(q('semantic-approve', row(3)));
       expect(document.activeElement).toBe(q('semantic-approve', row(1)));
       click(q('semantic-approve', row(1)));
       expect(document.activeElement).toBe(left().querySelector('h2'));
-      expect(heading(left())).toBe('Nothing to review');
+      expect(heading(left())).toBe('Nothing to confirm');
+    });
+
+    it('asks once whether agents that do not get it yet shall', () => {
+      setup({
+        entries: [entry(1), entry(2)],
+        servers: [server({ semanticCatalog: false, exposes: ['db', 'hr'] })],
+        overview: () =>
+          of([overviewRow('db', 'Claims'), overviewRow('hr', 'HR', 2)]),
+      });
+      click(q('semantic-approve', row(1)));
+      const { data } = dialog.open.mock.calls[0][1];
+      expect(data.title).toBe('Approve “term_0001”?');
+      expect(data.also).toEqual({
+        label: 'Send what is approved to Data agent',
+        note: 'Data agent also starts getting the catalogs of HR.',
+        on: true,
+      });
+      expect(api['setSemanticCatalog'].mock.calls).toEqual([[7, true]]);
+      expect(heading(right())).toContain('For agents');
+      click(q('semantic-approve', row(2)));
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+      expect(toasts().at(-1)?.[1]).toBe(
+        'term_0002 approved. It goes through Data agent, to agents whose role allows it.'
+      );
+    });
+
+    it('leads with the agent somebody came from, and says what it gains', () => {
+      from = { server: '9' };
+      setup({
+        entries: [entry(1)],
+        servers: [
+          server({ semanticCatalog: false, label: 'Another' }),
+          server({
+            id: 9,
+            label: 'My agent',
+            semanticCatalog: false,
+            hasLookup: true,
+          }),
+        ],
+      });
+      click(q('semantic-approve', row(1)));
+      const { data } = dialog.open.mock.calls[0][1];
+      expect(data.also.label).toContain('to My agent');
+      expect(toasts().map(([, said]) => said)).toContain(
+        'Switched on. My agent has one more tool, get_semantics. Connected agents get it when they reconnect.'
+      );
+    });
+
+    it('says that a tool was added where one entry becomes one', () => {
+      setup({
+        entries: [entry(1, { kind: 'metric' })],
+        servers: [server({ semanticTools: true })],
+      });
+      api['plannedTools'] = jest.fn(() =>
+        of({ server: 'Data agent', from: 6, to: 7 })
+      );
+      click(q('semantic-approve', row(1)));
+      expect(dialog.open.mock.calls[0][1].data.message).toContain(
+        'Data agent: 6 to 7 tools.'
+      );
+      expect(toasts().at(-1)?.[1]).toBe(
+        'term_0001 approved. It is a new tool on Data agent. Connected agents get it when they reconnect.'
+      );
+    });
+
+    it('asks the same after saving and approving a single one', () => {
+      setup({ servers: [server({ semanticCatalog: false })] });
+      dialog.open.mockReturnValueOnce({ afterClosed: () => of(approved(1)) });
+      component.openEditor('term');
+      const { data } = dialog.open.mock.calls[1][1];
+      expect(data.title).toBe('“term_0001” is approved');
+      expect(api['setSemanticCatalog'].mock.calls).toEqual([[7, true]]);
+      expect(api['approve']).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing to an agent that somebody unticked', () => {
+      setup({
+        entries: [entry(1), entry(2)],
+        servers: [server({ semanticCatalog: false })],
+      });
+      dialog.open.mockImplementation((_, { data }) => {
+        data.also.on = false;
+        return { afterClosed: () => of(true) };
+      });
+      click(q('semantic-approve', row(1)));
+      click(q('semantic-approve', row(2)));
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+      expect(api['approve']).toHaveBeenCalledTimes(2);
+      expect(api['setSemanticCatalog']).not.toHaveBeenCalled();
     });
 
     it('leaves focus alone when the user went on to something else', () => {
@@ -763,9 +892,7 @@ describe('DfSemanticCatalogComponent', () => {
       const note = (id: number, severity: string) =>
         approved(id, { kind: 'note', definition: { text: 'x', severity } });
       setup({ entries: [note(1, 'warning'), note(2, 'info')] });
-      expect(q('semantic-warning', row(1))!.getAttribute('aria-label')).toBe(
-        'Warning'
-      );
+      expect(text(q('semantic-warning', row(1)))).toBe('Warning');
       expect(q('semantic-warning', row(2))).toBeNull();
     });
 
@@ -868,7 +995,12 @@ describe('DfSemanticCatalogComponent', () => {
       agree = false;
       expect(text(q('semantic-approve-all'))).toBe('Approve all 3');
       click(q('semantic-approve-all'));
-      expect(dialog.open.mock.calls[0][1].data.title).toBe('Approve 3 drafts?');
+      const { data } = dialog.open.mock.calls[0][1];
+      expect(data.title).toBe('Approve 3 drafts?');
+      expect(data.message).toBe(
+        'They go through Data agent, to agents whose role allows it.'
+      );
+      expect(data.also).toBeUndefined();
       expect(api['approve']).not.toHaveBeenCalled();
     });
 
@@ -971,7 +1103,7 @@ describe('DfSemanticCatalogComponent', () => {
       expect(names(left())).toEqual(l);
       expect(names(right())).toEqual(r);
       // The headings keep telling what is there, not what matches.
-      expect(heading(right())).toBe('Agents see 2');
+      expect(heading(right())).toBe('For agents 2');
     });
 
     it('says so on a side without a match, and announces the number', () => {
@@ -1031,9 +1163,7 @@ describe('DfSemanticCatalogComponent', () => {
     it('has nothing to check while nothing is approved', () => {
       setup({ entries: [entry(1)] });
       click(q('semantic-page-menu'));
-      expect(text(q('semantic-json-open', document))).toBe(
-        'What agents receive'
-      );
+      expect(q('semantic-json-open')).toBeNull();
       expect(
         (q('semantic-check', document) as HTMLButtonElement).disabled
       ).toBe(true);
@@ -1041,11 +1171,13 @@ describe('DfSemanticCatalogComponent', () => {
 
     it('opens the JSON', () => {
       setup({ entries: [approved(1)] });
-      menu('semantic-json-open');
+      click(q('semantic-json-open'));
       expect(dialog.open.mock.calls[0][0]).toBe(
         DfSemanticPreviewDialogComponent
       );
-      expect(dialog.open.mock.calls[0][1].data).toEqual({ service: 'db' });
+      expect(dialog.open.mock.calls[0][1].data).toMatchObject({
+        service: 'db',
+      });
     });
 
     it('exports a file', () => {
@@ -1117,7 +1249,6 @@ describe('DfSemanticCatalogComponent', () => {
       ['the editor', () => q('semantic-add'), 'semantic-add-term'],
       ['the AI draft', () => q('semantic-add'), 'semantic-add-ai'],
       ['the import', () => q('semantic-add'), 'semantic-add-import'],
-      ['the JSON', () => q('semantic-page-menu'), 'semantic-json-open'],
       ['editing', () => q('semantic-more', row(1)), 'semantic-menu-edit'],
       ['a question', () => q('semantic-more', row(1)), 'semantic-delete'],
     ])('%s gives it back to the menu button', async (_, trigger, item) => {
@@ -1151,7 +1282,7 @@ describe('DfSemanticCatalogComponent', () => {
     q('semantic-switch')!.querySelector('button')!.click();
     fixture.detectChanges();
     expect(api['setSemanticCatalog']).toHaveBeenCalledWith(7, true);
-    expect(heading(right())).toBe('Agents see 1');
+    expect(heading(right())).toBe('For agents 1');
   });
 });
 

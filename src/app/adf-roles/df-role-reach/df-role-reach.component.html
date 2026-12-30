@@ -1,0 +1,291 @@
+<!-- What it gets as stored, with the way to cover it. A role that is being
+     changed says more once it is saved. -->
+<df-caller-values
+  *ngIf="roleId"
+  cover
+  [who]="who()"
+  (changed)="readPersonal()"></df-caller-values>
+<ul class="df-list" *ngIf="entries.length; else empty">
+  <li
+    *ngFor="let entry of entries; trackBy: trackById"
+    [attr.data-api]="entry.id"
+    data-testid="role-reach-api">
+    <div class="head">
+      <span class="name" [class.df-name]="entry.id">{{
+        entry.id ? entry.label : ('roles.reach.everyApi' | transloco)
+      }}</span>
+      <span class="words" data-testid="role-reach-words"
+        >{{ entry.words.key | transloco: entry.words.params }}
+        <ng-container *ngIf="entry.scripts">{{
+          'roles.reach.scripts' | transloco
+        }}</ng-container
+        >&ngsp;<ng-container *ngIf="entry.filtered">{{
+          'roles.reach.filtered' | transloco
+        }}</ng-container>
+        <span
+          class="last"
+          *ngIf="entry.last as last"
+          data-testid="role-api-last"
+          >{{
+            'roles.reach.api.' + last.key
+              | transloco
+                : {
+                    at: last.text,
+                    since: (last.key === 'none' && refusedSince) || since,
+                  }
+          }}</span
+        ><ng-container
+          *ngTemplateOutlet="
+            personal;
+            context: { $implicit: entry.personal, entry: entry }
+          "></ng-container
+      ></span>
+      <button
+        mat-button
+        type="button"
+        class="toggle"
+        [attr.aria-expanded]="entry.open"
+        [attr.aria-label]="
+          ((entry.open
+            ? 'roles.reach.close'
+            : entry.tables?.length
+              ? 'roles.reach.tables'
+              : 'roles.reach.change'
+          ) | transloco) +
+          ': ' +
+          (entry.id ? entry.label : ('roles.reach.everyApi' | transloco))
+        "
+        (click)="toggle(entry)">
+        {{
+          (entry.open
+            ? 'roles.reach.close'
+            : entry.tables?.length
+              ? 'roles.reach.tables'
+              : 'roles.reach.change'
+          ) | transloco
+        }}
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        [attr.aria-label]="
+          'roles.reach.remove'
+            | transloco
+              : {
+                  api: entry.id
+                    ? entry.label
+                    : ('roles.reach.everyApi' | transloco),
+                }
+        "
+        (click)="removeApi(entry)">
+        <mat-icon svgIcon="close"></mat-icon>
+      </button>
+    </div>
+
+    <div class="body" *ngIf="entry.open">
+      <mat-form-field
+        *ngIf="(entry.tables?.length ?? 0) >= filterFrom"
+        class="filter"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-icon matPrefix svgIcon="search"></mat-icon>
+        <input
+          #query
+          matInput
+          type="search"
+          [placeholder]="'giveAccess.filter' | transloco"
+          [attr.aria-label]="'giveAccess.filter' | transloco"
+          [value]="entry.filter"
+          (keydown.enter)="$event.preventDefault()"
+          (input)="filter(entry, query.value)" />
+      </mat-form-field>
+      <p
+        *ngIf="since && entry.name"
+        class="known"
+        data-testid="role-last-known">
+        {{
+          'roles.reach.lastNote' | transloco: { since: refusedSince || since }
+        }}
+        <ng-container *ngFor="let note of entry.notes"
+          >&ngsp;{{ 'roles.reach.' + note + 'Note' | transloco }}</ng-container
+        >
+      </p>
+      <div class="scroll" [class.dated]="since && entry.name">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span class="cdk-visually-hidden">{{
+                  'roles.reach.what' | transloco
+                }}</span>
+              </th>
+              <th
+                *ngFor="let action of actions; trackBy: trackByName"
+                scope="col">
+                {{ 'roles.reach.' + action.name | transloco }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let line of entry.lines; trackBy: trackByPath"
+              [class.wide]="line.table === null">
+              <th scope="row" [class.df-name]="line.table !== null">
+                {{
+                  line.table ??
+                    ((line.path === '*'
+                      ? entry.tables?.length
+                        ? 'roles.reach.everything'
+                        : 'roles.reach.whole'
+                      : 'roles.reach.everyTable'
+                    ) | transloco)
+                }}
+                <span class="hint" *ngIf="line.ticks.includes('list')">{{
+                  'roles.reach.listOnly' | transloco
+                }}</span>
+                <span class="hint" *ngIf="line.filtered">{{
+                  'roles.reach.filtered' | transloco
+                }}</span>
+                <ng-container
+                  *ngTemplateOutlet="
+                    personal;
+                    context: {
+                      $implicit: line.personal,
+                      entry: entry,
+                      table: line.table,
+                    }
+                  "></ng-container>
+              </th>
+              <td *ngFor="let action of actions; let i = index">
+                <mat-checkbox
+                  [checked]="line.ticks[i] === 'on' || line.ticks[i] === 'wide'"
+                  [indeterminate]="
+                    line.ticks[i] === 'list' || line.ticks[i] === 'some'
+                  "
+                  [disabled]="line.ticks[i] === 'wide'"
+                  [aria-label]="
+                    ('roles.reach.' + action.name | transloco) +
+                    ' ' +
+                    (line.table ??
+                      ((line.path === '*'
+                        ? 'roles.reach.everything'
+                        : 'roles.reach.everyTable'
+                      ) | transloco))
+                  "
+                  [title]="
+                    line.ticks[i] === 'wide'
+                      ? ('roles.reach.fromWider' | transloco)
+                      : ''
+                  "
+                  (change)="
+                    set(entry, line, action, $event.checked)
+                  "></mat-checkbox>
+                <span
+                  *ngIf="line.last[i] as last"
+                  class="last"
+                  data-testid="role-last-used"
+                  >{{
+                    'roles.reach.last.' + last.key
+                      | transloco
+                        : { at: last.key === 'at' ? last.at : last.text }
+                  }}</span
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p *ngIf="entry.unscanned" class="known" data-testid="role-unscanned">
+        {{ 'roles.reach.unscanned' | transloco }}
+        <a
+          [routerLink]="maskingRoute"
+          [queryParams]="{ service: entry.name }"
+          >{{ 'roles.reach.scan' | transloco }}</a
+        >
+      </p>
+      <df-skeleton
+        *ngIf="!entry.tables && !entry.failed"
+        variant="block"
+        [count]="2"></df-skeleton>
+      <p *ngIf="entry.failed" role="alert">
+        {{ 'roles.reach.failed' | transloco }}
+        <button mat-button type="button" (click)="retry(entry)">
+          {{ 'retry' | transloco }}
+        </button>
+      </p>
+      <p *ngIf="entry.filter && !entry.lines.length">
+        {{ 'giveAccess.noMatch' | transloco }}
+      </p>
+      <p *ngIf="entry.more">
+        {{ 'giveAccess.more' | transloco: { count: entry.more } }}
+      </p>
+    </div>
+  </li>
+</ul>
+<ng-template #personal let-found let-entry="entry" let-table="table">
+  <ng-container *ngIf="found">
+    <button
+      *ngIf="roleId && found.key !== 'has'; else words"
+      type="button"
+      class="personal df-link"
+      data-testid="role-personal"
+      (click)="showColumns(entry, table)">
+      <ng-container *ngTemplateOutlet="says"></ng-container>
+    </button>
+    <ng-template #words>
+      <span class="personal" data-testid="role-personal"
+        ><ng-container *ngTemplateOutlet="says"></ng-container
+      ></span>
+    </ng-template>
+    <ng-template #says
+      >{{
+        'roles.reach.personal.' + found.key
+          | transloco: { columns: found.columns }
+      }}<ng-container *ngFor="let one of found.more ?? []"
+        >;
+        {{
+          'roles.reach.personal.' + one.key
+            | transloco: { columns: one.columns }
+        }}</ng-container
+      ></ng-template
+    >
+  </ng-container>
+</ng-template>
+<ng-template #empty>
+  <p class="none">{{ 'roles.accessOverview.noAccessRules' | transloco }}</p>
+</ng-template>
+
+<mat-form-field
+  class="add"
+  appearance="outline"
+  subscriptSizing="dynamic"
+  data-testid="role-reach-add">
+  <mat-label>{{ 'roles.reach.add' | transloco }}</mat-label>
+  <mat-select
+    #picker
+    [placeholder]="'roles.reach.choose' | transloco"
+    (selectionChange)="addApi($event.value); picker.value = null">
+    <df-select-search #search></df-select-search>
+    <mat-option
+      *ngFor="
+        let option of options | dfSearch: search.query : '' : 'text';
+        trackBy: trackById
+      "
+      [value]="option.id"
+      ><span class="df-name">{{ option.label }}</span>
+      <span class="beside df-name" *ngIf="option.label !== option.name">{{
+        option.name
+      }}</span></mat-option
+    >
+    <ng-container *ngIf="offersAll">
+      <mat-option
+        *ngFor="
+          let all of ['roles.reach.everyApi' | transloco]
+            | dfSearch: search.query
+        "
+        [value]="0"
+        >{{ all }}</mat-option
+      >
+    </ng-container>
+  </mat-select>
+</mat-form-field>

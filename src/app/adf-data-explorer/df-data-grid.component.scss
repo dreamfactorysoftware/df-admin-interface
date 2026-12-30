@@ -1,0 +1,394 @@
+@use '../../styles/screens' as *;
+@use '../../styles/drawings' as *;
+
+:host {
+  display: block;
+  height: 100%;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-section);
+  height: 100%;
+
+  &--side {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+.grid-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--df-gap-item);
+  min-width: 0;
+  min-height: 0;
+}
+.grid-side {
+  overflow-y: auto;
+}
+.grid-space {
+  flex: 1;
+}
+
+/* one line: what is open, then what can be done with it */
+.grid-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  min-height: var(--df-control);
+}
+/* Next to a panel the search has a line of its own. */
+.grid--side .grid-toolbar {
+  flex-wrap: wrap;
+}
+.grid--side .search-field {
+  order: 1;
+  flex: 1 0 100%;
+}
+.grid-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+}
+.grid-back {
+  display: none;
+  align-self: flex-start;
+}
+.table-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: var(--df-type-section);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-field {
+  width: var(--df-field-m);
+}
+
+/* personal data */
+.personal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-gap-item);
+}
+.personal-text {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* the call */
+.api-call-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-control);
+}
+.api-call {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-item);
+  min-height: var(--df-control);
+  padding: 0 var(--df-inset);
+  border-radius: var(--df-radius-sm);
+  background: var(--df-code-bg);
+  color: var(--df-code-text);
+}
+.api-url {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  font: var(--df-type-code);
+  white-space: nowrap;
+  scrollbar-width: none;
+
+  span {
+    margin-right: var(--df-gap-control);
+    color: var(--df-json-key);
+  }
+}
+.api-copy {
+  flex: none;
+  color: inherit;
+}
+.api-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  color: var(--df-text-2);
+}
+/* The tables that can be read along; of a chosen one, its columns. */
+.with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-gap-item);
+  margin: 0;
+  color: var(--df-text-2);
+
+  small {
+    margin-left: var(--df-gap-word);
+  }
+}
+.api-key-select {
+  width: var(--df-field-m);
+  max-width: 100%;
+  margin-left: var(--df-gap-control);
+}
+.page-size-select {
+  width: 72px; /* design: the longest number of rows */
+  margin-left: var(--df-gap-control);
+}
+.grid-menu {
+  display: grid;
+  padding: 0 var(--df-inset);
+
+  &__label {
+    padding: var(--df-gap-control) var(--df-gap-control) 0;
+    color: var(--df-text-2);
+  }
+}
+
+.nav-filter-bar,
+.masking-note {
+  margin: 0;
+  color: var(--df-text-2);
+}
+.nav-filter-bar .df-name {
+  color: var(--df-text);
+}
+.masking-note-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* states */
+.grid-error {
+  display: grid;
+  justify-items: start;
+  gap: var(--df-gap-control);
+
+  h3 {
+    margin: 0;
+    font: var(--df-type-lead);
+  }
+  p {
+    max-width: var(--df-measure);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+.grid-empty {
+  margin: 0;
+  padding: var(--df-gap-item) 0;
+  color: var(--df-text-2);
+}
+
+/* the rows */
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-bottom: 1px solid var(--df-border);
+
+  &[aria-busy='true'] tbody {
+    opacity: 0.5;
+  }
+}
+.data-table {
+  width: max-content;
+  min-width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--df-bg);
+}
+.header-cell {
+  position: relative;
+  padding: 0;
+  text-align: left;
+}
+.header-sort {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-control);
+  width: 100%;
+  height: var(--df-row-dense);
+  padding: 0 var(--df-gap-item) 0 0;
+  border: 0;
+  background: none;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--df-text);
+  }
+  &:disabled {
+    color: var(--df-text-2);
+    cursor: default;
+  }
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+.header-name {
+  overflow: hidden;
+  color: var(--df-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.column-mark {
+  flex-shrink: 0;
+}
+.sort-arrow {
+  @include arrow(currentColor);
+  @include arrow-down;
+
+  &--up {
+    @include arrow-up;
+  }
+}
+.resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--df-gap-control);
+  height: 100%;
+  cursor: col-resize;
+
+  &:hover {
+    border-right: 2px solid var(--df-text);
+  }
+}
+.filter-cell {
+  padding: 0 var(--df-gap-item) var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-text);
+}
+.filter-group {
+  display: flex;
+  gap: var(--df-gap-word);
+}
+.filter-op,
+.filter-input {
+  min-width: 0;
+  height: var(--df-row-dense);
+  padding-left: var(--df-gap-control);
+  font: var(--df-type-note);
+}
+.filter-op {
+  flex: 0 0 56px; /* design: one sign and the arrow */
+
+  &--words {
+    flex-basis: 104px; /* design: the longest condition */
+  }
+  &:only-child {
+    flex: 1;
+  }
+}
+.filter-input {
+  flex: 1;
+}
+
+.data-cell {
+  max-width: 0;
+  height: var(--df-row-dense);
+  box-sizing: border-box;
+  padding: 0 var(--df-gap-item) 0 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--df-border);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+tbody tr:last-child .data-cell {
+  border-bottom: 0;
+}
+.clickable-row {
+  cursor: pointer;
+
+  &:hover,
+  &.selected-row {
+    background: var(--df-hover);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: -2px;
+  }
+}
+.null-cell {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.fk-link {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.grid-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  font: var(--df-type-small);
+  color: var(--df-text-2);
+}
+.page-nav {
+  display: flex;
+  gap: var(--df-gap-item);
+}
+
+@include narrow {
+  .grid-back {
+    display: block;
+  }
+  .grid-toolbar {
+    flex-wrap: wrap;
+  }
+  .table-title {
+    max-width: 100%;
+  }
+  .grid-words {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .search-field {
+    order: 2;
+    flex: 1 0 100%;
+  }
+  .grid--side {
+    grid-template-columns: minmax(0, 1fr);
+
+    .grid-main {
+      display: none;
+    }
+  }
+}
+
+@include phone {
+  .table-scroll {
+    flex: none;
+    max-height: var(--df-scroll);
+  }
+  .page-size-label {
+    display: none;
+  }
+}
+
+@include touch {
+  .header-sort,
+  .data-cell,
+  .filter-op,
+  .filter-input {
+    height: var(--df-control);
+  }
+}

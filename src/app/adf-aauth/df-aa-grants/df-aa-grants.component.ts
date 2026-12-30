@@ -1,3 +1,4 @@
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { Component, OnInit, inject } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -6,6 +7,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
+import { keepRowFocus } from 'src/app/shared/utilities/keep-row-focus';
 import { relTime } from 'src/app/adf-data-masking/dm-time';
 import { AauthStore } from '../aauth.store';
 import { AauthGrant } from '../aauth.types';
@@ -59,6 +61,7 @@ export class DfAaGrantsComponent implements OnInit {
   revoke(g: AauthGrant): void {
     this.dialog
       .open(DfAaConfirmDialogComponent, {
+        ...DF_DIALOG.small,
         autoFocus: 'dialog',
         data: {
           title: this.store.t('grants.confirmRevoke.title'),
@@ -72,7 +75,12 @@ export class DfAaGrantsComponent implements OnInit {
       })
       .afterClosed()
       .subscribe(ok => {
-        if (ok) this.store.revokeGrant(g.id);
+        if (!ok) return;
+        keepRowFocus(
+          '[data-testid="aa-grant-revoke"]',
+          '[role="tab"][aria-selected="true"], [data-testid="aa-tab-select"]'
+        );
+        this.store.revokeGrant(g.id);
       });
   }
 

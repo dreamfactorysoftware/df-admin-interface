@@ -1,6 +1,6 @@
 <div class="activity" data-testid="dm-activity">
   <div
-    class="filters"
+    class="filters df-segments"
     role="group"
     [attr.aria-label]="'dataMasking.activity.filter' | transloco">
     <button
@@ -17,7 +17,6 @@
 
   <df-empty-state
     *ngIf="store.failed.has('activity') && !store.activity; else loadingOrList"
-    icon="cloud_off"
     [title]="'dataMasking.empty.sliceFailed' | transloco"
     [actionLabel]="'dataMasking.retry' | transloco"
     (action)="store.loadActivity()"></df-empty-state>
@@ -37,20 +36,42 @@
             class="event"
             *ngFor="let e of g.events; trackBy: trackEvent"
             [ngClass]="'is-' + e.kind">
-            <span class="ico" aria-hidden="true"
-              ><mat-icon>{{ icon(e) }}</mat-icon></span
-            >
             <span class="text">
-              {{ e.text }}
               <!-- A rule's pattern reads as the sentence that wrote it. -->
-              <df-dm-rule-sentence
-                *ngIf="e.kind === 'rule' && e.match && e.target; else code"
-                class="target-rule"
-                [match]="e.match"
-                [pattern]="e.target"></df-dm-rule-sentence>
-              <ng-template #code>
-                <code class="target" *ngIf="e.target">{{ e.target }}</code>
+              <ng-container
+                *ngIf="e.kind === 'rule' && e.match && e.target; else said"
+                >{{ e.text }}
+                <df-dm-rule-sentence
+                  class="target-rule"
+                  [match]="e.match"
+                  [pattern]="e.target"></df-dm-rule-sentence>
+              </ng-container>
+              <ng-template #said>
+                <df-dm-change-text [change]="e"></df-dm-change-text
+                ><i
+                  *ngIf="e.kind === 'blocked'"
+                  class="df-square no"
+                  aria-hidden="true"></i>
               </ng-template>
+              <df-undo
+                *ngIf="canUndo(e)"
+                class="undo"
+                name="dm-activity-undo"
+                [of]="e.text"
+                (undo)="undo(e, $event)"></df-undo>
+              <span
+                *ngIf="e.undone as by"
+                class="undone"
+                data-testid="dm-activity-undone"
+                >{{
+                  'dataMasking.activity.undone'
+                    | transloco: { name: by.actor, when: ago(by) }
+                }}<ng-container *ngIf="by.note">
+                  {{
+                    'dataMasking.activity.why' | transloco: { note: by.note }
+                  }}</ng-container
+                ></span
+              >
             </span>
             <span class="actor">{{ e.actor }}</span>
             <time class="when" [attr.datetime]="e.at" [matTooltip]="exact(e)">{{
@@ -72,7 +93,6 @@
     </ng-container>
     <ng-template #empty>
       <df-empty-state
-        icon="history"
         [title]="'dataMasking.activity.empty' | transloco"></df-empty-state>
     </ng-template>
   </ng-template>

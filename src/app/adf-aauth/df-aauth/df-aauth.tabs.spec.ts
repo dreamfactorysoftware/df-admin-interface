@@ -2,8 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { DataExplorerService } from 'src/app/adf-data-explorer/services/data-explorer.service';
 import { DfAauthComponent } from './df-aauth.component';
 import { DfAauthApiService } from '../aauth-api.service';
 import { ISSUER, aauthTransloco } from '../aauth-testing';
@@ -18,6 +19,7 @@ describe('DfAauthComponent list tabs', () => {
   let fixture: ComponentFixture<DfAauthComponent>;
   let api: ReturnType<typeof fakeAauthApi>;
   let router: Router;
+  let confirmed: boolean;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const q = (id: string) => el().querySelector(`[data-testid="${id}"]`);
@@ -54,10 +56,15 @@ describe('DfAauthComponent list tabs', () => {
 
   beforeEach(() => {
     api = fakeAauthApi();
+    confirmed = false;
     TestBed.configureTestingModule({
       imports: [DfAauthComponent, aauthTransloco(), NoopAnimationsModule],
       providers: [
         provideRouter([]),
+        {
+          provide: DataExplorerService,
+          useValue: { getDatabaseServices: () => of([]) },
+        },
         { provide: DfAauthApiService, useValue: api },
         {
           provide: DfSnackbarService,
@@ -65,7 +72,7 @@ describe('DfAauthComponent list tabs', () => {
         },
       ],
     }).overrideProvider(MatDialog, {
-      useValue: { open: jest.fn(() => ({ afterClosed: () => of(false) })) },
+      useValue: { open: jest.fn(() => ({ afterClosed: () => of(confirmed) })) },
     });
     router = TestBed.inject(Router);
   });
@@ -131,7 +138,7 @@ describe('DfAauthComponent list tabs', () => {
       );
     });
 
-    it('marks the Playground with the gear and other agents with a monogram', async () => {
+    it('marks only the Playground of this DreamFactory', async () => {
       mock(api.activity).mockReturnValue(
         of({
           hasMore: false,
@@ -149,8 +156,7 @@ describe('DfAauthComponent list tabs', () => {
       await open('activity');
       const marks = Array.from(qa('aa-agent-mark'));
       expect(marks.length).toBe(2);
-      expect(marks[0].querySelector('img')).toBeTruthy();
-      expect(marks[1].textContent?.trim()).toBe('A');
+      expect(marks.map(m => !!m.querySelector('svg'))).toEqual([true, false]);
     });
 
     it('invites a Try it run when empty, and offers Show all when a filter is empty', async () => {
@@ -172,7 +178,7 @@ describe('DfAauthComponent list tabs', () => {
   });
 
   describe('Agents', () => {
-    it('puts a tile before each name and says what the count counts', async () => {
+    it('marks the Playground and says what the count counts', async () => {
       mock(api.agents).mockReturnValue(
         of([
           {
@@ -200,13 +206,8 @@ describe('DfAauthComponent list tabs', () => {
       await open('agents');
       const rows = [q('aa-agent-1'), q('aa-agent-2')];
       expect(
-        rows[0]?.querySelector('[data-testid="aa-agent-mark"] img')
-      ).toBeTruthy();
-      expect(
-        rows[1]
-          ?.querySelector('[data-testid="aa-agent-mark"]')
-          ?.textContent?.trim()
-      ).toBe('A');
+        rows.map(r => !!r?.querySelector('[data-testid="aa-agent-mark"] svg'))
+      ).toEqual([true, false]);
       const counts = Array.from(qa('aa-agent-requests')).map(c =>
         c.textContent?.replace(/\s+/g, ' ').trim()
       );
@@ -225,11 +226,10 @@ describe('DfAauthComponent list tabs', () => {
   });
 
   describe('Grants', () => {
-    it('shows the agent with its tile', async () => {
+    it('names the agent', async () => {
       await open('grants');
       const who = q('aa-grant-5')?.querySelector('.who');
       expect(who?.textContent).toContain('Acme Reports');
-      expect(who?.querySelector('[data-testid="aa-agent-mark"]')).toBeTruthy();
     });
 
     it('invites a Try it run when there are none', async () => {
@@ -250,9 +250,6 @@ describe('DfAauthComponent list tabs', () => {
       ).toBeNull();
       const local = el().querySelector('[data-testid="aa-server-1"]');
       expect(
-        local?.querySelector('[data-testid="aa-agent-mark"] img')
-      ).toBeTruthy();
-      expect(
         local?.querySelector('[data-testid="aa-server-scopes"] .chip')
           ?.textContent
       ).toBe('All scopes');
@@ -262,5 +259,60 @@ describe('DfAauthComponent list tabs', () => {
           ?.textContent
       ).toBe('sales.read');
     });
+
+    it('Add says what an issuer looks like instead of doing nothing', async () => {
+      await open('servers');
+      const issuer = q('aa-server-issuer') as HTMLInputElement;
+      issuer.value = 'ps.example';
+      issuer.dispatchEvent(new Event('input'));
+      (q('aa-server-add') as HTMLButtonElement).click();
+      await settle();
+      expect(q('aa-server-issuer-error')?.textContent).toContain(
+        'Enter a full URL'
+      );
+      expect(mock(api.addPersonServer)).not.toHaveBeenCalled();
+    });
+
+    it('goes back to the issuer when it is refused', async () => {
+      await open('servers');
+      document.body.appendChild(el());
+      const issuer = q('aa-server-issuer') as HTMLInputElement;
+      const add = q('aa-server-add') as HTMLButtonElement;
+      const submit = async (value: string) => {
+        issuer.value = value;
+        issuer.dispatchEvent(new Event('input'));
+        add.focus();
+        add.click();
+        await settle();
+      };
+      await submit('ps.example');
+      expect(document.activeElement).toBe(issuer);
+      mock(api.addPersonServer).mockReturnValue(
+        throwError(() => ({ status: 400 }))
+      );
+      await submit('https://ps.example');
+      expect(document.activeElement).toBe(issuer);
+      expect(issuer.value).toBe('https://ps.example');
+      el().remove();
+    });
+
+    it.each([
+      ['servers', 'aa-server-remove', 'aa-server-add'],
+      // Tests have no styles, so the section select of phones shows too.
+      ['grants', 'aa-grant-revoke', 'aa-tab-select'],
+    ])(
+      'keeps the focus on %s when the last row goes',
+      async (tab, id, next) => {
+        confirmed = true;
+        await open(tab);
+        document.body.appendChild(el());
+        (q(id) as HTMLElement).focus();
+        (q(id) as HTMLElement).click();
+        await settle();
+        await new Promise(done => setTimeout(done));
+        expect(document.activeElement).toBe(q(next));
+        el().remove();
+      }
+    );
   });
 });

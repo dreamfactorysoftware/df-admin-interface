@@ -32,6 +32,9 @@ export class PopupOverlayService {
     const portal = new ComponentPortal(PopupComponent, null, injector);
     this.overlayRef.attach(portal);
     this.overlayRef.backdropClick().subscribe(() => this.close());
+    this.overlayRef.keydownEvents().subscribe(event => {
+      if (event.key === 'Escape') this.close();
+    });
   }
 
   close() {

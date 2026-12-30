@@ -44,6 +44,13 @@ describe('DfUserDataService restricted-admin tabs', () => {
       expect(seen).toEqual([[]]);
     });
 
+    it('has the token when it tells of a new person', () => {
+      let token: string | null = null;
+      service.userData$.subscribe(user => user && (token = service.token));
+      service.userData = rootAdmin();
+      expect(token).toBe('tok-7');
+    });
+
     it('root admin: no role request, no tabs, even with a role id', () => {
       service.userData = rootAdmin();
       http.expectNone(ROLE_URL);

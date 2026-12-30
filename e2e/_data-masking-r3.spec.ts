@@ -13,6 +13,7 @@ import { Page, expect, test } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loginAsAdmin } from './fixtures/admin-login';
+import { DfApi } from './fixtures/df-api';
 import {
   DataMaskingMockOptions,
   installDataExplorerMaskingMock,
@@ -44,14 +45,12 @@ async function boot(
 
 async function open(page: Page, tab = '') {
   await page.goto(`${PAGE}${tab ? `?tab=${tab}` : ''}`);
+  // The first section of the page itself, or the way back from the others.
   await expect(
     page
-      .locator(
-        '[data-testid="dm-mode"], [data-testid="dm-no-scan"], [data-testid="dm-no-databases"]'
-      )
+      .locator('#dm-personal:visible, [data-testid="dm-back"]:visible')
       .first()
   ).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('dm-tab-columns')).toHaveText(/\S/);
 }
 
 async function shot(page: Page, name: string, full = false) {
@@ -68,6 +67,44 @@ async function shot(page: Page, name: string, full = false) {
 }
 
 const log: Record<string, unknown> = {};
+let made: DfApi | null = null;
+
+/** The API the mock tells of, with one of its tables, where there is none. */
+async function crmApi(
+  page: Page,
+  columns: { service: string; table: string; column: string }[]
+) {
+  const api = await DfApi.login(page.request);
+  if (await api.getServiceByName('crm')) return;
+  await api.createServices([
+    {
+      name: 'crm',
+      label: 'CRM database',
+      type: 'sqlite',
+      is_active: true,
+      config: { database: 'e2e_masking_crm.sqlite' },
+    },
+  ]);
+  made = api;
+  await api.post('/api/v2/crm/_schema', {
+    resource: [
+      {
+        name: 'CustomerContacts',
+        field: columns
+          .filter(c => c.service === 'crm' && c.table === 'CustomerContacts')
+          .map(c => ({ name: c.column, type: 'string', allow_null: true })),
+      },
+    ],
+  });
+}
+
+test.afterEach(async () => {
+  if (!made) return;
+  await made.deletePath('/api/v2/crm/_schema/CustomerContacts');
+  await made.deleteService((await made.getServiceByName('crm')).id);
+  made = null;
+});
+
 test.afterAll(() =>
   writeFileSync(join(OUT, 'r3-checks.json'), JSON.stringify(log, null, 2))
 );
@@ -77,6 +114,7 @@ test('data explorer: masked filter matches no rows; masked sort ignored (decisio
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const state = await boot(page, { mode: 'on' });
+  await crmApi(page, state.columns);
   await installDataExplorerMaskingMock(page, state);
   await page.goto(`${BASE}/api-connections/data-explorer?service=crm`);
   await page
@@ -98,7 +136,7 @@ test('data explorer: masked filter matches no rows; masked sort ignored (decisio
   await filterInput.fill('example');
   const note = page.getByTestId('de-masking-dropped');
   await expect(note).toHaveText(
-    /Conditions on masked columns match no rows: EMail/,
+    /Conditions on covered columns match no rows: EMail/,
     { timeout: 15_000 }
   );
   await expect(page.locator('.footer-info').first()).toContainText('0 records');
@@ -117,30 +155,34 @@ test('data explorer: masked filter matches no rows; masked sort ignored (decisio
   await filterInput.fill('');
   await expect(note).toHaveCount(0, { timeout: 15_000 });
   await page.locator('th.mat-column-LastName').first().click();
-  await expect(note).toHaveText(/Sort ignored on masked columns: LastName/, {
+  await expect(note).toHaveText(/Sort ignored on covered columns: LastName/, {
     timeout: 15_000,
   });
   log['de-sort'] = { note: (await note.innerText()).trim(), reads };
   await shot(page, 'r3-de-sort-masked');
 });
 
-test('palette: pii, pci, phi and mask open with Data Masking', async ({
+test('line: pii, pci, phi and mask open with Data Masking', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await boot(page);
+  const state = await boot(page);
+  // The line comes with the first API.
+  await crmApi(page, state.columns);
   await page.goto(`${BASE}/home`);
+  await page.reload();
   await page.waitForTimeout(1500);
   const found: Record<string, string[]> = {};
   for (const q of ['pii', 'pci', 'phi', 'mask']) {
     await page.keyboard.press('Control+k');
-    const input = page.locator('.palette-search__input');
+    const input = page.getByTestId('line');
     await expect(input).toBeVisible();
     await input.fill(q);
     await page.waitForTimeout(300);
     const first = page.locator('.palette-option').first();
+    // PCI DSS is a standard first; masking is the line below it.
     await expect(first.locator('.palette-option__label')).toHaveText(
-      'Data Masking'
+      q === 'pci' ? 'Compliance' : 'Data masking'
     );
     await expect(first).toHaveClass(/active/);
     found[q] = await page
@@ -228,17 +270,17 @@ test('access: duration options fit on one line next to "Exceeds HIPAA"', async (
   await page.keyboard.press('Escape');
 });
 
-test('columns: a computed field with no class is masked as Redact', async ({
+test('columns: a computed field with no class is covered as Covered', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await boot(page, { computed: true });
   await open(page);
   await page.getByTestId('dm-filter-all').click();
-  await page.getByPlaceholder('Search tables and columns').fill('contact_line');
+  await page.getByPlaceholder('Search column or kind').fill('contact_line');
   const row = page.getByTestId('dm-row').filter({ hasText: 'contact_line' });
   await expect(row).toBeVisible();
-  await expect(row.locator('.c-value')).toHaveText('Redact');
+  await expect(row.locator('.c-value')).toHaveText('Covered');
   await expect(row.getByTestId('dm-class-chip')).toContainText(
     'Choose a class'
   );
@@ -271,9 +313,11 @@ test('a 403 on any write: the server says why, the screen stays as it was', asyn
   await shot(page, 'r3-forbidden-mode');
 
   // A column decision.
-  await page.getByTestId('dm-filter-review').click();
+  await page.getByTestId('dm-filter-later').click();
   const firstRow = page.getByTestId('dm-row').first();
-  const name = (await firstRow.locator('.c-name').innerText()).trim();
+  const name = (await firstRow.locator('.c-name').innerText())
+    .trim()
+    .split('\n')[0];
   const reviewBefore = state.columns.filter(c => c.verdict === 'review').length;
   await firstRow.getByTestId('dm-clear').click();
   await expect(toast).toContainText(message);
@@ -287,15 +331,12 @@ test('a 403 on any write: the server says why, the screen stays as it was', asyn
 
   // Add a rule: the dialog stays open, nothing in place, the toast says why.
   await open(page, 'detection');
-  await page.getByRole('button', { name: 'Add rule' }).click();
+  await page.getByRole('button', { name: 'Create rule' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByTestId('dm-rule-terms').fill('emp_ssn');
   await dialog.getByTestId('dm-rule-class').click();
   await page.getByRole('option', { name: 'National ID' }).click();
-  await dialog
-    .getByRole('button', { name: /save|add/i })
-    .last()
-    .click();
+  await dialog.getByTestId('dm-rule-save').click();
   await expect(toast).toContainText(message);
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toContainText(message);
@@ -305,15 +346,9 @@ test('a 403 on any write: the server says why, the screen stays as it was', asyn
 
   // Compliance Apply.
   const cmsg = 'Only a system administrator can change Compliance baselines.';
-  await page.goto(`${BASE}/api-security/compliance`);
-  await page
-    .getByRole('button', { name: /^Apply/ })
-    .first()
-    .click({ timeout: 60_000 });
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /^Apply/ })
-    .click();
+  await page.goto(`${BASE}/api-security/compliance?baseline=hipaa`);
+  await page.getByTestId('cp-apply').first().click({ timeout: 30_000 });
+  await page.getByTestId('cp-apply-confirm').click();
   await expect(toast).toContainText(cmsg);
   out['compliance'] = (await toast.innerText()).trim();
   await shot(page, 'r3-forbidden-compliance-apply');
@@ -351,16 +386,6 @@ test('GOLD without the package: the standard paywall, like every commercial feat
     out[path] = (await paywall.locator('h2').first().innerText()).trim();
     await shot(page, `r3-paywall-gold-${path}`);
   }
-
-  // The Security overview card reads like the other paywalled cards: no
-  // status line.
-  await page.goto(`${BASE}/api-security`);
-  const card = page.locator('a.section-card[aria-label="Data Masking"]');
-  await expect(card).toBeVisible({ timeout: 60_000 });
-  await page.waitForTimeout(800);
-  await expect(card.locator('.section-card__meta')).toHaveCount(0);
-  await expect(page.getByText('Not installed')).toHaveCount(0);
-  await shot(page, 'r3-paywall-gold-security');
 
   // Phone width: the same paywall, nothing scrolls sideways.
   await page.setViewportSize({ width: 375, height: 800 });

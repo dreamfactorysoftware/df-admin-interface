@@ -1,0 +1,109 @@
+@use '../../styles/screens' as *;
+
+.facts {
+  display: grid;
+  gap: var(--df-gap-control);
+
+  h1 {
+    margin-bottom: var(--df-gap-control);
+  }
+}
+
+.reach {
+  margin-top: var(--df-gap-item);
+  font: var(--df-type-lead);
+
+  ul {
+    margin: 0;
+    padding: 0 0 0 var(--df-gap-block);
+    list-style: none;
+  }
+
+  li {
+    overflow-wrap: anywhere;
+  }
+
+  ul.struck {
+    padding: 0;
+    color: var(--df-text-2);
+  }
+}
+
+.steps {
+  margin: var(--df-gap-item) 0 var(--df-gap-control);
+
+  li {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr); /* design: a day and a time */
+    gap: var(--df-gap-item);
+    align-items: center;
+    min-height: var(--df-row);
+    padding: var(--df-gap-word) 0;
+  }
+}
+
+// What one can do: each with its sentence directly below.
+.do {
+  display: grid;
+  gap: var(--df-gap-control);
+  justify-items: start;
+  margin-top: var(--df-gap-section);
+
+  .df-lead {
+    margin-bottom: var(--df-gap-control);
+  }
+
+  .small + button {
+    margin-top: var(--df-gap-item);
+  }
+}
+
+.actions,
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+}
+
+.words {
+  margin-top: var(--df-gap-item);
+}
+
+.undo {
+  display: grid;
+  gap: var(--df-gap-control);
+  max-width: var(--df-measure);
+
+  p {
+    margin: 0;
+  }
+}
+
+.report {
+  display: grid;
+  gap: var(--df-gap-control);
+  justify-items: start;
+  width: 100%;
+
+  textarea {
+    font: var(--df-type-code);
+  }
+}
+
+df-key-watch:not(:empty) {
+  display: block;
+  margin-top: var(--df-gap-item);
+}
+
+@include phone {
+  .do {
+    margin-top: auto;
+    padding-top: var(--df-gap-section);
+
+    .actions,
+    .mat-mdc-button-base {
+      width: 100%;
+    }
+  }
+}

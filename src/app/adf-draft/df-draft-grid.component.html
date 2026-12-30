@@ -1,0 +1,467 @@
+<div class="scroll">
+  <table [class.several]="!single()" data-testid="draft-grid">
+    <caption class="cdk-visually-hidden">
+      {{
+        'draft.grid.caption' | transloco
+      }}
+    </caption>
+    <colgroup>
+      <col class="name" />
+      <col *ngFor="let head of heads()" class="draft" />
+      <col *ngFor="let other of others()" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th scope="col">
+          {{ 'draft.grid.data' | transloco }}
+          <span class="note">{{ 'draft.grid.you' | transloco }}</span>
+        </th>
+        <th *ngFor="let head of heads(); trackBy: byRef" scope="col" class="d">
+          <span class="df-name">{{ head.name }}</span> {{ head.does }}
+          <span class="note">{{
+            (single() ? 'draft.grid.draftOf' : 'draft.grid.draft') | transloco
+          }}</span>
+        </th>
+        <th *ngFor="let other of others()" scope="col" class="o">
+          <span class="df-name">{{ other.name }}</span>
+          <span class="note">{{ 'draft.grid.today' | transloco }}</span>
+        </th>
+      </tr>
+    </thead>
+    <tbody *ngFor="let part of parts(); trackBy: byApi">
+      <tr *ngIf="part.api.kind === 'tables'" class="api">
+        <th scope="rowgroup" class="df-name">{{ part.api.label }}</th>
+        <td *ngFor="let head of heads(); trackBy: byRef" class="d">
+          <ng-container
+            *ngIf="part.found && !every(head.caller, part.api.name); else each">
+            <button
+              *ngIf="part.found.length as n"
+              type="button"
+              [class.act]="!hasFound(head.caller, part)"
+              [class.plus]="!hasFound(head.caller, part)"
+              [attr.aria-pressed]="hasFound(head.caller, part)"
+              [attr.data-testid]="'draft-found-' + part.api.name"
+              (click)="toggleFound(head.caller, part)">
+              {{
+                (hasFound(head.caller, part)
+                  ? n === 1
+                    ? 'draft.grid.foundOne'
+                    : 'draft.grid.found'
+                  : n === 1
+                    ? 'draft.grid.plusFoundOne'
+                    : 'draft.grid.plusFound'
+                ) | transloco: { n }
+              }}
+            </button>
+          </ng-container>
+          <ng-template #each>
+            <button
+              *ngIf="part.all || part.state !== 'ready'"
+              type="button"
+              [class.act]="!every(head.caller, part.api.name)"
+              [class.plus]="!every(head.caller, part.api.name)"
+              [attr.aria-pressed]="every(head.caller, part.api.name)"
+              [attr.data-testid]="'draft-every-' + part.api.name"
+              (click)="toggleEvery(head.caller, part.api.name)">
+              {{
+                (every(head.caller, part.api.name)
+                  ? part.all
+                    ? 'draft.grid.every'
+                    : 'draft.grid.each'
+                  : part.all
+                    ? part.whole
+                      ? 'draft.grid.plusLater'
+                      : 'draft.grid.plusEvery'
+                    : 'draft.grid.plusEach'
+                ) | transloco: { n: part.all }
+              }}
+            </button>
+          </ng-template>
+        </td>
+        <td *ngFor="let other of others()" class="o"></td>
+      </tr>
+      <tr *ngIf="part.api.kind === 'tables' && !part.all" class="wait">
+        <th scope="row"></th>
+        <td [attr.colspan]="heads().length + others().length">
+          <span *ngIf="part.state === 'failed'; else reading" class="wrong">
+            {{ 'draft.grid.noTables' | transloco: { api: part.api.label } }}
+            <button
+              type="button"
+              class="act"
+              (click)="store.rules.readTables(part.api, true)">
+              {{ 'draft.again' | transloco }}
+            </button>
+          </span>
+          <ng-template #reading>
+            <span *ngIf="asksFirst(part); else plain" class="note">
+              {{ 'draft.grid.costs' | transloco: { api: part.api.label } }}
+              <button
+                type="button"
+                class="act"
+                data-testid="draft-list-tables"
+                (click)="store.rules.readTables(part.api, true)">
+                {{ 'draft.grid.list' | transloco }}
+              </button>
+            </span>
+          </ng-template>
+          <ng-template #plain>
+            <span class="note" role="status">{{
+              (part.state === 'ready'
+                ? 'draft.grid.isEmpty'
+                : 'draft.grid.reading'
+              ) | transloco
+            }}</span>
+          </ng-template>
+        </td>
+      </tr>
+      <tr *ngIf="opened().has(part.api.name) && part.all > 8" class="find">
+        <th scope="row"></th>
+        <td [attr.colspan]="heads().length + others().length" class="d">
+          <input
+            #box
+            class="df-input"
+            type="search"
+            autocomplete="off"
+            data-testid="draft-find"
+            [value]="find()"
+            [placeholder]="'draft.grid.find' | transloco"
+            [attr.aria-label]="'draft.grid.find' | transloco"
+            (input)="find.set(box.value)" />
+          <span class="note" role="status">{{
+            part.found && !part.found.length
+              ? ('draft.grid.noneFound' | transloco)
+              : ''
+          }}</span>
+        </td>
+      </tr>
+      <ng-container *ngFor="let line of part.lines; trackBy: byTable">
+        <tr [class.black]="line.closed">
+          <th scope="row" class="df-name">{{ line.name }}</th>
+          <td *ngFor="let cell of line.cells; trackBy: byRef" class="d">
+            <button
+              *ngIf="cell.verbs.length; else not"
+              type="button"
+              class="has"
+              [attr.aria-expanded]="
+                isEditing(cell.caller.ref, part.api.name, line.table)
+              "
+              [attr.data-testid]="'draft-cell-' + line.name"
+              (click)="edit(cell.caller, part.api.name, line.table)">
+              <span class="df-name">{{ line.name }}</span
+              ><ng-container *ngIf="cell.notes"
+                >, <span class="note">{{ cell.notes }}</span></ng-container
+              >
+            </button>
+            <ng-template #not>
+              <span class="note">{{
+                (cell.gone
+                  ? 'draft.note.gone'
+                  : line.closed && single()
+                    ? 'draft.grid.closed'
+                    : 'draft.grid.nothing'
+                ) | transloco
+              }}</span>
+              <button
+                type="button"
+                class="act plus"
+                [attr.aria-label]="
+                  'draft.grid.give'
+                    | transloco: { table: line.name, who: cell.caller.name }
+                "
+                [attr.data-testid]="'draft-give-' + line.name"
+                (click)="give(cell.caller, part.api.name, line.table)">
+                {{ 'draft.grid.let' | transloco }}
+              </button>
+            </ng-template>
+          </td>
+          <td *ngFor="let other of line.others; trackBy: byIndex" class="o">
+            <ng-container *ngIf="other.reads"
+              ><span class="df-name">{{ line.name }}</span
+              ><ng-container *ngIf="other.notes"
+                >, <span class="note">{{ other.notes }}</span></ng-container
+              ></ng-container
+            >
+          </td>
+        </tr>
+        <ng-container *ngFor="let caller of part.noTools; trackBy: byIndex">
+          <tr class="wait" data-testid="draft-no-tools">
+            <th scope="row"></th>
+            <td [attr.colspan]="heads().length" class="d">
+              <p class="wrong">
+                {{ 'draft.grid.noTools' | transloco: { api: part.api.label } }}
+              </p>
+              <p *ngIf="!caller.existing" class="note">
+                {{ 'draft.grid.customToolLater' | transloco }}
+              </p>
+              <button
+                *ngIf="caller.access[part.api.name].whole"
+                type="button"
+                class="act"
+                data-testid="draft-no-tools-out"
+                (click)="takeOut(caller, part.api.name)">
+                {{ 'draft.grid.takeOut' | transloco }}
+              </button>
+              <a
+                *ngIf="caller.existing && agents"
+                class="act"
+                [routerLink]="agents"
+                data-testid="draft-custom-tool"
+                >{{ 'draft.grid.customTool' | transloco }}</a
+              >
+            </td>
+            <td *ngFor="let other of others()" class="o"></td>
+          </tr>
+        </ng-container>
+        <tr *ngIf="editedIn(part.api.name, line.table) as caller" class="edit">
+          <td [attr.colspan]="1 + heads().length + others().length">
+            <df-draft-cell
+              [caller]="caller"
+              [api]="part.api.name"
+              [table]="line.table"
+              [what]="line.name"
+              [canAsk]="canAsk"
+              (ask)="ask.emit()"
+              (closed)="editing.set(null)"></df-draft-cell>
+          </td>
+        </tr>
+        <ng-container
+          *ngFor="
+            let column of editedIn(part.api.name, line.table)
+              ? []
+              : (line.columns ?? []);
+            trackBy: byIndex
+          ">
+          <tr class="column">
+            <th scope="row" class="df-name">
+              {{ column.name }}
+              <button
+                *ngIf="column.rest || !column.column"
+                type="button"
+                class="act"
+                [attr.data-testid]="'draft-columns-' + line.name"
+                (click)="showColumns(part.api.name, line.name)">
+                {{
+                  (column.rest
+                    ? 'draft.grid.moreColumns'
+                    : 'draft.grid.oneByOne'
+                  ) | transloco: { n: column.rest }
+                }}
+              </button>
+            </th>
+            <td class="d">
+              <button
+                *ngIf="column.column; else bare"
+                type="button"
+                class="value"
+                aria-expanded="false"
+                [attr.data-testid]="'draft-value-' + column.name"
+                (click)="edit(callers()[0], part.api.name, line.table)">
+                <df-arrives
+                  [value]="column.draft"
+                  [say]="column.say"></df-arrives>
+              </button>
+              <ng-template #bare>
+                <df-arrives
+                  [value]="column.draft"
+                  [say]="column.say"></df-arrives>
+              </ng-template>
+            </td>
+            <td *ngFor="let value of column.others; trackBy: byIndex" class="o">
+              <df-arrives [value]="value"></df-arrives>
+            </td>
+          </tr>
+        </ng-container>
+      </ng-container>
+      <tr *ngIf="part.rest" class="rest">
+        <th scope="row">
+          {{
+            (part.found ? 'draft.grid.restFound' : 'draft.grid.rest')
+              | transloco: { n: part.rest }
+          }}
+        </th>
+        <td [attr.colspan]="heads().length" class="d">
+          <button
+            type="button"
+            class="act plus"
+            data-testid="draft-choose"
+            (click)="openAll(part.api.name)">
+            {{ 'draft.grid.choose' | transloco }}
+          </button>
+        </td>
+        <td *ngFor="let other of others()" class="o"></td>
+      </tr>
+      <ng-container *ngIf="part.procedures as all">
+        <tr class="rest">
+          <th scope="row">
+            {{ words('grid.procedures', all.length) }}
+          </th>
+          <td [attr.colspan]="heads().length" class="d">
+            <span *ngIf="calledIn(part) as n" class="note">{{
+              words('grid.called', n)
+            }}</span>
+            <button
+              type="button"
+              class="act plus"
+              data-testid="draft-procedures"
+              [attr.aria-expanded]="running().has(part.api.name)"
+              (click)="toggleProcedures(part.api.name)">
+              {{
+                (running().has(part.api.name)
+                  ? 'draft.grid.close'
+                  : 'draft.grid.open'
+                ) | transloco
+              }}
+            </button>
+          </td>
+          <td *ngFor="let other of others()" class="o"></td>
+        </tr>
+        <ng-container *ngIf="running().has(part.api.name)">
+          <tr *ngIf="all.length > 8" class="find">
+            <th scope="row"></th>
+            <td [attr.colspan]="heads().length + others().length" class="d">
+              <input
+                #procedure
+                class="df-input"
+                type="search"
+                autocomplete="off"
+                data-testid="draft-find-procedure"
+                [value]="findProcedure()"
+                [placeholder]="'draft.grid.findProcedure' | transloco"
+                [attr.aria-label]="'draft.grid.findProcedure' | transloco"
+                (input)="findProcedure.set(procedure.value)" />
+              <span class="note" role="status">{{
+                foundIn(all).length
+                  ? ''
+                  : ('draft.grid.noProcedure' | transloco)
+              }}</span>
+            </td>
+          </tr>
+          <tr
+            *ngFor="
+              let name of foundIn(all) | slice: 0 : mostTables;
+              trackBy: bySelf
+            ">
+            <th scope="row" class="df-name">{{ name }}</th>
+            <td *ngFor="let head of heads(); trackBy: byRef" class="d">
+              <ng-container *ngIf="mayCall(head.caller, part.api.name, name)">
+                <span class="df-name">{{ name }}</span
+                >,
+              </ng-container>
+              <span class="note">{{ 'draft.grid.mayChange' | transloco }}</span>
+              <button
+                type="button"
+                class="act plus"
+                [attr.aria-pressed]="mayCall(head.caller, part.api.name, name)"
+                [attr.aria-label]="
+                  (mayCall(head.caller, part.api.name, name)
+                    ? 'draft.grid.noCallOf'
+                    : 'draft.grid.letCallOf'
+                  ) | transloco: { name, who: head.name }
+                "
+                [attr.data-testid]="'draft-call-' + name"
+                (click)="toggleCall(head.caller, part.api.name, name)">
+                {{
+                  (mayCall(head.caller, part.api.name, name)
+                    ? 'draft.grid.noCall'
+                    : 'draft.grid.letCall'
+                  ) | transloco
+                }}
+              </button>
+            </td>
+            <td *ngFor="let other of others()" class="o"></td>
+          </tr>
+        </ng-container>
+      </ng-container>
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row">
+          <span class="note" *ngIf="hiddenApis() as n">{{
+            'draft.grid.hidden' | transloco: { n }
+          }}</span>
+        </th>
+        <td *ngFor="let head of heads(); trackBy: byRef" class="d">
+          <p *ngIf="!head.writes">
+            {{ 'draft.grid.changesNothing' | transloco }}
+          </p>
+          <ng-container *ngIf="store.limits()">
+            <button
+              *ngIf="limiting() !== head.caller.ref; else limitForm"
+              type="button"
+              class="has"
+              data-testid="draft-limit"
+              (click)="limiting.set(head.caller.ref)">
+              {{ limitText(head.caller) }}
+            </button>
+            <p
+              *ngFor="let limit of head.caller.also; trackBy: byIndex"
+              data-testid="draft-limit-also">
+              {{ limitText({ limit }) }}
+              <button
+                type="button"
+                class="act"
+                (click)="store.dropLimit(head.caller.ref, limit)">
+                {{ 'draft.rows.out' | transloco }}
+              </button>
+            </p>
+            <ng-template #limitForm>
+              <form
+                class="limit"
+                (submit)="
+                  $event.preventDefault();
+                  setLimit(head.caller, rate.value, period.value)
+                ">
+                <input
+                  #rate
+                  class="df-input"
+                  type="number"
+                  min="0"
+                  data-testid="draft-limit-rate"
+                  [attr.aria-label]="'draft.limit.calls' | transloco"
+                  [value]="head.caller.limit?.rate ?? 60" />
+                <select
+                  #period
+                  class="df-input"
+                  [attr.aria-label]="'draft.limit.per' | transloco">
+                  <option
+                    *ngFor="let one of periods"
+                    [value]="one"
+                    [selected]="one === head.caller.limit?.period">
+                    {{ 'draft.limit.a.' + one | transloco }}
+                  </option>
+                </select>
+                <button type="submit" class="act">
+                  {{ 'draft.limit.set' | transloco }}
+                </button>
+                <button
+                  *ngIf="!head.caller.hadLimit"
+                  type="button"
+                  class="act"
+                  (click)="setLimit(head.caller, '0', 'minute')">
+                  {{ 'draft.limit.no' | transloco }}
+                </button>
+              </form>
+            </ng-template>
+          </ng-container>
+        </td>
+        <td *ngFor="let other of others()" class="o"></td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+<label *ngIf="more().length" class="df-field another">
+  <span class="cdk-visually-hidden">{{
+    'draft.grid.anotherApi' | transloco
+  }}</span>
+  <select #apiBox data-testid="draft-add-api" (change)="addApi(apiBox)">
+    <option value="">
+      {{
+        (parts().length ? 'draft.grid.anotherApi' : 'draft.grid.whichApi')
+          | transloco
+      }}
+    </option>
+    <option *ngFor="let api of more()" [value]="api.name">
+      {{ api.label }}
+    </option>
+  </select>
+</label>

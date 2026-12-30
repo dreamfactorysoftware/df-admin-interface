@@ -11,16 +11,16 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { DfPaidReadsService } from 'src/app/shared/live/paid-reads.service';
+import { costsPerUse } from 'src/app/shared/rules/charged';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { DF_DIALOG } from '../shared/constants/dialog';
 import {
   EMPTY,
   Observable,
@@ -33,6 +33,7 @@ import {
   map,
   of,
   shareReplay,
+  switchMap,
 } from 'rxjs';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
@@ -40,16 +41,20 @@ import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { saveRawAsFile } from 'src/app/shared/utilities/file';
 import {
+  NoteTarget,
   SemanticDraftReport,
   SemanticEntry,
   SemanticImportReport,
   SemanticKind,
+  PlannedTools,
   SemanticMcpServer,
   SemanticOverviewRow,
   SemanticSeedReport,
   SemanticValidateResult,
   Translate,
   exposesService,
+  listed,
+  othersOf,
   serverMessage,
 } from './semantic-catalog';
 import { SemanticCatalogApiService } from './semantic-catalog-api.service';
@@ -74,6 +79,7 @@ import {
   DfSemanticEntryDialogComponent,
   SemanticEntryDialogData,
 } from './df-semantic-entry-dialog.component';
+import { DfSemanticGapsComponent } from './df-semantic-gaps.component';
 import { SemanticProblem } from './df-semantic-entry.component';
 import {
   DfSemanticImportDialogComponent,
@@ -87,6 +93,7 @@ import {
   DfSemanticPreviewDialogComponent,
   SemanticPreviewDialogData,
 } from './df-semantic-preview-dialog.component';
+import { DfSemanticReachComponent } from './df-semantic-reach.component';
 import { DfSemanticSwitchesComponent } from './df-semantic-switches.component';
 
 /**
@@ -120,17 +127,16 @@ const FRESH_MS = 2000;
     NgSwitchCase,
     MatButtonModule,
     MatDialogModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     MatMenuModule,
     MatProgressBarModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfEmptyStateComponent,
     DfSkeletonComponent,
     DfSemanticAddComponent,
+    DfSemanticGapsComponent,
     DfSemanticListComponent,
+    DfSemanticReachComponent,
     DfSemanticSwitchesComponent,
   ],
 })
@@ -170,6 +176,7 @@ export class DfSemanticCatalogComponent {
   private refreshSub = Subscription.EMPTY;
   private countSub = Subscription.EMPTY;
   private tablesSub = Subscription.EMPTY;
+  private overview$: Observable<SemanticOverviewRow[]> = of([]);
   private bulkSub = Subscription.EMPTY;
   private bulkStopped = false;
   private destroyed = false;
@@ -209,6 +216,7 @@ export class DfSemanticCatalogComponent {
   readonly approved = computed(() =>
     this.views().filter(v => v.entry.status === 'approved')
   );
+  readonly approvedEntries = computed(() => this.approved().map(v => v.entry));
 
   readonly needle = computed(() => this.query().trim().toLowerCase());
   readonly draftsShown = computed(() => this.matching(this.drafts()));
@@ -234,14 +242,19 @@ export class DfSemanticCatalogComponent {
           ? 'page.agentsOn'
           : 'page.agentsOff'
   );
-  /** Nothing to review still says so; a new catalog starts with adding. */
+  /** Nothing to review still says so; a new catalog starts with its columns. */
   readonly draftsTitle = computed(() =>
     this.drafts().length
       ? 'page.drafts'
       : this.entries().length
         ? 'page.draftsEmpty'
-        : 'actions.add'
+        : 'page.start'
   );
+
+  /** Whether reading this database costs money; undefined until it is known. */
+  readonly costs = signal<boolean | undefined>(undefined);
+  readonly label = signal('');
+  private paid = inject(DfPaidReadsService);
 
   private readonly t: Translate = (key, params) =>
     this.transloco.translate(`semanticCatalog.${key}`, params);
@@ -280,6 +293,7 @@ export class DfSemanticCatalogComponent {
     this.tablesSub.unsubscribe();
     this.tables = null;
     this.dialogBusy = false;
+    this.askedOnce = false;
     this.seeding.set(false);
     this.service.set(service);
     this.state.set('loading');
@@ -291,17 +305,23 @@ export class DfSemanticCatalogComponent {
     this.problems.set({});
     this.fresh.set(new Set());
 
+    this.costs.set(undefined);
     const overview$ = this.api.overview().pipe(shareReplay(1));
+    this.overview$ = overview$;
     this.loadSub = new Subscription();
     this.loadSub.add(
       forkJoin([this.api.list(service), this.api.mcpServers()]).subscribe({
         next: ([entries, servers]) => {
           this.entries.set(entries);
-          // Those that send come first, and keep that place when switched.
+          const cameFrom = this.cameFrom();
+          const before = ({ id }: SemanticMcpServer) => Number(id === cameFrom);
+          // The one somebody came from leads, then those that send; they keep
+          // that place when switched.
           this.servers.set(
             servers &&
               [...servers].sort(
                 (a, b) =>
+                  before(b) - before(a) ||
                   Number(b.semanticCatalog) - Number(a.semanticCatalog) ||
                   a.label.localeCompare(b.label)
               )
@@ -314,15 +334,26 @@ export class DfSemanticCatalogComponent {
     );
     this.loadSub.add(
       overview$.subscribe({
-        next: rows =>
-          this.snackbar.setPageLabel(
-            this.router.url,
-            this.find(rows)?.label || service
-          ),
+        next: rows => {
+          const row = this.find(rows);
+          this.label.set(row?.label || service);
+          this.costs.set(
+            row?.type ? costsPerUse({ type: row.type }) : undefined
+          );
+          this.snackbar.setPageLabel(this.router.url, this.label());
+          if (this.state() === 'ready' && !this.entries().length) {
+            this.countComments();
+          }
+        },
         // Without it the page is titled by the name in its address.
         error: () => undefined,
       })
     );
+  }
+
+  /** The server whose page led here. */
+  private cameFrom(): number {
+    return Number(this.route.snapshot?.queryParamMap?.get('server') ?? 0);
   }
 
   retry() {
@@ -389,6 +420,8 @@ export class DfSemanticCatalogComponent {
   /** How many drafts "Use column comments" would give right now. */
   private countComments() {
     this.forgetComments();
+    // Looking for comments reads the whole schema.
+    if (this.costs() !== false && !this.paid.isAgreed(this.service())) return;
     this.countSub = this.api
       .seedDryRun(this.service())
       .pipe(catchError(() => EMPTY))
@@ -546,12 +579,20 @@ export class DfSemanticCatalogComponent {
       open(this.tables);
       return;
     }
-    this.tablesSub = this.work(this.api.tables(this.service())).subscribe(
-      tables => {
-        this.tables = tables;
-        open(tables);
-      }
+    const service = this.service();
+    // Its kind can still be on the way. The names can be typed as well.
+    const read$ = this.overview$.pipe(
+      catchError(() => of([])),
+      switchMap(() =>
+        this.costs() === false || this.paid.isAgreed(service)
+          ? this.api.tables(service)
+          : of(null)
+      )
     );
+    this.tablesSub = this.work(read$).subscribe(tables => {
+      this.tables = tables;
+      open(tables);
+    });
   }
 
   // ----- adding -----
@@ -563,7 +604,7 @@ export class DfSemanticCatalogComponent {
     else this.openEditor(way);
   }
 
-  openEditor(kind: SemanticKind, entry?: SemanticEntry) {
+  openEditor(kind: SemanticKind, entry?: SemanticEntry, target?: NoteTarget) {
     if (!this.claimDialog()) return;
     const service = this.service();
     const restoreFocus = this.opener();
@@ -572,6 +613,7 @@ export class DfSemanticCatalogComponent {
         service,
         kind,
         entry,
+        target,
         tables,
       };
       this.dialog
@@ -581,9 +623,7 @@ export class DfSemanticCatalogComponent {
           SemanticEntry
         >(DfSemanticEntryDialogComponent, {
           data,
-          width: '760px',
-          maxWidth: '95vw',
-          maxHeight: '92vh',
+          ...DF_DIALOG.middle,
           autoFocus: 'first-tabbable',
           restoreFocus,
           viewContainerRef: this.viewContainerRef,
@@ -611,6 +651,25 @@ export class DfSemanticCatalogComponent {
       this.toast('success', 'toDrafts', { name });
     }
     this.refocus(`[data-entry="${saved.id}"] .entry__name`);
+    if (
+      saved.status === 'approved' &&
+      before?.status !== 'approved' &&
+      this.asksToSend()
+    ) {
+      this.askToSend(
+        this.t('approve.done', { name }),
+        this.t('approve.send'),
+        send => {
+          this.askedOnce = true;
+          this.sendTo(send);
+        }
+      );
+    }
+  }
+
+  /** The first one asks who gets it; after that it is known. */
+  private asksToSend(): boolean {
+    return this.sending() === false && !!this.off().length && !this.askedOnce;
   }
 
   private focusLost() {
@@ -670,9 +729,7 @@ export class DfSemanticCatalogComponent {
         SemanticDraftReport
       >(DfSemanticDraftDialogComponent, {
         data,
-        width: '720px',
-        maxWidth: '95vw',
-        maxHeight: '92vh',
+        ...DF_DIALOG.middle,
         restoreFocus,
         viewContainerRef: this.viewContainerRef,
       });
@@ -704,9 +761,7 @@ export class DfSemanticCatalogComponent {
       SemanticImportReport
     >(DfSemanticImportDialogComponent, {
       data,
-      width: '720px',
-      maxWidth: '95vw',
-      maxHeight: '92vh',
+      ...DF_DIALOG.middle,
       restoreFocus: this.opener(),
       viewContainerRef: this.viewContainerRef,
     });
@@ -742,9 +797,16 @@ export class DfSemanticCatalogComponent {
         this.openEditor(entry.kind, entry);
         return;
       case 'approve':
-        this.run(entry, this.api.approve(service, entry.id), 'approved', e =>
-          this.put(e)
-        );
+        if (this.asksToSend()) {
+          this.askToSend(
+            this.t('approve.title', { name: entry.name }),
+            this.t('approve.confirm'),
+            send => {
+              this.askedOnce = true;
+              this.approve(entry, send);
+            }
+          );
+        } else this.askForTools(entry);
         return;
       case 'toDrafts':
         this.run(entry, this.api.unapprove(service, entry.id), 'toDrafts', e =>
@@ -777,6 +839,164 @@ export class DfSemanticCatalogComponent {
     }
   }
 
+  /** Somebody decided who gets the approved entries. */
+  private askedOnce = false;
+  /** Those that serve this database and do not send its catalog yet. */
+  private readonly off = computed(
+    () => this.serving()?.filter(s => !s.semanticCatalog) ?? []
+  );
+
+  private approve(
+    entry: SemanticEntry,
+    send: SemanticMcpServer[],
+    addsTool = false
+  ) {
+    this.run(
+      entry,
+      this.api.approve(this.service(), entry.id),
+      addsTool ? 'approvedTool' : this.sending() ? 'approvedFor' : 'approved',
+      e => {
+        this.put(e);
+        this.sendTo(send);
+      }
+    );
+  }
+
+  /** A metric or a query can become a tool of its own, on servers that agents
+   *  use already: that is said before. */
+  private askForTools(entry: SemanticEntry) {
+    const service = this.service();
+    this.planned([entry]).subscribe(lines => {
+      if (this.gone(service)) return;
+      if (!lines) this.approve(entry, []);
+      else {
+        this.confirm(
+          {
+            title: this.t('approve.title', { name: entry.name }),
+            message: lines,
+            confirm: this.t('approve.confirm'),
+          },
+          () => this.approve(entry, [], true)
+        );
+      }
+    });
+  }
+
+  /** "Data agent: 6 to 7 tools."; empty where no tool is added. */
+  private planned(entries: SemanticEntry[]): Observable<string> {
+    const ids = entries
+      .filter(({ kind }) => kind === 'metric' || kind === 'query')
+      .map(({ id }) => id);
+    const servers = (this.serving() ?? []).filter(
+      s => s.semanticCatalog && s.semanticTools
+    );
+    if (!ids.length || !servers.length) return of('');
+    return forkJoin(
+      servers.map(s => this.api.plannedTools(s, this.service(), ids))
+    ).pipe(
+      map(all =>
+        all
+          .filter((one): one is PlannedTools => !!one)
+          .map(one => this.t('approve.tools', { ...one }))
+          .join(' ')
+      )
+    );
+  }
+
+  private namesOf(names: string[]): string {
+    return listed(names, this.t, this.transloco.getActiveLang());
+  }
+
+  private receivers(asTools = false): string {
+    return this.namesOf(
+      (this.serving() ?? [])
+        .filter(s => s.semanticCatalog && (!asTools || s.semanticTools))
+        .map(s => s.label)
+    );
+  }
+
+  /** Asks before approving and names who gets it. Servers that do not send
+   *  yet are turned on with it, unless somebody says no. */
+  private askToSend(
+    title: string,
+    confirm: string,
+    then: (send: SemanticMcpServer[]) => void,
+    entries: SemanticEntry[] = []
+  ) {
+    const off = this.off();
+    const service = this.service();
+    const here = service.toLowerCase();
+    const alone = off.every(s => s.exposes?.every(name => name === here));
+    const rows$ = alone
+      ? of([])
+      : // Without the others, nobody could say what else would be sent.
+        this.api.overview().pipe(catchError(() => of(null)));
+    forkJoin([rows$, this.planned(entries)]).subscribe(([rows, tools]) => {
+      if (this.gone(service)) return;
+      const others = new Set(
+        off.flatMap(s => (rows ? othersOf(s, service, rows) : []))
+      );
+      const names = this.namesOf(off.map(s => s.label));
+      const data: SemanticConfirmData = {
+        title,
+        message:
+          [
+            this.serving()
+              ? this.sending()
+                ? this.t('approveAll.to', { servers: this.receivers() })
+                : off.length
+                  ? ''
+                  : this.t('approveAll.nobody')
+              : this.t('approveAll.message'),
+            tools,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined,
+        confirm,
+        ...(rows &&
+          off.length && {
+            also: {
+              label: this.t('approveAll.send', { servers: names }),
+              note: others.size
+                ? this.t('switch.onAlso', {
+                    server: names,
+                    names: this.namesOf([...others]),
+                  })
+                : undefined,
+              on: true,
+            },
+          }),
+      };
+      this.confirm(data, () => then(data.also?.on ? off : []));
+    });
+  }
+
+  /** Agents get what is approved from these servers from now on. */
+  private sendTo(servers: SemanticMcpServer[]) {
+    if (!servers.length) return;
+    const service = this.service();
+    forkJoin(
+      servers.map(server =>
+        this.api.setSemanticCatalog(server.id, true).pipe(
+          map(() => server),
+          catchError(err => {
+            this.toastError(err);
+            return of(null);
+          })
+        )
+      )
+    ).subscribe(done => {
+      const on = done.filter((s): s is SemanticMcpServer => !!s);
+      if (!on.length || this.gone(service)) return;
+      on.forEach(({ id }) => this.switched({ id, on: true }));
+      // Beside the entries they get the tool that looks them up.
+      const adds = on.filter(s => s.hasLookup).map(s => s.label);
+      this.toast('success', adds.length ? 'sentToTool' : 'sentTo', {
+        servers: this.namesOf(adds),
+      });
+    });
+  }
+
   private run<T>(
     entry: SemanticEntry,
     req: Observable<T>,
@@ -794,7 +1014,10 @@ export class DfSemanticCatalogComponent {
           this.setProblem(id, null);
           apply(result);
         }, id);
-        this.toast('success', done, { name });
+        this.toast('success', done, {
+          name,
+          servers: this.receivers(done === 'approvedTool'),
+        });
       },
       error: err => {
         if (this.gone(service)) return;
@@ -811,24 +1034,27 @@ export class DfSemanticCatalogComponent {
   approveAll() {
     if (this.bulk()) return;
     const waiting = this.drafts().map(v => v.entry);
-    this.confirm(
-      {
-        title: this.t('approveAll.title', { count: waiting.length }),
-        message:
-          this.sending() === false ? undefined : this.t('approveAll.message'),
-        confirm: this.t('approveAll.confirm'),
+    this.askToSend(
+      this.t('approveAll.title', { count: waiting.length }),
+      this.t('approveAll.confirm'),
+      send => {
+        this.askedOnce = true;
+        this.runApproveAll(waiting, send);
       },
-      () => this.runApproveAll(waiting)
+      waiting
     );
   }
 
-  private runApproveAll(waiting: SemanticEntry[]) {
+  private runApproveAll(waiting: SemanticEntry[], send: SemanticMcpServer[]) {
     const service = this.service();
     this.runAll(
       waiting,
       id => this.api.approve(service, id),
       (_, entry) => this.put(entry),
-      { all: 'approvedAll', some: 'approvedSome', stopped: 'approveStopped' }
+      { all: 'approvedAll', some: 'approvedSome', stopped: 'approveStopped' },
+      () => {
+        if (this.approved().length) this.sendTo(send);
+      }
     );
   }
 
@@ -940,7 +1166,14 @@ export class DfSemanticCatalogComponent {
 
   // ----- agents -----
 
+  /** Servers that send it since just now; who is connected has the old state. */
+  readonly begun = signal<number[]>([]);
+
   switched({ id, on }: { id: number; on: boolean }) {
+    this.begun.update(ids => [
+      ...ids.filter(i => i !== id),
+      ...(on ? [id] : []),
+    ]);
     this.servers.set(
       this.servers()?.map(s =>
         s.id === id ? { ...s, semanticCatalog: on } : s
@@ -991,13 +1224,15 @@ export class DfSemanticCatalogComponent {
 
   openJson() {
     if (!this.claimDialog()) return;
-    const data: SemanticPreviewDialogData = { service: this.service() };
+    const data: SemanticPreviewDialogData = {
+      service: this.service(),
+      servers: this.serving(),
+      entries: this.approvedEntries(),
+    };
     this.dialog
       .open(DfSemanticPreviewDialogComponent, {
         data,
-        width: '820px',
-        maxWidth: '95vw',
-        maxHeight: '92vh',
+        ...DF_DIALOG.middle,
         restoreFocus: this.opener(),
         viewContainerRef: this.viewContainerRef,
       })

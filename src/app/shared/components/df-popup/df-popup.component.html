@@ -1,26 +1,27 @@
-<div class="popup-container">
-  <div class="popup">
-    <div class="popup-header">
-      <h2>{{ 'Password Security Notice' | transloco }}</h2>
-    </div>
-    <div class="popup-content">
-      <p>{{ message | transloco }}</p>
-    </div>
-    <div class="popup-actions">
-      <button
-        *ngIf="showRemindMeLater"
-        mat-stroked-button
-        (click)="closePopup(false)"
-        type="button">
-        {{ 'Remind me later' | transloco }}
-      </button>
-      <button
-        mat-flat-button
-        color="primary"
-        (click)="closePopup(true)"
-        type="button">
-        {{ 'Update Password Now' | transloco }}
-      </button>
-    </div>
+<div
+  class="popup"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="df-popup-title"
+  aria-describedby="df-popup-text"
+  cdkTrapFocus
+  cdkTrapFocusAutoCapture>
+  <h2 id="df-popup-title">{{ 'passwordNotice.title' | transloco }}</h2>
+  <p id="df-popup-text">{{ message | transloco }}</p>
+  <div class="popup__actions">
+    <button
+      mat-flat-button
+      color="primary"
+      (click)="closePopup(true)"
+      type="button">
+      {{ 'passwordNotice.change' | transloco }}
+    </button>
+    <button
+      *ngIf="showRemindMeLater"
+      mat-stroked-button
+      (click)="closePopup(false)"
+      type="button">
+      {{ 'passwordNotice.later' | transloco }}
+    </button>
   </div>
 </div>

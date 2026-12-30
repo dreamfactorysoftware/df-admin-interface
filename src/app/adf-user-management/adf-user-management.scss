@@ -1,85 +1,81 @@
-// Auth screens (login, register, forgot password, password reset),
-// "departure" language: flat bordered card on the theme canvas (--df-bg),
-// tokens only, so light, dark, and phosphor all render legibly. The global
-// .mat-mdc-card rule (src/styles.scss) supplies radius/no-shadow; this
-// file must not re-add elevation or a 4px shape on top of it. The old
-// dark-only container repaint is gone: the card carries its own surface
-// tokens in every theme now.
+/* Signed-out pages: a plain form on the page, no card. */
 .user-management-card-container {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  // min-height (not height) so short cards can be flex-centered while
-  // taller register/reset forms grow and mat-sidenav-content can scroll.
-  // Do not add a viewport-relative margin; it stacks on the used height
-  // and forces a scrollbar (issue #517).
-  min-height: 100%;
+  display: grid;
+  align-content: center;
   box-sizing: border-box;
+  min-height: 100%;
+}
 
-  .user-management-card {
-    padding: 16px 16px;
-    margin: 0 auto;
-    min-width: 300px;
-    max-width: 445px;
-    // !important on surface/text: dark-style.scss repaints .mat-mdc-card
-    // with a palette literal + white text (!important) under .dark-theme;
-    // the departure card must sit on the theme tokens in all three themes.
-    background: var(--df-surface) !important;
-    color: var(--df-text) !important;
-    border: 1px solid var(--df-border) !important;
-    border-radius: var(--df-radius);
-    box-shadow: none !important;
-    --mdc-elevated-card-container-shape: var(--df-radius);
-    --mdc-outlined-card-container-shape: var(--df-radius);
-    --mdc-outlined-card-outline-width: 1px;
+.user-management-card.mat-mdc-card {
+  width: 100%;
+  max-width: var(--df-field-l);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
 
-    mat-card-header {
-      padding-bottom: 16px;
-      // dark-style.scss paints .mat-mdc-card-header with a palette literal;
-      // the header rides the card surface here.
-      background: transparent !important;
-    }
-    mat-card-title {
-      color: var(--df-text);
-      font-size: 1.8rem;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
-    mat-divider {
-      border-top-color: var(--df-border-2);
-    }
-    mat-card-content {
-      padding-top: 16px;
-      .services-section {
-        padding-top: 32px;
-        // OAuth / SAML dividers get the section micro-header treatment.
-        h3 {
-          color: var(--df-text-muted);
-          font-size: 11px;
-          font-weight: 600;
-          letter-spacing: 0.06em;
-          margin: 0 0 8px;
-          text-transform: uppercase;
-        }
-        .services-container {
-          display: flex;
-          flex-wrap: wrap;
-          padding-top: 16px;
-          gap: 16px;
-        }
-      }
-    }
-    mat-form-field,
-    button {
-      width: 100%;
-    }
-    .action-links {
-      display: flex;
-      justify-content: flex-end;
+  mat-card-header,
+  mat-card-content {
+    display: block;
+    padding: 0;
+  }
+  mat-card-title {
+    margin-bottom: var(--df-gap-block);
+    font: var(--df-type-page);
+    letter-spacing: var(--df-tracking-page);
+  }
+  mat-card-title:has(+ mat-card-subtitle) {
+    margin-bottom: var(--df-gap-control);
+  }
+  mat-card-subtitle {
+    margin-bottom: var(--df-gap-block);
+    font: var(--df-type-body);
+  }
+  df-alert {
+    display: block;
+    margin-bottom: var(--df-gap-item);
+  }
+  form {
+    display: grid;
+    gap: var(--df-gap-item);
+  }
+  form > button,
+  form .mat-mdc-form-field {
+    width: 100%;
+  }
+  [role='status'] {
+    margin: 0;
 
-      a {
-        color: var(--df-accent);
-      }
+    &:empty {
+      display: none;
     }
   }
+  .without-mail {
+    display: grid;
+    gap: var(--df-gap-control);
+    margin-bottom: var(--df-gap-block);
+
+    p {
+      margin: 0;
+    }
+  }
+  .action-links {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: var(--df-gap-item);
+  }
+}
+
+.services-container {
+  display: grid;
+  gap: var(--df-gap-control);
+
+  a {
+    width: 100%;
+  }
+}
+.services-section {
+  margin-top: var(--df-gap-block);
+  padding-top: var(--df-gap-block);
+  border-top: 1px solid var(--df-border);
 }

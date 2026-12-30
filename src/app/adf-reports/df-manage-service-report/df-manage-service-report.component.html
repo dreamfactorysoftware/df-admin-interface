@@ -2,5 +2,14 @@
   *ngIf="paywall; else allowed"
   [serviceName]="'Reporting'"></df-paywall>
 <ng-template #allowed>
+  <p class="only-apis" data-testid="report-scope">
+    {{ 'reportScope' | transloco }}
+    <a
+      class="df-link"
+      routerLink="/activity"
+      [queryParams]="{ view: 'changes' }"
+      >{{ 'reportScopeLink' | transloco }}</a
+    >
+  </p>
   <df-manage-service-report-table> </df-manage-service-report-table>
 </ng-template>

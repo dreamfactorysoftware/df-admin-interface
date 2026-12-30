@@ -1,18 +1,14 @@
 {
   "health": {
     "header": "Health",
-    "whyAria": "Why this service needs attention",
     "level": {
-      "success": "Healthy",
-      "warning": "Needs attention",
-      "danger": "Action required"
+      "success": "Healthy"
     },
-    "panelAria": "Health issues for this service",
+    "panelAria": "Issues",
     "probe": {
       "checking": "Checking the connection…",
-      "ok": "Connected. No issues found.",
-      "failed": "Cannot reach this service.",
-      "unsupported": "No issues found. This API type has no automatic connection check."
+      "ok": "Connected",
+      "failed": "This API does not answer."
     },
     "rules": {
       "noAccess": "No role grants access. This service is unreachable by any key.",
@@ -25,121 +21,70 @@
     "chip": {
       "checking": "Checking…",
       "notChecked": "Not checked"
+    },
+    "short": {
+      "noAccess": "No role",
+      "deprecated": "Deprecated",
+      "cannotConnect": "Cannot connect"
     }
   },
-  "details": "Details",
-  "definition": "Service Definition",
-  "config": "Configuration",
-  "options": "Advanced Options",
-  "overview": {
-    "eyebrow": "Live API",
-    "description": "Copy a request and run it.",
-    "title": "Your API is live"
-  },
+  "definition": "OpenAPI definition",
+  "options": "Advanced",
   "controls": {
     "serviceType": {
-      "label": "Service Type",
-      "tooltip": "Select the type of service you're adding."
+      "label": "Type"
     },
     "namespace": {
-      "label": "Namespace",
-      "tooltip": "Select a namespace used for the API’s URI structure, such as /api/v2/{type}/{namespace}. It should be lowercase and alphanumeric.",
-      "hint": "This becomes the URL segment for the generated API, like /api/v2/your-namespace. Use lowercase letters, numbers, and underscores."
+      "label": "Name",
+      "taken": "Another service has this name",
+      "connection": "That was a connection. Its parts are in the fields below.",
+      "secret": "A connection or a password does not belong in a name. It was left out."
     },
     "label": {
-      "label": "Label",
-      "tooltip": "The display name or label for the service."
+      "label": "Label"
     },
     "description": {
-      "label": "Description",
-      "tooltip": "Write a brief description of the API (optional)."
+      "label": "Description"
     },
-    "createAndTest": "Create & Test",
-    "securityConfig": "Security Config",
-    "nextSecurityConfig": "Next: Security Configuration"
+    "storage": {
+      "label": "File service"
+    }
   },
-  "firstTimeGuidance": "This is your first API. We'll walk you through the security configuration that protects it.",
-  "deleteSuccessMsg": "Service deleted",
-  "createSuccessMsg": "Service created. Generate its API docs to try it out, or lock it down with a role.",
-  "updateSuccessMsg": "Service updated",
-  "celebration": {
-    "title": "Your first API is live",
-    "subtitle": "{{name}} is ready to use",
-    "whatHappened": "Here's what just happened in under 1 second:",
-    "steps": {
-      "database": {
-        "title": "Connected to Database",
-        "description": "Established secure connection and analyzed your database schema"
-      },
-      "endpoints": {
-        "title": "Generated REST API Endpoints",
-        "description": "Created full CRUD operations for all tables with pagination & filtering"
-      },
-      "security": {
-        "title": "Applied Security Configuration",
-        "description": "Set up role-based access control with your specified permissions"
-      },
-      "apiKey": {
-        "title": "Generated API Key",
-        "description": "Created a secure API key for authentication"
-      }
-    },
-    "endpointLabel": "Your API Endpoint:",
-    "endpointHint": "(lists all tables)",
-    "yourApiKey": "Authentication Key:",
-    "copyKey": "Copy API Key",
-    "keyCopied": "Copied",
-    "usageHint": "Add the API key to the 'X-DreamFactory-Api-Key' header in your requests",
-    "testYourApi": "Test Your API Now",
-    "exploreLater": "I'll explore later",
-    "autoRedirectTest": "Opening the API testing playground"
-  },
+  "createSuccessMsg": "Created",
+  "updateSuccessMsg": "Saved",
   "access": {
-    "eyebrow": "Access",
-    "title": "Who can reach this service",
-    "description": "Every role is a row, every HTTP verb a column. With many roles, only roles that can reach this service are listed; switch to all roles to prove one has none. Green is full access, amber is filtered, muted is none. Derived live from the role graph.",
-    "hint": "Agents and API keys inherit these grants through their role. Click any granted cell to see exactly what that role can reach across the platform.",
+    "title": "Who can reach this API",
     "dialog": {
-      "eyebrow": "Resolved scope",
       "title": "{{verb}} on {{service}}",
-      "hint": "This is everything the role reaches, not just this service. Grants marked inherited come from a wildcard rule; explicit grants target one service. Edit the role to change what agents and keys under it can touch.",
       "close": "Close"
     },
-    "summary": "{{granted}} of {{total}} roles can reach this service"
+    "summary": "{{granted}} of {{total}} roles"
   },
   "pipeline": {
-    "eyebrow": "Pipeline",
-    "title": "The request pipeline",
-    "description": "The ordered chain every request runs before it reaches your data. Each step deep-links to the config that governs it.",
-    "hint": "Derived live from keys, roles, and limits. Open steps are policies you have not set yet."
+    "title": "Request pipeline"
   },
   "curlImport": {
-    "button": "Import from cURL",
-    "buttonHint": "Prefill the base URL, parameters and headers from a cURL command.",
-    "title": "Import from cURL",
-    "hint": "Paste a cURL command. The URL, query parameters, headers and supported CURL options are mapped onto this service's configuration. Nothing is saved until you save the service.",
-    "commandLabel": "cURL command",
+    "button": "Import from curl",
+    "title": "Import from curl",
+    "commandLabel": "curl command",
     "placeholder": "curl -X GET 'https://api.example.com/v1/users?limit=10' -H 'Authorization: Bearer TOKEN'",
-    "preview": "Preview",
     "baseUrl": "Base URL",
     "method": "Method",
     "parameters": "Parameters",
     "headers": "Headers",
-    "curlOptions": "CURL Options",
+    "curlOptions": "curl options",
     "import": "Import"
   },
   "backendAuth": {
-    "eyebrow": "OAuth2",
-    "title": "Backend Authentication",
-    "description": "DreamFactory gets an OAuth2 bearer token with the client credentials grant and sends it on every request to the remote API. It caches the token and renews it. API clients never see these credentials.",
+    "title": "Backend authentication",
     "hint": "Set a token URL, a client ID and a client secret to turn this on. Leave the token URL blank to turn it off.",
     "summary": {
       "off": "Not configured",
       "on": "OAuth2 client credentials",
       "incomplete": "Incomplete"
     },
-    "incomplete": "A token URL is set. Also fill in: {{fields}}.",
-    "saveBlocked": "Backend Authentication is incomplete. A token URL is set. Also fill in: {{fields}}."
+    "incomplete": "Also needed: {{fields}}.",
+    "saveBlocked": "Not saved. Backend authentication also needs: {{fields}}."
   },
   "semanticCatalog": "Semantic catalog",
   "scriptEngineOff": {
@@ -148,5 +93,218 @@
     "createSome": "Script types whose engine is turned off on this instance (DF_SCRIPTING_DISABLE) are not listed.",
     "refused": "Not saved: the {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE).",
     "refusedAll": "Not saved: scripting is turned off on this instance (DF_SCRIPTING_DISABLE)."
+  },
+  "type": {
+    "search": "Search types",
+    "locked": "Not in your license",
+    "noDriver": "Driver missing",
+    "none": "No type matches “{{term}}”.",
+    "change": "Change",
+    "searchOrPaste": "Search, or paste a connection string"
+  },
+  "summary": {
+    "copyUrl": "Copy base URL",
+    "links": "Open this API in"
+  },
+  "connect": {
+    "said": "The server said:",
+    "check": "The database did not answer. Check host, port, user name, password and database name.",
+    "notSaved": "Not saved.",
+    "notCreated": "Not created.",
+    "createAnyway": "Create anyway",
+    "testing": "Testing connection…",
+    "saving": "Saving…",
+    "problem": {
+      "host": "No server has this host name.",
+      "local": "“localhost” is the DreamFactory server itself. Enter the address of the database server.",
+      "refused": "The server does not accept connections on this port.",
+      "silent": "The server does not answer. Check the host, or its firewall.",
+      "login": "The database does not accept this user name and password.",
+      "address": "The database does not let this user connect from the DreamFactory server.",
+      "database": "The server has no database with this name.",
+      "permission": "This user has no access to the database.",
+      "encryption": "The database wants an encrypted connection.",
+      "plain": "The database does not offer encryption, and this connection asks for it.",
+      "driver": "This server has no driver for this database.",
+      "certificate": "The database encrypts, but this server does not know its certificate, so it cannot tell that it is the right database."
+    },
+    "checkFile": "The database file could not be opened. Check its path on the DreamFactory server."
+  },
+  "baseUrlHint": "Leave empty only if the OpenAPI definition contains the address",
+  "hub": {
+    "docs": "Docs",
+    "settings": "Settings",
+    "settingsOf": "{{name}} settings",
+    "openSettings": "Open settings",
+    "giveAccess": "Give access",
+    "off": "This API is off. Calls to it are refused.",
+    "delete": "Delete API",
+    "explorer": "Data explorer",
+    "callers": "Who can call it",
+    "callersFailed": "The keys could not be read.",
+    "nobody": "No key can call this API yet.",
+    "agents": "AI agents, over MCP",
+    "showAll": "Show all {{count}}",
+    "showAs": "Show data as this key",
+    "openKey": "Open key",
+    "openRole": "Open role",
+    "stop": "Stop key",
+    "start": "Start key",
+    "protection": "Protection",
+    "open": "Open",
+    "change": "Edit",
+    "copy": {
+      "button": "Copy for developer",
+      "withoutKey": "Without a key",
+      "writes": "can write"
+    },
+    "code": {
+      "title": "Call {{name}}"
+    },
+    "when": {
+      "today": "today {{time}}",
+      "yesterday": "yesterday {{time}}",
+      "on": "{{date}}"
+    },
+    "limit": {
+      "minute": "{{rate}} a minute",
+      "hour": "{{rate}} an hour",
+      "day": "{{rate}} a day",
+      "7-day": "{{rate}} in 7 days",
+      "30-day": "{{rate}} in 30 days",
+      "none": "No limit",
+      "add": "Add a limit",
+      "some": "{{limited}} of {{keys}} keys have a limit"
+    },
+    "use": {
+      "stopped": "Stopped",
+      "roleOff": "Its role is off",
+      "refused": "Last call refused",
+      "call": "{{count}} call",
+      "calls": "{{count}} calls",
+      "last": "Last call",
+      "waiting": "Waiting for the first call",
+      "failed": "the last one failed, {{status}}",
+      "noneWeek": "No calls in 7 days",
+      "ofThemRefused": "{{count}} refused",
+      "ofThemFailed": "{{count}} failed",
+      "ofThemLimited": "{{count}} over the limit"
+    },
+    "guard": {
+      "personalData": "Personal data",
+      "limit": "Rate limit",
+      "contract": "Schema contract"
+    },
+    "data": {
+      "scan": "Scan now",
+      "again": "Scan again",
+      "scanning": "Looking through the tables…",
+      "notScanned": "Not scanned yet",
+      "failed": "The last scan could not read this database",
+      "none": "None found",
+      "empty": "The last scan found no tables",
+      "review": "Open data masking",
+      "partly": "{{scanned}} of {{tables}} tables scanned",
+      "confirm": "Check {{review}} columns",
+      "confirmOne": "Check 1 column"
+    },
+    "contract": {
+      "off": "Tells you when a table changes",
+      "start": "Start",
+      "review": "Review",
+      "changed": {
+        "one": "1 table changed",
+        "many": "{{changed}} tables changed"
+      },
+      "same": {
+        "one": "1 table watched, unchanged",
+        "many": "{{watched}} tables watched, unchanged"
+      }
+    },
+    "calls": "Calls",
+    "test": "1 more call was a test from here",
+    "tests": "{{count}} more calls were tests from here",
+    "agentsAs": "AI agents, over MCP, {{name}}",
+    "agentsSignIn": "AI agents, over MCP, only when somebody signs in who may call this API"
+  },
+  "paste": {
+    "button": "Paste connection string",
+    "label": "Connection string",
+    "hint": "Fills in the fields below",
+    "unknown": "This is not a connection string we can read. Fill in the fields below.",
+    "done": "Filled in: {{fields}}",
+    "whichType": "The connection string is ready. Choose its database type."
+  },
+  "trust": {
+    "means": "Without this check the connection stays encrypted, but somebody in the network between could pretend to be the database. Better is a certificate that this server knows. The setting is for this connection only.",
+    "button": "Connect without this check",
+    "none": "This type has no setting to skip the check. The certificate has to be installed on this server."
+  },
+  "driver": {
+    "missing": "This server cannot connect to {{type}} yet. The PHP extension {{needs}} is missing.",
+    "missingPlain": "This server cannot connect to {{type}} yet. Its driver is missing.",
+    "steps": "Run this on the server, one after the other:",
+    "maker": "DreamFactory has no commands for this one. The maker of the database describes how to install {{needs}} for PHP {{where}}.",
+    "where": {
+      "docker": "in a container",
+      "windows": "on Windows",
+      "server": "on this system"
+    },
+    "ask": "Somebody with access to the server has to install it.",
+    "rebuild": "This lasts until the container is made anew. To keep it, add the same steps to the image.",
+    "again": "Check again",
+    "checking": "Checking",
+    "still": "Still missing. The web server has to be restarted after the installation.",
+    "failed": "The server could not be asked.",
+    "do": {
+      "install_client": "Download the client of the maker, the packages basic and sdk:",
+      "install_tools": "Install what is needed to build the extension:",
+      "find_client": "Let the system find the client:",
+      "install_driver": "Install the extension:",
+      "restart": "Restart, so that it is loaded:"
+    }
+  },
+  "ask": {
+    "button": "Ask someone else",
+    "intro": "We are connecting our {{type}} database to DreamFactory. Can you send me:",
+    "password": "{{label}} (send it separately)",
+    "wrong": "{{label}} (\"{{value}}\" did not work)",
+    "user": "A user that can only read is enough.",
+    "from": "The database has to allow connections from {{address}}.",
+    "fromPort": "The database has to allow connections from {{address}} to port {{port}}.",
+    "fromNetwork": "The database has to allow connections from the DreamFactory server. In its own network that is {{address}}; from outside it has another address, which I have to ask for.",
+    "fromNetworkPort": "The database has to allow connections from the DreamFactory server to port {{port}}. In its own network that is {{address}}; from outside it has another address, which I have to ask for.",
+    "fromUnknown": "The database has to allow connections from the DreamFactory server. I do not know the address it calls from and have to ask for it.",
+    "fromUnknownPort": "The database has to allow connections from the DreamFactory server to port {{port}}. I do not know the address it calls from and have to ask for it."
+  },
+  "sample": {
+    "title": "Sample data",
+    "about": "Two made-up tables to try things with",
+    "use": "Use sample data",
+    "step": {
+      "api": "Creating the API…",
+      "tables": "Creating the tables…",
+      "members": "Adding members…",
+      "claims": "Adding claims…",
+      "scan": "Looking for personal data"
+    }
+  },
+  "deleteSuccessMsg": "Deleted",
+  "list": {
+    "calls": "Calls, 7 days",
+    "keys": "Keys",
+    "changed": "Changed",
+    "apis": "APIs",
+    "tools": "Tools",
+    "lastCall": "Last call",
+    "onDemand": "On demand"
+  },
+  "agentServer": {
+    "stop": "Stop server",
+    "start": "Start server"
+  },
+  "mail": {
+    "alerts": "Alerts are sent through this.",
+    "open": "Open alerts"
   }
 }

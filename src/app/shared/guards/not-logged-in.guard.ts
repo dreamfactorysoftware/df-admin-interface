@@ -4,7 +4,7 @@ import { map, switchMap } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { ROUTES } from '../types/routes';
 import { DfUserDataService } from '../services/df-user-data.service';
-import { of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import { captureRedirectUrl, handleRedirectIfPresent } from '../utilities/url';
 
 export const notLoggedInGuard = () => {
@@ -18,6 +18,8 @@ export const notLoggedInGuard = () => {
     switchMap(isLoggedIn => {
       if (!isLoggedIn) {
         return authService.checkSession().pipe(
+          // The form works without an answer; its own request says more.
+          catchError(() => of(false)),
           map(validSession => {
             if (validSession) {
               // User has valid session, check for redirect

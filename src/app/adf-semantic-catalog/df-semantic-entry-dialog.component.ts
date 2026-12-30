@@ -1,5 +1,12 @@
-import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import {
+  NgFor,
+  NgIf,
+  NgSwitch,
+  NgSwitchCase,
+  NgTemplateOutlet,
+} from '@angular/common';
+import {
+  ChangeDetectorRef,
   Component,
   DoCheck,
   ElementRef,
@@ -10,6 +17,7 @@ import {
   ViewChild,
   ViewChildren,
   ViewContainerRef,
+  inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { COMMA, ENTER, ESCAPE, hasModifierKey } from '@angular/cdk/keycodes';
@@ -29,7 +37,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import {
   Observable,
@@ -58,7 +65,11 @@ import {
   stableStringify,
   validateDefinition,
 } from './semantic-catalog';
+import { TableReadersService } from 'src/app/adf-data-explorer/services/table-readers.service';
+import { McpPaidService } from 'src/app/adf-mcp/mcp-paid.service';
+import { personalColumns } from 'src/app/adf-data-explorer/table-readers';
 import {
+  ColumnValues,
   SchemaTableInfo,
   SemanticCatalogApiService,
 } from './semantic-catalog-api.service';
@@ -85,11 +96,20 @@ export interface SemanticEntryDialogData {
   service: string;
   kind: SemanticKind;
   entry?: SemanticEntry;
+  /** A new term is about this column. */
+  target?: NoteTarget;
   /** null when the table list could not be loaded. */
   tables: string[] | null;
   /** The catalog's entries, if at hand: their terms name known values. */
   terms?: SemanticEntry[];
 }
+
+interface FoundValues {
+  state: 'no' | 'covered' | 'costs' | 'many' | 'empty' | 'list';
+  values: ColumnValues['values'];
+}
+
+const NOT_LOOKED: FoundValues = { state: 'no', values: [] };
 
 type MapMode = 'any' | 'value' | 'filter';
 
@@ -133,6 +153,8 @@ export function nameFrom(text: string, max: number): string {
   imports: [
     NgFor,
     NgIf,
+    NgSwitch,
+    NgSwitchCase,
     NgTemplateOutlet,
     CdkScrollable,
     FormsModule,
@@ -145,7 +167,6 @@ export function nameFrom(text: string, max: number): string {
     MatIconModule,
     MatInputModule,
     MatSelectModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfSemanticConditionsComponent,
     DfSemanticRunComponent,
@@ -248,6 +269,8 @@ export class DfSemanticEntryDialogComponent
   readonly t: Translate = (key, params) =>
     this.transloco.translate(`semanticCatalog.${key}`, params);
 
+  private readers = inject(TableReadersService);
+
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: SemanticEntryDialogData,
     private dialogRef: MatDialogRef<
@@ -292,6 +315,13 @@ export class DfSemanticEntryDialogComponent
 
   /** One empty row of whatever the kind is made of. */
   private start() {
+    const { target } = this.data;
+    if (this.kind === 'term' && target) {
+      this.name = (target.field || target.table).replace(/_/g, ' ');
+      this.mapTable = target.table;
+      this.mapField = target.field ?? '';
+      this.loadTable(target.table);
+    }
     if (this.kind === 'metric') this.addAggregate();
     if (this.kind === 'query') this.addSort();
     if (this.kind === 'note') this.addTarget();
@@ -507,6 +537,11 @@ export class DfSemanticEntryDialogComponent
     return !!this.tableInfo[table]?.fields.length;
   }
 
+  /** Its columns are on their way, so the control for them must not change. */
+  isReading(table: string): boolean {
+    return table in this.tableInfo && this.tableInfo[table] === undefined;
+  }
+
   typesOf(table: string): Record<string, string> {
     return this.tableInfo[table]?.types ?? NOTHING;
   }
@@ -559,6 +594,70 @@ export class DfSemanticEntryDialogComponent
     this.setMapInput();
   }
 
+  /** What the chosen column holds: the codes a meaning is written for. */
+  found: FoundValues = NOT_LOOKED;
+  private foundFor = '';
+
+  private lookAtValues() {
+    const { mapTable: table, mapField: field } = this;
+    const id = JSON.stringify([table, field]);
+    if (this.kind !== 'term' || id === this.foundFor) return;
+    this.found = NOT_LOOKED;
+    this.foundFor = '';
+    if (!field || !this.tableInfo[table]) return;
+    this.foundFor = id;
+    this.readers.personal(this.data.service).subscribe(scan => {
+      if (this.foundFor !== id) return;
+      const personal = personalColumns(scan, table, [field]).some(
+        c => c.name === field
+      );
+      this.paid.asksFirstBy(this.data.service).subscribe(asks => {
+        if (this.foundFor !== id) return;
+        this.knowsCost = false;
+        if (asks) {
+          this.found = { state: 'costs', values: [] };
+        } else if (personal) this.found = { state: 'covered', values: [] };
+        else this.showValues();
+        this.changes.markForCheck();
+      });
+    });
+  }
+
+  knowsCost = false;
+  private paid = inject(McpPaidService);
+  private changes = inject(ChangeDetectorRef);
+
+  /** Values of a database that costs money are read after a yes to that. */
+  showPaidValues() {
+    if (!this.knowsCost) return;
+    this.paid.agree([{ name: this.data.service }]);
+    this.showValues();
+  }
+
+  /** Values of a personal column are read only when somebody asks. */
+  showValues() {
+    const id = this.foundFor;
+    this.found = NOT_LOOKED;
+    this.api
+      .values(this.data.service, this.mapTable, this.mapField)
+      .subscribe(read => {
+        if (this.foundFor !== id || !read) return;
+        this.found = {
+          state: read.more ? 'many' : read.values.length ? 'list' : 'empty',
+          values: read.values,
+        };
+      });
+  }
+
+  pickValue(value: string) {
+    this.setMapMode('value');
+    this.storedValue = undefined;
+    this.mapValue = value;
+    this.setMapInput();
+  }
+
+  readonly trackValue = (_: number, v: { value: string }) => v.value;
+
   setMapMode(mode: MapMode) {
     this.mapMode = mode;
     this.filterComplete = true;
@@ -569,6 +668,7 @@ export class DfSemanticEntryDialogComponent
   }
 
   private setMapInput() {
+    this.lookAtValues();
     this.mapInput = valueInput(this.mapKind, this.mapValue);
   }
 

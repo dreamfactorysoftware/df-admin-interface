@@ -10,14 +10,15 @@ import { CommonModule } from '@angular/common';
 import { Component, Inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
-import { MatRadioModule } from '@angular/material/radio';
-import { verbsFor } from '../mcp-catalog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import {
   McpBackendService,
   McpConfig,
@@ -111,9 +112,11 @@ export function applyPickerResult(
     CommonModule,
     FormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCheckboxModule,
     MatDialogModule,
-    MatRadioModule,
+    MatFormFieldModule,
+    MatInputModule,
   ],
   templateUrl: './df-mcp-picker.component.html',
   styleUrls: ['./df-mcp-picker.component.scss'],
@@ -184,10 +187,6 @@ export class DfMcpPickerComponent {
     return this.memoized('file', () =>
       this.candidates().filter(s => s.kind === 'file' && this.matches(s))
     );
-  }
-
-  toolDelta(svc: McpBackendService): string {
-    return `+${verbsFor(svc.kind).length} tools`;
   }
 
   dormantCount(svc: McpBackendService): number {

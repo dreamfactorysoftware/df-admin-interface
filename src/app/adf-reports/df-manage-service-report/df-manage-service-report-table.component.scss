@@ -1,0 +1,26 @@
+@use '../../../styles/screens' as *;
+
+/* Four columns are too narrow for an address or a name on a phone. A report is
+   two lines of two there, and so are the heads that sort them. */
+@include phone {
+  .mat-mdc-header-row,
+  .mat-mdc-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+    padding: var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+  .mat-mdc-header-row {
+    padding: 0;
+    border-bottom-color: var(--df-text);
+  }
+  .mat-mdc-cell,
+  .mat-mdc-header-cell {
+    height: auto;
+    border-bottom: 0;
+  }
+  .mat-mdc-cell {
+    padding-block: 0;
+  }
+}

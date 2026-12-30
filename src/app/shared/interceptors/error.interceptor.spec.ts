@@ -11,9 +11,11 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
+import { of } from 'rxjs';
 import { errorInterceptor } from './error.interceptor';
 import { DfUserDataService } from '../services/df-user-data.service';
 import { DfSnackbarService } from '../services/df-snackbar.service';
+import { DfSessionService } from '../services/df-session.service';
 import { DfTrialService } from '../services/df-trial.service';
 import { ROUTES } from '../types/routes';
 import { AppError, isAppError } from '../utilities/app-error';
@@ -308,5 +310,116 @@ describe('errorInterceptor - dead session recovery', () => {
       .expectOne(r => r.headers.has(SESSION_TOKEN_HEADER))
       .flush(BLACKLISTED, { status: 403, statusText: 'Forbidden' });
     httpMock.expectOne(r => !r.headers.has(SESSION_TOKEN_HEADER)).flush({});
+  });
+});
+
+describe('errorInterceptor - session ends while a page is open', () => {
+  const NO_TOKEN = {
+    error: {
+      code: 400,
+      message:
+        'No session token (JWT) provided. Please provide a valid JWT using X-DreamFactory-Session-Token request header.',
+    },
+  };
+  const userData = { clearToken: jest.fn(), userData: { id: 7 } };
+  const router = { url: '/roles/1', navigate: jest.fn() };
+  const snackbar = { openError: jest.fn(), openSnackBar: jest.fn() };
+  const session = { active: true, renew: jest.fn() };
+  let http: HttpClient;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    session.renew.mockReturnValue(of('new'));
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        { provide: DfUserDataService, useValue: userData },
+        { provide: Router, useValue: router },
+        { provide: DfSnackbarService, useValue: snackbar },
+        { provide: DfTrialService, useValue: { markLocked: jest.fn() } },
+        { provide: DfSessionService, useValue: session },
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => httpMock.verify());
+
+  const fail = (status: number, body: object) =>
+    httpMock
+      .expectOne('/api/v2/system/role/1')
+      .flush(body, { status, statusText: 'x' });
+  const save = (headers?: HttpHeaders) => {
+    const next = jest.fn();
+    const error = jest.fn();
+    http
+      .put('/api/v2/system/role/1', { name: 'a' }, { headers })
+      .subscribe({ next, error });
+    return { next, error };
+  };
+
+  it('repeats the request with the new token', () => {
+    const { next, error } = save(withToken);
+    fail(403, BLACKLISTED);
+    expect(session.renew).toHaveBeenCalledWith('dead-token', true);
+    const again = httpMock.expectOne('/api/v2/system/role/1');
+    expect(again.request.body).toEqual({ name: 'a' });
+    expect(again.request.headers.get(SESSION_TOKEN_HEADER)).toBe('new');
+    again.flush({ id: 1 });
+    expect(next).toHaveBeenCalledWith({ id: 1 });
+    expect(error).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('does the same when another tab logged out and no token was sent', () => {
+    save();
+    fail(400, NO_TOKEN);
+    expect(session.renew).toHaveBeenCalledWith(null, true);
+    httpMock.expectOne('/api/v2/system/role/1').flush({});
+    expect(snackbar.openError).not.toHaveBeenCalled();
+  });
+
+  it('leaves a 400 about the input alone', () => {
+    const { error } = save(withToken);
+    fail(400, { error: { code: 400, message: 'Bad name.' } });
+    expect(session.renew).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
+  });
+
+  it('shows a 401 that stays as an error, and keeps the page', () => {
+    const { error } = save(withToken);
+    fail(401, { error: { code: 401, message: 'Remote says no.' } });
+    expect(session.renew).toHaveBeenCalledWith('dead-token', false);
+    fail(401, { error: { code: 401, message: 'Remote says no.' } });
+    expect(session.renew).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalled();
+    expect(snackbar.openError).toHaveBeenCalled();
+    expect(userData.clearToken).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('is quiet when the person logs in another way', () => {
+    session.renew.mockReturnValue(of(null));
+    const { error } = save(withToken);
+    fail(403, BLACKLISTED);
+    expect(error.mock.calls[0][0].kind).toBe('auth');
+    expect(snackbar.openError).not.toHaveBeenCalled();
+  });
+
+  it('hands a wrong password back to the dialog', () => {
+    const error = jest.fn();
+    http.post('/api/v2/user/session', {}).subscribe({ error });
+    httpMock
+      .expectOne('/api/v2/user/session')
+      .flush(
+        { error: { code: 401, message: 'Invalid credentials supplied.' } },
+        { status: 401, statusText: 'x' }
+      );
+    expect(error.mock.calls[0][0].message).toContain('Invalid credentials');
+    expect(session.renew).not.toHaveBeenCalled();
+    expect(userData.clearToken).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 });

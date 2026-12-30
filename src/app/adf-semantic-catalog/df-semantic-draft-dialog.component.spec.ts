@@ -194,7 +194,7 @@ describe('DfSemanticDraftDialogComponent', () => {
       dialog.toggleTable('t_0061');
       fixture.detectChanges();
       expect(dialog.tables).toHaveLength(60);
-      expect(text('tables-picked')).toBe('Pick up to 60 tables.');
+      expect(text('tables-picked')).toBe('Choose up to 60 tables');
       expect(dialog.canRun).toBe(true);
       dialog.toggleTable('t_0001');
       fixture.detectChanges();
@@ -209,7 +209,7 @@ describe('DfSemanticDraftDialogComponent', () => {
       expect(dialog.canRun).toBe(true);
       dialog.tablesText = many.slice(0, 61).join();
       expect(dialog.canRun).toBe(false);
-      expect(dialog.tablesNote).toBe('Pick up to 60 tables.');
+      expect(dialog.tablesNote).toBe('Choose up to 60 tables');
     });
   });
 

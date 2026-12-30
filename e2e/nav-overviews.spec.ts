@@ -1,184 +1,183 @@
-import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { Locator, Page, expect, test } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
 
-const overviewRoutes = [
+import { NavPage } from './fixtures/nav';
+import { mockNotEmpty } from './fixtures/rules-mock';
+
+/**
+ * Everything: each page once, by what it is for and by its usual name. The
+ * addresses of the overview pages of earlier versions lead there, to their
+ * group. Nothing is saved.
+ */
+const APP = '/dreamfactory/dist/#';
+
+/** Old address, the group it stands for, and pages of that group. */
+const OVERVIEWS: { path: string; group: string; pages: string[] }[] = [
   {
     path: '/api-connections',
-    heading: 'Build and test governed APIs',
-  },
-  {
-    path: '/api-connections/api-types',
-    heading: 'Choose the right API source',
+    group: 'data',
+    pages: [
+      '/api-connections/api-types',
+      '/api-connections/api-docs',
+      '/api-connections/data-explorer',
+      '/api-security/data-masking',
+      '/admin-settings/schema',
+      '/admin-settings/files',
+    ],
   },
   {
     path: '/api-security',
-    heading: 'Control who can call what',
+    group: 'limits',
+    pages: ['/api-security/rate-limiting', '/system-settings/config/cors'],
   },
   {
     path: '/system-settings',
-    heading: 'Operate this DreamFactory instance',
+    group: 'server',
+    pages: [
+      '/system-settings/config/system-info',
+      '/system-settings/config/cache',
+    ],
   },
   {
     path: '/admin-settings',
-    heading: 'Manage people, data, and diagnostics',
+    group: 'callers',
+    pages: [
+      '/api-connections/api-keys',
+      '/api-connections/role-based-access',
+      '/admin-settings/users',
+      '/admin-settings/admins',
+      '/api-security/authentication',
+    ],
   },
-  {
-    path: '/ai',
-    heading: 'Bring AI to your DreamFactory data',
-  },
+  { path: '/ai', group: 'callers', pages: ['/ai/mcp'] },
 ];
 
-test.describe('Parent nav overview pages', () => {
+const heading = (page: Page, title: string) =>
+  page.getByRole('heading', { level: 1, name: title, exact: true });
+
+/** A page's row in a list, by the name the row has. */
+const sectionRow = (page: Page, name: string) =>
+  page.getByTestId('shell-content').getByRole('link', { name, exact: true });
+
+const hashOf = (route: string) => new RegExp(`#${route}$`);
+
+test.describe('Everything', () => {
   test.beforeEach(async ({ page }) => {
+    await mockNotEmpty(page);
     await loginAsAdmin(page);
     await waitForAppReady(page);
   });
 
-  test('home tiles navigate to the parent overview pages and expose real hrefs', async ({
+  test('an old overview address opens Everything at its group', async ({
     page,
   }) => {
-    await page.goto('/dreamfactory/dist/#/home');
-
-    const homeTiles = [
-      { name: 'API Management', hash: '#/api-connections' },
-      { name: 'API Types', hash: '#/api-connections/api-types' },
-      { name: 'Security', hash: '#/api-security' },
-      { name: 'System', hash: '#/system-settings' },
-      { name: 'Admin Settings', hash: '#/admin-settings' },
-      { name: 'AI Data Gateway', hash: '#/ai' },
-    ];
-
-    for (const tile of homeTiles) {
-      const link = page.getByRole('link', { name: new RegExp(tile.name) });
-      await expect(link).toHaveAttribute('href', new RegExp(tile.hash));
-    }
-
-    await page.getByRole('link', { name: /API Management/ }).click();
-    await expect(page).toHaveURL(/#\/api-connections$/);
-    await expect(
-      page.getByRole('heading', { name: 'Build and test governed APIs' })
-    ).toBeVisible();
-  });
-
-  test('tile bodies navigate on the first click, not only text clicks', async ({
-    page,
-  }) => {
-    await page.goto('/dreamfactory/dist/#/home');
-
-    const homeTile = page
-      .getByRole('link', { name: /API Management/ })
-      .locator('mat-card');
-    await expect(homeTile).toBeVisible();
-    await homeTile.click({ position: { x: 18, y: 18 } });
-    await expect(page).toHaveURL(/#\/api-connections$/);
-
-    await page.goto('/dreamfactory/dist/#/api-connections/api-types');
-    const overviewTile = page
-      .getByRole('link', { name: /Database APIs/ })
-      .locator('.section-card__icon');
-    await expect(overviewTile).toBeVisible();
-    await overviewTile.click();
-    await expect(page).toHaveURL(/#\/api-connections\/api-types\/database$/);
-  });
-
-  test('api generation file tile opens the file service category on the first click', async ({
-    page,
-  }) => {
-    await page.goto('/dreamfactory/dist/#/api-connections');
-
-    const fileTile = page
-      .getByRole('link', { name: /^File$/ })
-      .locator('.section-card__icon');
-    await expect(fileTile).toBeVisible();
-    await fileTile.click();
-    await expect(page).toHaveURL(/#\/api-connections\/api-types\/file$/);
-  });
-
-  test('parent nav entries route to overview pages without redirecting to first child', async ({
-    page,
-  }) => {
-    for (const route of overviewRoutes) {
-      await page.goto(`/dreamfactory/dist/#${route.path}`);
-      await expect(page).toHaveURL(new RegExp(`#${route.path}$`));
-      await expect(
-        page.getByRole('heading', { name: route.heading })
-      ).toBeVisible();
+    const nav = new NavPage(page);
+    for (const { path, group, pages } of OVERVIEWS) {
+      await page.goto(`${APP}${path}`);
+      await expect(heading(page, 'Everything')).toBeVisible();
+      await expect(page).toHaveURL(hashOf(path));
+      const section = page.locator(`section[aria-labelledby="group-${group}"]`);
+      await expect(section.locator('h2')).toBeFocused();
+      for (const one of pages) {
+        await expect(
+          section.locator(nav.link(one)),
+          `${path}: ${one}`
+        ).toBeVisible();
+      }
     }
   });
 
-  test('overview tiles are full-card links and support new-tab navigation', async ({
+  test('a row navigates on the first click, not only on its text', async ({
+    page,
+  }) => {
+    // The empty right end of the row, far from the name.
+    const clickRowEnd = async (row: Locator) => {
+      await expect(row).toBeVisible();
+      const box = (await row.boundingBox())!;
+      await row.click({ position: { x: box.width - 12, y: box.height / 2 } });
+    };
+
+    await page.goto(`${APP}/everything`);
+    await clickRowEnd(new NavPage(page).link('/api-connections/api-types'));
+    await expect(page).toHaveURL(hashOf('/api-connections/api-types'));
+
+    await clickRowEnd(sectionRow(page, 'Database'));
+    await expect(page).toHaveURL(hashOf('/api-connections/api-types/database'));
+  });
+
+  test('the file row opens the file service category on the first click', async ({
+    page,
+  }) => {
+    await page.goto(`${APP}/api-connections/api-types`);
+    await sectionRow(page, 'File').click();
+    await expect(page).toHaveURL(hashOf('/api-connections/api-types/file'));
+  });
+
+  test('overview rows are links and support new-tab navigation', async ({
     page,
     context,
   }) => {
-    await page.goto('/dreamfactory/dist/#/api-connections/api-types');
+    await page.goto(`${APP}/api-connections/api-types`);
 
-    const databaseTile = page.getByRole('link', { name: /Database APIs/ });
-    await expect(databaseTile).toHaveAttribute(
+    const row = sectionRow(page, 'Database');
+    await expect(row).toHaveAttribute(
       'href',
       /#\/api-connections\/api-types\/database$/
     );
 
     const popupPromise = context.waitForEvent('page');
-    await databaseTile.click({ button: 'middle' });
+    await row.click({ button: 'middle' });
     const popup = await popupPromise;
     await popup.waitForLoadState('domcontentloaded');
     await expect(popup).toHaveURL(/#\/api-connections\/api-types\/database$/);
     await popup.close();
   });
 
-  test('security and system aliases link to the existing implementation pages', async ({
+  test('every page is there once', async ({ page }) => {
+    await page.goto(`${APP}/everything`);
+    await expect(heading(page, 'Everything')).toBeVisible();
+    const hrefs = await page
+      .locator('main a[data-testid^="nav-"]')
+      .evaluateAll(links => links.map(a => a.getAttribute('href')));
+    expect(hrefs.length).toBeGreaterThan(20);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+  });
+
+  test('search finds a page by another name and opens it with Enter', async ({
     page,
   }) => {
-    await page.goto('/dreamfactory/dist/#/api-security');
-    await page.getByTestId('nav-group-api-security').click();
-
-    const securityRoleLink = page.getByTestId(
-      'nav-api-security-role-based-access'
-    );
-    await expect(securityRoleLink).toHaveAttribute(
-      'href',
-      /#\/api-connections\/role-based-access$/
-    );
-
-    const securityKeyLink = page.getByTestId('nav-api-security-api-keys');
-    await expect(securityKeyLink).toHaveAttribute(
-      'href',
-      /#\/api-connections\/api-keys$/
-    );
-
-    await page.goto('/dreamfactory/dist/#/system-settings');
-    await page.getByTestId('nav-group-system-settings').click();
-
-    const systemLogsLink = page.getByTestId('nav-system-settings-file-logs');
-    await expect(systemLogsLink).toHaveAttribute(
-      'href',
-      /#\/admin-settings\/logs$/
-    );
-
-    const configPackageLink = page.getByTestId(
-      'nav-system-settings-config-config-package'
-    );
-    await expect(configPackageLink).toHaveAttribute(
-      'href',
-      /#\/system-settings\/config\/config-package$/
-    );
+    await page.goto(`${APP}/home`);
+    for (const [text, label, route] of [
+      ['keys', 'Keys', '/api-connections/api-keys'],
+      ['throttle', 'Rate limits', '/api-security/rate-limiting'],
+      ['swagger', 'API docs', '/api-connections/api-docs'],
+    ]) {
+      await page.keyboard.press('Control+k');
+      await page.getByTestId('line').fill(text);
+      await expect(
+        page.locator('.palette-option.active .palette-option__label')
+      ).toHaveText(label);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(hashOf(route));
+      await expect(page.locator('.palette-option')).toHaveCount(0);
+    }
   });
 
   test('config package screen exports portable JSON', async ({ page }) => {
-    await page.goto(
-      '/dreamfactory/dist/#/system-settings/config/config-package'
+    await page.goto(`${APP}/system-settings/config/config-package`);
+    await expect(heading(page, 'Config import / export')).toBeVisible();
+
+    const download = page.waitForEvent('download');
+    await page.getByTestId('config-export').click();
+    const file = await (await download).path();
+    expect(JSON.parse(readFileSync(file, 'utf8')).format).toBe(
+      'dreamfactory.config/v1'
     );
 
-    await expect(
-      page.getByRole('heading', {
-        name: 'Config Import / Export',
-        exact: true,
-      })
-    ).toBeVisible();
-
-    await page.getByRole('button', { name: /Export config/ }).click();
-    await expect(page.getByText('Config package exported.')).toBeVisible();
-    await expect(page.locator('textarea[readonly]')).toHaveValue(
+    // The page shows the same content, without a download.
+    await page.getByRole('button', { name: 'File content' }).click();
+    await expect(page.locator('pre.df-code')).toContainText(
       /"format": "dreamfactory\.config\/v1"/
     );
   });

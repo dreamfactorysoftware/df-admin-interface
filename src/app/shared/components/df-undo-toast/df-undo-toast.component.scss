@@ -1,0 +1,5 @@
+@use '../df-message' as *;
+
+df-undo-toast .alert-container {
+  @include df-toast;
+}

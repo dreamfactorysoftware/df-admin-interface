@@ -37,4 +37,5 @@ export enum URLS {
   SCHEMA_CONTRACT = `${BASE_URL}/system/schema_contract`,
   ACCESS_USAGE = `${BASE_URL}/system/access_usage`,
   SERVER_SETTING = `${BASE_URL}/system/server_setting`,
+  KEY_LINK = `${BASE_URL}/system/key_link`,
 }

@@ -1,15 +1,35 @@
 import { test, expect, Page } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
 import { DfApi } from './fixtures/df-api';
+import { createMcpFixtures, destroyMcpFixtures } from './fixtures/mcp-fixtures';
 
 /**
  * The opt-in semantic switches on the MCP Settings tab (Semantic catalog,
  * Semantic tools, Compact results): flipping one and saving writes its
- * stored flag. Runs against an existing MCP service named by
- * E2E_SEMANTIC_MCP (default eval_employees); each test reads the flag first
+ * stored flag. Runs against an MCP service of its own, or the one named by
+ * E2E_SEMANTIC_MCP. Semantic tools need the catalog,
+ * so that test turns the catalog on first. Each test reads the flag first
  * and puts it back, so the service ends as it started.
  */
-const SERVICE = process.env['E2E_SEMANTIC_MCP'] || 'eval_employees';
+const PREFIX = 'e2e_fxsem_';
+const GIVEN = process.env['E2E_SEMANTIC_MCP'];
+let SERVICE = GIVEN ?? '';
+
+test.beforeAll(async ({ playwright }, testInfo) => {
+  if (GIVEN) return;
+  const { baseURL } = testInfo.project.use;
+  const http = await playwright.request.newContext({ baseURL });
+  SERVICE = (await createMcpFixtures(await DfApi.login(http), PREFIX)).mcp;
+  await http.dispose();
+});
+
+test.afterAll(async ({ playwright }, testInfo) => {
+  if (GIVEN) return;
+  const { baseURL } = testInfo.project.use;
+  const http = await playwright.request.newContext({ baseURL });
+  await destroyMcpFixtures(await DfApi.login(http), PREFIX);
+  await http.dispose();
+});
 
 const SWITCHES = [
   { column: 'semantic_catalog', testId: 'mcp-semantic-catalog-toggle' },
@@ -23,7 +43,8 @@ async function saveAndWait(page: Page, id: number): Promise<void> {
       r.url().includes(`/api/v2/system/service/${id}`) &&
       r.request().method() === 'PUT'
   );
-  await page.getByTestId('mcp-save').click();
+  // Shorter than the toast of the save before, which must not cover the button.
+  await page.getByTestId('mcp-save').click({ timeout: 3_000 });
   const resp = await put;
   expect(resp.ok(), `save PUT -> HTTP ${resp.status()}`).toBe(true);
 }
@@ -52,23 +73,29 @@ for (const sw of SWITCHES) {
     );
     const initial = config[sw.column] === true;
 
-    await loginAsAdmin(page);
-    await waitForAppReady(page);
-    await openSettings(page, id);
-
-    const toggle = page.getByTestId(sw.testId);
-    const switchBtn = toggle.locator('button[role="switch"]');
-    await expect(switchBtn).toHaveAttribute('aria-checked', String(initial));
-
     try {
-      await toggle.click();
-      await expect(switchBtn).toHaveAttribute('aria-checked', String(!initial));
+      if (sw.column === 'semantic_tools' && config.semantic_catalog !== true) {
+        await api.putService(id, {
+          ...snapshot,
+          config: { ...config, semantic_catalog: true },
+        });
+      }
+      await loginAsAdmin(page);
+      await waitForAppReady(page);
+      await openSettings(page, id);
+
+      const toggle = page.getByTestId(sw.testId);
+      const box = toggle.getByRole('checkbox');
+      await expect(box).toBeChecked({ checked: initial });
+
+      await box.click();
+      await expect(box).toBeChecked({ checked: !initial });
       await expect(page.getByTestId('mcp-dirty-bar')).toBeVisible();
       await saveAndWait(page, id);
       expect((await api.getService(id)).config[sw.column]).toBe(!initial);
 
-      await toggle.click();
-      await expect(switchBtn).toHaveAttribute('aria-checked', String(initial));
+      await box.click();
+      await expect(box).toBeChecked({ checked: initial });
       await saveAndWait(page, id);
       expect((await api.getService(id)).config[sw.column]).toBe(initial);
     } finally {

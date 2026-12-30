@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+
+  code {
+    overflow-wrap: anywhere;
+  }
+  .covered {
+    color: var(--df-text-2);
+    letter-spacing: 0.15em;
+    user-select: none;
+  }
+}
+
+.how {
+  margin-top: var(--df-gap-block);
+}
+
+p {
+  margin: var(--df-gap-item) 0 0;
+  color: var(--df-text-2);
+}

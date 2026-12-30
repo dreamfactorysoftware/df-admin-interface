@@ -33,7 +33,6 @@ export const ACTIVITY_PAGE = 100;
 export const POLL_MS = 2000;
 /** Consecutive failed polls before a run is given up on. */
 const POLL_RETRIES = 5;
-export const DEFAULT_PATH = '/api/v2/sales/_table/orders?limit=5';
 
 export function errorMessage(e: unknown): string {
   return (isAppError(e) ? e : normalizeError(e)).message;
@@ -85,7 +84,7 @@ export class AauthStore implements OnDestroy {
 
   // Try it
   method: HttpMethod = 'GET';
-  path = DEFAULT_PATH;
+  path = '';
   body = '';
   run: PlaygroundRun | null = null;
   sending = false;
@@ -107,6 +106,11 @@ export class AauthStore implements OnDestroy {
 
   t(key: string, params?: Record<string, unknown>): string {
     return this.transloco.translate(`aauth.${key}`, params);
+  }
+
+  /** Off means nothing can be tried, so empty tabs do not offer it. */
+  get canTry(): boolean {
+    return !!this.overview?.enabled;
   }
 
   get enabledScopes(): AauthScope[] {
@@ -179,23 +183,21 @@ export class AauthStore implements OnDestroy {
   // --------------------------------------------------------------- scopes
 
   /**
-   * Returns false (and warns) when a new scope name is invalid or taken;
-   * the caller keeps the editor open then.
+   * Returns why a new scope name is refused, null when it is not; the caller
+   * keeps the editor open and shows it there.
    */
-  updateScope(roleId: number, patch: ScopePatch): boolean {
+  updateScope(roleId: number, patch: ScopePatch): string | null {
     const row = this.scopes?.find(s => s.roleId === roleId);
-    if (!row) return false;
+    if (!row) return null;
     if (patch.scope !== undefined) {
       const name = patch.scope.trim();
       if (!SCOPE_RE.test(name)) {
-        this.warn('scopes.invalid');
-        return false;
+        return this.t('scopes.invalid');
       }
       if (
         (this.scopes ?? []).some(s => s.roleId !== roleId && s.scope === name)
       ) {
-        this.warn('scopes.taken', { scope: name });
-        return false;
+        return this.t('scopes.taken', { scope: name });
       }
       patch = { ...patch, scope: name };
     }
@@ -215,7 +217,7 @@ export class AauthStore implements OnDestroy {
         this.fail(e);
       },
     });
-    return true;
+    return null;
   }
 
   // ------------------------------------------------------- person servers
@@ -230,7 +232,7 @@ export class AauthStore implements OnDestroy {
     });
   }
 
-  addServer(issuer: string, done: () => void): void {
+  addServer(issuer: string, done: () => void, failed?: () => void): void {
     const value = issuer.trim().replace(/\/+$/, '');
     if (!value || this.addingServer) return;
     this.addingServer = true;
@@ -245,6 +247,7 @@ export class AauthStore implements OnDestroy {
       error: e => {
         this.addingServer = false;
         this.fail(e);
+        failed?.();
       },
     });
   }

@@ -1,458 +1,370 @@
+@use '../../../styles/screens' as *;
 @use './dm-columns-toolbar' as *;
-@use './dm-columns-rail' as *;
 @use './dm-columns-first-run' as *;
 
 :host {
   display: block;
 }
 
-.sr-only {
-  clip: rect(0 0 0 0);
-  height: 1px;
-  overflow: hidden;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
-}
-
-// ---------------------------------------------------------------- toolbar
-
 @include dm-columns-toolbar;
-
-// -------------------------------------------------------------- first run
-
 @include dm-columns-first-run;
 
-// ------------------------------------------------------------------ panes
-
-.table-select {
-  display: none;
-  margin-bottom: var(--df-space-3);
-  width: 100%;
-}
-
-// Narrow screens: never-scanned services get their Scan buttons here,
-// since the rail (where they normally sit) collapses to the select.
-.pending-narrow {
-  display: none;
-  flex-wrap: wrap;
-  gap: var(--df-space-2);
-  margin-bottom: var(--df-space-3);
-}
-
-.panes {
-  align-items: start;
-  display: grid;
-  gap: var(--df-space-5);
-  grid-template-columns: 272px minmax(0, 1fr);
-}
-
-@include dm-columns-rail;
-
-// ------------------------------------------------------------------- list
-
+// The list reflows on its own width, not the viewport's.
 .list {
+  container-type: inline-size;
   min-width: 0;
 }
 
-.list-head {
+// Sentences above the list, each with what can be done about it.
+.reading,
+.values-done {
   align-items: center;
+  color: var(--df-text-2);
   display: flex;
-  gap: var(--df-space-3);
-  justify-content: space-between;
-  min-height: 36px;
-  margin-bottom: var(--df-space-2);
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0 0 var(--df-gap-control);
 }
 
-.list-title {
-  color: var(--df-text);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-lg);
-  font-weight: var(--df-font-weight-heading);
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+// Databases that are not in the list, and why.
+.dbs {
+  color: var(--df-text-2);
+  display: grid;
+  gap: var(--df-gap-control);
+  list-style: none;
+  margin: 0 0 var(--df-gap-item);
+  padding: 0;
 
-.all-done {
-  align-items: center;
-  color: var(--df-success);
-  display: inline-flex;
-  font-size: var(--df-font-size-sm);
-  gap: var(--df-space-1);
-
-  mat-icon {
-    font-size: 18px;
-    height: 18px;
-    width: 18px;
+  li {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--df-gap-control) var(--df-gap-item);
   }
 }
 
+.next {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+
+.more {
+  margin-top: var(--df-gap-item);
+}
+
+// The boxes have a column of their own, and only where there is one to tick:
+// what follows them stands on one line in every row.
 .grid {
-  border-top: 1px solid var(--df-border-2);
+  --dm-pick: 0px;
+
+  &:has(.pick) {
+    --dm-pick: 26px;
+  }
 }
 
 .row {
   align-items: center;
-  border-bottom: 1px solid var(--df-border-2);
-  column-gap: var(--df-space-3);
+  border-bottom: 1px solid var(--df-border);
+  column-gap: var(--df-gap-item);
   display: grid;
-  // Every row is its own grid, so the chip and value tracks are fixed
-  // widths: content-sized tracks would differ row to row. 216px fits the
-  // longest class chip ("Health & special category" with its lock).
-  grid-template-columns:
-    minmax(120px, 1.1fr) 216px minmax(100px, 0.8fr)
-    200px 28px;
-  min-height: var(--df-row-height);
-  padding: 0 var(--df-space-2);
-  position: relative;
+  // Every row is its own grid, so the class and value tracks are fixed
+  // widths: content-sized tracks would differ row to row.
+  grid-template-columns: minmax(0, 1.2fr) 240px 160px minmax(0, 0.8fr) 208px;
+  min-height: var(--df-row);
+  padding: var(--df-gap-control) 0;
   // Off-screen rows of a wide table skip layout and paint.
   content-visibility: auto;
-  contain-intrinsic-size: auto var(--df-row-height);
-  transition: background-color var(--df-duration-standard)
-    var(--df-ease-standard);
+  contain-intrinsic-size: auto var(--df-row);
+  overflow-clip-margin: 4px;
 
   &:not(.head):hover {
     background: var(--df-hover);
   }
 
   &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--df-accent);
-    outline: none;
+    outline-offset: -2px;
   }
 
-  &.head {
-    color: var(--df-text-muted);
-    font-size: var(--df-font-size-xs);
-    font-weight: var(--df-font-weight-medium);
-    min-height: 32px;
-  }
-
-  &.is-open {
-    background: var(--df-surface-2);
+  // What belongs to a row stands right below it.
+  &:has(+ :is(.same-row, .ledger-row):not([hidden])) {
     border-bottom-color: transparent;
   }
 
-  // Undecided rows carry a thin accent edge, not a loud fill. The accent
-  // means "needs you" here; tier colours only ever mean the kind of data.
-  &.is-review::before {
-    background: var(--df-accent);
-    border-radius: 2px;
-    bottom: 8px;
-    content: '';
-    left: 0;
-    position: absolute;
-    top: 8px;
-    width: 2px;
-  }
+  &.head {
+    border-bottom-color: var(--df-text);
+    color: var(--df-text-2);
+    font: var(--df-type-small);
+    min-height: var(--df-head);
+    padding: 0;
 
-  // A decision lands: brief wash that settles back. No size change.
-  &.is-settled {
-    animation: dm-settle 900ms var(--df-ease-standard);
-  }
-}
+    > :first-child {
+      padding-left: var(--dm-pick);
+    }
 
-@keyframes dm-settle {
-  0% {
-    background-color: var(--df-accent-soft);
-  }
-  100% {
-    background-color: transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .row.is-settled {
-    animation: none;
-  }
-}
-
-.c-name {
-  min-width: 0;
-
-  code {
-    color: var(--df-text);
-    display: block;
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-
-    .is-clear & {
-      color: var(--df-text-2);
+    > :last-child {
+      text-align: right;
     }
   }
 }
 
+.c-name {
+  align-items: start;
+  display: grid;
+  grid-template-columns: var(--dm-pick) minmax(0, 1fr);
+}
+
+.pick {
+  grid-column: 1;
+  // Its box stands on the line of the name.
+  height: var(--df-control-word);
+
+  @include touch {
+    height: var(--df-control);
+  }
+}
+
+.name {
+  display: grid;
+  grid-column: 2;
+  justify-items: start;
+  min-width: 0;
+
+  small {
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .why::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+// The name of the column opens what the scan saw in it.
+.exp {
+  align-items: center;
+  display: inline-flex;
+  max-width: 100%;
+
+  code {
+    font: inherit;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .is-clear & code {
+    color: var(--df-text-2);
+  }
+}
+
+// What a column comes as, and the choice of it.
+.as {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  display: inline-flex;
+  font: inherit;
+  gap: var(--df-gap-control);
+  max-width: 100%;
+  min-height: var(--df-control-word);
+  padding: 0;
+
+  &:hover mat-icon {
+    color: var(--df-text);
+  }
+
+  mat-icon {
+    color: var(--df-text-2);
+    flex: none;
+    height: 16px;
+    width: 16px;
+  }
+
+  @include touch {
+    min-height: var(--df-control);
+  }
+}
+
+.menu-item {
+  align-items: center;
+  display: grid;
+  gap: var(--df-gap-item);
+  grid-template-columns: 160px auto;
+}
+
+.forms-note {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+  margin: 0;
+  max-width: 260px;
+  padding: var(--df-gap-word) var(--df-inset) var(--df-gap-control);
+}
+
 .c-class,
+.c-now,
 .c-value {
   display: flex;
   min-width: 0;
 }
 
-.dash {
-  color: var(--df-text-faint);
+.c-class,
+.c-value {
+  flex-wrap: wrap;
 }
 
-// "Redact" for a masked column with no class: the format, named.
-.c-format {
+.chosen {
   color: var(--df-text-2);
-  font-size: var(--df-font-size-sm);
+  flex-basis: 100%;
+  font: var(--df-type-note);
+}
+
+.dash,
+.known,
+.decided {
+  color: var(--df-text-2);
+}
+
+.decided {
+  font: var(--df-type-note);
 }
 
 .c-act {
   align-items: center;
   display: flex;
-  gap: var(--df-space-1);
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
   justify-content: flex-end;
+  text-align: right;
 }
 
-.act {
-  background: transparent;
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius-sm);
-  color: var(--df-text-2);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--df-font-size-xs);
-  font-weight: var(--df-font-weight-medium);
-  height: 26px;
-  padding: 0 var(--df-space-2);
-  white-space: nowrap;
-
-  &:hover {
-    background: var(--df-hover);
-    color: var(--df-text);
-  }
-
-  &:focus-visible {
-    box-shadow: var(--df-focus-ring);
-    outline: none;
-  }
-}
-
-.act-keep {
-  background: var(--df-accent-soft);
-  border-color: transparent;
-  color: var(--df-accent-strong);
-
-  &:hover {
-    background: var(--df-accent-soft);
-    border-color: var(--df-accent);
-    color: var(--df-accent-strong);
-  }
-}
-
-.decided {
-  border-radius: 50%;
-  color: var(--df-text-muted);
-  cursor: default;
-  font-size: 18px;
-  height: 18px;
-  width: 18px;
-
-  &:focus-visible {
-    box-shadow: var(--df-focus-ring);
-    outline: none;
-  }
-}
-
-.exp {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: var(--df-radius-sm);
-  color: var(--df-text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  height: 28px;
-  justify-content: center;
-  padding: 0;
-  width: 28px;
-
-  &:hover {
-    background: var(--df-hover);
-    color: var(--df-text);
-  }
-
-  &:focus-visible {
-    box-shadow: var(--df-focus-ring);
-    outline: none;
-  }
-
-  mat-icon {
-    transition: transform var(--df-duration-standard) var(--df-ease-standard);
-  }
-
-  &[aria-expanded='true'] mat-icon {
-    transform: rotate(180deg);
-  }
-}
-
+.same-row,
 .ledger-row {
-  background: var(--df-surface-2);
-  border-bottom: 1px solid var(--df-border-2);
-}
+  border-bottom: 1px solid var(--df-border);
+  padding: 0 0 var(--df-gap-item) var(--dm-pick);
 
-// The rest of the table under the review queue: present, but quiet. A
-// heavier rule above the first one marks where the queue ends.
-.row.is-context-start {
-  border-top: 2px solid var(--df-border);
-}
-
-.row.is-context {
-  opacity: 0.75;
-  transition: opacity var(--df-duration-fast) var(--df-ease-standard);
-
-  &:hover,
-  &:focus-within,
-  &.is-open {
-    opacity: 1;
+  &[hidden] {
+    display: none;
   }
+
+  &:has(+ :is(.same-row, .ledger-row)) {
+    border-bottom: 0;
+  }
+}
+
+// A sentence or a field, and the words that answer it.
+.same-cell {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+
+  // The words stand on the line of the field, not on that of its label.
+  &:has(.reason) {
+    align-items: end;
+
+    > :not(.reason) {
+      align-items: center;
+      display: inline-flex;
+      min-height: var(--df-control);
+    }
+  }
+}
+
+.reason {
+  flex: 1 1 var(--df-field-m);
+  max-width: var(--df-field-l);
+}
+
+// Stays in reach while the tables of a long list are gone through.
+.picked {
+  background: var(--df-bg);
+  padding-bottom: var(--df-gap-control);
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 // ---------------------------------------------------------------- narrow
 
-@media (max-width: 1240px) {
-  .panes {
-    gap: var(--df-space-4);
-    grid-template-columns: 224px minmax(0, 1fr);
-  }
-
-  .rail {
-    --dm-strip-slot: 48px;
-  }
-}
-
-@media (max-width: 760px) {
-  // Search and an icon-only Scan share the first line; the filter chips
-  // are one row that scrolls sideways.
-  .toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: var(--df-space-2);
-  }
-
-  .search {
-    width: auto;
-  }
-
-  .scan {
-    grid-column: 2;
-    grid-row: 1;
-    margin-left: 0;
-    min-width: 0;
-    padding: 0 var(--df-space-2);
-
-    .scan-label {
-      display: none;
-    }
-
-    mat-icon {
-      margin: 0;
-    }
-  }
-
-  // Chips wrap: every filter stays in view on a phone.
-  .filters {
-    grid-column: 1 / -1;
-  }
-
-  .filter {
-    flex: 0 0 auto;
-  }
-
-  // The rail foot (failed / quiet / uncovered databases) under the list.
-  .rail.rail-solo {
-    display: block;
-  }
-
-  .table-select {
-    display: block;
-  }
-
-  .pending-narrow {
-    display: flex;
-  }
-
-  .panes {
-    display: block;
-  }
-
-  .rail:not(.rail-solo),
-  .list-title {
-    display: none;
-  }
-
-  .list-head:not(:has(button, .all-done)) {
-    display: none;
-  }
-}
-
-// The list reflows on its own width, not the viewport's, so it holds up
-// beside the rail at 1024 as well as alone on a phone.
-.list {
-  container-type: inline-size;
-}
-
-@container (max-width: 700px) {
+// Two lines: what it is and its kind, what comes of it and the answers.
+@include narrow-part {
   .row {
-    grid-template-columns: minmax(0, 1fr) 172px minmax(72px, 112px) 28px;
+    grid-template-columns: minmax(0, 1fr) 240px 208px;
+    row-gap: var(--df-gap-control);
   }
 
-  .row.head > :nth-child(4) {
-    display: none;
+  .c-name {
+    align-self: start;
+    grid-row: 1 / 3;
   }
 
-  // Decisions drop to their own line under the row; the row stays a row.
+  .c-now {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
   .c-act {
-    grid-column: 1 / -1;
+    grid-column: 3;
     grid-row: 2;
     justify-content: flex-start;
-    padding-bottom: var(--df-space-2);
+    text-align: left;
+  }
+
+  .row.head > :is(:nth-child(3), :nth-child(5)) {
+    display: none;
+  }
+}
+
+@include phone-part {
+  .row.head {
+    display: none;
+  }
+
+  .grid {
+    border-top: 1px solid var(--df-text);
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--df-inset) 0;
+  }
+
+  .row > :not(.c-name) {
+    grid-column: 1;
+    grid-row: auto;
+    padding-left: var(--dm-pick);
 
     &:not(:has(*)) {
       display: none;
     }
   }
-}
-
-@container (max-width: 380px) {
-  .row.head {
-    display: none;
-  }
-
-  // Name on top; class chip and value wrap underneath; decisions last.
-  .row {
-    grid-template-areas:
-      'name name exp'
-      'cls val val'
-      'act act act';
-    grid-template-columns: max-content minmax(0, 1fr) 28px;
-    padding: var(--df-space-2);
-    row-gap: 6px;
-  }
 
   .c-name {
-    grid-area: name;
+    grid-row: 1;
   }
 
-  .c-class {
-    grid-area: cls;
+  // They stand below each other, each with the height of a finger.
+  .exp,
+  small > a,
+  .c-now > * {
+    min-height: var(--df-control);
   }
 
-  .c-value {
-    grid-area: val;
+  small > a,
+  .c-now > * {
+    display: inline-flex;
+    align-items: center;
   }
+}
 
-  .c-act {
-    grid-area: act;
-    padding-bottom: 0;
-  }
-
-  .c-exp {
-    grid-area: exp;
-  }
+// Only its menu is used: the button beside it opens it.
+.hidden-picker {
+  height: 0;
+  overflow: hidden;
+  width: 0;
 }

@@ -2,24 +2,20 @@
 @include semantic-dialog;
 
 .draft__none {
+  align-items: flex-start;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-item);
 
   p {
     margin: 0;
-    color: var(--df-text);
   }
 }
 
 .draft__form {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--df-space-4);
-  // Room for the first field's floating label, which the content would clip.
-  padding-top: var(--df-space-2);
+  display: grid;
+  gap: var(--df-gap-item);
+  justify-items: stretch;
 }
 
 .draft__form--busy {
@@ -27,37 +23,21 @@
 }
 
 .draft__tables {
+  align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--df-space-2);
-  margin-bottom: var(--df-space-2);
-}
-
-.draft__count {
-  color: var(--df-text-muted);
-  font-size: var(--df-font-size-sm);
-  font-weight: var(--df-font-weight-body);
-  font-variant-numeric: tabular-nums;
-}
-
-.draft__count--over {
-  color: var(--df-danger);
-}
-
-.draft__samples {
-  // Lines its box up with the fields above and below.
-  margin-left: calc(-1 * var(--df-space-2));
+  gap: var(--df-gap-control);
+  margin-bottom: var(--df-gap-control);
 }
 
 .draft__more {
-  align-self: flex-start;
+  justify-self: start;
 }
 
 .draft__options {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-4) var(--df-space-3);
+  gap: var(--df-gap-item);
 
   &:empty {
     display: none;
@@ -65,80 +45,25 @@
 }
 
 .draft__model {
-  flex: 1 1 24rem;
-  width: auto;
+  flex: 1 1 var(--df-field-l);
 }
 
 .draft__max {
-  flex: 0 1 16rem;
-  width: auto;
-}
-
-.draft__result {
-  display: flex;
-  flex-direction: column;
-  gap: var(--df-space-5);
-  color: var(--df-text);
-
-  ul {
-    margin: var(--df-space-1) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    padding: var(--df-space-2) 0;
-    overflow-wrap: anywhere;
-
-    & + li {
-      border-top: 1px solid var(--df-border-2);
-    }
-  }
-
-  p {
-    margin: 0;
-  }
-}
-
-.draft__name {
-  font-weight: var(--df-font-weight-medium);
-}
-
-.draft__kind {
-  margin-inline-start: var(--df-space-2);
-  color: var(--df-text-muted);
-}
-
-.draft__reason,
-.draft__note {
-  color: var(--df-text-2);
-}
-
-.draft__tokens {
-  color: var(--df-text-muted);
-}
-
-.draft__loading,
-.draft__progress {
-  --mdc-linear-progress-active-indicator-color: var(--df-accent);
-  --mdc-linear-progress-track-color: var(--df-accent-soft);
-}
-
-.draft__progress {
-  position: absolute;
-  top: -1px;
-  right: 0;
-  left: 0;
-  height: 2px;
+  flex: 0 1 var(--df-field-m);
 }
 
 .draft__running {
-  margin-inline-end: auto;
   color: var(--df-text-2);
-  font-size: var(--df-font-size-sm);
 }
 
 .draft__clock {
-  margin-inline-start: var(--df-space-1);
-  font-variant-numeric: tabular-nums;
+  margin-inline-start: var(--df-gap-word);
+}
+
+.draft__detail {
+  display: block;
+  margin-top: var(--df-gap-word);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+  overflow-wrap: anywhere;
 }

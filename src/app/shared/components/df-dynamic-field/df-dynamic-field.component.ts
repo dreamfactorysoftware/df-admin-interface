@@ -1,4 +1,5 @@
 import {
+  Injector,
   Component,
   DoCheck,
   Input,
@@ -19,48 +20,44 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AsyncPipe, NgFor, NgIf } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { DfArrayFieldComponent } from '../df-field-array/df-array-field.component';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import {
-  faCircleInfo,
-  faEye,
-  faEyeSlash,
-} from '@fortawesome/free-solid-svg-icons';
-import { UntilDestroy } from '@ngneat/until-destroy';
+import { DfFieldInfoComponent } from '../df-field-info/df-field-info.component';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { Observable, map, startWith } from 'rxjs';
-import { ActivatedRoute } from '@angular/router';
+import {
+  BehaviorSubject,
+  Observable,
+  combineLatest,
+  map,
+  startWith,
+} from 'rxjs';
+import { systemEvents } from 'src/app/adf-services/resolvers/system-events.resolver';
 import { addGroupEntries } from '../../utilities/eventScripts';
-import { DfThemeService } from '../../services/df-theme.service';
 import { DfPresentationService } from '../../services/df-presentation.service';
 import { isSecretFieldName } from '../../utilities/mask';
+import { insideSentence } from '../../utilities/sentence-case';
 import {
   DfFileSelectorComponent,
   SelectedFile,
 } from '../df-file-selector/df-file-selector.component';
 
-@UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-dynamic-field',
   templateUrl: './df-dynamic-field.component.html',
+  styleUrls: ['./df-dynamic-field.component.scss'],
   standalone: true,
   imports: [
     MatFormFieldModule,
     MatInputModule,
     NgIf,
     MatSelectModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     ReactiveFormsModule,
     NgFor,
-    DfArrayFieldComponent,
     MatButtonModule,
     TranslocoPipe,
-    FontAwesomeModule,
-    MatTooltipModule,
+    DfFieldInfoComponent,
     MatAutocompleteModule,
     AsyncPipe,
     DfFileSelectorComponent,
@@ -69,25 +66,53 @@ import {
 export class DfDynamicFieldComponent implements OnInit, DoCheck, AfterViewInit {
   @Input() schema: ConfigSchema;
   @Input() showLabel = true;
+  @Input() hint?: string;
   @ViewChild('fileSelector') fileSelector: DfFileSelectorComponent;
-  faCircleInfo = faCircleInfo;
-  faEye = faEye;
-  faEyeSlash = faEyeSlash;
+  readonly certificateExtensions = ['.p8', '.pem', '.key'];
   control = new FormControl();
   /** Per-field override of the presentation-mode mask. */
   secretRevealed = false;
   private pendingFilePath: string | null = null;
 
   onChange: (value: any) => void;
-  onTouched: () => void;
+  onTouched: () => void = () => undefined;
 
   constructor(
     @Optional() @Self() public controlDir: NgControl,
-    private activedRoute: ActivatedRoute,
-    private themeService: DfThemeService,
+    private injector: Injector,
     public presentation: DfPresentationService
   ) {
     controlDir.valueAccessor = this;
+  }
+
+  get isInput(): boolean {
+    return ['integer', 'string', 'password', 'text'].includes(this.schema.type);
+  }
+
+  get isSelect(): boolean {
+    return ['picklist', 'multi_picklist'].includes(this.schema.type);
+  }
+
+  /** The label as it reads inside a sentence. */
+  get fieldName(): string {
+    return insideSentence(this.schema.label);
+  }
+
+  /** A password to be typed here, as opposed to a saved one, which arrives
+   *  masked. */
+  get typedPassword(): boolean {
+    return (
+      this.schema.type === 'password' &&
+      (this.control.dirty || !this.control.value)
+    );
+  }
+
+  get inputType(): string {
+    if (this.schema.type === 'integer') return 'number';
+    const hidden =
+      this.schema.type === 'password' &&
+      !(this.secretRevealed && this.typedPassword);
+    return hidden || this.isMaskedSecret ? 'password' : 'text';
   }
 
   /** True when this config field holds a credential that presentation mode
@@ -104,8 +129,8 @@ export class DfDynamicFieldComponent implements OnInit, DoCheck, AfterViewInit {
     );
   }
 
-  /** The eye only appears on a field that is actually covered right now, or on
-   *  one this component is covering and the user has since revealed. */
+  /** In presentation mode the eye only appears on a field that is covered right
+   *  now, or that the user has since revealed. */
   get showSecretEye(): boolean {
     return (
       this.presentation.on &&
@@ -119,9 +144,9 @@ export class DfDynamicFieldComponent implements OnInit, DoCheck, AfterViewInit {
     this.secretRevealed = !this.secretRevealed;
   }
 
-  eventList: string[] = [];
+  private events$ = new BehaviorSubject<string[]>([]);
+  private eventsAsked = false;
   filteredEventList: Observable<string[]>;
-  isDarkMode = this.themeService.darkMode$;
 
   trackByOptionName(_index: number, option: { name: string }): string {
     return option.name;
@@ -133,46 +158,54 @@ export class DfDynamicFieldComponent implements OnInit, DoCheck, AfterViewInit {
 
   ngOnInit(): void {
     if (this.schema.type === 'event_picklist') {
-      this.activedRoute.data.subscribe((data: any) => {
-        if (data.systemEvents && data.systemEvents.resource) {
-          this.eventList = addGroupEntries(data.systemEvents.resource);
-        }
-      });
-      this.filteredEventList = this.control.valueChanges.pipe(
-        startWith(''),
-        map((value: string) => {
-          if (!value || !this.eventList) return [];
-          return this.eventList.filter(event =>
-            event.toLowerCase().includes(value.toLowerCase())
-          );
-        })
+      this.filteredEventList = combineLatest([
+        this.control.valueChanges.pipe(startWith('')),
+        this.events$,
+      ]).pipe(
+        map(([value, events]) =>
+          value
+            ? events.filter(event =>
+                event.toLowerCase().includes(`${value}`.toLowerCase())
+              )
+            : []
+        )
       );
     }
+  }
+
+  /** The server asks every database for it, so only typing here does. */
+  readEvents(): void {
+    if (this.eventsAsked) return;
+    this.eventsAsked = true;
+    systemEvents(this.injector).subscribe({
+      next: ({ resource }) => this.events$.next(addGroupEntries(resource)),
+      // An event can be typed as well.
+      error: () => (this.eventsAsked = false),
+    });
   }
 
   ngDoCheck(): void {
     if (
       this.controlDir.control instanceof FormControl &&
-      this.controlDir.control.hasValidator(Validators.required)
+      this.controlDir.control.hasValidator(Validators.required) &&
+      !this.control.hasValidator(Validators.required)
     ) {
       this.control.addValidators(Validators.required);
+      // Before the template reads it, not when the input below is set up.
+      this.control.updateValueAndValidity({ emitEvent: false });
+    }
+    // The form marks its own control; the visible one follows.
+    if (this.controlDir.touched && !this.control.touched) {
+      this.control.markAsTouched();
     }
   }
 
   ngAfterViewInit(): void {
     if (this.schema?.type === 'file_certificate_api' && this.fileSelector) {
       if (this.pendingFilePath) {
-        console.log(
-          'Applying pending file path after view init:',
-          this.pendingFilePath
-        );
         this.fileSelector.setPath(this.pendingFilePath);
         this.pendingFilePath = null;
       } else if (this.control.value && typeof this.control.value === 'string') {
-        console.log(
-          'Setting file selector path after view init:',
-          this.control.value
-        );
         this.fileSelector.setPath(this.control.value);
       }
     }
@@ -186,47 +219,22 @@ export class DfDynamicFieldComponent implements OnInit, DoCheck, AfterViewInit {
   }
 
   onFileSelected(file: SelectedFile | undefined) {
-    if (file) {
-      this.control.setValue(file.path);
-
-      console.log('File selected in dynamic field:', file);
-    } else {
-      this.control.setValue(null);
-    }
+    this.control.setValue(file ? file.path : null);
   }
 
   writeValue(value: any): void {
-    console.log(
-      'Dynamic field writeValue:',
-      value,
-      'Schema type:',
-      this.schema?.type
-    );
-
+    this.control.setValue(value, { emitEvent: false });
     if (
       this.schema?.type === 'file_certificate_api' &&
       typeof value === 'string' &&
       value
     ) {
-      console.log('Setting file path value:', value);
-
-      this.control.setValue(value, { emitEvent: false });
-
       if (this.fileSelector) {
-        console.log('Setting path on file selector:', value);
         this.fileSelector.setPath(value);
       } else {
-        console.log(
-          'File selector not yet available, storing pending path:',
-          value
-        );
         this.pendingFilePath = value;
       }
-
-      return;
     }
-
-    this.control.setValue(value, { emitEvent: false });
   }
 
   registerOnChange(fn: any): void {

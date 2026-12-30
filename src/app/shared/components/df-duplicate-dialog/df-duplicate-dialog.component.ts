@@ -2,6 +2,7 @@ import { Component, Inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   FormControl,
+  FormsModule,
   ReactiveFormsModule,
   Validators,
   AbstractControl,
@@ -18,12 +19,18 @@ import { TranslocoPipe } from '@ngneat/transloco';
 import { NgIf } from '@angular/common';
 
 export interface DuplicateDialogData {
+  /** No longer shown; the name of the original is the title. */
   title: string;
-  message: string;
+  /** No longer shown. */
+  message?: string;
   label: string;
+  /** What the copy keeps, in the reader's language. */
+  note?: string;
   originalName: string;
   existingNames?: string[];
 }
+
+import { DF_DIALOG } from '../../constants/dialog';
 
 @Component({
   selector: 'df-duplicate-dialog',
@@ -35,6 +42,7 @@ export interface DuplicateDialogData {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    FormsModule,
     ReactiveFormsModule,
     TranslocoPipe,
     NgIf,
@@ -47,6 +55,7 @@ export class DfDuplicateDialogComponent {
     public dialogRef: MatDialogRef<DfDuplicateDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: DuplicateDialogData
   ) {
+    dialogRef.updateSize?.(DF_DIALOG.small.width);
     this.nameControl = new FormControl('', [
       Validators.required,
       this.uniqueNameValidator.bind(this),
@@ -67,6 +76,7 @@ export class DfDuplicateDialogComponent {
   }
 
   onDuplicate(): void {
+    this.nameControl.markAsTouched();
     if (this.nameControl.valid) {
       this.dialogRef.close(this.nameControl.value);
     }

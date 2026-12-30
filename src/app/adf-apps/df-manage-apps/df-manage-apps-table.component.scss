@@ -1,95 +1,76 @@
-.mat-column-apiKey {
-  max-width: 300px;
-  text-overflow: ellipsis;
-}
+.key {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-item);
 
-// One line, ellipsized: overflow-wrap on the value otherwise lets the auto
-// table squeeze the column to one character and stack the key vertically.
-.mat-column-apiKey df-secret {
-  max-width: 180px;
-  white-space: nowrap;
-}
-
-// Numeric metric columns stay narrow so the meter has room to breathe.
-.mat-column-tokens,
-.mat-column-spend {
-  white-space: nowrap;
-}
-
-// Role name as a link into the role it scopes. Accent-colored, underline on
-// hover/focus only, so the row stays calm until you reach for the role.
-.df-role-link {
-  color: var(--df-accent);
-  text-decoration: none;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    text-decoration: underline;
+  /* A shown key takes two lines of its 64 characters, not one per word. */
+  code {
+    flex: none;
+    width: 32ch;
+    font: var(--df-type-note);
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
-
-  &:focus-visible {
-    outline: 2px solid var(--df-accent);
-    outline-offset: 2px;
-    border-radius: var(--df-radius-sm);
+  .covered {
+    width: auto;
+    font-size: inherit;
+    color: var(--df-text-2);
+    letter-spacing: 0.15em;
+    white-space: nowrap;
+    user-select: none;
   }
 }
 
-// A metric with no real source: quiet, unmistakably empty, never a fake zero.
-.df-metric-empty {
-  color: var(--df-text-faint);
-  font-size: 1.2rem;
+.refused {
+  display: block;
 }
-
-// Rate-limit meter: consumed vs cap, pulled live from the limit cache.
-// Thresholds shift the fill color; the track and label are token-driven so
-// light, dark, and phosphor all inherit correctly.
-.df-meter-cell {
-  min-width: 14rem;
+td:has(.refused) {
+  padding-block: var(--df-gap-control);
+}
+.refused,
+.since {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.since {
+  margin: var(--df-gap-item) 0 0;
 }
 
 .df-meter {
-  display: flex;
-  align-items: center;
-  gap: var(--df-space-2);
+  // The bar is above the words, so that they have the whole width.
+  display: grid;
+  gap: var(--df-gap-control);
+  padding: var(--df-gap-control) 0;
+  white-space: normal;
 }
-
 .df-meter-track {
-  position: relative;
-  flex: 1;
-  height: 0.6rem;
-  min-width: 6rem;
-  border-radius: var(--df-radius-sm);
+  height: 4px;
   background: var(--df-surface-2);
-  border: 1px solid var(--df-border);
-  overflow: hidden;
 }
-
 .df-meter-fill {
+  display: block;
   height: 100%;
-  border-radius: inherit;
-  background: var(--df-accent);
-  transition: width 0.24s ease;
+  background: var(--df-text-2);
 }
-
-.df-meter--warning .df-meter-fill {
-  background: var(--df-warning);
-}
-
-.df-meter--danger .df-meter-fill {
-  background: var(--df-danger);
-}
-
-.df-meter-label {
-  flex: none;
-  font-size: 1.2rem;
-  color: var(--df-text-muted);
-}
-
-.df-meter--warning .df-meter-label {
+[data-st='warning'] {
   color: var(--df-warning);
+
+  .df-meter-fill {
+    background: var(--df-warning);
+  }
+}
+[data-st='danger'] {
+  color: var(--df-danger);
+
+  .df-meter-fill {
+    background: var(--df-danger);
+  }
 }
 
-.df-meter--danger .df-meter-label {
-  color: var(--df-danger);
+.stopped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
 }

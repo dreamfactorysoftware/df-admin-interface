@@ -12,7 +12,6 @@
     <ng-template #loaded>
       <df-empty-state
         *ngIf="store.loadFailed; else list"
-        icon="cloud_off"
         [title]="'compliance.empty.loadFailed' | transloco"
         [description]="store.loadError ?? undefined"
         [actionLabel]="'compliance.retry' | transloco"
@@ -23,14 +22,37 @@
     <ng-template #list>
       <df-empty-state
         *ngIf="!store.baselines?.length; else panes"
-        icon="verified_user"
         [title]="'compliance.empty.none' | transloco"></df-empty-state>
     </ng-template>
 
     <ng-template #panes>
+      <df-compliance-report
+        *ngIf="report && !store.asksKind; else checks"
+        [detail]="store.detail"
+        [store]="store"
+        (service)="reportOn($event)"
+        (back)="showReport(false)"></df-compliance-report>
+    </ng-template>
+
+    <ng-template #checks>
+      <df-dm-status
+        *ngIf="store.overview as o"
+        [overview]="o"
+        [services]="store.facts?.services ?? []"
+        [values]="store.values"
+        [unchecked]="store.facts?.impact?.unchecked ?? null"
+        [notChecked]="store.facts?.impact?.notChecked ?? null"
+        [columns]="store.facts?.all ?? null"
+        [busy]="!!store.busy || store.scanning"
+        (next)="onNext($event)"></df-dm-status>
+      <df-rehearsal-since
+        *ngIf="store.watched as watched"
+        [watched]="watched"></df-rehearsal-since>
+
       <!-- Narrow screens: the rail collapses to a baseline picker. -->
       <mat-form-field
         class="baseline-select"
+        dfOpensToChoose
         subscriptSizing="dynamic"
         appearance="outline">
         <mat-label>{{ 'compliance.baseline' | transloco }}</mat-label>
@@ -46,7 +68,7 @@
               *ngFor="let b of g.baselines; trackBy: trackBaseline"
               [value]="b.id">
               {{ b.name }}
-              <span class="opt-score df-numeric">{{ railScore(b) }}</span>
+              <span class="opt-score">{{ railScore(b) }}</span>
             </mat-option>
           </mat-optgroup>
         </mat-select>
@@ -59,10 +81,7 @@
           <section
             *ngFor="let g of store.groups; trackBy: trackGroup"
             class="rail-group">
-            <h3 class="rail-vertical">
-              <mat-icon aria-hidden="true">{{ g.icon }}</mat-icon>
-              {{ verticalLabel(g.vertical) }}
-            </h3>
+            <h2 class="rail-vertical">{{ verticalLabel(g.vertical) }}</h2>
             <button
               *ngFor="let b of g.baselines; trackBy: trackBaseline"
               type="button"
@@ -73,11 +92,13 @@
               (click)="select(b.id)"
               [attr.data-testid]="'cp-rail-' + b.id">
               <span class="rail-name">{{ b.name }}</span>
-              <span
+              <small
                 class="rail-tracking"
                 *ngIf="b.adopted"
-                aria-hidden="true"></span>
-              <span class="rail-score df-numeric" aria-hidden="true">{{
+                aria-hidden="true"
+                >{{ 'compliance.tracking' | transloco }}</small
+              >
+              <span class="rail-score" aria-hidden="true">{{
                 railScore(b)
               }}</span>
             </button>
@@ -87,33 +108,48 @@
         <section
           class="detail"
           aria-labelledby="cp-title"
-          [attr.aria-busy]="!store.detail || null"
+          [attr.aria-busy]="(!store.detail && !store.asksKind) || null"
           data-testid="cp-detail">
+          <div
+            *ngIf="store.asksKind"
+            class="ask-kind"
+            data-testid="cp-ask-kind">
+            <h2 class="title" id="cp-title">
+              {{ 'compliance.askKind.title' | transloco }}
+            </h2>
+            <p>{{ 'compliance.askKind.why' | transloco }}</p>
+            <div class="kinds">
+              <button
+                *ngFor="let g of store.groups; trackBy: trackGroup"
+                mat-stroked-button
+                type="button"
+                (click)="select(g.baselines[0].id)"
+                [attr.data-testid]="'cp-kind-' + g.vertical">
+                {{ verticalLabel(g.vertical) }}
+              </button>
+            </div>
+          </div>
           <ng-container *ngIf="store.detail as d; else detailPending">
             <header class="head">
-              <div class="title-row">
-                <h2 class="title" id="cp-title">{{ title(d) }}</h2>
-                <span
-                  *ngIf="d.adopted"
-                  class="tracking"
-                  tabindex="0"
-                  [matTooltip]="trackingTip(d)"
-                  [attr.aria-label]="trackingTip(d)"
-                  data-testid="cp-tracking">
-                  <span class="tracking-dot" aria-hidden="true"></span>
-                  {{ 'compliance.tracking' | transloco }}
+              <h2 class="title" id="cp-title">{{ title(d) }}</h2>
+              <p class="mapped">
+                <span data-testid="cp-mapped">{{ mapped(d) }}</span>
+                <span *ngIf="d.adopted" data-testid="cp-tracking">
+                  {{ trackingSince(d) }}
                 </span>
-              </div>
+                <span *ngIf="d.chosen" data-testid="cp-chosen">
+                  {{ chosenWords(d) }}
+                </span>
+              </p>
               <div class="actions">
                 <button
-                  *ngIf="d.adopted"
-                  mat-button
+                  *ngIf="canApply(d)"
+                  mat-stroked-button
                   type="button"
-                  class="stop"
                   [disabled]="!!store.busy"
-                  (click)="stop(d)"
-                  data-testid="cp-stop">
-                  {{ 'compliance.stopTracking' | transloco }}
+                  (click)="apply(d)"
+                  data-testid="cp-apply">
+                  {{ applyLabel(d) }}
                 </button>
                 <button
                   mat-stroked-button
@@ -121,10 +157,28 @@
                   [matMenuTriggerFor]="exportMenu"
                   [disabled]="!!store.busy"
                   data-testid="cp-export">
-                  <mat-icon aria-hidden="true">download</mat-icon>
                   {{ 'compliance.export' | transloco }}
                 </button>
                 <mat-menu #exportMenu="matMenu" xPosition="before">
+                  <button
+                    mat-menu-item
+                    type="button"
+                    (click)="showReport(true)"
+                    data-testid="cp-export-report">
+                    {{ 'compliance.exportReport' | transloco }}
+                  </button>
+                  <button
+                    *ngIf="toCompare(d) as c"
+                    mat-menu-item
+                    type="button"
+                    [disabled]="preparing"
+                    (click)="compare(d, c)"
+                    data-testid="cp-compare">
+                    {{
+                      'compliance.forManagement'
+                        | transloco: { api: c.serviceLabel }
+                    }}
+                  </button>
                   <button
                     mat-menu-item
                     type="button"
@@ -141,28 +195,35 @@
                   </button>
                 </mat-menu>
                 <button
-                  *ngIf="canApply(d)"
-                  mat-flat-button
-                  color="primary"
+                  *ngIf="store.canChoose && (!d.chosen || !d.adopted)"
+                  mat-button
+                  type="button"
+                  [attr.aria-describedby]="d.chosen ? null : 'cp-choose-note'"
+                  [disabled]="!!store.busy"
+                  (click)="store.choose(d.id, !d.chosen)"
+                  data-testid="cp-choose">
+                  {{
+                    (d.chosen ? 'compliance.unchoose' : 'compliance.choose')
+                      | transloco
+                  }}
+                </button>
+                <small
+                  *ngIf="store.canChoose && !d.chosen"
+                  id="cp-choose-note"
+                  class="choose-note"
+                  >{{ 'compliance.chooseNote' | transloco }}</small
+                >
+                <button
+                  *ngIf="d.adopted"
+                  mat-button
                   type="button"
                   [disabled]="!!store.busy"
-                  (click)="apply(d)"
-                  data-testid="cp-apply">
-                  {{ 'compliance.apply' | transloco }}
-                  <span
-                    *ngIf="d.changes.length"
-                    class="apply-n df-numeric"
-                    [attr.aria-label]="
-                      'compliance.changesN'
-                        | transloco: { count: d.changes.length }
-                    "
-                    >{{ d.changes.length }}</span
-                  >
+                  (click)="stop(d)"
+                  data-testid="cp-stop">
+                  {{ 'compliance.stopTracking' | transloco }}
                 </button>
               </div>
             </header>
-
-            <p class="mapped" data-testid="cp-mapped">{{ mapped(d) }}</p>
 
             <div
               class="scan"
@@ -182,9 +243,13 @@
                 [value]="store.scanProgress ?? 0"></mat-progress-bar>
             </div>
 
+            <p class="scan-text" *ngIf="preparing" role="status">
+              {{ 'compliance.preparing' | transloco }}
+            </p>
+
             <div class="score" *ngIf="score(d) as s">
-              <span class="score-num df-numeric" data-testid="cp-score">
-                <strong>{{ s.pass }}</strong>
+              <span class="score-num" data-testid="cp-score">
+                {{ s.pass }}
                 {{ 'compliance.of' | transloco: { total: s.checked } }}
               </span>
               <span
@@ -199,39 +264,46 @@
                 "
                 ><span [style.width.%]="s.pct"></span
               ></span>
+              <span class="rest" *ngIf="rest(s) as r" data-testid="cp-rest">{{
+                r
+              }}</span>
             </div>
 
-            <ul
-              class="controls"
-              [attr.aria-label]="'compliance.checks' | transloco"
-              data-testid="cp-controls">
-              <ng-container
-                *ngFor="let c of automated(d); trackBy: trackControl">
-                <ng-container
-                  *ngTemplateOutlet="
-                    controlRow;
-                    context: { $implicit: c }
-                  "></ng-container>
-              </ng-container>
-            </ul>
+            <div data-testid="cp-controls">
+              <section
+                *ngFor="let g of groups(d); trackBy: trackState"
+                class="group"
+                [attr.data-testid]="'cp-group-' + g.id">
+                <h3 #groupHead tabindex="-1">{{ g.heading }}</h3>
+                <ul class="df-list" [attr.aria-label]="g.heading">
+                  <ng-container
+                    *ngFor="let c of g.checks; trackBy: trackControl">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        controlRow;
+                        context: { $implicit: c }
+                      "></ng-container>
+                  </ng-container>
+                </ul>
+              </section>
+            </div>
 
             <section class="manual" *ngIf="manual(d) as m">
               <ng-container *ngIf="m.length">
                 <button
                   type="button"
-                  class="manual-toggle"
+                  class="df-fold manual-toggle"
                   [attr.aria-expanded]="manualOpen"
                   aria-controls="cp-manual-list"
                   (click)="manualOpen = !manualOpen"
                   data-testid="cp-manual-toggle">
-                  <mat-icon aria-hidden="true">chevron_right</mat-icon>
                   {{ 'compliance.manual' | transloco }}
-                  <span class="manual-n df-numeric">{{ m.length }}</span>
                 </button>
+                <span class="manual-n">{{ m.length }}</span>
                 <ul
                   *ngIf="manualOpen"
                   id="cp-manual-list"
-                  class="controls is-manual"
+                  class="df-list is-manual"
                   [attr.aria-label]="'compliance.manual' | transloco">
                   <ng-container *ngFor="let c of m; trackBy: trackControl">
                     <ng-container
@@ -248,12 +320,14 @@
           <ng-template #detailPending>
             <df-empty-state
               *ngIf="store.detailFailed; else detailLoading"
-              icon="cloud_off"
               [title]="'compliance.empty.detailFailed' | transloco"
               [actionLabel]="'compliance.retry' | transloco"
               (action)="store.loadDetail(store.selectedId!)"></df-empty-state>
             <ng-template #detailLoading>
-              <df-skeleton variant="table-row" [count]="8"></df-skeleton>
+              <df-skeleton
+                *ngIf="!store.asksKind"
+                variant="table-row"
+                [count]="8"></df-skeleton>
             </ng-template>
           </ng-template>
         </section>
@@ -268,43 +342,82 @@
     class="control"
     [ngClass]="'is-' + c.status"
     [attr.data-testid]="'cp-control-' + c.id">
-    <span class="mark">
-      <mat-icon aria-hidden="true">{{ statusIcon(c) }}</mat-icon>
-      <span class="sr-only">{{ statusLabel(c) }}:</span>
-    </span>
     <span class="body">
-      <span class="c-title">{{ c.title }}</span>
-      <span class="c-detail" *ngIf="showDetail(c)">{{ c.detail }}</span>
+      <span
+        ><span class="cdk-visually-hidden">{{ statusLabel(c) }}:</span
+        >&ngsp;<span class="c-title">{{ titleOf(c) }}</span
+        ><ng-container *ngIf="statusLight(c) as light"
+          ><i
+            *ngIf="light !== 'ok'"
+            class="df-square"
+            [attr.data-st]="light"
+            aria-hidden="true"></i></ng-container
+      ></span>
+      <span class="c-detail" *ngIf="finding(c) as f">{{ f }}</span>
+      <span
+        class="c-stake"
+        *ngIf="c.status === 'fail' && tellsWho(c)"
+        data-testid="cp-stake"
+        >{{ store.acts(c) }}</span
+      >
+      <span class="c-asked" *ngIf="asked(c) as a" data-testid="cp-asked">{{
+        a
+      }}</span>
+      <ng-container *ngIf="exactSetting(c) as e">
+        <button
+          type="button"
+          class="df-fold exact-toggle"
+          [attr.aria-expanded]="isExact(c)"
+          [attr.aria-label]="
+            'compliance.exactFor' | transloco: { title: titleOf(c) }
+          "
+          (click)="toggleExact(c)"
+          data-testid="cp-exact">
+          {{ 'compliance.exact' | transloco }}
+        </button>
+        <span class="exact" *ngIf="isExact(c)" data-testid="cp-exact-text">{{
+          e
+        }}</span>
+      </ng-container>
     </span>
     <span class="refs">
       <span class="ref" *ngFor="let r of c.refs; trackBy: trackRef">{{
         r
       }}</span>
     </span>
-    <span class="act">
+    <span class="do">
       <ng-container *ngIf="action(c) as a">
         <a
-          *ngIf="a.kind === 'link'; else applyFix"
-          class="fix"
+          *ngIf="a.kind === 'link'; else own"
+          class="act"
           [routerLink]="a.path"
           [queryParams]="a.query"
           [attr.aria-label]="
-            'compliance.fixFor' | transloco: { title: c.title }
+            (a.look ? 'compliance.lookFor' : 'compliance.fixFor')
+              | transloco: { title: titleOf(c) }
           "
-          data-testid="cp-fix">
-          {{ 'compliance.fix' | transloco }}
+          [attr.data-testid]="a.look ? 'cp-look' : 'cp-fix'">
+          {{ (a.look ? 'compliance.look' : 'compliance.fix') | transloco }}
         </a>
-        <ng-template #applyFix>
+        <ng-template #own>
           <button
             type="button"
-            class="fix"
+            class="act"
             [disabled]="!!store.busy"
-            (click)="fixWithApply(store.detail!, a)"
+            (click)="run(store.detail!, c, a)"
             [attr.aria-label]="
-              'compliance.fixFor' | transloco: { title: c.title }
+              (a.kind === 'ask' ? 'compliance.askFor' : 'compliance.fixFor')
+                | transloco: { title: titleOf(c) }
             "
-            data-testid="cp-fix">
-            {{ 'compliance.fix' | transloco }}
+            [attr.data-testid]="a.kind === 'ask' ? 'cp-ask' : 'cp-fix'">
+            {{
+              (a.kind !== 'ask'
+                ? 'compliance.fix'
+                : asked(c)
+                  ? 'compliance.askAgain'
+                  : 'compliance.askSomeone'
+              ) | transloco
+            }}
           </button>
         </ng-template>
       </ng-container>

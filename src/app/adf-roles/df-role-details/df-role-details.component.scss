@@ -1,0 +1,32 @@
+.paths {
+  margin-top: var(--df-gap-block);
+}
+.first {
+  margin-top: 0;
+}
+.off,
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0 0 var(--df-gap-block);
+}
+.off {
+  font: var(--df-type-lead);
+}
+.since,
+.outdated {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+}
+.outdated {
+  gap: var(--df-gap-control);
+
+  > span {
+    margin-right: var(--df-gap-control);
+  }
+}

@@ -1,0 +1,34 @@
+@use '../../styles/screens' as *;
+
+// Both pages: one sentence, what it is about, and what one can do in reach of a
+// thumb.
+:host {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--df-measure);
+}
+
+h1 {
+  margin-bottom: var(--df-gap-item);
+}
+
+p {
+  margin: 0;
+}
+
+.quiet {
+  color: var(--df-text-2);
+}
+
+.wrong {
+  color: var(--df-danger);
+}
+
+@include phone {
+  :host {
+    // The whole height of the page, so that what one presses is at its end.
+    min-height: calc(
+      100dvh - 216px
+    ); /* design: height of the shell around it */
+  }
+}

@@ -1,0 +1,150 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+.palette {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--df-scroll);
+  background: var(--df-field);
+  color: var(--df-text);
+  border: 1px solid var(--df-text);
+  border-top: 0;
+  border-radius: 0 0 var(--df-radius) var(--df-radius);
+  box-shadow: var(--df-shadow-overlay);
+  overflow: hidden;
+}
+
+.palette-note,
+.palette-reading {
+  margin: 0;
+  padding: var(--df-gap-control) var(--df-inset);
+  border-bottom: 1px solid var(--df-border);
+  color: var(--df-text-2);
+
+  p {
+    margin: 0;
+  }
+  p + p {
+    margin-top: var(--df-gap-control);
+  }
+  button,
+  a {
+    margin-left: var(--df-gap-control);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--df-text);
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--df-border-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+}
+// Each word, and under it what it was taken for.
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+
+  span {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  b {
+    border-bottom: 1px solid var(--df-text);
+    color: var(--df-text);
+    font: var(--df-type-body);
+  }
+  em {
+    font: var(--df-type-small);
+  }
+}
+
+.palette-list {
+  overflow-y: auto;
+  padding-bottom: var(--df-gap-control);
+}
+.palette-group__label {
+  padding: var(--df-gap-word) var(--df-inset);
+  font: var(--df-type-small);
+  color: var(--df-text-2);
+}
+.palette-option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--df-inset);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--df-control);
+  padding: var(--df-gap-control) var(--df-inset);
+  border: 0;
+  background: none;
+  color: var(--df-text);
+  font: var(--df-type-body);
+  text-align: left;
+
+  &.active {
+    background: var(--df-accent-soft);
+  }
+}
+.palette-line {
+  display: flex;
+}
+.palette-option__label,
+.palette-option__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-option__label {
+  flex: none;
+  max-width: 70%;
+}
+.palette-option--beside {
+  flex: none;
+  width: auto;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-underline-offset: 4px;
+
+  .palette-option__label {
+    max-width: none;
+  }
+}
+/* A sentence is read in full. */
+.answer .palette-option__label {
+  max-width: none;
+  flex: 1;
+  white-space: normal;
+}
+.palette-option__sub {
+  flex: 1;
+  min-width: 0;
+  font: var(--df-type-small);
+  color: var(--df-text-2);
+  text-align: right;
+}
+.palette-group {
+  padding-top: var(--df-gap-control);
+}
+.palette-none p {
+  margin: 0;
+  padding: var(--df-inset) var(--df-inset) var(--df-gap-word);
+  overflow-wrap: anywhere;
+}
+.palette-docs {
+  display: inline-block;
+  margin: var(--df-gap-control) var(--df-inset) var(--df-inset);
+
+  @include touch {
+    padding: var(--df-inset) 0;
+  }
+}

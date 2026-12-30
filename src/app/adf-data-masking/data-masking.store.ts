@@ -3,7 +3,7 @@
  * every tab injects it. Writes are optimistic: the UI moves first, the
  * server confirms, and a failure rolls back with a single error toast.
  */
-import { Injectable, OnDestroy, inject } from '@angular/core';
+import { Injectable, Injector, OnDestroy, inject } from '@angular/core';
 import { TranslocoService } from '@ngneat/transloco';
 import {
   EMPTY,
@@ -11,6 +11,7 @@ import {
   Subject,
   Subscription,
   catchError,
+  concatMap,
   defer,
   exhaustMap,
   filter,
@@ -24,15 +25,19 @@ import {
   mergeMap,
   of,
   retry,
+  switchMap,
   takeWhile,
   tap,
+  timeout,
   timer,
   toArray,
 } from 'rxjs';
+import { DfPaidReadsService } from 'src/app/shared/live/paid-reads.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { isAppError, normalizeError } from 'src/app/shared/utilities/app-error';
+import { toastOff } from 'src/app/shared/utilities/http-contexts';
 import { DfDataMaskingApiService } from './data-masking-api.service';
-import { MaskFormat, classDef } from './data-masking.catalog';
+import { MaskFormat, baselineDef, classDef } from './data-masking.catalog';
 import {
   AccessPatch,
   AccessSettings,
@@ -52,9 +57,36 @@ import {
   TableSummary,
   Verdict,
 } from './data-masking.types';
-import { DmUndoToastService } from './df-dm-undo-toast/df-dm-undo-toast.component';
+import {
+  ColumnGroup,
+  columnState,
+  decidedBy,
+  groupCounts,
+  restWords,
+  toCheckAmong,
+  undecided,
+} from './column-state';
+import {
+  DfRealValuesService,
+  RealValues,
+  columnId,
+  stateOf,
+  stateOfAll,
+} from 'src/app/shared/access/df-real-values.service';
+import { firstNames } from 'src/app/shared/access/sharing';
+import { columnCount } from 'src/app/shared/record/column-count';
+import { DfCallsService } from 'src/app/shared/calls/df-calls.service';
+import { pressId } from 'src/app/shared/interceptors/change-id.interceptor';
+import { DfUndoToastService } from 'src/app/shared/components/df-undo-toast/df-undo-toast.component';
 
-export type ColumnFilter = 'review' | 'masked' | 'clear' | 'all';
+export type ColumnFilter =
+  | 'suggested'
+  | 'review'
+  | 'masked'
+  | 'notChecked'
+  | 'unchecked'
+  | 'clear'
+  | 'all';
 
 /** Tab slices that load on their own and can fail on their own. */
 export type DmSlice = 'access' | 'masks' | 'rules' | 'activity';
@@ -63,6 +95,17 @@ export type DmSlice = 'access' | 'masks' | 'rules' | 'activity';
 export interface IdFilter {
   label: string;
   ids: Set<string>;
+  /** They were asked for by name, so their rows are open. */
+  opened?: boolean;
+  /** They go out as stored: somebody can say that this is meant. */
+  unmasked?: boolean;
+}
+
+/** Whose columns, and where. */
+interface StateTarget {
+  service?: string | null;
+  caller?: string | null;
+  table?: string | null;
 }
 
 /** HTTP status of a failed request (AppError or raw), if any. */
@@ -70,17 +113,56 @@ export function errorStatus(e: unknown): number | undefined {
   return isAppError(e) ? e.status : (e as { status?: number })?.status;
 }
 
+/** What a scan changed; all lists empty means nothing new. */
+export interface ScanResult {
+  at: string | null;
+  /** Columns with personal data that had none before. */
+  found: MaskedColumn[];
+  /** Columns with personal data that are no longer there. */
+  gone: MaskedColumn[];
+  /** Columns that no longer count as personal data. */
+  cleared: MaskedColumn[];
+  /** Columns with personal data now. */
+  total: number;
+  /** Every database could be read. */
+  complete: boolean;
+}
+
+/** Rules somebody added that the last scan did not know. */
+export interface RuleChange {
+  at: string;
+  /** Looks at values, so it finds nothing before the next scan. */
+  waits: boolean;
+  /** The baseline that brought them, by name. */
+  baseline: string | null;
+}
+
+/** The first thing that a press wrote. */
+const oldest = ({ id, entries }: ActivityEvent): number =>
+  Math.min(id, ...(entries ?? []).map(e => e.id));
+
+const ADDED = /^(Added a |Applied the .*\([1-9])/;
+const DELETED = /^Deleted a /;
+
 export const tableKey = (service: string, table: string) =>
   `${service}\u0000${table}`;
 
 /** Activity rows per page (the server's default). */
 export const ACTIVITY_PAGE = 200;
+/** So many back somebody may have undone everything already. */
+const LAST_CHANGES = 10;
 /** How often an open page checks for scans it did not start. */
 const WATCH_MS = 30_000;
+/** How long one read may take before the page says so and offers Retry. */
+export const READ_TIMEOUT_MS = 15_000;
+/** The page opens after this, with the databases that did not answer named. */
+export const COLUMNS_WAIT_MS = 4_000;
 /** Poll retries before a running scan is given up on. */
 const POLL_RETRIES = 4;
 /** After a scan a new value rule waited for: when to look once more. */
 const RECHECK_MS = 1500;
+/** Columns the server takes in one decision. */
+const DECIDE_MANY = 500;
 
 export function stripMark(c: MaskedColumn): StripMark {
   if (c.verdict === 'review') return 'review';
@@ -179,8 +261,11 @@ interface AccessWrite {
 export class DataMaskingStore implements OnDestroy {
   private api = inject(DfDataMaskingApiService);
   private snackbar = inject(DfSnackbarService);
-  private undoToast = inject(DmUndoToastService);
+  private undoToast = inject(DfUndoToastService);
   private transloco = inject(TranslocoService);
+  private realValues = inject(DfRealValuesService);
+  private injector = inject(Injector);
+  private paid = inject(DfPaidReadsService);
 
   overview: MaskingOverview | null = null;
   services: ServiceTables[] = [];
@@ -196,10 +281,16 @@ export class DataMaskingStore implements OnDestroy {
   activityHasMore = false;
   activityLoadingOlder = false;
 
+  /** The table list and its columns are on their way. */
   loading = true;
+  /** Databases whose columns are still being read, or could not be read. */
+  readonly columnsPending = new Set<string>();
+  readonly columnsFailed = new Set<string>();
   loadFailed = false;
   /** The server's reason when the page could not load (e.g. not set up). */
   loadError: string | null = null;
+  /** The page could not load because this admin may not open it. */
+  noAccess = false;
   /** Slices whose last load failed; their tab shows a retry state. */
   readonly failed = new Set<DmSlice>();
   /** A mode PATCH is in flight; the toggle waits for it. */
@@ -208,6 +299,8 @@ export class DataMaskingStore implements OnDestroy {
   /** Columns-tab view state, kept here so other tabs can steer it. */
   filter: ColumnFilter | null = null;
   idFilter: IdFilter | null = null;
+  /** Database the Columns tab opens on next, by service name. */
+  focusService: string | null = null;
   /** Emits whenever a tab should re-snapshot its view (filter jump). */
   readonly viewReset$ = new Subject<void>();
   /** Bumped on every column change so views can memoize cheaply. */
@@ -314,13 +407,6 @@ export class DataMaskingStore implements OnDestroy {
     return this.totalColumns > 0 || (this.overview?.scan.columns ?? 0) > 0;
   }
 
-  /** Databases with at least one masked (or still-to-review) column. */
-  get maskedDatabases(): number {
-    return this.services.filter(s =>
-      s.tables.some(t => t.columns.masked + t.columns.review > 0)
-    ).length;
-  }
-
   /** Database services Data Masking cannot mask (non-SQL connectors). */
   get uncovered(): CoverageService[] {
     return this.overview?.coverage?.uncovered ?? [];
@@ -406,7 +492,18 @@ export class DataMaskingStore implements OnDestroy {
    * filter between the last poll and the first table list).
    */
   get firstRun(): boolean {
-    return !this.scanned || this.settling;
+    return !this.scanned || this.settling || this.noneRead;
+  }
+
+  /** A scan is on record, but not of any database there is now. */
+  private get noneRead(): boolean {
+    return (
+      !!this.services.length &&
+      this.services.every(
+        s => !s.tables.length && !s.scannedAt && !this.scanErrorOf(s)
+      ) &&
+      !this.totalColumns
+    );
   }
 
   /** The first scan finished and its tables/columns are loading. */
@@ -416,6 +513,11 @@ export class DataMaskingStore implements OnDestroy {
     return this.overview?.scan.status === 'running';
   }
 
+  /** Values are set caller by caller; older servers have one mode for all. */
+  get byCaller(): boolean {
+    return !!this.overview?.features?.includes('callers');
+  }
+
   /** Can the signed-in admin lower the mode (On to Preview or Off)? */
   get canLower(): boolean {
     return !!this.overview?.you.canGrant;
@@ -423,22 +525,33 @@ export class DataMaskingStore implements OnDestroy {
 
   load(): void {
     this.loading = true;
+    this.loadFailed = false;
     this.loadError = null;
     const epoch = this.modeEpoch;
-    forkJoin({
-      overview: this.api.overview(),
-      services: this.api.tables(),
-    }).subscribe({
-      next: ({ overview, services }) => {
+    // The mode shows as soon as it is known: the table list may be slower.
+    const overview$ = this.api.overview(false, toastOff()).pipe(
+      timeout(READ_TIMEOUT_MS),
+      tap(overview => {
         this.applyOverview(overview, epoch);
-        this.setServices(services);
-        this.loadColumns().subscribe(() => {
-          this.loading = false;
-          this.loadFailed = false;
-          this.viewReset$.next();
-        });
         if (overview.scan.status === 'running') this.startPolling(false);
-        if (this.unscanned) this.probeTables();
+      })
+    );
+    const tables$ = this.api.tables(toastOff()).pipe(timeout(READ_TIMEOUT_MS));
+    forkJoin({ overview: overview$, services: tables$ }).subscribe({
+      next: ({ services }) => {
+        this.setServices(services);
+        this.loadLastChange();
+        const open = () => {
+          if (!this.loading) return;
+          this.loading = false;
+          this.viewReset$.next();
+        };
+        const wait = timer(COLUMNS_WAIT_MS).subscribe(open);
+        this.loadColumns().subscribe(() => {
+          wait.unsubscribe();
+          open();
+        });
+        if (this.unscanned || this.noneRead) this.probeTables();
       },
       error: e => {
         this.loading = false;
@@ -447,6 +560,7 @@ export class DataMaskingStore implements OnDestroy {
         // "Not set up yet: run …" is worth showing in place; generic
         // failures keep the plain message.
         this.loadError = err.status === 503 ? err.message : null;
+        this.noAccess = err.status === 403;
       },
     });
   }
@@ -458,18 +572,128 @@ export class DataMaskingStore implements OnDestroy {
 
   private loadColumns(): Observable<void> {
     if (!this.services.length) return of(undefined);
-    return forkJoin(
-      this.services.map(s =>
-        this.api.columns(s.service).pipe(
-          tap(cols => this.columns.set(s.service, cols)),
-          catchError(() => of([]))
-        )
-      )
-    ).pipe(
+    return forkJoin(this.services.map(s => this.readColumns(s.service))).pipe(
       map(() => {
         this.version++;
       })
     );
+  }
+
+  /**
+   * One database's columns. A read that fails or takes too long leaves what
+   * was there and is named on the page, so one slow database never holds the
+   * others back.
+   */
+  private readColumns(service: string): Observable<unknown> {
+    this.columnsPending.add(service);
+    return this.api.columns(service).pipe(
+      timeout(READ_TIMEOUT_MS),
+      tap(cols => {
+        this.columns.set(service, cols);
+        this.columnsFailed.delete(service);
+        // It arrives after the page opened: list its tables now.
+        if (!this.loading) this.structure++;
+      }),
+      catchError(() => {
+        this.columnsFailed.add(service);
+        return of([]);
+      }),
+      finalize(() => this.columnsPending.delete(service))
+    );
+  }
+
+  retryColumns(): void {
+    for (const service of [...this.columnsFailed]) {
+      this.columnsFailed.delete(service);
+      this.readColumns(service).subscribe(() => this.version++);
+    }
+  }
+
+  // -------------------------------------------------------------- values
+
+  /** Who gets real values: undefined until it was read, null when that
+   *  failed. Read again after every change. */
+  values: RealValues | null | undefined;
+  private valuesSub?: Subscription;
+
+  watchValues(): void {
+    this.valuesSub ??= this.realValues.live$.subscribe(values => {
+      this.values = values;
+      this.changed$.next();
+    });
+  }
+
+  /** Counts of the three groups of columns; null while some are not read. */
+  get groups(): Record<ColumnGroup, number> | null {
+    return this.unchecked === null ? null : groupCounts(this.allColumns());
+  }
+
+  /** The page shows this one API, because a link asked for it. */
+  scope: string | null = null;
+
+  /** Something arrived that no event of the page brings along. */
+  readonly changed$ = new Subject<void>();
+
+  /** Columns not checked, or null while some columns are not read. */
+  get unchecked(): number | null {
+    const read = this.services.every(
+      s => !s.tables.length || this.columns.has(s.service)
+    );
+    return !this.loading && read ? this.uncheckedCount : null;
+  }
+
+  /** The same of the ones the scan could not look at. */
+  get notChecked(): number | null {
+    return this.unchecked === null ? null : this.clearCounts().notChecked;
+  }
+
+  private clearMemo = {
+    version: -1,
+    structure: -1,
+    unchecked: 0,
+    notChecked: 0,
+    cleared: 0,
+  };
+
+  /** Columns without an answer: nobody said they are not personal. */
+  get uncheckedCount(): number {
+    return this.clearCounts().unchecked;
+  }
+
+  /** Of these, the ones the scan could not look at. */
+  get notCheckedCount(): number {
+    return this.clearCounts().notChecked;
+  }
+
+  /** Columns found, or decided, to be not personal. */
+  get clearedCount(): number {
+    return this.clearCounts().cleared;
+  }
+
+  private clearCounts() {
+    const { version, structure } = this;
+    const memo = this.clearMemo;
+    if (memo.version !== version || memo.structure !== structure) {
+      const clear = this.allColumns().filter(c => c.verdict === 'clear');
+      const unchecked = clear.filter(undecided).length;
+      this.clearMemo = {
+        version,
+        structure,
+        unchecked,
+        notChecked: clear.filter(c => columnState(c) === 'notChecked').length,
+        cleared: clear.length - unchecked,
+      };
+    }
+    return this.clearMemo;
+  }
+
+  /** "0 columns in 1 database", of what the last scan read. */
+  get scannedWords(): string {
+    const read = this.services.filter(s => s.tables.length || s.scannedAt);
+    return this.t('inDatabases', {
+      columns: this.plural('columns', this.totalColumns),
+      databases: this.plural('databases', read.length),
+    });
   }
 
   /**
@@ -572,6 +796,7 @@ export class DataMaskingStore implements OnDestroy {
       return;
     }
     const prev = this.overview.mode;
+    this.undoToast.close();
     this.modeEpoch++;
     this.overview = { ...this.overview, mode };
     this.modeSaving = true;
@@ -602,8 +827,22 @@ export class DataMaskingStore implements OnDestroy {
   /** finished_at before the running scan: tells an old backend's failure. */
   private finishedBefore: string | null = null;
 
-  /** Scan every covered service, or just `service`. */
+  private costQuestion?: Subscription;
+
+  /** Scan every covered service, or just `service`. Where a read costs money
+   *  a person is asked first, and nothing runs before the yes. */
   scan(service?: string): void {
+    if (!this.overview || this.scanning) return;
+    this.costQuestion?.unsubscribe();
+    this.costQuestion = this.paid
+      .ask(service ? [service] : undefined)
+      .subscribe({
+        next: may => may && this.startScan(service),
+        error: e => this.fail(e),
+      });
+  }
+
+  private startScan(service?: string): void {
     if (!this.overview || this.scanning) return;
     this.modeAtScan = this.overview.mode;
     this.finishedBefore = this.overview.scan.finishedAt ?? null;
@@ -637,6 +876,11 @@ export class DataMaskingStore implements OnDestroy {
    */
   private startPolling(own: boolean): void {
     this.poll?.unsubscribe();
+    this.scanResult = null;
+    this.beforeScan =
+      this.unchecked !== null && this.totalColumns
+        ? this.allColumns().map(c => ({ ...c }))
+        : null;
     if (!own) {
       this.modeAtScan = this.overview?.mode ?? null;
       this.finishedBefore = this.overview?.scan.finishedAt ?? null;
@@ -688,6 +932,72 @@ export class DataMaskingStore implements OnDestroy {
       : 'failed';
   }
 
+  /** What the last scan that ran while the page was open changed. */
+  scanResult: ScanResult | null = null;
+  private beforeScan: MaskedColumn[] | null = null;
+
+  private compareScan(complete: boolean): void {
+    const before = this.beforeScan;
+    this.beforeScan = null;
+    if (!before || this.columnsFailed.size || this.unchecked === null) return;
+    const now = this.allColumns();
+    const personal = (c: MaskedColumn) => c.verdict !== 'clear';
+    const had = new Set(before.filter(personal).map(c => c.id));
+    const there = new Map(now.map(c => [c.id, c]));
+    this.scanResult = {
+      at: this.overview?.scan.finishedAt ?? null,
+      found: now.filter(
+        c => personal(c) && !had.has(c.id) && c.source !== 'admin'
+      ),
+      gone: before.filter(c => personal(c) && !there.has(c.id)),
+      // What a person cleared meanwhile is not the scan's doing.
+      cleared: now.filter(
+        c => had.has(c.id) && !personal(c) && c.source !== 'admin'
+      ),
+      total: now.filter(personal).length,
+      complete,
+    };
+  }
+
+  /** Rules added since the last scan, if anybody added some. */
+  private ruleChange: RuleChange | null = null;
+
+  loadRuleChanges(): void {
+    this.api
+      .activity({ kinds: ['rule', 'baseline'], limit: 50 }, true)
+      .subscribe({
+        next: ({ events }) => {
+          const deleted = new Set<string>();
+          // Newest first: a rule deleted since it was added is no news.
+          const e = events.find(x => {
+            if (DELETED.test(x.text)) deleted.add(x.target ?? '');
+            const gone = x.kind === 'rule' && deleted.has(x.target ?? '');
+            return ADDED.test(x.text) && !gone;
+          });
+          const id = e?.kind === 'baseline' ? (e.target ?? '') : '';
+          this.ruleChange = e
+            ? {
+                at: e.at,
+                waits: e.match === 'value',
+                baseline: id ? (baselineDef(id)?.name ?? id) : null,
+              }
+            : null;
+        },
+        error: () => undefined,
+      });
+  }
+
+  get rulesNewer(): RuleChange | null {
+    const change = this.ruleChange;
+    if (!change || this.scanning || this.loading) return null;
+    const at = Date.parse(change.at);
+    return this.services.some(
+      s => s.tables.length && s.scannedAt && Date.parse(s.scannedAt) < at
+    )
+      ? change
+      : null;
+  }
+
   private finishScan(own: boolean): void {
     if (this.recheckAfterScan) {
       this.recheckAfterScan = false;
@@ -696,7 +1006,9 @@ export class DataMaskingStore implements OnDestroy {
     // The server switches Off to Preview after the first scan ever; the
     // last poll already carried the new mode, so say why it moved.
     const toPreview =
-      this.modeAtScan === 'off' && this.overview?.mode === 'preview';
+      !this.byCaller &&
+      this.modeAtScan === 'off' &&
+      this.overview?.mode === 'preview';
     const outcome = this.outcome();
     const failed: ScanFailure[] = this.overview?.scan.failed ?? [];
     this.modeAtScan = null;
@@ -708,6 +1020,7 @@ export class DataMaskingStore implements OnDestroy {
         this.rereadRules();
         this.loadColumns().subscribe(() => {
           this.settling = false;
+          if (outcome !== 'failed') this.compareScan(outcome === 'done');
           this.invalidateActivity();
           // The first results pick the opening filter; later ones keep the
           // admin's place (filter, table) and only refresh the lists.
@@ -720,6 +1033,25 @@ export class DataMaskingStore implements OnDestroy {
     });
   }
 
+  /** What the last scan found, as one sentence. */
+  get foundWords(): string {
+    const { groups } = this;
+    const likely = groups
+      ? toCheckAmong(this.allColumns(), this.values).now.length
+      : this.counts.review;
+    const count = columnCount(this.counts.masked, likely);
+    // Each column is in one of these numbers only.
+    const unjudged = groups && groups.review - likely;
+    const rest = restWords(
+      this.t.bind(this),
+      groups && groups.none + (unjudged ?? 0),
+      unjudged
+    );
+    return count
+      ? `${this.transloco.translate(count.key, count.params)}${rest}.`
+      : this.t('found.none', { scanned: this.scannedWords, rest });
+  }
+
   private announce(
     outcome: ScanOutcome,
     failed: ScanFailure[],
@@ -727,7 +1059,9 @@ export class DataMaskingStore implements OnDestroy {
   ): void {
     const label = this.nameList(failed.map(f => f.label || f.service));
     if (outcome === 'done') {
-      this.toast(toPreview ? 'toast.scanDonePreview' : 'toast.scanDone');
+      this.toast(toPreview ? 'toast.scanDonePreview' : 'toast.scanDone', {
+        found: this.foundWords,
+      });
     } else if (outcome === 'partial') {
       this.warn('toast.scanPartial', { label });
     } else {
@@ -816,8 +1150,15 @@ export class DataMaskingStore implements OnDestroy {
    * Record an admin decision: a class id masks the column with that class,
    * null marks it not sensitive.
    */
-  decide(col: MaskedColumn, cls: string | null): void {
+  decide(
+    col: MaskedColumn,
+    cls: string | null,
+    offerUndo = true,
+    reason?: string
+  ): void {
     const { service, id } = col;
+    const press = pressId();
+    this.undoToast.close();
     // Roll back to what the server last confirmed, not to whatever an
     // earlier optimistic write left on screen.
     const before = this.confirmed.get(id) ?? this.findColumn(service, id);
@@ -838,12 +1179,11 @@ export class DataMaskingStore implements OnDestroy {
       source: 'admin',
       decidedBy: null,
       decidedAt: new Date().toISOString(),
+      madeBy: null,
+      reason: reason ?? null,
     });
-    // Unmasking says so once it is saved, with an Undo that masks the
-    // column again with the class it had.
-    const undoTo =
-      !cls && shown.verdict !== 'clear' && shown.class ? shown.class : null;
-    this.api.decide(id, cls).subscribe({
+    const was = offerUndo && this.canRestore(shown, cls) ? shown : null;
+    this.write(id, cls, reason).subscribe({
       next: saved => {
         if (!this.isLatest(id, n)) {
           // A newer write is in flight; it owns the screen. Remember this
@@ -857,9 +1197,15 @@ export class DataMaskingStore implements OnDestroy {
         }
         this.confirmed.delete(id);
         this.confirmedSeq.delete(id);
-        this.patchColumn(service, id, saved);
+        // A reason saved before this answer came is not in it.
+        const given = this.canReason && this.findColumn(service, id)?.reason;
+        this.patchColumn(
+          service,
+          id,
+          !cls && given && !saved.reason ? { ...saved, reason: given } : saved
+        );
         this.invalidateActivity();
-        if (undoTo) this.offerUndo(col, undoTo);
+        if (was) this.offerUndo(press, [was], cls);
       },
       error: e => {
         if (!this.isLatest(id, n)) return;
@@ -872,14 +1218,327 @@ export class DataMaskingStore implements OnDestroy {
     });
   }
 
-  private offerUndo(col: MaskedColumn, cls: string): void {
+  /** Only a server that keeps reasons is sent one. */
+  private write(
+    id: string,
+    cls: string | null,
+    reason?: string | null
+  ): Observable<MaskedColumn> {
+    return reason && !cls && this.canReason
+      ? this.api.decide(id, cls, reason)
+      : this.api.decide(id, cls);
+  }
+
+  /** The server keeps why a column was marked not sensitive. */
+  get canReason(): boolean {
+    return !!this.overview?.features?.includes('reason');
+  }
+
+  /** The server tells where the compliance check asks for a reason. */
+  get asksReason(): boolean {
+    return !!this.overview?.features?.includes('reason_needed');
+  }
+
+  /** Say why a column is not sensitive; '' removes it. True once saved. */
+  setReason(col: MaskedColumn, reason: string): Observable<boolean> {
+    const { service, id } = col;
+    return this.api.decide(id, null, reason).pipe(
+      tap(saved => {
+        const now = this.findColumn(service, id);
+        // Decided differently since: the reason went with that decision.
+        if (now?.source === 'admin' && now.verdict === 'clear') {
+          const { decidedBy, decidedAt, madeBy } = saved;
+          this.patchColumn(service, id, {
+            reason: saved.reason ?? null,
+            decidedBy,
+            decidedAt,
+            madeBy: madeBy ?? null,
+          });
+        }
+        this.invalidateActivity();
+      }),
+      map(() => true),
+      catchError(e => {
+        this.fail(e);
+        return of(false);
+      })
+    );
+  }
+
+  /** The server can forget a decision, so a column is undecided again. */
+  get canUndecide(): boolean {
+    return !!this.overview?.features?.includes('undecide');
+  }
+
+  /**
+   * Undo is offered only where it leads back. Without `canUndecide` a column
+   * nobody had decided can only get its class again.
+   */
+  private canRestore(was: MaskedColumn, to: string | null): boolean {
+    if (was.source === 'admin') {
+      return was.class !== to && (was.verdict === 'clear' || !!was.class);
+    }
+    if (this.canUndecide) return true;
+    if (!was.class || was.verdict === 'clear') return false;
+    return !to || (was.verdict === 'masked' && was.class !== to);
+  }
+
+  private offerUndo(
+    press: string,
+    was: MaskedColumn[],
+    to: string | null,
+    partly?: string
+  ): void {
     this.undoToast.open(
-      this.t('toast.notSensitive', { column: col.column }),
+      partly ?? this.decidedWords(was, to),
       this.t('undo'),
-      () => {
-        const now = this.findColumn(col.service, col.id);
-        if (now && now.verdict === 'clear') this.decide(now, cls);
+      this.undoPress(press, () => this.restore(was, to)),
+      !!partly
+    );
+  }
+
+  /** Undo of what `press` wrote: as the history does it, or `otherwise` where
+   *  that is not possible. */
+  private undoPress(press: string, otherwise: () => void): () => void {
+    return () =>
+      this.injector
+        .get(DfCallsService)
+        .takeBack(press, ['masking'], () => of(false))
+        .subscribe({
+          next: done => {
+            if (done === false) {
+              otherwise();
+              return;
+            }
+            this.toast('toast.undone');
+            this.refreshOverview();
+            this.refreshTables();
+            this.invalidateActivity();
+          },
+          error: e => {
+            if (errorStatus(e) === 409) this.warn('activity.changedSince');
+            else this.fail(e);
+          },
+        });
+  }
+
+  /** Every column as it was, unless somebody decided again since. */
+  private restore(was: MaskedColumn[], to: string | null): void {
+    const mine = was.filter(c => {
+      const now = this.findColumn(c.service, c.id);
+      return now?.source === 'admin' && now.class === to;
+    });
+    if (!mine.length) return;
+    this.writeAll(mine, c =>
+      c.source !== 'admin' && this.canUndecide
+        ? this.api.undecide(c.id)
+        : this.write(c.id, c.class, c.reason)
+    ).subscribe(errors => {
+      this.invalidateActivity();
+      const failed = errors.filter(e => e !== null);
+      if (!failed.length) {
+        this.toast('toast.undone');
+        return;
       }
+      if (failed.length === errors.length) {
+        this.fail(failed[0]);
+      } else {
+        this.warn('toast.someSaved', {
+          done: errors.length - failed.length,
+          total: errors.length,
+        });
+      }
+    });
+  }
+
+  /** "member_id marked not sensitive in 4 tables". */
+  private decidedWords(cols: MaskedColumn[], to: string | null): string {
+    const many = cols.length > 1;
+    const mixed = cols.some(c => c.column !== cols[0].column);
+    const key =
+      (to ? 'classSet' : 'notSensitive') +
+      (mixed ? 'Mixed' : many ? 'Many' : '');
+    return this.t(`toast.${key}`, {
+      columns: this.plural('columns', cols.length),
+      column: cols[0].column,
+      cls: to ? this.t(`classes.${to}`) : '',
+      tables: this.plural('tables', cols.length),
+    });
+  }
+
+  /** The server can mask a single column in another way than its kind. */
+  get canFormat(): boolean {
+    return !!this.overview?.features?.includes('column_formats');
+  }
+
+  /** How these columns come masked; null: as their kind does. */
+  setFormat(cols: MaskedColumn[], format: MaskFormat | null): void {
+    if (!cols.length) return;
+    // Taken now: by the time of the answer something else may be pressed.
+    const press = pressId();
+    this.undoToast.close();
+    const was = cols.map(c => ({ ...c }));
+    const written = (list: MaskedColumn[], to: typeof this.formatOf) =>
+      this.writeAll(list, c =>
+        this.api.setFormat(c.id, to(c), decidedBy(c, to(c)))
+      );
+    written(cols, () => format).subscribe(results => {
+      const errors = results.filter(e => e !== null);
+      this.invalidateActivity();
+      if (errors.length) this.fail(errors[0]);
+      const saved = was.filter((_, i) => results[i] === null);
+      if (!saved.length) return;
+      this.undoToast.open(
+        this.t('toast.formatSet', {
+          columns: [...new Set(saved.map(c => c.column))].join(', '),
+          format: this.t(
+            `formats.${this.findColumn(saved[0].service, saved[0].id)?.format}`
+          ),
+        }),
+        this.t('undo'),
+        this.undoPress(press, () =>
+          written(saved, this.formatOf)
+            .pipe(
+              switchMap(undone => {
+                const open = saved.filter(c => decidedBy(c, format));
+                return open.length && this.canUndecide
+                  ? this.writeAll(open, c => this.api.undecide(c.id)).pipe(
+                      map(more => [...undone, ...more])
+                    )
+                  : of(undone);
+              })
+            )
+            .subscribe(undone => {
+              this.invalidateActivity();
+              const failed = undone.find(e => e !== null);
+              if (failed) this.fail(failed);
+              else this.toast('toast.undone');
+            })
+        )
+      );
+    });
+  }
+
+  private readonly formatOf = (c: MaskedColumn): MaskFormat | null =>
+    c.ownFormat ?? null;
+
+  /** Take a decision back; the column is what the scan said it was. */
+  undecide(col: MaskedColumn): void {
+    const press = pressId();
+    this.undoToast.close();
+    const was = this.findColumn(col.service, col.id) ?? col;
+    this.writeAll([was], c => this.api.undecide(c.id)).subscribe(([error]) => {
+      if (error) {
+        this.fail(error);
+        return;
+      }
+      this.invalidateActivity();
+      this.undoToast.open(
+        this.t('toast.undecided', { column: was.column }),
+        this.t('undo'),
+        this.undoPress(press, () => {
+          const now = this.findColumn(was.service, was.id);
+          if (now && now.source !== 'admin') {
+            this.decide(now, was.class, false, was.reason ?? undefined);
+          }
+        })
+      );
+    });
+  }
+
+  /** One decision for several columns: they change as the server confirms. */
+  decideAll(
+    cols: MaskedColumn[],
+    cls: string | null,
+    reason?: string | null
+  ): void {
+    if (!cols.length) return;
+    // Taken now: by the time of the answer something else may be pressed.
+    const press = pressId();
+    this.undoToast.close();
+    const was = cols.map(c => ({ ...c }));
+    const written = this.overview?.features?.includes('decide_many')
+      ? this.writeTogether(cols, cls, reason)
+      : this.writeAll(cols, c => this.write(c.id, cls, reason));
+    written.subscribe(results => {
+      const errors = results.filter(e => e !== null);
+      this.invalidateActivity();
+      if (errors.length === results.length) {
+        this.fail(errors[0]);
+      } else if (errors.length) {
+        const some = {
+          done: results.length - errors.length,
+          total: results.length,
+        };
+        const saved = was.filter((_, i) => results[i] === null);
+        if (saved.every(c => this.canRestore(c, cls))) {
+          this.offerUndo(press, saved, cls, this.t('toast.someSaved', some));
+        } else {
+          this.warn('toast.someSaved', some);
+        }
+      } else if (was.every(c => this.canRestore(c, cls))) {
+        this.offerUndo(press, was, cls);
+      } else {
+        this.snackbar.openSnackBar(this.decidedWords(was, cls), 'success');
+      }
+    });
+  }
+
+  /** One call per 500; the answers as `writeAll` gives them. */
+  private writeTogether(
+    cols: MaskedColumn[],
+    cls: string | null,
+    reason?: string | null
+  ): Observable<unknown[]> {
+    const parts: MaskedColumn[][] = [];
+    for (let i = 0; i < cols.length; i += DECIDE_MANY) {
+      parts.push(cols.slice(i, i + DECIDE_MANY));
+    }
+    return from(parts).pipe(
+      concatMap(part => {
+        const seq = new Map(part.map(c => [c.id, this.nextSeq(c.id)]));
+        return this.api
+          .decideMany(
+            part.map(c => c.id),
+            cls,
+            (!cls && this.canReason && reason) || undefined
+          )
+          .pipe(
+            tap(saved =>
+              saved
+                .filter(c => this.isLatest(c.id, seq.get(c.id) ?? 0))
+                .forEach(c => this.patchColumn(c.service, c.id, c))
+            ),
+            map(() => part.map((): unknown => null)),
+            catchError(e => of(part.map((): unknown => e ?? true)))
+          );
+      }),
+      toArray(),
+      map(all => all.flat())
+    );
+  }
+
+  /** Per column, in their order: null when it was saved, else its error. */
+  private writeAll(
+    cols: MaskedColumn[],
+    write: (c: MaskedColumn) => Observable<MaskedColumn>
+  ): Observable<unknown[]> {
+    return from(cols).pipe(
+      mergeMap((c, i) => {
+        const n = this.nextSeq(c.id);
+        return write(c).pipe(
+          tap(saved => {
+            if (this.isLatest(c.id, n)) {
+              this.patchColumn(c.service, c.id, saved);
+            }
+          }),
+          map((): unknown => null),
+          catchError(e => of(e ?? true)),
+          map(error => ({ i, error }))
+        );
+      }, 4),
+      toArray(),
+      map(all => all.sort((a, b) => a.i - b.i).map(r => r.error))
     );
   }
 
@@ -929,13 +1588,14 @@ export class DataMaskingStore implements OnDestroy {
    * (Re)load access. The tab calls this every time it opens; a write in
    * flight owns the screen, so a read that lands meanwhile is dropped.
    */
-  loadAccess(quiet = false): void {
+  loadAccess(quiet = false, then?: () => void): void {
     this.failed.delete('access');
     this.api.access(quiet).subscribe({
       next: a => {
         if (this.accessBusy || this.accessQueue.length) return;
         this.access = a;
         this.accessConfirmed = a;
+        then?.();
       },
       error: () => {
         if (!this.access) this.failed.add('access');
@@ -1077,7 +1737,9 @@ export class DataMaskingStore implements OnDestroy {
     if (!this.builtin) {
       this.api.builtInRules().subscribe({
         next: b => (this.builtin = b),
-        error: () => undefined,
+        error: e => {
+          if (!this.failed.has('rules')) this.fail(e);
+        },
       });
     }
   }
@@ -1105,8 +1767,12 @@ export class DataMaskingStore implements OnDestroy {
             this.recheckAfterScan = true;
             this.followRuleScan();
           } else {
-            this.toast('toast.ruleAdded');
+            this.toast(
+              saved.match === 'value' ? 'toast.ruleWaits' : 'toast.ruleAdded',
+              { columns: this.plural('columns', saved.matches) }
+            );
             this.reloadAfterRule();
+            this.loadRuleChanges();
           }
         },
         error: e => {
@@ -1195,6 +1861,7 @@ export class DataMaskingStore implements OnDestroy {
       next: () => {
         this.deletingRules.delete(rule.id);
         this.invalidateActivity();
+        this.loadRuleChanges();
         if (!unmask.length) {
           this.toast(kept ? 'toast.ruleDeletedKept' : 'toast.ruleDeleted', {
             columns: this.plural('columns', kept),
@@ -1207,6 +1874,7 @@ export class DataMaskingStore implements OnDestroy {
             mergeMap(
               c =>
                 this.api.decide(c.id, null).pipe(
+                  tap(saved => this.patchColumn(c.service, c.id, saved)),
                   map((): unknown => null),
                   catchError(e => of(e ?? true))
                 ),
@@ -1219,9 +1887,18 @@ export class DataMaskingStore implements OnDestroy {
             const done = results.length - failures.length;
             const forbidden = failures.find(e => errorStatus(e) === 403);
             if (!failures.length) {
-              this.toast('toast.ruleDeletedUnmasked', {
+              const words = {
                 columns: this.plural('columns', done),
-              });
+              };
+              if (this.canUndecide) {
+                this.undoToast.open(
+                  this.t('toast.ruleDeletedUnmasked', words),
+                  this.t('maskAgain'),
+                  () => this.restore(unmask, null)
+                );
+              } else {
+                this.toast('toast.ruleDeletedUnmasked', words);
+              }
             } else if (forbidden) {
               // Not allowed to mark columns not sensitive: the server says
               // why; the reload shows which columns stayed masked.
@@ -1300,7 +1977,11 @@ export class DataMaskingStore implements OnDestroy {
     this.failed.delete('activity');
     this.activitySub?.unsubscribe();
     this.activitySub = this.api
-      .activity({ kinds: this.activityKinds, limit: ACTIVITY_PAGE })
+      .activity({
+        kinds: this.activityKinds,
+        limit: ACTIVITY_PAGE,
+        ...(this.groupsActivity && { grouped: true }),
+      })
       .subscribe({
         next: page => {
           // Older pages already loaded stay below the fresh first page.
@@ -1309,7 +1990,10 @@ export class DataMaskingStore implements OnDestroy {
           const merged =
             cur && last && cur.length > page.events.length
               ? {
-                  events: [...page.events, ...cur.filter(e => e.id < last.id)],
+                  events: [
+                    ...page.events,
+                    ...cur.filter(e => oldest(e) < oldest(last)),
+                  ],
                   hasMore: this.activityHasMore,
                 }
               : page;
@@ -1318,11 +2002,72 @@ export class DataMaskingStore implements OnDestroy {
           this.activity = merged.events;
           this.activityHasMore = merged.hasMore;
         },
-        error: () => {
-          if (key === this.activityKey && !this.activity) {
-            this.failed.add('activity');
-          }
+        error: e => {
+          if (key !== this.activityKey) return;
+          if (this.activity) this.fail(e);
+          else this.failed.add('activity');
         },
+      });
+  }
+
+  private undoing = false;
+
+  /** The server knows what one press wrote, and takes it back as one. */
+  get groupsActivity(): boolean {
+    return !!this.overview?.features?.includes('activity_actions');
+  }
+
+  /** Takes a change back, unless something newer touched it. */
+  undoActivity({ id }: ActivityEvent, reason = ''): void {
+    if (this.undoing) return;
+    this.undoing = true;
+    this.realValues
+      .undoLogged(this.api.undoActivity(id, this.groupsActivity, reason))
+      .pipe(finalize(() => (this.undoing = false)))
+      .subscribe({
+        next: () => {
+          if (this.lastChange) this.toast('activity.undoneNow');
+          this.lastChange = null;
+          this.refreshOverview();
+          this.refreshTables();
+        },
+        error: e => {
+          this.lastChange = null;
+          if (errorStatus(e) === 409) this.warn('activity.changedSince');
+          else this.fail(e);
+          this.invalidateActivity();
+        },
+      });
+  }
+
+  /** What somebody changed last today and can still take back: whoever left
+   *  the page and comes back finds the Undo again. */
+  lastChange: ActivityEvent | null = null;
+
+  loadLastChange(): void {
+    this.api
+      .activity(
+        {
+          kinds: ['access', 'decision'],
+          limit: LAST_CHANGES,
+          ...(this.groupsActivity && { grouped: true }),
+        },
+        true
+      )
+      .subscribe({
+        next: ({ events }) => {
+          const today = new Date().toDateString();
+          this.lastChange =
+            events.find(
+              e =>
+                !e.undoes &&
+                !e.undone &&
+                !!e.undo?.possible &&
+                (!e.undo.needsSuperAdmin || !!this.overview?.you.canGrant) &&
+                new Date(e.at).toDateString() === today
+            ) ?? null;
+        },
+        error: () => undefined,
       });
   }
 
@@ -1336,7 +2081,8 @@ export class DataMaskingStore implements OnDestroy {
       .activity({
         kinds: this.activityKinds,
         limit: ACTIVITY_PAGE,
-        before: list[list.length - 1].id,
+        ...(this.groupsActivity && { grouped: true }),
+        before: oldest(list[list.length - 1]),
       })
       .pipe(finalize(() => (this.activityLoadingOlder = false)))
       .subscribe({
@@ -1363,6 +2109,8 @@ export class DataMaskingStore implements OnDestroy {
    * otherwise the tab loads fresh when opened.
    */
   invalidateActivity(): void {
+    // The change made here has an Undo of its own, beside what it changed.
+    this.lastChange = null;
     if (this.activityKey === null) return;
     this.activityCache.clear();
     this.loadActivity();
@@ -1370,12 +2118,83 @@ export class DataMaskingStore implements OnDestroy {
 
   // ---------------------------------------------------------- navigation
 
-  /** Steer the Columns tab (from header counts or a rule's Matches). */
-  showColumns(filter: ColumnFilter, idFilter: IdFilter | null = null): void {
+  /** Steer the Columns tab (header counts, a rule's Matches, a link). */
+  showColumns(
+    filter: ColumnFilter | null,
+    idFilter: IdFilter | null = null,
+    service: string | null = null
+  ): void {
     this.filter = filter;
     this.idFilter = idFilter;
-    this.viewReset$.next();
+    this.focusService = service;
+    // The list opens on these once it is there.
+    if (!this.loading) this.viewReset$.next();
   }
+
+  /** Exactly the columns that somebody was sent to, with their rows open. */
+  showExactly(ids: string[]): void {
+    const names = ids.map(id => id.slice(id.lastIndexOf('.') + 1));
+    const label = firstNames([...new Set(names)]);
+    this.showColumns(null, { label, ids: new Set(ids), opened: true });
+  }
+
+  /**
+   * Exactly the columns that a state speaks of: `real`, known to be personal
+   * and stored values go out, for as long as that is so; `check`, nobody has
+   * decided and stored values go out. Those stay listed while they are
+   * decided one by one. `caller` is "key:4"; without it, of everybody but the
+   * administrators.
+   */
+  showState(
+    state: 'real' | 'check',
+    { service, caller, table }: StateTarget = {}
+  ): void {
+    this.stateSub?.unsubscribe();
+    this.stateShown = { state, service, caller, table };
+    let shown: IdFilter | null = null;
+    this.stateSub = this.realValues.live$.subscribe(values => {
+      // Somebody chose other columns meanwhile, or decides about these.
+      if (shown && (this.idFilter !== shown || state === 'check')) {
+        this.stateSub?.unsubscribe();
+        return;
+      }
+      if (!values) return;
+      const one = values.callers.find(
+        c => !!caller && `${c.kind}:${c.id}` === caller
+      );
+      const at = service ?? undefined;
+      const found = one ? stateOf(one, at) : stateOfAll(values, at);
+      const ids = new Set(
+        found[state].filter(c => !table || c.table === table).map(columnId)
+      );
+      if (
+        shown &&
+        ids.size === shown.ids.size &&
+        [...ids].every(id => shown?.ids.has(id))
+      )
+        return;
+      const words =
+        state === 'real'
+          ? this.transloco.translate('valuesState.real')
+          : this.t('filters.review');
+      shown = ids.size
+        ? {
+            label: [one?.name, words].filter(Boolean).join(': '),
+            ids,
+            unmasked: state === 'real',
+          }
+        : null;
+      this.showColumns(
+        shown ? null : state === 'real' ? 'masked' : 'review',
+        shown,
+        service
+      );
+      if (!shown) this.stateSub?.unsubscribe();
+    });
+  }
+  private stateSub?: Subscription;
+  /** What `showState` was asked for last. */
+  stateShown: ({ state: 'real' | 'check' } & StateTarget) | null = null;
 
   // -------------------------------------------------------------- helpers
 
@@ -1392,9 +2211,13 @@ export class DataMaskingStore implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.costQuestion?.unsubscribe();
     this.poll?.unsubscribe();
     this.recheck?.unsubscribe();
     this.stopWatching();
     this.activitySub?.unsubscribe();
+    this.valuesSub?.unsubscribe();
+    this.stateSub?.unsubscribe();
+    this.undoToast.close();
   }
 }

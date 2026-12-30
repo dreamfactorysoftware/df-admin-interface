@@ -116,11 +116,6 @@ export class DfAnalyticsService {
     };
   }
 
-  private calculateTrend(previous: number, current: number): number {
-    if (previous === 0) return 0;
-    return Math.round(((current - previous) / previous) * 100);
-  }
-
   private getCachedStats(): DashboardStats | null {
     const cached = localStorage.getItem(this.CACHE_KEY);
     if (!cached) return null;

@@ -1,6 +1,12 @@
-.app-roles-accordion {
-  padding: 16px 0;
+@use '../../../../styles/screens' as *;
+@use '../df-rows' as *;
+
+:host {
+  display: block;
 }
-.mat-column-actions {
-  max-width: 10%;
+
+@include df-rows;
+
+@include narrow {
+  @include df-rows-stacked;
 }

@@ -1,18 +1,30 @@
-<df-trial-banner></df-trial-banner>
-<df-engagement-banner></df-engagement-banner>
+<button
+  type="button"
+  class="skip"
+  *ngIf="(user$ | async) && (bare$ | async) === false"
+  (click)="skip()">
+  {{ 'shell.skip' | transloco }}
+</button>
+<ng-container *ngIf="(bare$ | async) === false">
+  <df-trial-banner></df-trial-banner>
+  <df-engagement-banner></df-engagement-banner>
+</ng-container>
 <ng-container
   *ngIf="
-    (licenseCheck$ | async)?.disableUi === 'true' || (trialLocked$ | async);
+    (bare$ | async) ||
+      (licenseCheck$ | async)?.disableUi === 'true' ||
+      (trialLocked$ | async);
     else enabled
   ">
   <router-outlet />
 </ng-container>
 <ng-template #enabled>
-  <df-side-nav>
+  <df-shell>
     <router-outlet />
-  </df-side-nav>
+  </df-shell>
 </ng-template>
-<div *ngIf="activeSpinner$ | async" class="spinner-container">
-  <div class="backdrop"></div>
-  <img class="spinner" src="assets/img/df-cog.svg" alt="spinner" width="200" />
-</div>
+<div
+  *ngIf="activeSpinner$ | async"
+  class="spinner-container"
+  role="progressbar"
+  [attr.aria-label]="'shell.loading' | transloco"></div>

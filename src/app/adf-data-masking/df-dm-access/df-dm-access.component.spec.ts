@@ -1,4 +1,12 @@
 import {
+  provideRealValues,
+  reads,
+  realValues,
+  valuesCaller,
+} from 'src/app/shared/access/real-values.fixture';
+import { DfRealValuesService } from 'src/app/shared/access/df-real-values.service';
+import { DfValuesDialog } from 'src/app/shared/access/df-values-dialog';
+import {
   ComponentFixture,
   TestBed,
   fakeAsync,
@@ -24,11 +32,11 @@ function settings(over: Partial<AccessSettings> = {}): AccessSettings {
     admins: {
       mode: 'selected',
       grants: [
-        { adminId: 2, name: 'Priya Shah', email: 'p@x', expiresAt: inHours(4) },
+        { adminId: 2, name: 'Paula Reed', email: 'p@x', expiresAt: inHours(4) },
       ],
       available: [
         { adminId: 1, name: 'Kevin Admin', email: 'k@x' },
-        { adminId: 2, name: 'Priya Shah', email: 'p@x', you: true },
+        { adminId: 2, name: 'Paula Reed', email: 'p@x', you: true },
         { adminId: 3, name: 'Sam Lee', email: 's@x' },
       ],
     },
@@ -92,6 +100,7 @@ describe('DfDmAccessComponent', () => {
     TestBed.configureTestingModule({
       imports: [DfDmAccessComponent, NoopAnimationsModule, dmTransloco()],
       providers: [
+        provideRealValues(),
         DataMaskingStore,
         { provide: DfDataMaskingApiService, useValue: api },
         {
@@ -113,6 +122,89 @@ describe('DfDmAccessComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('where administrators are one of the callers', () => {
+    const real = valuesCaller('admins', 'admins', {
+      name: 'Administrators',
+      reads: [reads('crm', 'users', { ssn: 'real' })],
+    });
+    const none = settings({
+      admins: { ...settings().admins, mode: 'none', grants: [] },
+    });
+    const set = jest.fn(() =>
+      of({ previous: { version: '1' }, alsoChanged: [], now: realValues() })
+    );
+    const open = jest.fn(() =>
+      of({ changes: [{ kind: 'admins', id: 'admins', values: 'masked' }] })
+    );
+    beforeEach(() => {
+      set.mockClear();
+      open.mockClear();
+      create(true, none);
+      store.overview = { ...store.overview!, features: ['callers'] };
+      store.values = realValues([real], { byCaller: true });
+      Object.assign(TestBed.inject(DfRealValuesService), { set });
+      Object.assign(TestBed.inject(DfValuesDialog), { open });
+      fixture.detectChanges();
+    });
+
+    it('shows what they get, and asks before it takes that away', () => {
+      expect(fixture.componentInstance.adminMode).toBe('all');
+      fixture.componentInstance.setAdminMode('none');
+      expect(open).toHaveBeenCalledWith({
+        caller: { kind: 'admins', id: 'admins', name: 'Administrators' },
+        to: 'masked',
+      });
+      expect(set).toHaveBeenCalled();
+      expect(api.updateAccess).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.taken).toEqual({ version: '1' });
+    });
+
+    it('saves nothing for some of them before one is chosen', () => {
+      const page = fixture.componentInstance;
+      page.setAdminMode('selected');
+      fixture.detectChanges();
+      expect(
+        el().querySelector('[data-testid="dm-admins-choose"]')
+      ).not.toBeNull();
+      expect(set).not.toHaveBeenCalled();
+      expect(api.updateAccess).not.toHaveBeenCalled();
+      page.toggleAdmin(none.admins.available[0], true);
+      expect(set).toHaveBeenCalled();
+      expect(api.updateAccess).toHaveBeenCalledWith({
+        admins: {
+          mode: 'selected',
+          grants: [{ adminId: 1, duration: '8h' }],
+        },
+      });
+    });
+
+    it('gives the grant on top of the change that was just saved', () => {
+      const page = fixture.componentInstance;
+      page.setAdminMode('selected');
+      // The first of the two changes moved the version.
+      api.access.mockReturnValue(of({ ...none, version: 'after' }));
+      page.toggleAdmin(none.admins.available[0], true);
+      expect(api.updateAccess.mock.calls[0][0].version).toBe('after');
+    });
+
+    it('goes back without a question when nobody was chosen', () => {
+      const page = fixture.componentInstance;
+      page.setAdminMode('selected');
+      page.setAdminMode('all');
+      expect(open).not.toHaveBeenCalled();
+      expect(page.adminMode).toBe('all');
+    });
+
+    it('shows the grants, also when every administrator has one', () => {
+      store.access = settings();
+      store.values = realValues(
+        [{ ...real, peopleReal: [{ name: 'Paula Reed', until: null }] }],
+        { byCaller: true }
+      );
+      expect(fixture.componentInstance.adminMode).toBe('selected');
+    });
+  });
+
   it('the super admin can loosen anything', () => {
     create(true);
     expect(el().querySelector('[data-testid="dm-access-lock"]')).toBeNull();
@@ -126,13 +218,13 @@ describe('DfDmAccessComponent', () => {
     create(false);
     const lock = el().querySelector('[data-testid="dm-access-lock"]');
     expect(lock?.textContent?.trim()).toBe(
-      'lock Only the super admin can give access.'
+      'Only the super admin can give access.'
     );
     // Narrower modes stay open, wider ones lock.
     expect(isDisabled(toggle('dm-admin-mode', 'No one'))).toBe(false);
     expect(isDisabled(toggle('dm-admin-mode', 'All admins'))).toBe(true);
     // AI back to masked is fine; same as admins is not.
-    expect(isDisabled(toggle('dm-ai-mode', 'Always masked'))).toBe(false);
+    expect(isDisabled(toggle('dm-ai-mode', 'Always covered'))).toBe(false);
     expect(isDisabled(toggle('dm-ai-mode', 'Same as admins'))).toBe(true);
     // Any grant can be removed; nobody new can be granted.
     expect(box(2).disabled).toBe(false);
@@ -152,17 +244,17 @@ describe('DfDmAccessComponent', () => {
   it('only durations that end sooner than the grant are open to others', () => {
     create(false);
     const cmp = fixture.componentInstance;
-    const priya = settings().admins.available[1];
-    expect(cmp.durationLocked(priya, '1h')).toBe(false);
-    expect(cmp.durationLocked(priya, '8h')).toBe(true);
-    expect(cmp.durationLocked(priya, 'forever')).toBe(true);
+    const paula = settings().admins.available[1];
+    expect(cmp.durationLocked(paula, '1h')).toBe(false);
+    expect(cmp.durationLocked(paula, '8h')).toBe(true);
+    expect(cmp.durationLocked(paula, 'forever')).toBe(true);
     // A grant until turned off can be shortened to anything finite.
     TestBed.resetTestingModule();
     const forever = settings();
     forever.admins.grants[0].expiresAt = null;
     create(false, forever);
-    expect(fixture.componentInstance.durationLocked(priya, '7d')).toBe(false);
-    expect(fixture.componentInstance.durationLocked(priya, 'forever')).toBe(
+    expect(fixture.componentInstance.durationLocked(paula, '7d')).toBe(false);
+    expect(fixture.componentInstance.durationLocked(paula, 'forever')).toBe(
       false
     );
   });
@@ -188,7 +280,7 @@ describe('DfDmAccessComponent', () => {
     expect(liveGrants(a).map(g => g.adminId)).toEqual([2]);
     create(true, a);
     expect(box(3).checked).toBe(false);
-    // Granting Kevin re-sends Priya (kept) but not Sam's expired grant,
+    // Granting Kevin re-sends Paula (kept) but not Sam's expired grant,
     // which the server would otherwise treat as a fresh 8 hour grant.
     box(1).click();
     expect(api.updateAccess).toHaveBeenCalledWith({
@@ -215,6 +307,19 @@ describe('DfDmAccessComponent', () => {
       roles: [{ roleId: 2, enabled: true, scope: 'except_restricted' }],
       version: 'v7',
     });
+  });
+
+  it('a role masked in every mode says so, and can follow the mode again', () => {
+    const set = settings();
+    set.roles[1] = { ...set.roles[1], enforce: true };
+    create(true, set);
+    expect(role(2)).toBeNull();
+    el()
+      .querySelector<HTMLButtonElement>('[data-testid="dm-role-follow-2"]')!
+      .click();
+    expect(api.updateAccess.mock.calls[0][0].roles).toEqual([
+      { roleId: 2, enabled: false, scope: 'except_restricted', enforce: false },
+    ]);
   });
 
   it('when a grant ends, the tab re-reads access without a reload', fakeAsync(() => {

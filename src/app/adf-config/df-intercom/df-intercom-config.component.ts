@@ -1,11 +1,11 @@
+import { NgIf } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { FormsModule } from '@angular/forms';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { TranslocoPipe } from '@ngneat/transloco';
+import { finalize } from 'rxjs';
 import { DfIntercomConfigService } from './df-intercom-config.service';
 import { DfSnackbarService } from '../../shared/services/df-snackbar.service';
-import { AlertType } from '../../shared/components/df-alert/df-alert.component';
 import { IntercomService } from '../../shared/services/intercom.service';
 
 @Component({
@@ -13,16 +13,11 @@ import { IntercomService } from '../../shared/services/intercom.service';
   templateUrl: './df-intercom-config.component.html',
   styleUrls: ['./df-intercom-config.component.scss'],
   standalone: true,
-  imports: [
-    CommonModule,
-    MatSlideToggleModule,
-    MatProgressSpinnerModule,
-    FormsModule,
-  ],
+  imports: [FormsModule, MatSlideToggleModule, NgIf, TranslocoPipe],
 })
 export class DfIntercomConfigComponent implements OnInit {
   intercomEnabled = true;
-  loading = false;
+  loading = true;
   saving = false;
 
   constructor(
@@ -32,57 +27,27 @@ export class DfIntercomConfigComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.loadConfig();
-  }
-
-  loadConfig(): void {
-    this.loading = true;
-    this.intercomConfigService.getConfig().subscribe({
-      next: config => {
-        this.intercomEnabled = config.intercomWidget ?? true;
-        this.loading = false;
-      },
-      error: error => {
-        console.error('Failed to load Intercom configuration:', error);
-        this.snackbarService.openSnackBar(
-          'Failed to load configuration',
-          'error'
-        );
-        this.loading = false;
-      },
+    // Never fails: without an answer the widget counts as shown.
+    this.intercomConfigService.getConfig().subscribe(config => {
+      this.intercomEnabled = config.intercomWidget ?? true;
+      this.loading = false;
     });
   }
 
   saveConfig(): void {
     this.saving = true;
+    const shown = this.intercomEnabled;
     this.intercomConfigService
-      .updateConfig({ intercomWidget: this.intercomEnabled })
+      .updateConfig({ intercomWidget: shown })
+      .pipe(finalize(() => (this.saving = false)))
       .subscribe({
         next: () => {
-          this.snackbarService.openSnackBar(
-            'Intercom configuration saved',
-            'success'
-          );
-          this.saving = false;
-
-          if (this.intercomEnabled) {
-            this.intercomService.showIntercom();
-          } else {
-            this.intercomService.hideIntercom();
-          }
+          this.snackbarService.openSnackBar('intercom.saved', 'success');
+          if (shown) this.intercomService.showIntercom();
+          else this.intercomService.hideIntercom();
         },
-        error: error => {
-          console.error('Failed to save Intercom configuration:', error);
-          this.snackbarService.openSnackBar(
-            'Failed to save configuration',
-            'error'
-          );
-          this.saving = false;
-        },
+        // The failed request shows its own message.
+        error: () => (this.intercomEnabled = !shown),
       });
-  }
-
-  onToggleChange(): void {
-    this.saveConfig();
   }
 }

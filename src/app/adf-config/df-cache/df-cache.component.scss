@@ -1,21 +1,23 @@
-// Departure treatment, tokens only.
-.cache-container {
-  > p {
-    max-width: 720px;
-    margin: 0 0 16px;
-    color: var(--df-text-2);
-    font-size: 1.4rem;
-    line-height: 1.5;
-  }
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  padding-block: var(--df-gap-item);
 }
+/* The buttons that clear stand below each other, also those of the table. */
+div {
+  flex: 1 1 var(--df-field-m);
+}
+p {
+  margin: var(--df-gap-word) 0 0;
+  color: var(--df-text-2);
+}
+df-cache-table {
+  display: block;
 
-// Flush-cache dialog (df-cache-modal shares this stylesheet).
-[mat-dialog-content] {
   h2 {
-    margin: 0 0 16px;
-    font-size: 1.7rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--df-text);
+    margin: 0;
+    font: var(--df-type-section);
   }
 }

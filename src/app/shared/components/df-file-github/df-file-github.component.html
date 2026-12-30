@@ -1,28 +1,12 @@
-<div class="details-section">
-  <div class="actions full-width">
-    <input
-      type="file"
-      [accept]=""
-      #fileInput
-      (change)="fileUpload($event)"
-      style="display: none" />
-    <button
-      type="button"
-      mat-flat-button
-      class="save-btn"
-      (click)="fileInput.click()">
-      {{ 'desktopFile' | transloco }}
-    </button>
-    <button
-      type="button"
-      mat-flat-button
-      class="save-btn"
-      (click)="githubImport()">
-      {{ 'githubFile' | transloco }}
-    </button>
-  </div>
-  <df-ace-editor
-    class="full-width"
-    [formControl]="content"
-    [mode]="type.getRawValue()"></df-ace-editor>
+<div class="sources">
+  <input type="file" #fileInput (change)="fileUpload($event)" hidden />
+  <button type="button" mat-stroked-button (click)="fileInput.click()">
+    {{ 'desktopFile' | transloco }}
+  </button>
+  <button type="button" mat-stroked-button (click)="githubImport()">
+    {{ 'githubFile' | transloco }}
+  </button>
 </div>
+<df-ace-editor
+  [formControl]="content"
+  [mode]="type.getRawValue()"></df-ace-editor>

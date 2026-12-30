@@ -16,12 +16,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
 import { Subscription, map, switchMap } from 'rxjs';
+import { McpPaidService } from 'src/app/adf-mcp/mcp-paid.service';
 import {
   SemanticKind,
   SemanticParam,
@@ -81,9 +82,8 @@ const TYPED = new WeakMap<object, Map<string, string>>();
   imports: [
     NgFor,
     NgIf,
-    MatIconModule,
+    MatCheckboxModule,
     MatProgressBarModule,
-    MatTooltipModule,
     TranslocoPipe,
   ],
 })
@@ -105,6 +105,9 @@ export class DfSemanticRunComponent implements OnChanges, OnDestroy {
 
   readonly asking = signal(false);
   readonly running = signal(false);
+  /** Reading this database can cost money: asked before the first run. */
+  readonly costs = signal(false);
+  readonly knowsCost = signal(false);
   readonly error = signal('');
   readonly view = signal<RunView | null>(null);
   readonly copied = signal(false);
@@ -113,7 +116,11 @@ export class DfSemanticRunComponent implements OnChanges, OnDestroy {
   @HostBinding('class.run-wide') get wide(): boolean {
     const view = this.view();
     return (
-      this.asking() || !!this.error() || !!view?.table || !!view?.notes.length
+      this.asking() ||
+      this.costs() ||
+      !!this.error() ||
+      !!view?.table ||
+      !!view?.notes.length
     );
   }
 
@@ -125,8 +132,11 @@ export class DfSemanticRunComponent implements OnChanges, OnDestroy {
   private announcer = inject(LiveAnnouncer);
   private clipboard = inject(Clipboard);
   private cdr = inject(ChangeDetectorRef);
+  private paid = inject(McpPaidService);
+  private address = inject(DfServerAddressService);
   private page: object = inject(ActivatedRoute, { optional: true }) ?? this;
   private sub?: Subscription;
+  private gate?: Subscription;
   private inputKey = '';
 
   private readonly t: Translate = (key, params) =>
@@ -145,6 +155,7 @@ export class DfSemanticRunComponent implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.gate?.unsubscribe();
     this.sub?.unsubscribe();
   }
 
@@ -193,13 +204,31 @@ export class DfSemanticRunComponent implements OnChanges, OnDestroy {
   byName = (_: number, param: SemanticParam) => `${param.name} ${param.type}`;
 
   copy(view: RunView) {
-    const url = requestUrl(view.request, window.location.origin);
+    const url = requestUrl(view.request, this.address.origin());
     if (!this.clipboard.copy(url)) return;
     this.copied.set(true);
     void this.announcer.announce(this.t('run.copied'));
   }
 
   private run() {
+    if (!this.target) return;
+    this.sub?.unsubscribe();
+    this.gate?.unsubscribe();
+    // Which databases cost money may still be on its way.
+    this.gate = this.paid.asksFirstBy(this.service).subscribe(asks => {
+      if (asks) {
+        if (!this.costs() || !this.knowsCost()) {
+          this.costs.set(true);
+          return;
+        }
+        this.paid.agree([{ name: this.service }]);
+      }
+      this.costs.set(false);
+      this.send();
+    });
+  }
+
+  private send() {
     const target = this.target;
     if (!target) return;
     const inputs = this.inputs.map(i => i.nativeElement);
@@ -207,7 +236,7 @@ export class DfSemanticRunComponent implements OnChanges, OnDestroy {
     if (!inputs.every(i => i.reportValidity())) return;
     const values = Object.fromEntries(inputs.map(i => [i.name, valueOf(i)]));
 
-    this.sub?.unsubscribe();
+    this.address.load().subscribe();
     this.error.set('');
     this.copied.set(false);
     this.running.set(true);
@@ -234,6 +263,7 @@ export class DfSemanticRunComponent implements OnChanges, OnDestroy {
   }
 
   private reset() {
+    this.gate?.unsubscribe();
     this.sub?.unsubscribe();
     this.running.set(false);
     this.error.set('');

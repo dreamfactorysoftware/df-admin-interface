@@ -1,0 +1,166 @@
+@use '../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+p {
+  margin: 0;
+}
+
+.sub {
+  margin-top: var(--df-gap-control);
+}
+
+h2 {
+  margin: 0 0 var(--df-gap-item);
+  font: var(--df-type-section);
+}
+
+.small {
+  font: var(--df-type-note);
+}
+
+.quiet {
+  color: var(--df-text-2);
+}
+
+.wrong {
+  color: var(--df-danger);
+}
+
+.told {
+  margin-top: var(--df-gap-word);
+  overflow-wrap: anywhere;
+}
+
+section,
+details {
+  margin-top: var(--df-gap-section);
+
+  > .small {
+    margin-top: var(--df-gap-control);
+  }
+}
+
+.add {
+  margin-top: var(--df-gap-item);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  height: var(--df-row);
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
+  border-bottom: 1px solid var(--df-border);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+thead th {
+  height: var(--df-head);
+  border-bottom-color: var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+tbody th {
+  width: 26%;
+  font: var(--df-type-body);
+}
+
+tbody span + span {
+  margin-left: var(--df-gap-item);
+}
+
+.end {
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+li {
+  display: flex;
+  gap: var(--df-gap-control) var(--df-gap-block);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: var(--df-gap-control) 0;
+
+  > div:first-child {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.acts,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+}
+
+.acts {
+  flex: none;
+}
+
+form {
+  display: grid;
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
+  padding: var(--df-gap-item) 0;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--df-gap-item);
+  align-items: end;
+
+  &:has(.df-check) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--df-gap-block);
+  }
+}
+
+summary {
+  color: var(--df-text-2);
+}
+
+@include phone {
+  thead {
+    display: none;
+  }
+
+  table {
+    border-top: 1px solid var(--df-text);
+  }
+
+  tbody tr {
+    display: block;
+    padding: var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+
+  tbody th,
+  tbody td {
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+
+  li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -5,6 +5,8 @@ import { ActivatedRoute } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
+import { DfUserDataService } from '../../shared/services/df-user-data.service';
+import { UserSession } from '../../shared/types/user';
 import { DfManageAdminsTableComponent } from './df-manage-admins-table.component';
 
 describe('DfManageAdminsTableComponent', () => {
@@ -54,6 +56,15 @@ describe('DfManageAdminsTableComponent', () => {
     component.readOnly = false;
     expect(component.allowCreate).toBe(true);
     expect(component.actions).toBe(manage);
+  });
+
+  it('offers to delete every account but the one that is signed in', () => {
+    TestBed.inject(DfUserDataService).userData = { id: 1 } as UserSession;
+    const [remove] = component.actions.additional ?? [];
+    const row = (id: number) =>
+      ({ id }) as Parameters<typeof component.isActionDisabled>[1];
+    expect(component.isActionDisabled(remove, row(1))).toBe(true);
+    expect(component.isActionDisabled(remove, row(2))).toBe(false);
   });
 
   it('should create', () => {

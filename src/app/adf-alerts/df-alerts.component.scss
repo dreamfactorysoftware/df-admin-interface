@@ -1,0 +1,260 @@
+@use '../../styles/screens' as *;
+
+p {
+  margin: 0;
+}
+.df-section:first-of-type {
+  margin-top: 0;
+}
+.alerts__loading {
+  padding: var(--df-gap-block) 0;
+}
+.alerts__error {
+  margin-bottom: var(--df-gap-block);
+}
+.alerts__quiet {
+  color: var(--df-text-2);
+}
+.alerts__zone {
+  margin-top: var(--df-gap-control);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.alerts__failed {
+  color: var(--df-danger);
+}
+
+.alerts__head,
+.alerts__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+.alerts__head {
+  justify-content: space-between;
+  margin-bottom: var(--df-gap-item);
+
+  h2 {
+    margin: 0;
+    font: var(--df-type-section);
+  }
+}
+.df-section > :is(.alerts__warn, .alerts__me, .alerts__address) {
+  margin-bottom: var(--df-gap-item);
+}
+.df-list + .alerts__line,
+.alerts__note {
+  margin-top: var(--df-gap-item);
+}
+/* Who is told stands above what is told. */
+.alerts__me {
+  .alerts__nobody {
+    margin-bottom: var(--df-gap-item);
+  }
+  .alerts__mine {
+    margin-top: var(--df-gap-item);
+  }
+}
+
+.alerts__channel {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-gap-item);
+  min-height: var(--df-row);
+  padding: var(--df-gap-control) 0;
+
+  &:has(> .mat-mdc-icon-button) {
+    padding-block: var(--df-row-fit);
+  }
+}
+.alerts__channel-name > .alerts__quiet {
+  margin-left: var(--df-gap-control);
+}
+.alerts__target {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.alerts__result {
+  margin-left: auto;
+}
+.alerts__result--failed {
+  color: var(--df-danger);
+}
+.alerts__result--long {
+  order: 1;
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.alerts__result--long ~ button:first-of-type {
+  margin-left: auto;
+}
+.alerts__half {
+  flex-basis: 100%;
+}
+.alerts__way-out {
+  display: flex;
+  flex-wrap: wrap;
+  order: 2;
+  gap: 0 var(--df-gap-item);
+}
+.alerts__sends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-gap-item);
+  margin-left: auto;
+}
+.alerts__to {
+  width: var(--df-field-m);
+}
+
+.alerts__form {
+  padding: var(--df-gap-control) 0 var(--df-gap-block);
+}
+/* The table may scroll sideways; the form in it stays in view. */
+.alerts__edit .alerts__form {
+  position: sticky;
+  left: 0;
+  width: 100cqw;
+}
+.alerts__buttons,
+.alerts__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+.alerts__filters mat-form-field {
+  width: var(--df-field-m);
+}
+
+.alerts__table {
+  container-type: inline-size;
+  overflow-x: auto;
+
+  :is(th, td) {
+    white-space: nowrap;
+  }
+}
+.alerts__edit td {
+  white-space: normal;
+}
+.alerts__actions {
+  width: 1%;
+  text-align: right;
+}
+.alerts__narrow {
+  display: none;
+}
+
+@include phone {
+  /* Below its name, on one line with its action. */
+  .alerts__sends {
+    flex: 1 1 200px;
+    min-width: 0;
+    margin-left: 0;
+  }
+  .alerts__ready li .alerts__quiet {
+    flex-basis: 100%;
+  }
+  /* Under the words, past the switch. */
+  .alerts__ready mat-slide-toggle ~ :is(.alerts__half, .alerts__quiet) {
+    /* design: the width of the switch and its distance */
+    margin-left: 44px;
+  }
+  .alerts__channels .alerts__channel-name {
+    flex: 1;
+  }
+  .alerts__target,
+  .alerts__result:not(:empty) {
+    order: 1;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .alerts__filters {
+    width: 100%;
+
+    mat-form-field {
+      width: 100%;
+    }
+  }
+
+  /* What a phone has room for. The rest is in the rule's form, or shown when
+     the screen is turned. */
+  .alerts__table :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .alerts__table {
+    thead {
+      display: none;
+    }
+    table,
+    tbody {
+      display: block;
+    }
+    tbody {
+      border-top: 1px solid var(--df-text);
+    }
+  }
+  /* Event and state, the time below, then the name in full. */
+  .alerts__table--log tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--df-gap-item);
+    padding: var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+
+    > * {
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+    > :nth-child(3) {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+  .alerts__me .mat-mdc-unelevated-button {
+    margin-top: 0;
+  }
+  .alerts__narrow {
+    display: block;
+    white-space: nowrap;
+  }
+  /* A rule is a record: switch and name, when, and where it goes. */
+  .alerts__table--rules {
+    tr:not(.alerts__edit) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 0 var(--df-gap-item);
+      align-items: center;
+      border-bottom: 1px solid var(--df-border);
+
+      > * {
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+      }
+      > td:nth-child(3) {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        padding-bottom: var(--df-gap-control);
+        color: var(--df-text-2);
+      }
+    }
+  }
+  .alerts__table--log tr > :first-child,
+  .alerts__table--rules
+    tr:not(.alerts__edit)
+    > :nth-child(n + 4):not(:last-child),
+  .alerts__table--log tr > :nth-child(4),
+  .alerts__wide {
+    display: none;
+  }
+}

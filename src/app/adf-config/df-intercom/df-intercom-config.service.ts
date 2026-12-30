@@ -1,6 +1,14 @@
 import { Injectable, Inject } from '@angular/core';
 import { Observable, of, BehaviorSubject } from 'rxjs';
-import { catchError, tap, map, switchMap } from 'rxjs/operators';
+import {
+  catchError,
+  distinctUntilChanged,
+  filter,
+  map,
+  switchMap,
+  tap,
+} from 'rxjs/operators';
+import { DfUserDataService } from '../../shared/services/df-user-data.service';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
 import { LOOKUP_KEYS_SERVICE_TOKEN } from '../../shared/constants/tokens';
 
@@ -20,15 +28,18 @@ export class DfIntercomConfigService {
   private readonly INTERCOM_KEY = 'intercom_widget_enabled';
 
   constructor(
-    @Inject(LOOKUP_KEYS_SERVICE_TOKEN) private lookupService: DfBaseCrudService
+    @Inject(LOOKUP_KEYS_SERVICE_TOKEN) private lookupService: DfBaseCrudService,
+    userData: DfUserDataService
   ) {
-    this.loadConfig();
-  }
-
-  private loadConfig(): void {
-    this.getConfig().subscribe(config => {
-      this.configSubject.next(config);
-    });
+    // The setting can only be read with a session, so read it at each sign-in.
+    userData.userData$
+      .pipe(
+        map(user => user?.id),
+        distinctUntilChanged(),
+        filter(Boolean),
+        switchMap(() => this.getConfig())
+      )
+      .subscribe();
   }
 
   getConfig(): Observable<IntercomConfig> {

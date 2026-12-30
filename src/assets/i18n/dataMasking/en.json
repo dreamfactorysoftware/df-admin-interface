@@ -1,8 +1,7 @@
 {
-  "notSensitive": "Not sensitive",
+  "notSensitive": "Not personal",
   "cancel": "Cancel",
-  "retry": "Retry",
-  "strip": "{{masked}} masked, {{review}} to review, {{clear}} not sensitive",
+  "retry": "Try again",
   "mode": {
     "label": "Masking mode",
     "off": "Off",
@@ -10,109 +9,160 @@
     "on": "On",
     "confirmOn": {
       "title": "Turn on masking?",
-      "message": "{{columns}} in {{databases}} will be masked for apps, AI tools and admins, you included.",
-      "messageWithAccess": "{{columns}} in {{databases}} will be masked for apps, AI tools and admins without access.",
-      "review": "{{review}} still to review.",
+      "message": "{{what}} will be covered for apps, AI agents and admins, you included.",
       "confirm": "Turn on"
     },
     "confirmOff": {
       "title": "Turn off masking?",
-      "message": "Apps, AI tools and admins will receive real values.",
+      "message": "Apps, AI agents and admins will receive real values.",
       "confirm": "Turn off"
     },
     "locked": "Only the super admin can lower the masking mode.",
     "confirmPreview": {
       "title": "Stop masking?",
-      "message": "Apps, AI tools and admins will receive real values. Preview only reports what would be masked.",
+      "message": "Apps, AI agents and admins will receive real values. Preview only reports what would be covered.",
       "confirm": "Switch to Preview"
-    }
+    },
+    "onNeedsScan": "On is available once a scan has found columns."
   },
-  "counts": {
-    "masked": "masked",
-    "review": "to review"
-  },
+  "counts": {},
   "tabs": {
     "columns": "Columns",
-    "access": "Access",
-    "masks": "Masks",
-    "detection": "Detection",
-    "activity": "Activity",
+    "access": "Administrators",
+    "masks": "How each kind is covered",
+    "detection": "Detection rules",
+    "activity": "History",
     "label": "Section"
   },
   "filters": {
-    "review": "To review",
-    "masked": "Masked",
-    "clear": "Not sensitive",
-    "all": "All"
+    "review": "To check",
+    "masked": "Personal or health",
+    "clear": "Not personal",
+    "all": "All",
+    "none": "Nothing found",
+    "later": "Check later"
   },
   "columns": {
-    "search": "Search tables and columns",
+    "search": "Search column or kind",
     "clearSearch": "Clear search",
     "clearFilter": "Clear filter",
     "filter": "Filter columns",
     "scan": "Scan now",
     "scanning": "Scanning {{progress}}%",
-    "table": "Table",
-    "tables": "Tables",
     "column": "Column",
-    "class": "Class",
-    "maskedAs": "Masked as",
+    "class": "Kind",
+    "maskedAs": "If covered",
     "decision": "Decision",
     "evidence": "Evidence",
     "evidenceFor": "Evidence for {{column}}",
-    "keep": "Keep masked",
-    "next": "Next table",
-    "reviewed": "Reviewed",
-    "allReviewed": "All reviewed",
+    "keep": "Personal",
+    "allReviewed": "All confirmed",
     "scanningNoProgress": "Scanning…",
     "scanProgress": "Scan progress",
     "notScanned": "Not scanned yet",
     "scanUnknown": "Couldn't read the scan history. Check the DreamFactory log.",
     "scanShort": "Scan",
     "scanService": "Scan {{name}}",
-    "uncovered": "Not covered",
-    "uncoveredTip": "Data Masking can't mask this database. AI tools can't read it while masking is on.",
+    "uncoveredTip": "This kind of database cannot be masked.",
     "scanFailed": "Couldn't read this database",
-    "failed": "Couldn't scan",
-    "retryService": "Retry {{name}}",
-    "nothingSensitive": "Nothing sensitive",
-    "noTables": "No tables"
-  },
-  "verdict": {
-    "masked": "Masked",
-    "review": "Needs review",
-    "clear": "Not sensitive"
+    "retryService": "Try again: {{name}}",
+    "unread": "Couldn't read the columns of {{names}}.",
+    "reading": "Still reading {{names}}.",
+    "samePersonal": "They count as personal data now.",
+    "pickAll": "Select all {{n}}",
+    "picked": "{{columns}} in {{tables}}",
+    "compare": "Compare",
+    "title": "What is personal",
+    "api": "API",
+    "allApis": "All APIs",
+    "formatFor": "{{column}} comes as: {{format}}. Change it",
+    "asKind": "As all of this kind",
+    "more": "Show more, {{shown}} of {{all}}",
+    "together": {
+      "same": "{{column}} is also in {{names}}, where nobody has decided.",
+      "linked": "{{column}} holds the same numbers in {{names}}.",
+      "dates": "Other dates of the same record: {{names}}."
+    },
+    "togetherApply": "Same there",
+    "csv": {
+      "database": "API",
+      "table": "Table",
+      "column": "Column",
+      "type": "Type",
+      "state": "State",
+      "class": "Kind",
+      "comesAs": "Comes covered as",
+      "decidedBy": "Decided by",
+      "decidedAt": "Decided",
+      "reason": "Reason"
+    },
+    "now": "Now",
+    "gets": {
+      "real": "As stored for {{names}}",
+      "masked": "Covered for all",
+      "none": "Nobody reads it",
+      "maskedNow": "Covered, not for new keys",
+      "realAll": "As stored for all",
+      "open": "As stored",
+      "realAdmins": "Covered for keys, real for administrators"
+    },
+    "hidden": {
+      "one": "1 match hidden by the filter.",
+      "other": "{{count}} matches hidden by the filter."
+    },
+    "showHidden": "Show",
+    "exportAll": "Export all {{n}}",
+    "exportThese": "Export these {{n}}",
+    "titleIn": "What is personal in {{api}}",
+    "newKeysToo": "New keys and scripts still get it as stored.",
+    "maskKin": "Mask {{column}} too",
+    "formForAll": "One form for every key that gets this column covered.",
+    "meant": "{{column}} goes out as stored to {{names}}. Is that meant?",
+    "onPurpose": "Yes, on purpose",
+    "chosenOnBy": "Chosen for this column on {{when}} by {{by}}",
+    "chosenOn": "Chosen for this column on {{when}}",
+    "chosenBy": "Chosen for this column by {{by}}",
+    "chosen": "Chosen for this column",
+    "newKeysMask": "Mask for new keys",
+    "whoReads": "Who can read {{table}}",
+    "sameRecord": "Same record as {{names}}",
+    "sameName": "Same name as {{names}}",
+    "kin": "{{note}} {{column}} is covered, this one goes out as stored.",
+    "kinStays": "{{note}} {{column}} still goes out as stored to {{names}}.",
+    "namesStay": "Names in it stay readable.",
+    "everybody": "What is said here counts for everybody.",
+    "forOne": "Choose it for one caller",
+    "likely": "Likely, not decided"
   },
   "ledger": {
     "score": "Score",
     "type": "Type",
     "shapes": "Value shapes",
-    "decision": "Decision",
-    "setBy": "Set by {{name}} {{when}}",
-    "setByYou": "Set by you {{when}}"
+    "decision": "Decision"
   },
   "empty": {
     "noScan": "No scan yet",
     "scanAction": "Scan databases",
     "noDatabases": "No SQL databases yet",
-    "addDatabase": "Add a database",
-    "reviewed": "All reviewed",
+    "addDatabase": "Create database API",
     "search": "No columns match \"{{q}}\"",
     "loadFailed": "Couldn't load data masking",
     "filter": {
-      "masked": "No masked columns",
-      "clear": "No columns marked not sensitive",
+      "masked": "No columns with personal data",
+      "clear": "No columns marked not personal",
       "all": "No columns",
-      "review": "All reviewed"
+      "review": "Nothing left to decide",
+      "none": "No columns without a finding",
+      "later": "Nothing left to decide"
     },
     "sliceFailed": "Couldn't load this tab",
-    "noTables": "No tables to scan"
-  },
-  "firstRun": {
-    "baselines": "Start from a baseline"
+    "noTables": "No tables to scan",
+    "noAccess": "You do not have access to data masking",
+    "searchIn": "No columns match \"{{q}}\" under {{filter}}",
+    "searchAll": "Search all columns",
+    "nothingNow": "Nothing to check now. {{n}} can wait."
   },
   "access": {
-    "title": "Who sees real values",
     "locked": "Only the super admin can give access.",
     "admins": "Admins",
     "none": "No one",
@@ -129,7 +179,7 @@
       "forever": "Until turned off"
     },
     "ai": "AI and MCP sessions",
-    "aiMasked": "Always masked",
+    "aiMasked": "Always covered",
     "aiSame": "Same as admins",
     "roles": "Roles",
     "noRoles": "No roles",
@@ -146,14 +196,20 @@
       "title": "Let AI sessions see real values?",
       "message": "AI and MCP sessions will see real values wherever their admin does.",
       "confirm": "Allow"
-    }
+    },
+    "always": "Covered in every mode",
+    "follow": "Only when on",
+    "followFor": "Mask {{name}} only while masking is on",
+    "choose": "Choose who gets real values. Nothing changes before that."
   },
   "masks": {
-    "formatFor": "Mask format for {{cls}}"
+    "formatFor": "Mask format for {{cls}}",
+    "form": "Form",
+    "example": "Example"
   },
   "detection": {
     "title": "Custom rules",
-    "addRule": "Add rule",
+    "addRule": "Create rule",
     "match": "Match",
     "matchName": "Column name",
     "matchValue": "Column values",
@@ -206,9 +262,11 @@
     "matchesAtLeast": "Matches at least {{columns}}",
     "fromBaseline": "Added by the {{name}} baseline",
     "deleteTitle": "Delete rule?",
-    "deleteKept": "{{columns}} it masked stay masked.",
+    "deleteKept": "{{columns}} it covered stay covered.",
     "deleteConfirm": "Delete rule",
-    "deleteUnmask": "Delete and unmask {{count}}"
+    "deleteUnmask": "Delete and unmask {{count}}",
+    "missingTerm": "Enter what to match",
+    "missingClass": "Choose a class to mask as"
   },
   "activity": {
     "filter": "Filter activity",
@@ -223,7 +281,14 @@
       "blocked": "Blocked",
       "preview": "Preview"
     },
-    "older": "Load older"
+    "older": "Load older",
+    "changedSince": "This was changed again since, so it cannot be undone here.",
+    "undone": "Undone by {{name}}, {{when}}",
+    "undoneNow": "Undone",
+    "lastChange": "Last change, {{when}} by {{name}}:",
+    "andMore": "{{text}}, and {{count}} more changes",
+    "andMoreOne": "{{text}}, and {{count}} more change",
+    "why": "\"{{note}}\""
   },
   "toast": {
     "mode": {
@@ -235,26 +300,38 @@
     "access": "Access updated",
     "accessStale": "Access settings changed elsewhere. Showing the latest.",
     "mask": "Mask updated",
-    "ruleAdded": "Rule added and applied.",
-    "ruleAddedScanning": "Rule added. Scanning to apply it.",
+    "ruleAdded": "Rule created. It matches {{columns}}.",
+    "ruleAddedScanning": "Rule created. Scanning to apply it.",
     "ruleDeleted": "Rule deleted",
-    "scanDone": "Scan finished",
-    "scanDonePreview": "Scan finished. Preview is on.",
+    "scanDone": "Scan finished. {{found}}",
+    "scanDonePreview": "Scan finished. {{found}} Preview is on.",
     "scanPartial": "Scan finished. Couldn't read {{label}}.",
     "scanFailed": "Scan failed. Couldn't read {{label}}.",
     "scanFailedNoReason": "Scan didn't finish.",
-    "notSensitive": "{{column}} marked not sensitive",
-    "ruleDeletedKept": "Rule deleted. {{columns}} stay masked.",
-    "ruleDeletedUnmasked": "Rule deleted. {{columns}} unmasked.",
-    "ruleUnmaskPartial": "Rule deleted. Unmasked {{done}} of {{total}} columns."
+    "notSensitive": "{{column}} marked not personal",
+    "ruleDeletedKept": "Rule deleted. {{columns}} stay covered.",
+    "ruleDeletedUnmasked": "Rule deleted. {{columns}} as stored again.",
+    "ruleUnmaskPartial": "Rule deleted. Uncovered {{done}} of {{total}} columns.",
+    "classSet": "{{column}} set to {{cls}}",
+    "classSetMany": "{{column}} set to {{cls}} in {{tables}}",
+    "notSensitiveMany": "{{column}} marked not personal in {{tables}}",
+    "undecided": "{{column}} is to check again",
+    "someSaved": "Saved {{done}} of {{total}} columns. Try the others again.",
+    "ruleWaits": "Rule created. The next scan applies it.",
+    "notSensitiveMixed": "{{columns}} marked not personal",
+    "classSetMixed": "{{columns}} set to {{cls}}",
+    "formatSet": "{{columns}}: {{format}}",
+    "exported": "{{columns}} saved as {{file}}",
+    "undone": "Undone"
   },
   "mv": {
-    "masked": "Masked",
-    "endsIn": "Masked, ends in {{tail}}",
-    "startsWith": "Masked, starts with {{head}}",
+    "masked": "Covered",
+    "endsIn": "Covered, ends in {{tail}}",
+    "startsWith": "Covered, starts with {{head}}",
     "token": "Token {{token}}",
     "null": "Null",
-    "nullValue": "Masked, returned as null"
+    "nullValue": "Covered, returned as null",
+    "as": "Covered, comes as {{value}}"
   },
   "tiers": {
     "restricted": "Restricted",
@@ -263,13 +340,16 @@
     "free_text": "Free text"
   },
   "formats": {
-    "redact": "Redact",
+    "redact": "Covered",
     "last4": "Last 4",
-    "initial": "First letter",
-    "year": "Year only",
-    "token": "Token",
-    "null": "Null",
-    "span": "Detected spans"
+    "initial": "First letters",
+    "year": "Year, rest covered",
+    "token": "Stand-in",
+    "null": "Empty",
+    "span": "Personal parts covered",
+    "year_month": "Year and month",
+    "year_iso": "Year",
+    "number": "Stand-in number"
   },
   "classes": {
     "national_id": "National ID",
@@ -304,11 +384,135 @@
     "databases": {
       "one": "{{count}} database",
       "other": "{{count}} databases"
+    },
+    "keys": {
+      "one": "{{count}} key",
+      "other": "{{count}} keys"
+    },
+    "tables": {
+      "one": "{{count}} table",
+      "other": "{{count}} tables"
     }
   },
   "undo": "Undo",
   "list": {
     "two": "{{a}} and {{b}}",
     "more": "{{a}} and {{count}} more"
+  },
+  "inDatabases": "{{columns}} in {{databases}}",
+  "found": {
+    "none": "No personal data found: {{scanned}}{{rest}}."
+  },
+  "status": {
+    "noneFound": "No personal data found in {{scanned}}{{rest}}.",
+    "nothingRead": "The last scan read {{scanned}}. There is nothing to mask yet.",
+    "neverScanned": "No database has been scanned for personal data yet.",
+    "noDatabase": "There is no database to look at yet.",
+    "next": {
+      "review": "Check {{count}} columns",
+      "scan": "Scan databases",
+      "database": "Create database API",
+      "reviewOne": "Check 1 column"
+    },
+    "nothingFound": ", nothing found in {{count}}",
+    "notChecked": ", {{count}} not checked"
+  },
+  "unchecked": {
+    "noValues": "No values to look at.",
+    "fewValues": "Too few values to tell.",
+    "key": "Keys are not scanned.",
+    "noMatch": "Nothing was recognized. That does not mean it holds no personal data."
+  },
+  "undecide": "Back to check",
+  "scanNote": {
+    "rule": "A rule was added {{when}}, for the columns read so far. A scan also reads columns added since.",
+    "baseline": "The {{name}} baseline was applied {{when}}, to the columns read so far. A scan also reads columns added since.",
+    "done": "Scan finished.",
+    "found": "New personal data:",
+    "gone": "No longer there:",
+    "same": "Personal data was found in the same columns as before.",
+    "ruleWaits": "A rule was added {{when}}. It looks at values, so it applies with the next scan.",
+    "cleared": "No longer recognized as personal data:",
+    "none": "No personal data was found.",
+    "partial": "Not every database could be read."
+  },
+  "reason": {
+    "label": "Reason",
+    "save": "Save",
+    "add": "Add reason",
+    "edit": "Edit reason",
+    "saved": "Reason saved",
+    "removed": "Reason removed",
+    "ask": "Reason (optional)",
+    "needed": "Reason, needed to pass the compliance check"
+  },
+  "maskAgain": "Mask again",
+  "callers": {
+    "title": "Who gets real values",
+    "newKeys": "New keys",
+    "newKeysAlso": "Also scripts and other reads inside the server.",
+    "quiet": {
+      "one": "1 more reads no personal data now",
+      "other": "{{count}} more read no personal data now"
+    },
+    "stopped": "Stopped.",
+    "role": "Role {{name}}.",
+    "madeBy": "Created by {{name}}.",
+    "people": "Used by {{names}}.",
+    "lastRead": "Last read {{when}}.",
+    "whatFor": "{{n}} columns with personal data that {{name}} reads",
+    "gets": "Gets",
+    "instead": "Covered, it comes as",
+    "real": "The real value",
+    "masked": "Covered",
+    "refused": "Refused",
+    "unknown": "Who gets real values could not be read.",
+    "adminsAndAi": "Administrators, and AI signed in as one",
+    "onlyAi": "Mask only for AI"
+  },
+  "more": {
+    "title": "More",
+    "back": "Back to Data masking",
+    "audit": "For an audit"
+  },
+  "defaults": {
+    "keys": "Suggested: covered.",
+    "both": "Suggested for new keys and AI signed in as an administrator: covered.",
+    "mask": "Mask",
+    "maskBoth": "Mask both",
+    "keep": "Keep real values"
+  },
+  "decided": {
+    "without": "{{text}}, without a reason",
+    "clear": "Marked not personal by {{name}} {{when}}",
+    "clearYou": "Marked not personal by you {{when}}",
+    "clearSample": "Not personal, set with the sample data {{when}}",
+    "personal": "Marked personal by {{name}} {{when}}",
+    "personalYou": "Marked personal by you {{when}}",
+    "personalSample": "Personal, set with the sample data {{when}}"
+  },
+  "kindWords": {
+    "national_id": "social security number ssn national insurance citizen identity",
+    "tax_id": "tin ein taxpayer vat",
+    "passport_number": "travel document",
+    "drivers_license": "driving licence license driver",
+    "card_number": "credit card debit card payment card pan",
+    "card_security": "credit card cvv cvc",
+    "card_expiry": "credit card expiration",
+    "bank_account": "iban account number routing",
+    "credential": "password secret token key login",
+    "special_category": "diagnosis health medical condition disease treatment medication patient religion",
+    "email": "e-mail mail address",
+    "phone": "telephone mobile cell",
+    "person_name": "first name last name full name surname",
+    "street_address": "home address street",
+    "date_of_birth": "birthday birth date dob",
+    "ip_address": "internet address network",
+    "username": "user name login account",
+    "geo_precise": "gps coordinates latitude longitude position",
+    "postal_code": "zip code postcode",
+    "gender": "sex",
+    "financial_personal": "salary income balance credit score",
+    "free_text_pii": "notes comments remarks"
   }
 }

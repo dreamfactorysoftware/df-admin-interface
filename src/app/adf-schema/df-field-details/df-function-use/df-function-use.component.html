@@ -1,92 +1,57 @@
-<div class="keys-accordion">
-  <mat-accordion *ngIf="showAccordion; else dbFunctionUse">
-    <mat-expansion-panel>
-      <mat-expansion-panel-header>
-        <mat-panel-title
-          >{{ 'schema.fieldDetailsForm.controls.dbFunctionTitle' | transloco }}
-          <fa-icon
-            class="tool-tip-trigger"
-            matSuffix
-            [icon]="faCircleInfo"
-            [matTooltip]="
-              'schema.fieldDetailsForm.controls.dfFunctionTooltip' | transloco
-            "
-        /></mat-panel-title>
-        <mat-panel-description
-          >{{
-            'schema.fieldDetailsForm.controls.dbFunctionUseDescription'
-              | transloco
-          }}
-        </mat-panel-description>
-      </mat-expansion-panel-header>
-      <ng-container [ngTemplateOutlet]="dbFunctionUse"></ng-container>
-    </mat-expansion-panel>
-  </mat-accordion>
-
-  <ng-template #dbFunctionUse>
-    <ng-container [formGroup]="rootForm">
-      <ng-container formArrayName="dbFunction">
-        <mat-table [dataSource]="dataSource">
-          <ng-container matColumnDef="use">
-            <mat-header-cell *matHeaderCellDef>
-              {{ 'use' | transloco }}
-            </mat-header-cell>
-            <mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
-              <mat-form-field subscriptSizing="dynamic">
-                <mat-label>{{ 'use' | transloco }}</mat-label>
-                <mat-select formControlName="use" multiple>
-                  <mat-option
-                    *ngFor="let option of functionUsesDropdownOptions"
-                    [value]="option.value"
-                    >{{ option.name }}
-                  </mat-option>
-                </mat-select>
-              </mat-form-field>
-            </mat-cell>
-          </ng-container>
-
-          <ng-container matColumnDef="function">
-            <mat-header-cell *matHeaderCellDef>
-              {{ 'function' | transloco }}
-            </mat-header-cell>
-            <mat-cell *matCellDef="let row; let i = index" [formGroupName]="i">
-              <mat-form-field subscriptSizing="dynamic">
-                <mat-label>{{ 'function' | transloco }}</mat-label>
-                <input matInput formControlName="function" />
-              </mat-form-field>
-            </mat-cell>
-          </ng-container>
-
-          <ng-container matColumnDef="actions" stickyEnd>
-            <mat-header-cell *matHeaderCellDef>
-              <button
-                mat-mini-fab
-                color="primary"
-                [attr.aria-label]="'newEntry' | transloco"
-                type="button"
-                (click)="add()">
-                <fa-icon [icon]="faPlus" size="xl"></fa-icon>
-              </button>
-            </mat-header-cell>
-            <mat-cell *matCellDef="let row; let i = index">
-              <button
-                mat-icon-button
-                (click)="remove(i)"
-                type="button"
-                [attr.aria-label]="'deleteRow' | transloco: { id: i }">
-                <fa-icon [icon]="faTrashCan" size="xs"></fa-icon>
-              </button>
-            </mat-cell>
-          </ng-container>
-          <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
-          <mat-row *matRowDef="let row; columns: displayedColumns"></mat-row>
-          <tr class="mat-row" *matNoDataRow>
-            <td class="mat-cell" colspan="4">
-              {{ 'schema.fieldDetailsForm.controls.noDbFunctions' | transloco }}
-            </td>
-          </tr>
-        </mat-table>
-      </ng-container>
-    </ng-container>
-  </ng-template>
-</div>
+<h3>{{ 'schema.field.functions' | transloco }}</h3>
+<p>{{ 'schema.field.functionsHint' | transloco }}</p>
+<table class="rows" *ngIf="keys.length; else empty">
+  <thead>
+    <tr>
+      <th>{{ 'use' | transloco }}</th>
+      <th>{{ 'function' | transloco }}</th>
+      <th class="fit"></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr
+      *ngFor="let key of keys.controls; let i = index; trackBy: trackByControl"
+      [formGroup]="$any(key)">
+      <td>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select
+            formControlName="use"
+            multiple
+            [placeholder]="'use' | transloco"
+            [attr.aria-label]="'use' | transloco">
+            <mat-option
+              *ngFor="let option of functionUsesDropdownOptions"
+              [value]="option.value"
+              >{{ option.name }}</mat-option
+            >
+          </mat-select>
+          <mat-error>{{ 'validation.required' | transloco }}</mat-error>
+        </mat-form-field>
+      </td>
+      <td>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            formControlName="function"
+            [placeholder]="'function' | transloco"
+            [attr.aria-label]="'function' | transloco" />
+        </mat-form-field>
+      </td>
+      <td class="fit">
+        <button
+          mat-icon-button
+          type="button"
+          (click)="remove(i)"
+          [attr.aria-label]="'deleteRow' | transloco: { id: i + 1 }">
+          <mat-icon svgIcon="close"></mat-icon>
+        </button>
+      </td>
+    </tr>
+  </tbody>
+</table>
+<ng-template #empty>
+  <p class="none">{{ 'schema.field.noFunctions' | transloco }}</p>
+</ng-template>
+<button mat-stroked-button class="add" type="button" (click)="add()">
+  {{ 'schema.field.addFunction' | transloco }}
+</button>

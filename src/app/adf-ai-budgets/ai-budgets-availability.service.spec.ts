@@ -73,7 +73,24 @@ describe('AiBudgetsAvailabilityService', () => {
     service.state$.subscribe(state => states.push(state));
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    sessionStorage.clear();
+  });
+
+  it('does not ask again after a reload once the server has no such route', () => {
+    setup(admin(), environment(WITH_DF_AI));
+    http
+      .expectOne(AI_BUDGETS_PROBE_URL)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    TestBed.resetTestingModule();
+    setup(admin(), environment(WITH_DF_AI));
+    http.expectNone(AI_BUDGETS_PROBE_URL);
+    expect(states).toEqual(['checking', 'unsupported']);
+    service.recheck();
+    http.expectOne(AI_BUDGETS_PROBE_URL).flush({ resource: [] });
+    expect(states).toContain('available');
+  });
 
   it('asks nothing while signed out', () => {
     setup(null, environment(WITH_DF_AI));

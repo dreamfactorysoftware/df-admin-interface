@@ -1,0 +1,216 @@
+<mat-dialog-content>
+  <p *ngIf="also" data-testid="give-access-also">
+    {{ 'giveAccess.also' | transloco: { parts: also } }}
+  </p>
+  <!-- An agent has nothing without its command. The rest first sees that the
+       key does what it should, then hands it over. -->
+  <ng-container *ngIf="made.agent" [ngTemplateOutlet]="handOver"></ng-container>
+  <div class="df-list lines">
+    <div *ngIf="made.call" class="line" data-testid="give-access-test-line">
+      <span class="text" role="status"
+        >{{ 'giveAccess.' + testLine().key | transloco: testLine().params
+        }}<i
+          class="df-square"
+          aria-hidden="true"
+          [attr.data-st]="testLine().light"></i
+      ></span>
+      <mat-form-field
+        *ngIf="table() && made.tables.length + refused.length > 1"
+        class="table"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-select
+          data-testid="give-access-test-table"
+          [aria-label]="'giveAccess.test.table' | transloco"
+          [value]="table()"
+          (selectionChange)="chooseTable($event.value)">
+          <mat-optgroup [label]="'giveAccess.test.given' | transloco">
+            <mat-option
+              *ngFor="let name of made.tables; trackBy: trackByName"
+              [value]="name"
+              >{{ name }}</mat-option
+            >
+          </mat-optgroup>
+          <mat-optgroup
+            *ngIf="refused.length"
+            [label]="'giveAccess.test.notGiven' | transloco">
+            <mat-option
+              *ngFor="let name of refused; trackBy: trackByName"
+              [value]="name"
+              >{{ name }}</mat-option
+            >
+          </mat-optgroup>
+        </mat-select>
+      </mat-form-field>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="give-access-test"
+        [attr.aria-disabled]="testing() || null"
+        (click)="sendTest()">
+        {{ 'giveAccess.test.send' | transloco }}
+      </button>
+      <ul *ngIf="checkLines().length" data-testid="give-access-checks">
+        <li *ngFor="let check of checkLines(); trackBy: trackByIndex">
+          <details
+            *ngIf="check.json; else bare"
+            data-testid="give-access-answer">
+            <summary>
+              {{ 'giveAccess.' + check.key | transloco: check.params
+              }}<i
+                class="df-square"
+                aria-hidden="true"
+                [attr.data-st]="check.light"></i>
+            </summary>
+            <button
+              *ngIf="check.covered"
+              type="button"
+              class="act"
+              (click)="uncovered.set(true)">
+              {{ 'liveData.showValues' | transloco }}
+            </button>
+            <pre class="df-code" tabindex="0">{{ check.json }}</pre>
+          </details>
+          <ng-template #bare
+            >{{ 'giveAccess.' + check.key | transloco: check.params
+            }}<i
+              class="df-square"
+              aria-hidden="true"
+              [attr.data-st]="check.light"></i
+          ></ng-template>
+        </li>
+      </ul>
+    </div>
+    <div
+      *ngIf="limitState() === 'failed'"
+      class="line"
+      data-testid="give-access-limit-failed">
+      <span class="text" role="alert"
+        >{{ 'giveAccess.limitFailed' | transloco
+        }}<i class="df-square" aria-hidden="true" data-st="open"></i
+      ></span>
+      <button mat-stroked-button type="button" (click)="setLimit()">
+        {{ 'giveAccess.setLimit' | transloco }}
+      </button>
+    </div>
+    <div
+      *ngIf="watching() && !arrived()"
+      class="line"
+      data-testid="give-access-live">
+      <span class="text" role="status"
+        >{{ 'giveAccess.' + live().key | transloco: live().params
+        }}<i
+          class="df-square"
+          aria-hidden="true"
+          [attr.data-st]="live().light"></i
+      ></span>
+    </div>
+  </div>
+  <!-- The line that waited goes away; its place in the list is silent. -->
+  <p class="called" role="status" [class.cdk-visually-hidden]="!arrived()">
+    <ng-container *ngIf="arrived()">
+      {{ 'giveAccess.called' | transloco: { name: made.keyName }
+      }}<i class="df-square" aria-hidden="true" data-st="ok"></i>
+    </ng-container>
+  </p>
+  <!-- Its links lead away, and the page they open is behind the dialog. -->
+  <df-calls
+    *ngIf="arrived()"
+    class="arrived"
+    data-testid="give-access-calls"
+    [filter]="callFilter"
+    [max]="1"
+    [open]="true"
+    [named]="named"
+    [version]="callsVersion()"
+    (click)="leave($event)"></df-calls>
+
+  <section *ngIf="!made.agent" class="hand-over">
+    <h3>{{ 'giveAccess.useKey' | transloco }}</h3>
+    <ng-container [ngTemplateOutlet]="handOver"></ng-container>
+  </section>
+  <div
+    *ngIf="valuesLine() as line"
+    class="df-list lines"
+    data-testid="give-access-exposed">
+    <div class="line">
+      <span class="text" role="status" [title]="exposed().join(', ')"
+        >{{ 'giveAccess.' + line.key | transloco: line.params
+        }}<i
+          class="df-square"
+          aria-hidden="true"
+          [attr.data-st]="line.light"></i
+      ></span>
+      <a
+        *ngIf="!made.personal && line.light === 'open'"
+        mat-stroked-button
+        [routerLink]="maskingLink"
+        (click)="done.emit()">
+        {{ 'giveAccess.maskThem' | transloco }}
+      </a>
+      <df-caller-values
+        *ngIf="made.personal"
+        [who]="who"
+        (changed)="noteValues($event)"></df-caller-values>
+    </div>
+  </div>
+  <ng-template #handOver>
+    <df-copy-texts
+      *ngIf="texts.length"
+      testId="give-access-command"
+      [primary]="true"
+      [texts]="texts"
+      [secret]="made.apiKey"
+      [keyId]="made.keyId"
+      [covered]="!!made.before"
+      [files]="files"
+      [lacks]="lacks()"
+      [limited]="!!made.limit"
+      (again)="again.next(true)"
+      (left)="done.emit()">
+      <button
+        *ngIf="made.agent"
+        mat-button
+        type="button"
+        data-testid="give-access-mcp"
+        (click)="openMcp()">
+        {{ 'giveAccess.otherClients' | transloco }}
+      </button>
+    </df-copy-texts>
+    <div *ngIf="!texts.length" class="buttons">
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="give-access-mcp"
+        (click)="openMcp()">
+        {{ 'giveAccess.connectMcp' | transloco }}
+      </button>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="give-access-copy-key"
+        (click)="copyKey()">
+        {{
+          (copied() === 'key' ? 'giveAccess.copied' : 'giveAccess.copyKey')
+            | transloco
+        }}
+      </button>
+    </div>
+    <span class="cdk-visually-hidden" role="status">{{
+      copied() === 'key' ? ('giveAccess.copied' | transloco) : ''
+    }}</span>
+    <p *ngIf="copied() === 'failed'" role="alert">
+      {{ 'giveAccess.copyFailed' | transloco }}
+    </p>
+  </ng-template>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button
+    mat-button
+    type="button"
+    data-testid="give-access-done"
+    (click)="done.emit()">
+    {{ 'giveAccess.done' | transloco }}
+  </button>
+</mat-dialog-actions>

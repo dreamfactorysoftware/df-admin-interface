@@ -8,6 +8,7 @@ export interface DmConfirmData {
   message: string;
   confirm: string;
   cancel: string;
+  /** It takes something away: the focus starts on the way out. */
   danger?: boolean;
   /**
    * A second, alternative confirm (e.g. "Delete and unmask 3"). The dialog
@@ -20,17 +21,21 @@ export interface DmConfirmData {
 @Component({
   selector: 'df-dm-confirm-dialog',
   standalone: true,
-  imports: [NgIf, MatDialogModule, MatButtonModule],
+  imports: [NgIf, MatButtonModule, MatDialogModule],
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
-    <div mat-dialog-content *ngIf="data.message">{{ data.message }}</div>
-    <div mat-dialog-actions align="end">
+    <div mat-dialog-content *ngIf="data.message">
+      {{ data.message }}
+    </div>
+    <div mat-dialog-actions>
       <button
-        mat-button
+        mat-flat-button
+        color="primary"
         type="button"
-        [mat-dialog-close]="false"
-        data-testid="dm-confirm-cancel">
-        {{ data.cancel }}
+        [attr.cdkFocusInitial]="data.danger ? null : ''"
+        [mat-dialog-close]="true"
+        data-testid="dm-confirm-ok">
+        {{ data.confirm }}
       </button>
       <button
         *ngIf="data.extra"
@@ -41,15 +46,12 @@ export interface DmConfirmData {
         {{ data.extra }}
       </button>
       <button
-        mat-flat-button
-        color="primary"
+        mat-button
         type="button"
-        cdkFocusInitial
-        class="confirm"
-        [class.danger]="data.danger"
-        [mat-dialog-close]="true"
-        data-testid="dm-confirm-ok">
-        {{ data.confirm }}
+        [attr.cdkFocusInitial]="data.danger ? '' : null"
+        [mat-dialog-close]="false"
+        data-testid="dm-confirm-cancel">
+        {{ data.cancel }}
       </button>
     </div>
   `,
@@ -59,17 +61,8 @@ export interface DmConfirmData {
       @include df-dialog-surface;
 
       [mat-dialog-content] {
-        color: var(--df-text-2);
-        font-size: var(--df-font-size-sm);
-        max-width: 420px;
         // One sentence per line (what is deleted, then what stays).
         white-space: pre-line;
-      }
-
-      .confirm.danger {
-        --mdc-filled-button-container-color: var(--df-danger-soft);
-        --mdc-filled-button-label-text-color: var(--df-danger);
-        border: 1px solid var(--df-danger-border);
       }
     `,
   ],

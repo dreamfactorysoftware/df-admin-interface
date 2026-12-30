@@ -1,10 +1,7 @@
-export async function generateApiKey(hostname: string, appname: string) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(`${hostname}${appname}${Date.now()}`);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray
-    .map(byte => byte.toString(16).padStart(2, '0'))
-    .join('');
-  return hashHex;
+/** A new API key, in the form the server makes them: 64 hex characters. */
+export function generateApiKey(): string {
+  // getRandomValues works on plain http, where crypto.subtle does not exist.
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
 }

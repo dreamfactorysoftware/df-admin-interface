@@ -5,7 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { TranslocoTestingModule, Translation } from '@ngneat/transloco';
 import { DfAiTestConnectionComponent } from './df-ai-test-connection.component';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const EN: Translation = require('src/assets/i18n/en.json');
 
 function buildForm(config: Record<string, unknown> = {}): FormGroup {
   return new FormGroup({
@@ -31,6 +35,11 @@ describe('DfAiTestConnectionComponent', () => {
         HttpClientTestingModule,
         NoopAnimationsModule,
         ReactiveFormsModule,
+        TranslocoTestingModule.forRoot({
+          langs: { en: EN },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+          preloadLangs: true,
+        }),
       ],
     });
     fixture = TestBed.createComponent(DfAiTestConnectionComponent);

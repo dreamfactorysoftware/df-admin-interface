@@ -61,6 +61,9 @@ const DF_AI_PACKAGE = 'dreamfactory/df-ai';
 const ENVIRONMENT_WAIT_MS = 4000;
 /** How long the alias list from the probe may stand in for a fresh load. */
 const PROBE_REUSE_MS = 60_000;
+/** The packages this tab was told have no budget routes, so that a reload
+ *  does not ask again until the server changes. */
+const UNSUPPORTED_KEY = 'aiBudgetsUnsupported';
 
 /** Maps a failed request to an availability state. */
 export function availabilityFromError(err: unknown): AiBudgetsAvailability {
@@ -154,6 +157,7 @@ export class AiBudgetsAvailabilityService {
 
   /** Explicit retry from an error state. Never call this on page load. */
   recheck(): void {
+    sessionStorage.removeItem(UNSUPPORTED_KEY);
     this.recheck$.next(this.recheck$.value + 1);
   }
 
@@ -187,6 +191,15 @@ export class AiBudgetsAvailabilityService {
           // The server lists its packages and df-ai is not one. No request.
           return of('unsupported');
         }
+        const installed = (packages ?? [])
+          .map(pkg => `${pkg.name}@${pkg.version}`)
+          .join();
+        if (
+          installed &&
+          sessionStorage.getItem(UNSUPPORTED_KEY) === installed
+        ) {
+          return of('unsupported');
+        }
         return this.http
           .get<{ resource?: ModelAlias[] }>(AI_BUDGETS_PROBE_URL, {
             context: silent(),
@@ -202,6 +215,9 @@ export class AiBudgetsAvailabilityService {
             }),
             catchError(err => {
               const state = availabilityFromError(err);
+              if (state === 'unsupported' && installed) {
+                sessionStorage.setItem(UNSUPPORTED_KEY, installed);
+              }
               this.forbiddenMessage =
                 state === 'forbidden' ? serverMessage(err) : null;
               return of(state);

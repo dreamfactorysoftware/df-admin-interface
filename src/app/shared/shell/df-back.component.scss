@@ -1,0 +1,32 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+.back {
+  display: inline-flex;
+  gap: var(--df-gap-control);
+  align-items: center;
+  min-height: var(--df-control-word);
+  margin-bottom: var(--df-gap-word);
+  color: var(--df-text-2);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    color: var(--df-text);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: 2px;
+  }
+}
+
+@include phone {
+  .back {
+    margin-bottom: 0;
+  }
+}

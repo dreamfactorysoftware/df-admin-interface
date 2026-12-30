@@ -1,5 +1,5 @@
 {
-  "retry": "Retry",
+  "retry": "Try again",
   "cancel": "Cancel",
   "baselines": "Baselines",
   "baseline": "Baseline",
@@ -13,7 +13,6 @@
   "scoreLabel": "{{pass}} of {{total}} checks pass",
   "checks": "Checks",
   "apply": "Apply",
-  "changesN": "{{count}} changes",
   "export": "Export",
   "exportJson": "JSON",
   "exportCsv": "CSV",
@@ -23,9 +22,11 @@
   "manual": "Manual checks",
   "status": {
     "pass": "Passes",
-    "fail": "Fails",
+    "fail": "Not met",
     "manual": "Check manually",
-    "na": "Not applicable"
+    "na": "Not applicable",
+    "inactive": "Not in force",
+    "empty": "Nothing to check yet"
   },
   "verticals": {
     "healthcare": "Healthcare",
@@ -36,20 +37,549 @@
     "general": "General"
   },
   "applyDialog": {
-    "title": "Apply {{name}} baseline?",
+    "title": "Apply {{name}}?",
     "none": "Your settings already match. Applying starts tracking this baseline.",
-    "turnOn": "Mask values now (masking On)",
-    "confirm": "Apply"
+    "confirm": "Apply",
+    "rules": "Which columns the new rules match shows after the next scan.",
+    "noMatch": "Matches no column now.",
+    "matches": "Matches {{names}}",
+    "why": {
+      "key": "The scan does not look at key columns: {{names}}.",
+      "notScanned": "Not scanned yet: {{names}}.",
+      "noName": "No column has such a name."
+    },
+    "idle": "Added as well, matching no column now:",
+    "later": "These change nothing for anybody until new keys get covered values:",
+    "anyway": "Save settings only",
+    "newKeys": "Mask new keys first",
+    "newRules": "It also adds rules for finding personal data:"
   },
   "toast": {
-    "applied": "{{name}} baseline applied",
-    "appliedOn": "{{name}} baseline applied. Masking is on.",
-    "appliedScanning": "{{name}} baseline applied. Scanning…",
-    "stopped": "Stopped tracking {{name}}"
+    "applied": "{{name}} applied",
+    "appliedScanning": "{{name}} applied. Scanning…",
+    "stopped": "Stopped tracking {{name}}. Its settings and rules stay.",
+    "fixed": {
+      "pass": "Saved. The check passes now.",
+      "inactive": "Saved. It takes effect when masking is on.",
+      "open": "Saved. Still open: {{why}}",
+      "inactiveNew": "Saved. It counts once new keys get covered values."
+    },
+    "exported": "Saved as {{file}}",
+    "chosen": "{{name}} is your baseline now",
+    "unchosen": "{{name}} is no longer your baseline",
+    "appliedLater": "{{name}} settings saved. They count once new keys get covered values.",
+    "undone": "Undone",
+    "notExported": "Not saved. Could not be read: {{parts}}. Try again."
   },
   "empty": {
     "loadFailed": "Couldn't load compliance baselines",
     "detailFailed": "Couldn't load this baseline",
     "none": "No baselines"
+  },
+  "exportReport": "Report",
+  "askSomeone": "Ask someone else",
+  "askFor": "Ask someone else: {{title}}",
+  "disclaimer": "Shows the DreamFactory settings that support these requirements. It is not a certification and does not cover anything outside DreamFactory.",
+  "rest": {
+    "fail": "{{count}} not met",
+    "inactive": "{{count}} not in force",
+    "empty": "{{count}} with nothing to check yet",
+    "manual": "{{count}} to check by hand"
+  },
+  "finding": {
+    "inactive": {
+      "preview": "Not in force: masking is in Preview.",
+      "off": "Not in force: masking is off.",
+      "newKeys": "Set. It counts in full once new keys get covered values."
+    },
+    "empty": "Nothing to check yet: no scan has found a column.",
+    "twin": "A column is marked not personal without a reason"
+  },
+  "fixDialog": {
+    "confirm": "Change setting",
+    "affected": "These get something else then: {{names}}.",
+    "nobody": "Nobody gets anything else then.",
+    "unknown": "Who gets something else then could not be read.",
+    "later": "It takes effect when masking is on. Nothing else changes.",
+    "change": {
+      "ai": "AI and MCP sessions always get covered values.",
+      "admins": "Only admins you pick see real values, instead of all of them.",
+      "grants": "Longer access to real values ends after {{hours}} hours.",
+      "roles": "These roles no longer see restricted real values: {{roles}}.",
+      "format": "{{lines}}"
+    },
+    "laterNew": "It counts once new keys get covered values. Nothing else changes."
+  },
+  "ask": {
+    "why": "This is set on the server, not here. Send this text to the person who runs it.",
+    "intro": "A setting on our DreamFactory server ({{instance}}) needs to change.",
+    "check": "Check: {{title}} ({{name}} baseline)",
+    "found": "Found: {{detail}}",
+    "refs": "Reference: {{refs}}",
+    "after": "Afterwards, the check shows the result here: {{page}}",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "notCopied": "Couldn't copy. Select the text instead.",
+    "close": "Close",
+    "link": "Open the logs",
+    "who": "Whom do you ask?",
+    "forget": "Remove note",
+    "notKept": "Couldn't save whom you asked.",
+    "means": "What it means: {{words}}"
+  },
+  "report": {
+    "back": "Back to the checks",
+    "print": "Save as PDF",
+    "title": "{{name}} baseline report: {{scope}}",
+    "scope": "This report shows how DreamFactory is set up against the baseline. It helps with an audit. It is not a certification and covers nothing outside DreamFactory.",
+    "instance": "Instance",
+    "date": "Date",
+    "preparedBy": "Prepared by",
+    "masking": "Masking",
+    "open": "What is not met, most harmful first",
+    "passed": "Checks that pass",
+    "manual": "To check by hand",
+    "result": "Result, date, initials",
+    "state": "State",
+    "check": "Check",
+    "refs": "Reference",
+    "columns": "Personal data",
+    "column": "Column",
+    "class": "Kind",
+    "returns": "Returned as",
+    "real": "Real value",
+    "unknown": "Not known",
+    "unread": "The columns could not be read when this report was made.",
+    "noColumns": "The scan found no personal data in {{columns}}.",
+    "nothingScanned": "No column has been scanned, so nothing is known about personal data.",
+    "who": "Who can read it",
+    "canRead": "Can read",
+    "short": {
+      "title": "In short",
+      "checksTitle": "Checks",
+      "personalTitle": "Personal data",
+      "whoTitle": "Who can read it",
+      "recordTitle": "Record of reads",
+      "checks": "{{pass}} of {{checked}} checks pass.",
+      "kind": {
+        "key": "Keys",
+        "agent": "AI",
+        "person": "People",
+        "admin": "Admins"
+      },
+      "unlogged": "Not every read is written down.",
+      "getsMasked": "Only covered: {{names}}.",
+      "getsUndecided": "Covered, some columns to check: {{names}}.",
+      "nobodyReal": "Nobody gets real values.",
+      "realCalls": "{{period}} {{count}} calls are recorded as answered with real values of personal columns.",
+      "realCall": "{{period}} 1 call is recorded as answered with real values of personal columns.",
+      "realCallsNone": "{{period}} no call is recorded as answered with real values of personal columns.",
+      "withReal": "With real values.",
+      "strictTitle": "First to know",
+      "strict": "{{kind}} ({{columns}}): real values for {{names}}.",
+      "strictNone": "No personal data goes out as it is stored.",
+      "apart": {
+        "masked": "{{name}} (not {{columns}})",
+        "real": "{{name}} (only {{columns}})"
+      },
+      "databases": "{{databases}} scanned.",
+      "databasesEmpty": "{{databases}} scanned, {{empty}} without columns.",
+      "groups": "{{columns}}: {{groups}}.",
+      "group": {
+        "masked": "{{count}} personal",
+        "review": "{{count}} to check",
+        "clear": "{{count}} not personal",
+        "none": "{{count}} with nothing found",
+        "later": "{{count}} undecided that reach nobody or do not look personal"
+      },
+      "strictLikely": "{{kind}}, likely and not decided ({{columns}}): as stored for {{names}}."
+    },
+    "readersUnread": "Who can read it could not be looked up when this report was made.",
+    "nobody": "No key, person or admin can read it through DreamFactory.",
+    "noOne": "Nobody",
+    "notRecorded": "Not recorded",
+    "unreadKind": {
+      "key": "The keys and roles could not be read, so keys are missing here.",
+      "agent": "The AI servers and agents could not be read, so they are missing here.",
+      "person": "The users could not be read, so people are missing here.",
+      "admin": "The admins could not be read, so they are missing here."
+    },
+    "name": "Name",
+    "gets": "Gets",
+    "kind": {
+      "key": "Key",
+      "agent": "AI",
+      "person": "Person",
+      "admin": "Admin"
+    },
+    "sight": {
+      "clear": "Real values",
+      "partly": "Partly covered",
+      "masked": "Covered",
+      "unknown": "Not known",
+      "none": "–",
+      "check": "Covered, some to check",
+      "undecided": "Undecided columns, as stored"
+    },
+    "someRows": "Only some rows",
+    "undecidedReal": "To check, as stored: {{names}}",
+    "roleless": "Keys without a role, usable only with a signed-in session: {{names}}.",
+    "cleared": {
+      "title": "Marked not personal by a person",
+      "none": "No column was marked not personal by a person.",
+      "sample": "Not personal because the sample data came so, not because a person said it: {{columns}}.",
+      "why": "They stay as stored because a person said so, not the scan.",
+      "by": "Who",
+      "at": "When",
+      "reason": "Reason",
+      "noReason": "Without a reason",
+      "open": "Without a reason, so to check"
+    },
+    "withoutRole": "Without a role of their own, they read what the key they use can read: {{names}}.",
+    "undecided": {
+      "review": "To check",
+      "reviewWhy": "Nobody has decided whether they are personal.",
+      "none": "Nothing found",
+      "noneWhy": "The scan recognized nothing in them. They may still hold personal data."
+    },
+    "reads": {
+      "real": "Real values",
+      "byAdmins": "{{count}} by admins.",
+      "masked": "Covered",
+      "unknown": "Not known",
+      "look": "See them in Activity",
+      "why": {
+        "no_log": "Single calls are not written down.",
+        "before_recording": "They came before this was recorded, from {{when}} on.",
+        "not_scanned": "No scan had read the table yet.",
+        "not_covered": "Data masking does not cover the database.",
+        "unreadable": "The answer could not be looked into.",
+        "other": "The server gives no reason."
+      },
+      "byAdminsAll": "Admins made {{count}} of all {{of}}, tests included.",
+      "since": "Since {{when}}",
+      "days": "In the last {{days}} days",
+      "count": "Reads",
+      "testCount": "Tests",
+      "note": "Note",
+      "elsewhere": "{{names}} and {{count}} in other tables",
+      "caption": "Reads of personal data. {{period}}",
+      "returned": "Returned"
+    },
+    "values": {
+      "unknown": "Who gets real values could not be read."
+    },
+    "realFor": "Real value for {{names}}, else {{masked}}",
+    "people": "People",
+    "createdBy": "Created by {{name}}",
+    "withRole": "{{kind}}, role {{role}}",
+    "realOnly": "Real values for {{names}}",
+    "sample": "{{label}}, made-up data",
+    "api": "API",
+    "allApis": "All APIs",
+    "about": "Only {{api}}: personal data, readers and reads. The checks, the changes and the line about masking cover the whole server.",
+    "apart": {
+      "real": "Real values only for {{names}}",
+      "masked": "Covered only: {{names}}"
+    },
+    "person": {
+      "key": "With the key {{names}}.",
+      "keys": "With the keys {{names}}.",
+      "none": "No working key has this role.",
+      "signedIn": "Last sign-in {{when}}.",
+      "never": "Has never signed in."
+    },
+    "record": {
+      "none": "{{period}} no read of personal data is recorded.",
+      "look": "See the {{count}} in Activity",
+      "lookNotKnown": "See the {{count}} not known",
+      "about": "Answered reads of personal columns. Tests, refused calls and what admins read on these pages are not counted. One call can hold real and covered values.",
+      "table": "Table",
+      "last": "Last read",
+      "gone": "This API no longer exists",
+      "more": "{{count}} more rows are left out.",
+      "nobody": "Without a key",
+      "goneCaller": "Deleted, number {{id}}",
+      "goneOne": "one that was deleted",
+      "goneMany": "{{gone}} that were deleted",
+      "kind": {
+        "key": "Key",
+        "agent": "AI",
+        "admin": "Admin",
+        "person": "Person",
+        "nobody": ""
+      },
+      "both": "Some held both.",
+      "how": "With real values: {{real}}, covered: {{masked}}.",
+      "nobodyOutside": "{{period}} no app or AI has read personal data.",
+      "here": "Admins read it on these pages: {{real}} with real values, {{masked}} covered.",
+      "hereNotKnown": "From these pages, columns not known: {{count}}{{tables}}.",
+      "personal": "Reads of personal data: {{said}}",
+      "realTo": "Real values went to {{names}}.",
+      "noApp": "No app or AI has read personal data."
+    },
+    "part": {
+      "checks": "the checks",
+      "columns": "which columns are personal",
+      "readers": "who can read them",
+      "people": "with which key people read",
+      "settings": "the settings",
+      "inventory": "the list of columns",
+      "databases": "the databases",
+      "scan_history": "when the databases were scanned",
+      "decisions": "what people decided",
+      "reads": "who read what",
+      "activity": "the latest changes",
+      "log": "since when calls are recorded"
+    },
+    "missing": "This report is not complete. Could not be read: {{parts}}.",
+    "again": "Try again",
+    "reading": "Reading…",
+    "format": {
+      "redact": "covered completely",
+      "last4": "covered except for the last four characters",
+      "initial": "covered except for the first letter",
+      "year": "only the year",
+      "year_month": "only the year and the month",
+      "number": "covered, another number in its place",
+      "token": "covered, a code in its place",
+      "null": "left empty",
+      "span": "covered where the text holds personal data"
+    },
+    "changes": {
+      "title": "Changes to masking",
+      "none": "No change is recorded.",
+      "what": "Change",
+      "tried": "Tried and taken back within minutes"
+    },
+    "kindGovernment": "Government numbers",
+    "change": {
+      "no": "Reads only.",
+      "both": "Can change and delete rows in {{tables}}.",
+      "write": "Can change rows in {{tables}}.",
+      "delete": "Can delete rows in {{tables}}."
+    }
+  },
+  "groups": {
+    "empty": "Nothing to check yet: no scan has found a column.",
+    "pass": "Passes",
+    "na": "Not applicable",
+    "open": {
+      "high": "High, not met: {{count}}",
+      "medium": "Medium, not met: {{count}}",
+      "low": "Low, not met: {{count}}"
+    }
+  },
+  "lost": "It cannot be made up for later.",
+  "exact": "Exact setting",
+  "exactFor": "Exact setting: {{title}}",
+  "look": "Look",
+  "lookFor": "Look at the columns: {{title}}",
+  "askAgain": "Ask again",
+  "asked": {
+    "who": "Asked {{who}}, {{when}}",
+    "copied": "Request copied, {{when}}"
+  },
+  "passNote": {
+    "cleared": "{{columns}} marked not personal by a person, where the scan was not sure of such data.",
+    "unchecked": "Nothing found in {{columns}}, and nobody has decided about them.",
+    "twin": "{{column}} is marked not personal without a reason, unlike {{names}}."
+  },
+  "plain": {
+    "audit": "Not every read is written down, so nobody can look up later who read what.",
+    "retention": "The record of who changed masking is deleted after {{days}} days.",
+    "https": "The address set for this server is not https. What is sent without https, passwords included, can be read on the way.",
+    "debug": "When a call fails, the caller sees internal details of the server.",
+    "cors": "Scripts on any website may call your APIs from a browser.",
+    "rate_limit": "Nothing limits how many calls one key can make.",
+    "root_admin": "Every admin can give access to real values and turn masking off.",
+    "open_registration": "Anyone can create an account.",
+    "sessionForever": "Someone who signed in once may never have to sign in again.",
+    "session": {
+      "days": "Someone who signed in can go on for {{count}} days without signing in again.",
+      "hours": "Someone who signed in can go on for {{count}} hours without signing in again.",
+      "minutes": "Someone who signed in can go on for {{count}} minutes without signing in again."
+    },
+    "undecided": "The scan found nothing in them or could not look, and nobody has confirmed it. If they hold personal data, it goes out as stored.",
+    "masking_mode": "Whoever may read these columns gets the real values.",
+    "masking_scanned": "Personal data in columns no scan has read lately stays unnoticed.",
+    "masking_review": "The scan took these columns for personal data, and nobody has decided about them.",
+    "masking_classes": "Someone marked columns as not personal that look like personal data, or gave no reason.",
+    "masking_format": "Covered values show more than this baseline allows.",
+    "access_ai": "AI agents can get real values and pass them on in their answers.",
+    "access_admins_all": "Every admin sees real values, needed or not.",
+    "access_grant_expiry": "Someone who needed real values once keeps getting them.",
+    "access_roles_restricted": "What apps with these roles may read, they get as it is, the strictest kinds of personal data too.",
+    "access_inactive_admins": "Accounts nobody uses can still sign in and read.",
+    "auditInside": "The request log has the calls to your APIs. What scripts, scheduled tasks and built APIs read inside the server is not in it.",
+    "requestLogRetention": "The log of calls deletes each after {{days}} days, and this baseline asks for {{minDays}} days.",
+    "reviewOf": "To check: {{count}}. {{later}} more are undecided: only administrators get them, or nothing in them looks personal.",
+    "undecidedOf": "Undecided columns: {{review}}. The scan found nothing in {{none}} more."
+  },
+  "requestLog": {
+    "empty": "DreamFactory's request log is on and holds no call yet.",
+    "since": "{{recorded}} The log leaves out the values callers searched for and the rows they got.",
+    "forever": "{{recorded}} They are kept without end. The log leaves out the values callers searched for and the rows they got.",
+    "days": "{{recorded}} Each call is deleted after {{days}} days. The log leaves out the values callers searched for and the rows they got.",
+    "but": "The log this check asks for does not cover every database."
+  },
+  "chosen": "Our baseline",
+  "chosenBy": "Our baseline, chosen by {{name}}",
+  "choose": "Make it our baseline",
+  "unchoose": "No longer ours",
+  "stake": "{{level}}. {{who}}",
+  "level": {
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
+  "acts": {
+    "server": "Set by whoever runs the server.",
+    "data": "For someone who knows the data.",
+    "admin": "An admin can change it in DreamFactory."
+  },
+  "forManagement": "Page for a meeting: {{api}}",
+  "preparing": "Preparing the page: asking for one record as each caller…",
+  "values": {
+    "newKeys": {
+      "masked": "New keys get covered values.",
+      "real": "New keys get real values.",
+      "title": "New keys get covered values"
+    },
+    "waits": "First mask new keys. Until then this setting changes nothing for anybody.",
+    "waitsAdmins": "The settings are made, but administrators still get real values."
+  },
+  "undo": "Undo",
+  "chooseNote": "Changes no setting",
+  "readersDialog": {
+    "failed": "Who gets real values could not be read.",
+    "moreTables": "{{count}} more tables",
+    "follows": "Covered with {{name}}",
+    "newKeys": "Every key made from now on, and scripts on the server.",
+    "open": "Still open afterwards: {{open}}",
+    "affects": "This changes what {{names}} get today.",
+    "affectsNone": "No key that exists gets anything else."
+  },
+  "track": "Start tracking",
+  "applies": {},
+  "applyName": "Apply {{name}}",
+  "audit": {
+    "what": "DreamFactory stands between databases and the apps, people and AI agents that read them. Each comes in with a key, and rules decide what it gets. This is what the rules were at that moment.",
+    "for": "For the audit on",
+    "asOf": "As of {{at}}. Prepared by {{by}}.",
+    "holds": "What holds",
+    "how": "How it is known",
+    "reference": "Reference",
+    "changed": "What changed last",
+    "openTitle": "What is undecided or not known",
+    "helps": "Helps with a {{baseline}} audit. Not a certificate.",
+    "reading": "Working out what holds",
+    "remind": "Remind {{who}}",
+    "reminded": "{{who}} was reminded.",
+    "noMail": "No mail went out: this server cannot send any yet.",
+    "save": "Save as table",
+    "closed": "No key reads {{table}}.",
+    "letIn": "A caller was let in to {{table}} against its role.",
+    "noAnswer": "{{table}} did not answer a caller that may read it.",
+    "readBy": "{{table}} is read by {{who}}.",
+    "by": {
+      "real": "{{who}} (with real {{kinds}})",
+      "covered": "{{who}} (covered)",
+      "undecided": "{{who}} (with undecided columns)",
+      "plain": "{{who}}",
+      "coveredOpen": "{{who}} (covered, but {{columns}} undecided)"
+    },
+    "readMore": {
+      "one": "1 more table with personal data is read. It is in the report below.",
+      "other": "{{n}} more tables with personal data are read. They are in the report below."
+    },
+    "reason": "{{who}} gets real {{kind}} from {{api}}.",
+    "noKey": "Nobody without a key gets anything.",
+    "noKeyGot": "Somebody without a key gets data from {{apis}}.",
+    "noKeyUnknown": "Whether somebody without a key gets anything.",
+    "record": "Every read of the databases is written down.",
+    "why": "Why {{who}} sees real {{kinds}} of {{api}}",
+    "whyMany": "Why {{who}} see real {{kinds}} of {{api}}",
+    "undecided": {
+      "one": "Whether 1 column of {{api}} is personal",
+      "other": "Whether {{n}} columns of {{api}} are personal"
+    },
+    "typed": "What people typed into free text in {{tables}}",
+    "outside": "Copies that were made outside this server",
+    "outsideSince": "Calls before {{on}}, and copies that were made outside this server",
+    "known": {
+      "worked": "Worked out {{at}}",
+      "tried": "Tried {{at}}",
+      "notTried": "Not tried",
+      "yesOn": "Yes from {{by}}, {{on}}",
+      "yes": "Yes from {{by}}",
+      "again": "asked again {{on}}",
+      "since": "Since {{on}}",
+      "asked": "{{who}}, asked {{at}}",
+      "noReason": "Nobody has given a reason",
+      "undecided": "Nobody has decided",
+      "never": "Cannot be known here",
+      "notWritten": "Not written down",
+      "markedBy": "Marked so by {{by}}, {{on}}, without a reason",
+      "marked": "Marked so without a reason"
+    },
+    "headline": {
+      "closed": "No key reads {{tables}}.",
+      "sees": {
+        "one": "{{who}} reads real {{kinds}}.",
+        "other": "{{who}} read real {{kinds}}."
+      },
+      "callers": {
+        "one": "1 caller",
+        "other": "{{n}} callers"
+      },
+      "noReal": "No app or AI agent reads real personal data.",
+      "plain": "Who reads personal data",
+      "nothing": "No personal data is known here yet.",
+      "noRealOpen": {
+        "one": "No app or AI agent reads real values of columns marked personal. 1 column they read is undecided.",
+        "other": "No app or AI agent reads real values of columns marked personal. {{n}} columns they read are undecided."
+      },
+      "scope": "{{scope}}: {{text}}",
+      "allApis": "All APIs"
+    },
+    "table": {
+      "part": "Part",
+      "what": "What",
+      "known": "How it is known",
+      "reference": "Reference",
+      "asOf": "As of",
+      "by": "Prepared by"
+    },
+    "recordCalls": "Every call to the APIs is written down, what scripts read inside the server is not.",
+    "recordGaps": "The record of calls lacks recent ones.",
+    "recordInside": "What scripts and scheduled tasks read inside the server",
+    "noKeyFrom": "Nobody without a key gets anything from {{apis}}.",
+    "noKeyUnknownFrom": "Whether somebody without a key gets anything from {{apis}}.",
+    "try": "Try it now",
+    "trying": "Trying",
+    "whyNot": "Why {{column}} is not personal",
+    "whyNotMore": {
+      "one": "Why 1 more column of {{api}} is not personal",
+      "other": "Why {{n}} more columns of {{api}} are not personal"
+    },
+    "columns": {
+      "one": "1 column",
+      "other": "{{n}} columns"
+    },
+    "health": "Likely health data in {{table}} ({{columns}}) goes as stored to {{who}}.",
+    "healthNobody": "No key gets the likely health data in {{tables}} as stored."
+  },
+  "askKind": {
+    "title": "What kind of organization is this?",
+    "why": "It decides which baseline opens here. Changes no setting."
+  },
+  "after": {
+    "passes": "Then this check passes: {{checks}}.",
+    "passesMany": "Then these checks pass: {{checks}}.",
+    "passesNone": "No check passes with this alone.",
+    "left": "Real values stay for {{names}}.",
+    "nobody": "Then nobody gets real values.",
+    "withReason": "{{name}} (reason recorded)"
   }
 }

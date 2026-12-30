@@ -1,0 +1,96 @@
+@use '../../styles/screens' as *;
+
+.line {
+  display: block;
+}
+
+.name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--df-field-s) minmax(0, 1fr);
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-block);
+}
+
+.name + .wrong {
+  margin-top: var(--df-gap-control);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--df-field-l);
+  gap: var(--df-gap-section);
+  margin-top: var(--df-gap-block);
+
+  &.alone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// What has to be known before the press below it.
+.before {
+  display: grid;
+  gap: var(--df-gap-control);
+
+  &:not(:empty) {
+    margin-top: var(--df-gap-block);
+  }
+}
+
+.needed {
+  display: grid;
+  gap: var(--df-gap-control);
+  max-width: var(--df-measure);
+
+  &:not(:last-child) {
+    margin-bottom: var(--df-gap-item);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.hit {
+  font: var(--df-type-lead);
+}
+
+.df-actions > .wrong {
+  flex: 1 0 100%;
+  max-width: none;
+}
+
+.another {
+  margin-top: var(--df-gap-block);
+}
+
+.prepared {
+  max-width: var(--df-measure);
+  margin: 0 0 var(--df-gap-item);
+  color: var(--df-text-2);
+}
+
+ul.prepared {
+  display: grid;
+  gap: var(--df-gap-item);
+  padding-left: var(--df-gap-block);
+}
+
+.unclear {
+  display: grid;
+  justify-items: start;
+  gap: var(--df-gap-item);
+  margin-top: var(--df-gap-block);
+}
+
+@include narrow {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@include phone {
+  .name {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

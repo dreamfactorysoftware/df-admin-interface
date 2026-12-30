@@ -1,1 +1,8 @@
-/* Styles for DfPaywallModal. Add or move specific styles here if needed. */
+@use '../df-dialog-surface' as *;
+
+@include df-dialog-surface;
+
+mat-dialog-content {
+  box-sizing: border-box;
+  width: min(640px, 80vw);
+}

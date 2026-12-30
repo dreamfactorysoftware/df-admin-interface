@@ -1,0 +1,141 @@
+@use '../../styles/screens' as *;
+@use './link-page';
+
+.up {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-block) var(--df-gap-section);
+  align-items: flex-end;
+  justify-content: space-between;
+
+  > div {
+    flex: 1 1 520px;
+    min-width: 0;
+  }
+}
+
+dl {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--df-text);
+}
+
+dt,
+dd {
+  box-sizing: border-box;
+  min-height: var(--df-row);
+  margin: 0;
+  padding: var(--df-gap-control) var(--df-gap-block) var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-border);
+}
+
+dt {
+  color: var(--df-text-2);
+}
+
+dd {
+  overflow-wrap: anywhere;
+}
+
+.secret {
+  display: block;
+  margin-top: var(--df-gap-item);
+}
+
+.stopped {
+  margin-top: var(--df-gap-item);
+}
+
+.samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+  gap: var(--df-gap-section);
+  align-items: start;
+  margin-top: var(--df-gap-section);
+
+  p,
+  .act {
+    margin-top: var(--df-gap-control);
+    overflow-wrap: anywhere;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+caption {
+  padding-bottom: var(--df-gap-control);
+  border-bottom: 1px solid var(--df-text);
+  font: var(--df-type-section);
+  text-align: left;
+  overflow-wrap: anywhere;
+
+  small {
+    margin-left: var(--df-gap-control);
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+  }
+}
+
+th,
+td {
+  height: var(--df-row-dense);
+  padding: 0 var(--df-gap-item) 0 0;
+  border-bottom: 1px solid var(--df-border);
+  overflow: hidden;
+  font: var(--df-type-body);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// A bar has no letters to cut off.
+td:has(df-covered) {
+  text-overflow: clip;
+}
+
+th {
+  width: 30%;
+  color: var(--df-text-2);
+}
+
+.more {
+  margin-top: var(--df-gap-block);
+}
+
+.how {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-item);
+  justify-items: start;
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-section);
+}
+
+.how .df-code {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 420px; /* design: a text of twenty lines */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.secret {
+  overflow-wrap: anywhere;
+}
+
+@include phone {
+  // Three values beside a name leave none of them room.
+  td:nth-of-type(n + 3) {
+    display: none;
+  }
+
+  th {
+    width: 38%;
+  }
+}

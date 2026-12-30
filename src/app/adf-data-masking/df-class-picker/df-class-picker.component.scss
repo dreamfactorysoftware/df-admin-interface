@@ -1,83 +1,45 @@
-@use '../dm-tier' as *;
-@include dm-tiers;
+@use '../../../styles/screens' as *;
 
 :host {
-  display: inline-flex;
+  display: flex;
   max-width: 100%;
   min-width: 0;
+  width: 100%;
 }
 
+// The kind of data as a select.
 .chip {
   align-items: center;
-  background: var(--dm-tier-soft);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  color: var(--dm-tier-ink);
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  font-size: var(--df-font-size-xs);
-  font-weight: var(--df-font-weight-medium);
-  gap: 2px;
-  height: 24px;
-  max-width: 100%;
+  background: var(--df-field);
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  box-sizing: border-box;
+  color: var(--df-text);
+  display: flex;
+  font: var(--df-type-body);
+  gap: var(--df-gap-control);
+  height: var(--df-control);
+  justify-content: space-between;
   min-width: 0;
-  padding: 0 4px 0 10px;
-  transition:
-    background-color var(--df-duration-standard) var(--df-ease-standard),
-    border-color var(--df-duration-standard) var(--df-ease-standard),
-    color var(--df-duration-standard) var(--df-ease-standard);
+  padding: 0 var(--df-gap-control) 0 var(--df-inset);
+  text-align: left;
+  width: 100%;
 
   &:hover:not(:disabled) {
-    border-color: var(--dm-tier);
-  }
-
-  &:focus-visible {
-    box-shadow: var(--df-focus-ring);
-    outline: none;
+    border-color: var(--df-text);
   }
 
   &:disabled {
-    cursor: default;
-    opacity: 0.7;
+    border-color: var(--df-border);
   }
 
-  // Undecided: outlined, no wash. Matches the hollow strip tick.
+  // Only suggested: nobody has decided.
   &.is-review {
-    background: transparent;
-    border: 1px dashed var(--dm-tier);
+    border: 1px dashed var(--df-draft-edge);
   }
 
-  // Not sensitive: quiet text. The outline and caret come back on row
-  // hover or keyboard focus, so a column of clear rows is not a wall of
-  // identical chips.
   &.is-clear {
-    background: transparent;
-    border-color: transparent;
-    color: var(--df-text-muted);
-    font-weight: var(--df-font-weight-body);
-
-    .chip-caret {
-      opacity: 0;
-    }
-
-    &:focus-visible {
-      border-color: var(--df-border);
-
-      .chip-caret {
-        opacity: 0.7;
-      }
-    }
-  }
-}
-
-:host-context(.row:hover) .chip.is-clear,
-:host-context(.row:focus-within) .chip.is-clear {
-  border-color: var(--df-border);
-  color: var(--df-text-muted);
-
-  .chip-caret {
-    opacity: 0.7;
+    color: var(--df-text-2);
   }
 }
 
@@ -87,84 +49,39 @@
   white-space: nowrap;
 }
 
-.chip-lock {
-  font-size: 13px;
-  height: 13px;
-  margin: 0 2px 0 -3px;
-  width: 13px;
-}
-
 .chip-caret {
-  font-size: 16px;
+  color: var(--df-text-2);
+  flex: none;
   height: 16px;
-  opacity: 0.7;
   width: 16px;
 }
 
 // Menu content renders in the overlay but these classes are on our own
 // template nodes, so component-scoped styles still apply.
 .menu-group {
-  align-items: center;
-  color: var(--df-text-muted);
-  display: flex;
-  font-size: var(--df-font-size-xs);
-  font-weight: var(--df-font-weight-medium);
-  gap: var(--df-space-2);
-  padding: var(--df-space-3) var(--df-space-4) var(--df-space-1);
-}
-
-.menu-dot {
-  background: var(--dm-tier-fill);
-  border-radius: 50%;
-  height: 8px;
-  width: 8px;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+  padding: var(--df-inset) var(--df-inset) var(--df-gap-word);
 }
 
 .menu-item {
   align-items: center;
   display: flex;
-  font-size: var(--df-font-size-sm);
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   justify-content: space-between;
   width: 100%;
 }
 
 .menu-check {
-  color: var(--df-accent);
-  font-size: 18px;
-  height: 18px;
+  color: var(--df-text);
   margin: 0 !important;
-  width: 18px;
-}
-
-.is-current .menu-item {
-  font-weight: var(--df-font-weight-medium);
 }
 
 .menu-sep {
-  border-top: 1px solid var(--df-border-2);
-  margin: var(--df-space-1) 0;
+  border-top: 1px solid var(--df-border);
+  margin: var(--df-gap-word) 0;
 }
 
-.mat-mdc-menu-item {
-  min-height: 34px;
-}
-
-// The menu content uses theme tokens, so paint its panel with them too;
-// otherwise dark/phosphor ink lands on Material's light overlay surface.
 ::ng-deep .mat-mdc-menu-panel.dm-class-menu {
-  --mat-menu-container-color: var(--df-surface);
-  background: var(--df-surface);
-  max-height: min(480px, calc(100vh - 32px));
-}
-
-.mat-mdc-menu-item {
-  --mat-menu-item-label-text-color: var(--df-text);
-  color: var(--df-text);
-
-  &:hover:not([disabled]),
-  &.cdk-keyboard-focused,
-  &.cdk-program-focused {
-    background: var(--df-hover);
-  }
+  max-height: var(--df-scroll);
 }

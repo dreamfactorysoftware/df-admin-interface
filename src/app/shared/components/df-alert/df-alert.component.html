@@ -1,11 +1,19 @@
 <div *ngIf="showAlert" class="alert-container" [class]="alertType">
-  <fa-icon class="alert-icon" [icon]="icon" aria-hidden="true"></fa-icon>
-  <span class="alert-message" role="alert"><ng-content></ng-content></span>
+  <span class="alert-message" [attr.role]="role"
+    ><ng-content></ng-content
+    ><i *ngIf="tone" class="df-square" [class]="tone" aria-hidden="true"></i
+  ></span>
+  <ng-content select="button, a[mat-stroked-button]"></ng-content>
   <button
     *ngIf="dismissible"
     mat-icon-button
+    type="button"
     class="dismiss-alert"
+    [attr.aria-label]="'alerts.close' | transloco"
     (click)="dismissAlert()">
-    <fa-icon [icon]="faXmark">{{ 'alerts.close' }}</fa-icon>
+    <mat-icon svgIcon="close"></mat-icon>
   </button>
+  <div class="details">
+    <ng-content select="df-error-detail"></ng-content>
+  </div>
 </div>

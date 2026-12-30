@@ -1,0 +1,83 @@
+@use '../../styles/screens' as *;
+
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-control);
+  align-items: baseline;
+}
+
+h2 {
+  margin: 0;
+  font: var(--df-type-lead);
+}
+
+ul {
+  flex: 1 0 100%;
+  max-width: var(--df-measure);
+  margin: var(--df-gap-word) 0 var(--df-gap-control);
+  padding: 0;
+  border-top: 1px solid var(--df-text);
+  list-style: none;
+}
+
+li {
+  display: flex;
+  gap: var(--df-gap-word) var(--df-gap-block);
+  align-items: baseline;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: var(--df-row);
+  padding: var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-border);
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: 2px;
+  }
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+small {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.do {
+  display: flex;
+  flex: none;
+  gap: var(--df-gap-item);
+}
+
+// A single one goes on in the same line.
+.one {
+  flex: 0 1 auto;
+  margin: 0;
+  border: 0;
+
+  li {
+    flex-wrap: wrap;
+    gap: 0 var(--df-gap-item);
+    justify-content: flex-start;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .text {
+    font: var(--df-type-lead);
+  }
+}
+
+@include phone {
+  ul:not(.one) li {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: 0;
+  }
+}

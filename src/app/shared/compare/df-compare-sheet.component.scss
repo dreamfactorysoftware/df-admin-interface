@@ -1,0 +1,162 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+  height: 100%;
+  overflow: auto;
+  background: var(--df-bg);
+  color: var(--df-text);
+}
+/* What is chosen stands left, what is done with the page right. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--df-gap-item);
+  padding: var(--df-gap-item) var(--df-page-edge);
+
+  .api {
+    width: var(--df-field-m);
+  }
+  .state {
+    flex: 1;
+    color: var(--df-text-2);
+  }
+}
+.page {
+  padding: 0 var(--df-page-edge) var(--df-gap-section);
+}
+h1.mat-mdc-dialog-title {
+  margin: var(--df-gap-block) 0 var(--df-gap-control);
+  padding: 0;
+  font: var(--df-type-page);
+  letter-spacing: var(--df-tracking-page);
+
+  &::before {
+    display: none;
+  }
+}
+.about {
+  max-width: var(--df-measure);
+  margin: 0;
+  color: var(--df-text-2);
+}
+df-compare-picture {
+  margin-top: var(--df-gap-block);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--df-gap-section);
+  margin-top: var(--df-gap-section);
+}
+h2 {
+  margin: 0 0 var(--df-gap-item);
+  font: var(--df-type-section);
+}
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+dl,
+.facts :is(ul, ol) {
+  border-top: 1px solid var(--df-text);
+}
+dl > div,
+li {
+  padding: var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-border);
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: var(--df-gap-item);
+}
+dt,
+small {
+  color: var(--df-text-2);
+}
+dd span,
+small {
+  display: block;
+}
+small {
+  font: var(--df-type-note);
+}
+.facts p {
+  margin: 0 0 var(--df-gap-control);
+}
+p.after,
+.facts p.after {
+  margin: var(--df-gap-control) 0 0;
+}
+
+@include phone {
+  .tools .api {
+    width: 100%;
+  }
+  df-compare-picture {
+    /* design: a band runs to the edge of the window */
+    margin-inline: calc(-1 * var(--df-page-edge));
+  }
+  dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* a page, not a panel at the edge */
+::ng-deep
+  .compare-full.cdk-overlay-pane
+  .mdc-dialog__surface.mdc-dialog__surface {
+  border: 0;
+}
+
+/* on paper: only the copy under the body */
+::ng-deep .compare-paper {
+  position: absolute;
+  left: -9999px;
+  color: var(--df-text);
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+  /* Above the picture's own styles, which are for the screen:
+     always the compact lines */
+  .page df-compare-picture {
+    container-type: normal;
+    margin: 0;
+  }
+  /* Nothing explains a name that is cut off on paper. */
+  .page .who {
+    width: 240px;
+  }
+  .page .ink {
+    border-block: 1px solid var(--df-text);
+    background: none;
+  }
+}
+
+@media print {
+  ::ng-deep body.compare-printing {
+    > *:not(.compare-paper) {
+      display: none !important;
+    }
+    > .compare-paper {
+      position: static;
+      print-color-adjust: exact;
+    }
+  }
+
+  ::ng-deep html:has(body.compare-printing),
+  ::ng-deep body.compare-printing {
+    height: auto;
+    overflow: visible;
+    background: none;
+  }
+}

@@ -5,7 +5,7 @@
   <h3 class="group__title">
     {{ 'semanticCatalog.' + g.heading | transloco }}
   </h3>
-  <ul class="group__list">
+  <ul class="df-list group__list">
     <li *ngFor="let v of g.shown; trackBy: trackById">
       <df-semantic-entry
         [service]="service"
@@ -23,9 +23,8 @@
   </ul>
   <button
     *ngIf="g.shown.length < g.views.length"
-    mat-stroked-button
     type="button"
-    class="group__all"
+    class="act group__all"
     data-testid="semantic-show-all"
     (click)="showAll(g)">
     {{

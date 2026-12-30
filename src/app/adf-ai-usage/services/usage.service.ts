@@ -276,6 +276,8 @@ interface McpSeriesRowRaw {
 }
 
 export interface UsageBundle {
+  /** The usage request itself failed: `raw` is the zeroed fallback. */
+  failed?: boolean;
   raw: UsageResponse;
   mcp: McpUsageResponse;
   services: Map<number, ServiceLookupRow>;
@@ -368,7 +370,7 @@ export class UsageService {
     });
 
     // Silent by design: every request in this bundle degrades to an empty
-    // dataset (zero-state dashboard / "#N" name fallbacks); a toast per
+    // dataset ("#N" name fallbacks, zeroed usage plus `failed`); a toast per
     // failed analytics fetch would be noise. Intent is annotated per request.
     // A 200 without a usage object (Angular parses '' and 'null' to null)
     // gets the same zeroed shape, so consumers can read bundle.raw /
@@ -382,7 +384,7 @@ export class UsageService {
         })
         .pipe(
           map(body => (isJsonObject(body) ? body : emptyUsage(period))),
-          catchError(() => of(emptyUsage(period)))
+          catchError(() => of(null))
         ),
       mcp: this.http
         .get<McpUsageResponse>('/_internal/ai/mcp-usage', {
@@ -397,7 +399,13 @@ export class UsageService {
       users: this.getUsersLookup(),
       roles: this.getRolesLookup(),
       apps: this.getAppsLookup(),
-    }).pipe(map(b => b));
+    }).pipe(
+      map(b => ({
+        ...b,
+        failed: b.raw === null,
+        raw: b.raw ?? emptyUsage(period),
+      }))
+    );
   }
 
   /**

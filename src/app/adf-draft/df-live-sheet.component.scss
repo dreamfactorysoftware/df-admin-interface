@@ -1,0 +1,42 @@
+:host {
+  display: block;
+  max-width: var(--df-measure);
+}
+
+.made {
+  margin: 0;
+  color: var(--df-text-2);
+}
+
+.undone {
+  margin: var(--df-gap-control) 0 0;
+}
+
+section {
+  margin: var(--df-gap-block) 0;
+}
+
+h2 {
+  margin: 0 0 var(--df-gap-control);
+  font: var(--df-type-section);
+  letter-spacing: var(--df-tracking-section);
+}
+
+ul {
+  display: grid;
+  gap: var(--df-gap-control);
+  margin: 0;
+  padding-left: var(--df-gap-item);
+}
+
+li {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-top: var(--df-gap-block);
+}

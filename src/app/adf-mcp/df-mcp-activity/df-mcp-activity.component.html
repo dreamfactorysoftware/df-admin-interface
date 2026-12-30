@@ -1,0 +1,126 @@
+<div data-testid="mcp-activity-tab">
+  <df-mcp-tool-calls
+    #toolCalls
+    class="mcp-act-part"
+    [server]="store.service.name"
+    [version]="version"
+    [quietWhenNone]="state !== 'ready'"></df-mcp-tool-calls>
+
+  <p class="mcp-hint" *ngIf="state === 'loading'">Reading calls…</p>
+
+  <p class="mcp-act-problem" *ngIf="state === 'failed'">
+    <span
+      >Calls could not be read<i class="df-square no" aria-hidden="true"></i
+    ></span>
+    <button type="button" class="act" (click)="load()">Try again</button>
+  </p>
+
+  <div class="mcp-activity-none" *ngIf="state === 'empty'">
+    <p *ngIf="!toolCalls.testCount">
+      No client has called in the last 30 days.
+    </p>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      (click)="goToTab.emit('connect')">
+      Connect a client
+    </button>
+  </div>
+
+  <ng-container *ngIf="state === 'ready'">
+    <section
+      *ngIf="callers.length"
+      class="mcp-act-list"
+      data-testid="mcp-activity-callers">
+      <h2>Who called</h2>
+      <ul class="df-list">
+        <li class="mcp-act-row" *ngFor="let c of callers; trackBy: trackByName">
+          <span class="mcp-act-name">
+            <a
+              class="df-link df-name"
+              *ngIf="c.roleId; else plain"
+              [routerLink]="[roleRoute, c.roleId]"
+              >{{ c.name }}</a
+            >
+            <ng-template #plain
+              ><span class="df-name">{{ c.name }}</span></ng-template
+            >
+            <span class="mcp-hint" *ngIf="c.through && c.through !== c.name">{{
+              c.through
+            }}</span>
+          </span>
+          <span class="df-numeric">
+            {{ c.calls }} {{ c.calls === 1 ? 'call' : 'calls'
+            }}<ng-container *ngIf="c.refused"
+              >, {{ c.refused }} refused</ng-container
+            >
+          </span>
+          <span class="mcp-act-last df-numeric">{{
+            c.last ? (c.last | date: 'MMM d, HH:mm') : ''
+          }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="df-section mcp-act-list" data-testid="mcp-activity-tools">
+      <h2>Tools they used</h2>
+      <p class="mcp-hint" *ngIf="!tools.length">
+        Clients connected but called no tool.
+      </p>
+      <ul class="df-list" *ngIf="tools.length">
+        <li class="mcp-act-row" *ngFor="let t of tools; trackBy: trackByName">
+          <code class="mcp-act-name">{{ t.name }}</code>
+          <span class="df-numeric">
+            {{ t.calls }} {{ t.calls === 1 ? 'call' : 'calls'
+            }}<ng-container *ngIf="t.failed"
+              >, {{ t.failed }} failed</ng-container
+            >
+          </span>
+          <span class="mcp-act-do">
+            <button
+              class="act"
+              type="button"
+              [attr.aria-label]="'Try ' + t.name"
+              *ngIf="store.isServedTool(t.name)"
+              (click)="try(t.name)">
+              Try
+            </button>
+            <ng-container *ngIf="store.isServedTool(t.name) as on; else off">
+              <button
+                class="act"
+                type="button"
+                [attr.aria-label]="'Turn off ' + t.name"
+                (click)="store.setServedTool(t.name, false)"
+                [attr.data-testid]="'mcp-tool-off-' + t.name">
+                Turn off
+              </button>
+            </ng-container>
+            <ng-template #off>
+              <button
+                class="act"
+                type="button"
+                [attr.aria-label]="'Turn on ' + t.name"
+                *ngIf="store.isServedTool(t.name) === false; else unknown"
+                (click)="store.setServedTool(t.name, true)">
+                Turn on
+              </button>
+              <ng-template #unknown>
+                <span class="mcp-hint">not offered</span>
+              </ng-template>
+            </ng-template>
+          </span>
+        </li>
+      </ul>
+      <p class="mcp-hint mcp-act-foot">
+        <ng-container *ngIf="unused"
+          >{{ unused }}{{ tools.length ? ' more' : '' }}
+          {{ unused === 1 ? 'tool is' : 'tools are' }}
+          offered and
+          {{ unused === 1 ? 'was' : 'were' }} not called.</ng-container
+        >
+        Counts of the last 30 days.
+      </p>
+    </section>
+  </ng-container>
+</div>

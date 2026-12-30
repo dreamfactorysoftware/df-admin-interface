@@ -1,0 +1,366 @@
+<div
+  *ngIf="words()"
+  class="answer"
+  [class.plain]="head !== 'change'"
+  [class.single]="!before"
+  data-testid="record">
+  <div *ngIf="path" class="bar dark-theme">
+    <span class="path" [attr.title]="path">{{ path }}</span>
+    <button
+      *ngIf="covers && open"
+      type="button"
+      class="act"
+      data-testid="record-show"
+      [attr.aria-pressed]="shown"
+      (click)="shown = !shown">
+      {{ 'rehearsal.' + (shown ? 'hide' : 'show') | transloco }}
+    </button>
+    <span class="count" *ngIf="folded && changing">{{
+      'rehearsal.ofFields' | transloco: { n: changing }
+    }}</span>
+    <button
+      *ngIf="folded"
+      type="button"
+      class="act"
+      data-testid="record-open"
+      [attr.aria-expanded]="open"
+      [attr.aria-label]="
+        ('rehearsal.' + (open ? 'close' : 'open') | transloco) + ': ' + path
+      "
+      (click)="toggle()">
+      {{ 'rehearsal.' + (open ? 'close' : 'open') | transloco }}
+    </button>
+  </div>
+  <table *ngIf="open && lines.length">
+    <thead [class.cdk-visually-hidden]="!path && head === 'change'">
+      <tr>
+        <th scope="col">
+          <span class="cdk-visually-hidden">{{
+            'rehearsal.field' | transloco
+          }}</span>
+        </th>
+        <th *ngIf="before" scope="col">
+          {{ 'rehearsal.head.' + head + '.now' | transloco }}
+        </th>
+        <th scope="col">
+          {{
+            'rehearsal.head.' + head + (example ? '.like' : '.then')
+              | transloco
+                : { name: name || ('giveAccess.columns.thisKey' | transloco) }
+          }}
+        </th>
+        <th scope="col">
+          <span class="cdk-visually-hidden">{{
+            'rehearsal.meaning' | transloco
+          }}</span>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <ng-container *ngFor="let row of lines; trackBy: trackRow">
+        <tr
+          data-testid="personal-column"
+          [attr.data-line]="row.id"
+          [class.changes]="row.changes">
+          <th scope="row">
+            <span class="df-name">{{ row.name }}</span>
+            <span *ngIf="row.fresh" class="why">{{
+              'giveAccess.values.fresh' | transloco
+            }}</span>
+          </th>
+          <td *ngIf="before" class="now" data-testid="line-now">
+            <ng-container
+              [ngTemplateOutlet]="value"
+              [ngTemplateOutletContext]="{ $implicit: row.now }"></ng-container>
+          </td>
+          <ng-container *ngIf="isCleared(row); else personalOne">
+            <td class="then" data-testid="line-then">
+              {{ 'rehearsal.word.asStored' | transloco }}
+            </td>
+            <td class="says">
+              <span class="why" role="status">{{
+                'giveAccess.columns.cleared' | transloco
+              }}</span>
+              <button
+                *ngIf="decide?.undo"
+                type="button"
+                class="act"
+                data-testid="column-undo"
+                [attr.data-column]="row.id"
+                [attr.aria-label]="
+                  ('giveAccess.columns.undo' | transloco) + ' ' + row.name
+                "
+                [attr.aria-disabled]="saving === row.id || null"
+                (click)="takeBack(row)">
+                {{ 'giveAccess.columns.undo' | transloco }}
+              </button>
+            </td>
+          </ng-container>
+          <ng-template #personalOne>
+            <td class="then" data-testid="line-then">
+              <button
+                *ngIf="hasMenu(row); else plain"
+                type="button"
+                class="value"
+                data-testid="column-menu"
+                [class.on]="row.changes"
+                [attr.data-column]="row.id"
+                [attr.data-values]="row.masked ? 'masked' : 'real'"
+                [matMenuTriggerFor]="menu">
+                <span class="cdk-visually-hidden">{{ row.name }}: </span>
+                <ng-container
+                  [ngTemplateOutlet]="value"
+                  [ngTemplateOutletContext]="{
+                    $implicit: row.then,
+                  }"></ng-container>
+                <mat-icon aria-hidden="true" svgIcon="expand_more"></mat-icon>
+              </button>
+              <ng-template #plain>
+                <span class="value" [class.on]="row.changes"
+                  ><ng-container
+                    [ngTemplateOutlet]="value"
+                    [ngTemplateOutletContext]="{
+                      $implicit: row.then,
+                    }"></ng-container
+                ></span>
+              </ng-template>
+              <mat-menu #menu="matMenu" class="df-forms">
+                <ng-template matMenuContent>
+                  <ng-container *ngIf="forms && row.choices.length; else side">
+                    <button
+                      *ngFor="let choice of row.choices; trackBy: trackChoice"
+                      mat-menu-item
+                      type="button"
+                      role="menuitemradio"
+                      [attr.data-testid]="'column-format-' + choice.format"
+                      [attr.aria-checked]="
+                        row.masked && row.format === choice.format
+                      "
+                      (click)="choose(row, choice)">
+                      <span class="form-line">
+                        <code>{{ choice.json }}</code>
+                        <span>{{
+                          'rehearsal.form.' + choice.format | transloco
+                        }}</span>
+                      </span>
+                    </button>
+                  </ng-container>
+                  <ng-template #side>
+                    <button
+                      *ngIf="picks"
+                      mat-menu-item
+                      type="button"
+                      role="menuitemradio"
+                      data-testid="column-mask"
+                      [attr.aria-checked]="row.masked"
+                      (click)="pick.emit({ row, values: 'masked' })">
+                      {{ 'giveAccess.values.masked' | transloco }}
+                    </button>
+                  </ng-template>
+                  <button
+                    *ngIf="picks"
+                    mat-menu-item
+                    type="button"
+                    role="menuitemradio"
+                    data-testid="column-show"
+                    [disabled]="locked"
+                    [attr.aria-checked]="!row.masked"
+                    (click)="pick.emit({ row, values: 'real' })">
+                    <span class="form-line">
+                      <code
+                        *ngIf="row.now.json && (!row.now.covered || shown)"
+                        >{{ row.now.json }}</code
+                      >
+                      <span>{{ 'rehearsal.form.real' | transloco }}</span>
+                    </span>
+                  </button>
+                  <p
+                    *ngIf="forms && row.choices.length > 1"
+                    class="forms-note"
+                    data-testid="column-for-all">
+                    {{
+                      (alsoMasked.get(row.id)
+                        ? 'rehearsal.formAlso'
+                        : 'rehearsal.formNobody'
+                      ) | transloco: { names: alsoMasked.get(row.id) }
+                    }}
+                  </p>
+                  <button
+                    *ngIf="canClear(row)"
+                    mat-menu-item
+                    type="button"
+                    data-testid="column-not-personal"
+                    (click)="start(row, 'clear')">
+                    {{ 'giveAccess.columns.cleared' | transloco }}
+                  </button>
+                  <button
+                    *ngIf="row.column?.id && api"
+                    mat-menu-item
+                    type="button"
+                    data-testid="column-ask"
+                    (click)="start(row, 'ask')">
+                    {{ 'serverAddress.askOther' | transloco }}
+                  </button>
+                </ng-template>
+              </mat-menu>
+            </td>
+            <td class="says">
+              <div>
+                <span *ngIf="says(row) as said" data-testid="line-says"
+                  >{{ 'rehearsal.' + said.key | transloco: said.params }}
+                  <ng-container *ngIf="row.same">{{
+                    'rehearsal.sameIn' | transloco: { columns: row.same }
+                  }}</ng-container></span
+                >
+                <span
+                  *ngIf="better(row) as other"
+                  class="why"
+                  data-testid="line-why"
+                  >{{ 'rehearsal.better.' + other.format | transloco }}</span
+                >
+                <span
+                  *ngIf="row.apart"
+                  class="wrong"
+                  data-testid="line-apart"
+                  >{{
+                    'rehearsal.apart' | transloco: { columns: row.apart }
+                  }}</span
+                >
+                <span
+                  *ngFor="let note of row.notes; trackBy: trackSaid"
+                  class="why"
+                  data-testid="column-note"
+                  >{{ 'rehearsal.' + note.key | transloco: note.params }}</span
+                >
+                <span
+                  *ngIf="head !== 'change' && row.column?.why as why"
+                  class="why"
+                  >{{ why }}</span
+                >
+              </div>
+              <button
+                *ngIf="row.apart && forms; else use"
+                type="button"
+                class="act"
+                data-testid="column-mend"
+                (click)="mend.emit(row)">
+                {{ 'rehearsal.mend' | transloco }}
+              </button>
+              <ng-template #use>
+                <button
+                  *ngIf="better(row) as other"
+                  type="button"
+                  class="act"
+                  data-testid="column-use"
+                  (click)="choose(row, other)">
+                  {{ 'rehearsal.use' | transloco }}
+                  <code class="df-name">{{ other.json }}</code>
+                </button>
+              </ng-template>
+            </td>
+          </ng-template>
+        </tr>
+        <tr *ngIf="asking?.id === row.id" class="form">
+          <td [attr.colspan]="before ? 4 : 3">
+            <ng-container *ngIf="asking?.what === 'clear'; else ask">
+              <p *ngIf="head === 'change' && row.column?.why as why">
+                {{ why }}
+              </p>
+              <p>
+                {{
+                  'giveAccess.columns.everybody'
+                    | transloco: { column: row.name }
+                }}
+              </p>
+              <mat-form-field
+                *ngIf="decide?.reason"
+                appearance="outline"
+                subscriptSizing="dynamic">
+                <mat-label>{{
+                  'giveAccess.columns.reason' | transloco
+                }}</mat-label>
+                <input
+                  #reason
+                  matInput
+                  autocomplete="off"
+                  maxlength="200"
+                  data-testid="column-reason"
+                  (keydown.enter)="
+                    $event.preventDefault(); clear(row, reason.value)
+                  "
+                  (keydown.escape)="
+                    $event.preventDefault(); $event.stopPropagation(); leave()
+                  " />
+                <mat-hint *ngIf="row.column?.asksWhy">{{
+                  'giveAccess.columns.asksWhy' | transloco
+                }}</mat-hint>
+              </mat-form-field>
+              <span class="do">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  data-testid="column-clear"
+                  [attr.aria-disabled]="!!saving || null"
+                  (click)="clear(row, reasonIn())">
+                  {{ 'giveAccess.columns.cleared' | transloco }}
+                </button>
+                <button mat-button type="button" (click)="leave()">
+                  {{ 'cancel' | transloco }}
+                </button>
+              </span>
+            </ng-container>
+            <ng-template #ask>
+              <blockquote data-testid="column-question">
+                {{ question(row) }}
+              </blockquote>
+              <span class="do">
+                <button mat-stroked-button type="button" (click)="copy(row)">
+                  {{
+                    (copied === 'yes'
+                      ? 'giveAccess.copied'
+                      : 'serverAddress.copyQuestion'
+                    ) | transloco
+                  }}
+                </button>
+                <button mat-button type="button" (click)="leave()">
+                  {{ 'close' | transloco }}
+                </button>
+              </span>
+              <span *ngIf="copied === 'failed'" role="alert">{{
+                'giveAccess.texts.failed' | transloco
+              }}</span>
+            </ng-template>
+          </td>
+        </tr>
+      </ng-container>
+    </tbody>
+  </table>
+  <p *ngIf="open && rest.length" class="rest" data-testid="record-rest">
+    {{
+      'rehearsal.rest.' +
+        (head === 'change' ? 'now' : 'stored') +
+        (rest.length === 1 ? 'One' : '')
+        | transloco: { n: rest.length, names: rest.join(', ') }
+    }}
+  </p>
+</div>
+<p *ngIf="wrong" role="alert" class="wrong">{{ wrong | transloco }}</p>
+
+<ng-template #value let-of>
+  <ng-container *ngIf="of.json !== undefined; else word">
+    <ng-container *ngIf="of.covered && !shown; else open">
+      <i
+        class="df-real"
+        role="img"
+        [attr.aria-label]="'rehearsal.covered' | transloco"
+        >{{ 'valuesState.word' | transloco }}</i
+      >
+    </ng-container>
+    <ng-template #open>{{ of.json }}</ng-template>
+  </ng-container>
+  <ng-template #word
+    ><span class="word">{{
+      'rehearsal.word.' + of.word | transloco
+    }}</span></ng-template
+  >
+</ng-template>

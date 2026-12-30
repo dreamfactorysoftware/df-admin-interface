@@ -10,8 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
@@ -24,6 +23,7 @@ import {
   exposesService,
   overviewTotals,
 } from './semantic-catalog';
+import { isLeaving } from 'src/app/shared/utilities/route';
 
 interface IndexRow {
   service: string;
@@ -56,8 +56,7 @@ const SEARCH_ABOVE = 8;
     NgFor,
     RouterLink,
     MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
+    MatIconModule,
     TranslocoPipe,
     DfEmptyStateComponent,
     DfSkeletonComponent,
@@ -143,6 +142,7 @@ export class DfSemanticIndexComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: rows => {
+          if (isLeaving(this.router)) return;
           if (rows.length === 1) {
             // replaceUrl: Back then leaves the catalog instead of returning
             // here and being sent forward again.

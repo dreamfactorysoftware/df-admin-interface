@@ -15,7 +15,6 @@ import { ROUTES } from 'src/app/shared/types/routes';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { DfProfileDetailsComponent } from '../../shared/components/df-profile-details/df-profile-details.component';
-import { MatDividerModule } from '@angular/material/divider';
 import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.component';
 import { MatCardModule } from '@angular/material/card';
 import { NgIf } from '@angular/common';
@@ -31,7 +30,6 @@ import { UntilDestroy } from '@ngneat/until-destroy';
     NgIf,
     MatCardModule,
     DfAlertComponent,
-    MatDividerModule,
     ReactiveFormsModule,
     DfProfileDetailsComponent,
     MatButtonModule,

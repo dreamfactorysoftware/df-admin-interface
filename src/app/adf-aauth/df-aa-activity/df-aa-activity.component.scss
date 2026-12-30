@@ -1,14 +1,12 @@
+@use '../../../styles/screens' as *;
 @use '../aa-grid' as *;
 @include aa-grid;
-@include aa-filters;
-@include aa-who;
 
 :host {
   display: block;
 }
 
-.bar {
-  flex-wrap: nowrap;
+.toolbar {
   justify-content: space-between;
 }
 
@@ -18,120 +16,64 @@
 
 .row {
   grid-template-columns:
-    104px minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.75fr)
-    minmax(0, 1.8fr) 196px;
+    128px minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.75fr)
+    minmax(0, 1.8fr) 196px; /* design: the longest result */
   // Every row's main line sits in the same track; a reason adds a line.
   align-content: start;
-  grid-template-rows: var(--df-row-height);
+  grid-template-rows: var(--df-row);
   row-gap: 0;
 
-  &.has-reason {
-    padding-bottom: var(--df-space-2);
+  &.head {
+    grid-template-rows: var(--df-head);
   }
-}
 
-.dash {
-  color: var(--df-text-faint);
-}
-
-.request {
-  color: var(--df-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  .method {
-    color: var(--aa-accent-ink, var(--df-accent-strong));
-    font-weight: var(--df-font-weight-heading);
+  &.has-reason {
+    padding-bottom: var(--df-gap-control);
   }
 }
 
 .result {
   align-items: center;
   display: flex;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
 }
 
-.status {
-  color: var(--df-text-muted);
+.status,
+.dash {
+  color: var(--df-text-2);
 }
 
-// Why it was not allowed: a full-width second line under the row, wrapped
-// (two lines at most), the AAuth error code after the sentence.
+// Why it was not allowed: a second line under the row, wrapped (two lines
+// at most), the AAuth error code after the sentence.
 .reason {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--df-text-2);
   display: -webkit-box;
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
   grid-column: 2 / -1;
-  line-height: 18px;
-  margin-top: -6px;
-  min-width: 0;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
 
 .reason-code {
-  color: var(--df-text-muted);
-  font-family: var(--df-font-mono);
-  font-size: 11px;
-  margin-left: var(--df-space-2);
+  margin-left: var(--df-gap-control);
 }
 
 .more {
-  display: flex;
-  justify-content: center;
-  padding: var(--df-space-3) 0;
+  padding: var(--df-gap-control) 0;
 }
 
-// Phones: one compact filter select and an icon Refresh share a line.
-// Each row reads request, result and when, then who (with the scope),
-// the person, and the reason; empty placeholders drop out.
-@media (max-width: 600px) {
+// Phones: one filter select and Refresh share a line. Each row reads
+// request, result and when, then who (with the scope), the person, and the
+// reason; empty placeholders drop out.
+@include phone {
   .filters {
     display: none;
   }
 
   .filter-select {
-    align-items: center;
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius-sm);
-    box-sizing: border-box;
-    color: var(--df-text-muted);
     display: inline-flex;
-    font-size: var(--df-font-size-sm);
-    height: 30px;
-    padding: 0 var(--df-space-2) 0 var(--df-space-3);
-    width: auto;
-
-    &:focus-visible {
-      box-shadow: var(--df-focus-ring);
-      outline: none;
-    }
-
-    ::ng-deep .mat-mdc-select-value {
-      color: var(--df-text);
-      max-width: none;
-      width: auto;
-    }
-
-    ::ng-deep .mat-mdc-select-trigger {
-      gap: var(--df-space-1);
-      width: auto;
-    }
-  }
-
-  .refresh {
-    min-width: 0;
-    padding: 0 var(--df-space-2);
-
-    mat-icon {
-      margin: 0;
-    }
-  }
-
-  .refresh-label {
-    display: none;
   }
 
   .row:not(.head) {
@@ -141,9 +83,7 @@
       'who scope'
       'person person'
       'reason reason';
-    grid-template-columns: minmax(0, 1fr) auto !important;
     grid-template-rows: auto;
-    row-gap: 4px;
 
     > .cell {
       grid-column: auto;
@@ -171,11 +111,8 @@
       justify-self: end;
     }
 
-    // Under the agent's name, past its tile (20px) and the gap, as the
-    // Agents cards do.
     > .person {
       grid-area: person;
-      padding-left: calc(20px + var(--df-space-2));
     }
 
     > .blank {
@@ -185,10 +122,6 @@
     > .reason {
       grid-area: reason;
       margin-top: 0;
-    }
-
-    &.has-reason {
-      padding-bottom: var(--df-space-3);
     }
   }
 }

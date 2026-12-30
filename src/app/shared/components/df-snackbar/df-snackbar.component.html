@@ -1,10 +1,24 @@
 <div class="alert-container" [class]="alertType">
-  <fa-icon class="alert-icon" [icon]="icon" aria-hidden="true"></fa-icon>
-  <span class="alert-message" role="alert">{{ message | transloco }}</span>
+  <span class="alert-message" role="alert"
+    >{{ message | transloco
+    }}<i *ngIf="tone" class="df-square" [class]="tone" aria-hidden="true"></i
+  ></span>
   <button mat-button *ngIf="error" (click)="openDetails()" type="button">
     {{ 'errors.details' | transloco }}
   </button>
-  <button mat-icon-button (click)="onAction()">
-    <fa-icon [icon]="faXmark"></fa-icon>
+  <a
+    mat-button
+    *ngIf="link"
+    data-testid="snackbar-link"
+    [routerLink]="link.path"
+    (click)="onAction()">
+    {{ link.text | transloco }}
+  </a>
+  <button
+    mat-icon-button
+    type="button"
+    [attr.aria-label]="'alerts.close' | transloco"
+    (click)="onAction()">
+    <mat-icon svgIcon="close"></mat-icon>
   </button>
 </div>

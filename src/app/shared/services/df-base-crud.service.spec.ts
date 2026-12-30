@@ -45,6 +45,7 @@ describe('DfBaseCrudService list limits', () => {
     service.getEventScripts().subscribe();
     const req = http.expectOne(r => r.url === '/api/v2/system/event_script');
     expect(req.request.params.get('limit')).toBe('0');
+    expect(req.request.params.get('fields')).toBe('name');
     req.flush({ resource: [] });
   });
 });

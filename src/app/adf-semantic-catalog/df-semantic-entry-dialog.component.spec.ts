@@ -1,3 +1,6 @@
+import { TableReadersService } from 'src/app/adf-data-explorer/services/table-readers.service';
+import { PersonalScan } from 'src/app/adf-data-explorer/table-readers';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DATA,
@@ -7,6 +10,7 @@ import {
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { TranslocoTestingModule } from '@ngneat/transloco';
+import { McpPaidService } from 'src/app/adf-mcp/mcp-paid.service';
 import { Subject, of, throwError } from 'rxjs';
 import {
   DfSemanticEntryDialogComponent,
@@ -48,7 +52,13 @@ describe('DfSemanticEntryDialogComponent', () => {
   let api: jest.Mocked<
     Pick<
       SemanticCatalogApiService,
-      'create' | 'update' | 'approve' | 'unapprove' | 'table' | 'list'
+      | 'create'
+      | 'update'
+      | 'approve'
+      | 'unapprove'
+      | 'table'
+      | 'list'
+      | 'values'
     >
   >;
   let close: jest.Mock;
@@ -63,6 +73,14 @@ describe('DfSemanticEntryDialogComponent', () => {
     types: { id: 'id', status: 'string', customer_id: 'integer' },
   };
 
+  let scan: PersonalScan | null = null;
+  let asks = false;
+  const agree = jest.fn(() => (asks = false));
+  beforeEach(() => {
+    scan = null;
+    asks = false;
+  });
+
   function setup(
     data: Record<string, unknown>,
     table: SchemaTableInfo | null = orders
@@ -76,6 +94,11 @@ describe('DfSemanticEntryDialogComponent', () => {
         .mockReturnValue(of({ ...approvedQuery, status: 'draft' })),
       list: jest.fn().mockReturnValue(of([])),
       table: jest.fn().mockReturnValue(of(table)),
+      values: jest
+        .fn()
+        .mockImplementation(() =>
+          of({ more: false, values: [{ value: 'late', count: 7 }] })
+        ),
     };
     close = jest.fn();
     backdrop = new Subject();
@@ -84,6 +107,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     open = jest.fn(() => ({ afterClosed: () => of(confirm()) }));
     TestBed.configureTestingModule({
       imports: [
+        HttpClientTestingModule,
         DfSemanticEntryDialogComponent,
         NoopAnimationsModule,
         TranslocoTestingModule.forRoot(translocoEn),
@@ -99,6 +123,14 @@ describe('DfSemanticEntryDialogComponent', () => {
           },
         },
         { provide: SemanticCatalogApiService, useValue: api },
+        {
+          provide: McpPaidService,
+          useValue: { asksFirstBy: () => of(asks), agree },
+        },
+        {
+          provide: TableReadersService,
+          useValue: { personal: () => of(scan) },
+        },
         { provide: ActivatedRoute, useValue: {} },
       ],
     });
@@ -130,6 +162,70 @@ describe('DfSemanticEntryDialogComponent', () => {
     expect(close).toHaveBeenCalledWith(undefined);
   });
 
+  const term = {
+    service: 'db',
+    kind: 'term',
+    target: { table: 'orders', field: 'status' },
+  };
+
+  it('shows what a column holds, to pick the value a term is about', () => {
+    setup(term);
+    fixture.detectChanges();
+    const value = el('semantic-editor-values')!.querySelector('button')!;
+    expect(value.textContent).toMatch(/late\s*7/);
+    value.click();
+    expect(component.mapMode).toBe('value');
+    expect(component.mapValue).toBe('late');
+  });
+
+  it('reads the values of a personal column only when asked', () => {
+    scan = new Map([['orders', [{ name: 'status', tier: 'pii' }]]]) as never;
+    setup(term);
+    fixture.detectChanges();
+    expect(api.values).not.toHaveBeenCalled();
+    el('semantic-editor-values-show')!.click();
+    fixture.detectChanges();
+    expect(el('semantic-editor-values')!.textContent).toContain('late');
+  });
+
+  it('reads no values of a database that costs money before a yes', () => {
+    asks = true;
+    setup(term);
+    fixture.detectChanges();
+    expect(el('semantic-editor-costs')!.textContent).toContain('cost money');
+    el('semantic-editor-paid-show')!.click();
+    expect(api.values).not.toHaveBeenCalled();
+    el('semantic-editor-know')!.querySelector('input')!.click();
+    fixture.detectChanges();
+    el('semantic-editor-paid-show')!.click();
+    fixture.detectChanges();
+    expect(agree).toHaveBeenCalledWith([{ name: 'db' }]);
+    expect(el('semantic-editor-values')!.textContent).toContain('late');
+  });
+
+  it('keeps one control for the columns while they are read', () => {
+    setup({ service: 'db', kind: 'query' });
+    const read = new Subject<SchemaTableInfo | null>();
+    api.table.mockReturnValue(read);
+    component.onTableChange('orders');
+    fixture.detectChanges();
+    const control = el('semantic-editor-fields');
+    expect(control?.tagName).toBe('MAT-SELECT');
+    fixture.detectChanges();
+    expect(component.isReading('orders')).toBe(true);
+    read.next(orders);
+    fixture.detectChanges();
+    expect(component.isReading('orders')).toBe(false);
+    expect(el('semantic-editor-fields')).toBe(control);
+  });
+
+  it('takes typed columns when they cannot be read', () => {
+    setup({ service: 'db', kind: 'query' }, null);
+    component.onTableChange('orders');
+    fixture.detectChanges();
+    expect(el('semantic-editor-fields')?.tagName).toBe('INPUT');
+  });
+
   describe('an approved one', () => {
     const buttons = () =>
       Array.from(
@@ -139,7 +235,7 @@ describe('DfSemanticEntryDialogComponent', () => {
 
     it('has Save, which keeps it approved', () => {
       setup({ service: 'db', kind: 'query', entry: approvedQuery });
-      expect(buttons()).toEqual(['Cancel', 'Move to drafts', 'Save']);
+      expect(buttons()).toEqual(['Save', 'Move to drafts', 'Cancel']);
       api.update.mockReturnValue(of(draft));
       const again = { ...approvedQuery, description: 'x' };
       api.approve.mockReturnValue(of(again));
@@ -160,12 +256,12 @@ describe('DfSemanticEntryDialogComponent', () => {
 
     it('any other has Save draft, Save and approve', () => {
       setup({ service: 'db', kind: 'query', entry: draft });
-      expect(buttons()).toEqual(['Cancel', 'Save draft', 'Save and approve']);
+      expect(buttons()).toEqual(['Save and approve', 'Save draft', 'Cancel']);
     });
   });
 
   describe('a note or a term without a table', () => {
-    const reach = 'Pick a table, or send to every role.';
+    const reach = 'Choose a table, or send to every role';
 
     it.each(['note', 'term'])('a %s: needs one, or every role', kind => {
       setup({ service: 'db', kind });
@@ -310,8 +406,8 @@ describe('DfSemanticEntryDialogComponent', () => {
     setup({ service: 'db', kind: 'metric' });
     component.save(false);
     expect(component.errors).toEqual({
-      name: 'Enter a name.',
-      table: 'Pick a table.',
+      name: 'Enter a name',
+      table: 'Choose a table',
     });
     expect(api.create).not.toHaveBeenCalled();
 
@@ -414,7 +510,7 @@ describe('DfSemanticEntryDialogComponent', () => {
       });
       component.mapValue = '';
       component.save(false);
-      expect(component.errors).toEqual({ mapValue: 'Enter the value.' });
+      expect(component.errors).toEqual({ mapValue: 'Enter the value' });
       expect(api.update).not.toHaveBeenCalled();
     });
   });
@@ -726,7 +822,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     component.setMapMode('value');
     component.mapValue = 'three';
     component.save(false);
-    expect(component.errors).toEqual({ mapValue: 'Enter a whole number.' });
+    expect(component.errors).toEqual({ mapValue: 'Enter a whole number' });
     component.onMapFieldChange('status');
     component.mapMode = 'value';
     component.mapValue = '007';
@@ -746,7 +842,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     expect(
       el('semantic-editor-meaning')?.closest('.mat-form-field-invalid')
         ?.textContent
-    ).toContain('Enter what it means.');
+    ).toContain('Enter what it means');
   });
 
   it('keeps the focus in the rows when one is added or removed', async () => {
@@ -793,7 +889,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     component.save(false);
     fixture.detectChanges();
     expect(api.create).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('Enter the value.');
+    expect(fixture.nativeElement.textContent).toContain('Enter the value');
   });
 
   it('works without a schema: every picker takes what is typed', () => {

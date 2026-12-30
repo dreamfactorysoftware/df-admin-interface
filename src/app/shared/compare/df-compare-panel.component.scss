@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+p {
+  margin: 0;
+}
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-item);
+  padding: var(--df-gap-block) 0;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  padding: var(--df-gap-control) 0;
+}
+.quiet,
+.most {
+  color: var(--df-text-2);
+}
+.most {
+  padding: var(--df-gap-control) var(--df-inset);
+}
+.page {
+  margin-left: auto;
+}

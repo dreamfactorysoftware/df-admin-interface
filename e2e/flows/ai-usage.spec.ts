@@ -37,7 +37,8 @@ const usage = (page: Page) => {
     clearAll: c.getByRole('button', { name: /clear all/i }),
     empty: c.locator('.usage__empty'),
     error: c.locator('.usage__error'),
-    spinner: c.locator('.usage__loading'),
+    /** Loaded, and nothing on its way. */
+    settled: c.locator('.usage[aria-busy="false"]'),
     summary: c.locator('df-usage-summary'),
   };
 };
@@ -96,20 +97,35 @@ test('AI usage: with logged requests the dashboard renders and a filter narrows 
   const first = page.waitForResponse(usageCall('7d'));
   await openRoute(page, ROUTE);
   const u = usage(page);
-  expect((await first).ok()).toBe(true);
-  await expect(u.spinner).toHaveCount(0, { timeout: 30_000 });
+  const answer = await first;
+  expect(answer.ok()).toBe(true);
+  const totals = await answer.json();
+  await expect(u.settled).toBeVisible({ timeout: 30_000 });
 
   await test.step('summary, charts and breakdowns are on the page', async () => {
     await expect(u.empty).toHaveCount(0);
     await expect(u.summary).toBeVisible();
     const c = content(page);
-    await expect(c.locator('df-usage-stacked-area')).toBeVisible();
-    await expect(c.locator('df-cost-by-dimension')).toHaveCount(4);
+    // A log of failed requests only has no tokens, and then no token chart.
+    await expect(c.locator('.usage__tokens df-columns-chart')).toHaveCount(
+      totals.total_input_tokens + totals.total_output_tokens > 0 ? 1 : 0
+    );
+    await expect(c.locator('.usage__failures')).toHaveCount(
+      totals.errors > 0 ? 1 : 0
+    );
+    const breakdown = c.locator('.usage__breakdown');
+    await expect(breakdown.locator('df-columns-chart')).toHaveCount(1);
+    // One table with a switch for what it is split by.
+    for (const by of ['Model', 'Provider', 'Connection', 'App', 'User']) {
+      await breakdown.getByRole('button', { name: by, exact: true }).click();
+      await expect(
+        breakdown.locator('df-usage-bars').getByRole('columnheader').first()
+      ).toHaveText(by);
+      await expect(
+        breakdown.locator('df-usage-bars tbody tr').first()
+      ).toBeVisible();
+    }
     await expect(c.locator('df-expensive-calls')).toBeVisible();
-    await expect(
-      c.locator('df-usage-bars').filter({ hasText: 'By AI Connection' })
-    ).toBeVisible();
-    await expect(c).toContainText('DreamFactory AI usage');
     await expect(u.error).toHaveCount(0);
   });
 
@@ -128,7 +144,7 @@ test('AI usage: with logged requests the dashboard renders and a filter narrows 
     await pickOptions(page, u.status, [value]);
     expect((await filtered).ok()).toBe(true);
     await expect(u.chips).toHaveCount(1);
-    await expect(u.spinner).toHaveCount(0, { timeout: 30_000 });
+    await expect(u.settled).toBeVisible({ timeout: 30_000 });
     await expect(u.error).toHaveCount(0);
   });
 
@@ -139,20 +155,20 @@ test('AI usage: with logged requests the dashboard renders and a filter narrows 
     await u.clearAll.click();
     expect((await unfiltered).ok()).toBe(true);
     await expect(u.chips).toHaveCount(0);
-    await expect(u.spinner).toHaveCount(0, { timeout: 30_000 });
+    await expect(u.settled).toBeVisible({ timeout: 30_000 });
     await expect(u.summary).toBeVisible();
   });
 
   await test.step('every range renders the dashboard without an error', async () => {
     for (const [label, period] of [
-      ['24h', '24h'],
-      ['30d', '30d'],
+      ['24 h', '24h'],
+      ['30 days', '30d'],
       ['All', '3650d'],
     ]) {
       const answered = page.waitForResponse(usageCall(period));
       await u.range(label).click();
       expect((await answered).ok()).toBe(true);
-      await expect(u.spinner).toHaveCount(0, { timeout: 30_000 });
+      await expect(u.settled).toBeVisible({ timeout: 30_000 });
       await expect(u.summary, `range ${label}`).toBeVisible();
       await expect(u.error).toHaveCount(0);
     }

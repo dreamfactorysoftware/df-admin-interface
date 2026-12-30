@@ -1,0 +1,563 @@
+<df-back [to]="page.cameFrom() ?? above"></df-back>
+
+<ng-container *ngIf="state() === 'ready'; else other">
+  <h1 class="df-title df-headline" tabindex="-1" data-testid="deciders-title">
+    {{ headline() }}
+  </h1>
+  <p class="df-lead sub">{{ 'deciders.page.what' | transloco }}</p>
+
+  <!-- What waits for the person looking stands first. -->
+  <section *ngIf="answers().length" data-testid="deciders-answers">
+    <h2>{{ 'deciders.page.answers' | transloco }}</h2>
+    <ul class="df-list">
+      <li *ngFor="let one of answers(); trackBy: byId">
+        <div>
+          <p>
+            {{ questionText(one)
+            }}<df-mark
+              tone="un"
+              [word]="'deciders.page.waitsForYou' | transloco"></df-mark>
+          </p>
+          <p class="small" *ngFor="let item of one.items; trackBy: byIndex">
+            {{ itemText(item) }}
+          </p>
+          <p class="small quiet">
+            {{ byWhom(one)
+            }}<ng-container *ngIf="whyOf(one) as why"
+              >: “{{ why }}”</ng-container
+            >
+          </p>
+          <ng-container
+            *ngTemplateOutlet="
+              said_;
+              context: { $implicit: 'question:' + one.id }
+            "></ng-container>
+        </div>
+        <div class="acts">
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [attr.data-testid]="'deciders-apply-' + one.id"
+            [attr.aria-disabled]="!!busy() || null"
+            (click)="apply(one)">
+            {{ 'rules.wait.apply' | transloco }}
+          </button>
+          <button type="button" class="act" (click)="withdraw(one)">
+            {{ 'deciders.page.refuse' | transloco }}
+          </button>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <section data-testid="deciders-apis">
+    <table *ngIf="apis().length">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'deciders.page.data' | transloco }}</th>
+          <th scope="col">{{ 'deciders.page.who' | transloco }}</th>
+          <th scope="col">{{ 'deciders.page.open' | transloco }}</th>
+          <th scope="col">
+            <span class="cdk-visually-hidden">{{
+              'deciders.page.change' | transloco
+            }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <ng-container *ngFor="let one of apis(); trackBy: byService">
+          <tr [attr.data-testid]="'deciders-api-' + one.service">
+            <th scope="row" class="df-name">{{ one.label }}</th>
+            <td [class.quiet]="!one.people.length">
+              {{ whoText(one.people) }}
+            </td>
+            <td>
+              <span *ngIf="one.waiting"
+                >{{
+                  'deciders.page.undecided.' +
+                    (one.waiting === 1 ? 'one' : 'other')
+                    | transloco: { n: one.waiting }
+                }}<df-mark
+                  tone="un"
+                  [quiet]="true"
+                  [word]="'deciders.page.openMark' | transloco"></df-mark
+              ></span>
+              <span *ngIf="one.asked">{{
+                'deciders.page.questions.' + (one.asked === 1 ? 'one' : 'other')
+                  | transloco: { n: one.asked }
+              }}</span>
+            </td>
+            <td class="end">
+              <button
+                *ngIf="people.available() && form() !== 'api:' + one.service"
+                type="button"
+                class="act"
+                [attr.data-testid]="'deciders-name-' + one.service"
+                [attr.aria-label]="
+                  ((one.people.length
+                    ? 'deciders.page.change'
+                    : 'deciders.page.name'
+                  ) | transloco) +
+                  ': ' +
+                  one.label
+                "
+                (click)="editApi(one.service)">
+                {{
+                  (one.people.length
+                    ? 'deciders.page.change'
+                    : 'deciders.page.name'
+                  ) | transloco
+                }}
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="form() === 'api:' + one.service" class="editing">
+            <td colspan="4">
+              <form
+                (submit)="
+                  $event.preventDefault();
+                  name.value.trim()
+                    ? addAndName(one.service, name.value, mail.value)
+                    : saveApi(one.service)
+                ">
+                <p *ngIf="all().length" class="small">
+                  {{ 'deciders.page.means' | transloco: { api: one.label } }}
+                </p>
+                <div *ngIf="all().length" class="fields">
+                  <label
+                    *ngFor="let person of all(); trackBy: byId"
+                    class="df-check">
+                    <input
+                      type="checkbox"
+                      [attr.data-testid]="'deciders-pick-' + person.id"
+                      [checked]="picked().has(person.id)"
+                      (change)="pick(person.id)" />
+                    {{ person.name }}
+                  </label>
+                </div>
+                <div class="fields">
+                  <label class="df-field"
+                    >{{
+                      (all().length
+                        ? 'deciders.page.else'
+                        : 'deciders.page.person.name'
+                      ) | transloco
+                    }}
+                    <input
+                      type="text"
+                      autocomplete="off"
+                      maxlength="120"
+                      data-testid="deciders-new-name"
+                      #name
+                  /></label>
+                  <label class="df-field"
+                    >{{ 'deciders.page.person.mail' | transloco }}
+                    <input type="email" autocomplete="off" #mail
+                  /></label>
+                </div>
+                <ng-container
+                  *ngTemplateOutlet="
+                    save;
+                    context: { $implicit: 'api:' + one.service }
+                  "></ng-container>
+              </form>
+            </td>
+          </tr>
+        </ng-container>
+      </tbody>
+    </table>
+    <p *ngIf="!apis().length" class="df-lead sub">
+      {{ 'deciders.page.noApi' | transloco }}
+      <a class="act" [routerLink]="masking">{{
+        'deciders.page.toMasking' | transloco
+      }}</a>
+    </p>
+  </section>
+
+  <section *ngIf="pending().length" data-testid="deciders-questions">
+    <h2>{{ 'deciders.page.pending' | transloco }}</h2>
+    <ul class="df-list">
+      <li *ngFor="let one of pending(); trackBy: byId">
+        <div>
+          <p>{{ questionText(one) }}</p>
+          <p class="small quiet">{{ askedText(one) }}</p>
+          <form
+            *ngIf="form() === 'record:' + one.id"
+            (submit)="
+              $event.preventDefault();
+              record(one, why.value, on.value, how.value)
+            ">
+            <div class="fields">
+              <label
+                class="df-field"
+                *ngFor="let item of one.items; trackBy: byIndex"
+                >{{
+                  item.kind
+                    ? ('rules.kinds.' + item.kind | transloco)
+                    : item.columns[0].column
+                }}
+                <select
+                  #answer
+                  [attr.aria-invalid]="
+                    (recordAsked() && item.kind && !said()[item.item]) || null
+                  "
+                  (change)="say(item.item, answer.value)">
+                  <option value="">
+                    {{ 'deciders.page.choose' | transloco }}
+                  </option>
+                  <ng-container *ngIf="item.kind; else undecided">
+                    <option value="real">
+                      {{ 'deciders.page.answer.real' | transloco }}
+                    </option>
+                    <option value="covered">
+                      {{ 'deciders.page.answer.covered' | transloco }}
+                    </option>
+                  </ng-container>
+                  <ng-template #undecided>
+                    <option value="not_personal">
+                      {{ 'deciders.page.answer.not_personal' | transloco }}
+                    </option>
+                    <option
+                      *ngFor="let kind of kinds(); trackBy: byIndex"
+                      [value]="'kind:' + kind.kind">
+                      {{ kind.name }}
+                    </option>
+                  </ng-template>
+                </select>
+              </label>
+              <label class="df-field"
+                >{{ 'deciders.page.why' | transloco }}
+                <input
+                  type="text"
+                  maxlength="200"
+                  autocomplete="off"
+                  data-testid="deciders-record-why"
+                  [attr.aria-invalid]="
+                    (recordAsked() && lacks(one, why.value) === 'why') || null
+                  "
+                  #why
+              /></label>
+              <label class="df-field"
+                >{{ 'deciders.page.saidOn' | transloco }}
+                <input type="date" [max]="today" [value]="today" #on
+              /></label>
+              <label class="df-field"
+                >{{ 'deciders.page.how' | transloco }}
+                <select #how>
+                  <option *ngFor="let way of hows" [value]="way">
+                    {{ 'deciders.page.ways.' + way | transloco }}
+                  </option>
+                </select>
+              </label>
+            </div>
+            <p class="small quiet">
+              {{ 'deciders.page.recordHint' | transloco }}
+            </p>
+            <ng-container
+              *ngTemplateOutlet="
+                save;
+                context: {
+                  $implicit: 'record:' + one.id,
+                  off: !!lacks(one, why.value),
+                }
+              "></ng-container>
+          </form>
+          <ng-container
+            *ngTemplateOutlet="
+              said_;
+              context: { $implicit: 'question:' + one.id }
+            "></ng-container>
+        </div>
+        <div class="acts">
+          <button
+            *ngIf="mails()"
+            type="button"
+            class="act"
+            [attr.data-testid]="'deciders-remind-' + one.id"
+            (click)="remind(one)">
+            {{ 'deciders.page.remind' | transloco }}
+          </button>
+          <button
+            type="button"
+            class="act"
+            [attr.data-testid]="'deciders-link-' + one.id"
+            (click)="copyLink(one)">
+            {{ 'deciders.page.copyLink' | transloco }}
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.data-testid]="'deciders-more-' + one.id"
+            [matMenuTriggerFor]="more"
+            [attr.aria-label]="
+              ('deciders.page.more' | transloco) + ': ' + questionText(one)
+            ">
+            <mat-icon svgIcon="more_vert"></mat-icon>
+          </button>
+          <mat-menu #more="matMenu" xPosition="before">
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'deciders-record-' + one.id"
+              (click)="startRecord(one)">
+              {{ 'deciders.page.record' | transloco }}
+            </button>
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'deciders-withdraw-' + one.id"
+              (click)="withdraw(one)">
+              {{ 'deciders.page.withdraw' | transloco }}
+            </button>
+          </mat-menu>
+        </div>
+      </li>
+    </ul>
+    <p class="small quiet" *ngIf="!mails()">
+      {{ 'deciders.page.noMail' | transloco }}
+    </p>
+  </section>
+
+  <section *ngIf="reasons().length" data-testid="deciders-reasons">
+    <h2>{{ 'deciders.page.reasons' | transloco }}</h2>
+    <ul class="df-list">
+      <li *ngFor="let one of reasons(); trackBy: byId">
+        <div>
+          <p>
+            {{ one.text
+            }}<df-mark
+              *ngIf="one.due || !one.stillSo"
+              tone="un"
+              [word]="
+                (one.stillSo
+                  ? 'deciders.page.reason.ask'
+                  : 'deciders.page.reason.notSo'
+                ) | transloco
+              "></df-mark>
+          </p>
+          <p class="small" *ngIf="one.why">“{{ one.why }}”</p>
+          <p class="small quiet">{{ one.by }} {{ one.until }}</p>
+          <ng-container
+            *ngTemplateOutlet="said_; context: { $implicit: 'yes:' + one.id }">
+          </ng-container>
+        </div>
+        <div class="acts">
+          <button
+            type="button"
+            class="act"
+            [attr.data-testid]="'deciders-end-' + one.id"
+            (click)="endReason(one.id)">
+            {{ 'deciders.page.reason.end' | transloco }}
+          </button>
+        </div>
+      </li>
+    </ul>
+    <p class="small quiet">{{ 'deciders.page.reason.endMeans' | transloco }}</p>
+  </section>
+
+  <section *ngIf="people.available()" data-testid="deciders-people">
+    <h2>{{ 'deciders.page.people' | transloco }}</h2>
+    <p *ngIf="peopleFailed()" role="alert">
+      {{ 'deciders.page.peopleFailed' | transloco }}
+    </p>
+    <ul *ngIf="persons().length" class="df-list">
+      <li *ngFor="let one of persons(); trackBy: byPerson">
+        <div>
+          <p>
+            <span class="df-name">{{ one.person.name }}</span>
+            <span class="small quiet">{{
+              one.person.email || ('deciders.page.person.noMail' | transloco)
+            }}</span>
+          </p>
+          <p class="small quiet">
+            <ng-container *ngIf="one.decides">{{
+              'deciders.page.person.decides' | transloco: { apis: one.decides }
+            }}</ng-container>
+            <ng-container *ngIf="one.keys">{{
+              'deciders.page.person.keys.' + (one.keys === 1 ? 'one' : 'other')
+                | transloco: { n: one.keys }
+            }}</ng-container>
+            <ng-container *ngIf="one.person.deputy as deputy">{{
+              'deciders.page.person.deputyIs' | transloco: { name: deputy.name }
+            }}</ng-container>
+          </p>
+          <ng-container
+            *ngIf="form() === 'person:' + one.person.id; else notEdited">
+            <ng-container
+              *ngTemplateOutlet="
+                personForm;
+                context: { $implicit: one.person }
+              ">
+            </ng-container>
+          </ng-container>
+          <ng-template #notEdited>
+            <ng-container
+              *ngTemplateOutlet="
+                said_;
+                context: { $implicit: 'person:' + one.person.id }
+              "></ng-container>
+          </ng-template>
+        </div>
+        <div class="acts">
+          <button
+            type="button"
+            class="act"
+            [attr.data-testid]="'deciders-edit-' + one.person.id"
+            [attr.aria-label]="
+              ('deciders.page.change' | transloco) + ': ' + one.person.name
+            "
+            (click)="open('person:' + one.person.id)">
+            {{ 'deciders.page.change' | transloco }}
+          </button>
+          <button
+            type="button"
+            class="act"
+            [attr.data-testid]="'deciders-remove-' + one.person.id"
+            [attr.aria-label]="
+              ('deciders.page.person.remove' | transloco) +
+              ': ' +
+              one.person.name
+            "
+            (click)="removePerson(one.person)">
+            {{ 'deciders.page.person.remove' | transloco }}
+          </button>
+        </div>
+      </li>
+    </ul>
+    <ng-container *ngIf="form() === 'person:' + new; else add">
+      <ng-container
+        *ngTemplateOutlet="personForm; context: { $implicit: null }">
+      </ng-container>
+    </ng-container>
+    <ng-template #add>
+      <p *ngIf="!persons().length && !peopleFailed()" class="df-lead">
+        {{ 'deciders.page.person.none' | transloco }}
+      </p>
+      <button
+        mat-stroked-button
+        type="button"
+        class="add"
+        data-testid="deciders-add"
+        (click)="open('person:' + new)">
+        {{ 'deciders.page.person.add' | transloco }}
+      </button>
+    </ng-template>
+  </section>
+
+  <details *ngIf="past().length" data-testid="deciders-past">
+    <summary>{{ 'deciders.page.past.title' | transloco }}</summary>
+    <ul class="df-list">
+      <li *ngFor="let one of past(); trackBy: byId">
+        <div>
+          <p>{{ questionText(one) }}</p>
+          <p class="small quiet">
+            {{ pastText(one) }}
+            <ng-container *ngIf="one.state === 'answered'">
+              <span *ngFor="let item of one.items; trackBy: byIndex">
+                {{ itemText(item) }}.
+              </span>
+            </ng-container>
+          </p>
+        </div>
+      </li>
+    </ul>
+  </details>
+</ng-container>
+
+<ng-template #personForm let-person>
+  <form
+    (submit)="
+      $event.preventDefault();
+      savePerson(person?.id ?? new, name.value, mail.value, deputy.value)
+    ">
+    <div class="fields">
+      <label class="df-field"
+        >{{ 'deciders.page.person.name' | transloco }}
+        <input
+          type="text"
+          required
+          autocomplete="off"
+          maxlength="120"
+          data-testid="deciders-person-name"
+          [value]="person?.name ?? ''"
+          #name
+      /></label>
+      <label class="df-field"
+        >{{ 'deciders.page.person.mail' | transloco }}
+        <input
+          type="email"
+          autocomplete="off"
+          [value]="person?.email ?? ''"
+          #mail
+      /></label>
+      <label class="df-field"
+        >{{ 'deciders.page.person.deputy' | transloco }}
+        <select #deputy>
+          <option value="">{{ 'deciders.page.nobody' | transloco }}</option>
+          <option
+            *ngFor="let other of others(person?.id ?? new); trackBy: byId"
+            [value]="other.id"
+            [selected]="other.id === person?.deputy?.id">
+            {{ other.name }}
+          </option>
+        </select>
+      </label>
+    </div>
+    <p class="small quiet">{{ 'deciders.page.person.hint' | transloco }}</p>
+    <ng-container
+      *ngTemplateOutlet="
+        save;
+        context: { $implicit: 'person:' + (person?.id ?? new) }
+      "></ng-container>
+  </form>
+</ng-template>
+
+<ng-template #save let-at let-off="off">
+  <ng-container *ngTemplateOutlet="said_; context: { $implicit: at }">
+  </ng-container>
+  <div class="actions">
+    <button
+      mat-flat-button
+      color="primary"
+      type="submit"
+      data-testid="deciders-save"
+      [attr.aria-disabled]="!!busy() || off || null">
+      {{ 'save' | transloco }}
+    </button>
+    <button type="button" class="act" (click)="close()">
+      {{ 'cancel' | transloco }}
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #said_ let-at>
+  <p *ngIf="wrong()?.at === at" class="small wrong" role="alert">
+    {{ wrong()?.text }}
+  </p>
+  <p *ngIf="told()?.at === at" class="small told" role="status">
+    {{ told()?.text }}
+  </p>
+</ng-template>
+
+<ng-template #other>
+  <df-paywall
+    *ngIf="state() === 'paywall'; else plain"
+    [serviceName]="'Data Masking'"></df-paywall>
+  <ng-template #plain>
+    <h1 class="df-title df-headline" tabindex="-1" data-testid="deciders-title">
+      {{
+        (state() === 'reading'
+          ? 'nav.api-security.deciders.header'
+          : 'deciders.page.title.administrator'
+        ) | transloco
+      }}
+    </h1>
+    <p class="df-lead sub" role="status">
+      {{
+        (state() === 'reading' ? 'rules.page.reading' : 'deciders.page.notKept')
+          | transloco
+      }}
+    </p>
+  </ng-template>
+</ng-template>

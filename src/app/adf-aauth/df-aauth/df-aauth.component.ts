@@ -1,12 +1,11 @@
+import { DfCopyComponent } from 'src/app/shared/components/df-copy/df-copy.component';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { NgFor, NgIf, NgSwitch, NgSwitchCase } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTabsModule } from '@angular/material/tabs';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { Subscription } from 'rxjs';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
@@ -14,7 +13,6 @@ import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-sk
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { AauthStore } from '../aauth.store';
 import { AauthCounts } from '../aauth.types';
-import { DfAaCopyComponent } from '../df-aa-copy/df-aa-copy.component';
 import { DfAaScopesComponent } from '../df-aa-scopes/df-aa-scopes.component';
 import { DfAaServersComponent } from '../df-aa-servers/df-aa-servers.component';
 import { DfAaAgentsComponent } from '../df-aa-agents/df-aa-agents.component';
@@ -64,16 +62,14 @@ const TAB_COUNT: Partial<Record<AaTab, keyof AauthCounts>> = {
     NgSwitchCase,
     RouterLink,
     MatButtonModule,
-    MatIconModule,
     MatSelectModule,
     MatSlideToggleModule,
     MatTabsModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfPaywallComponent,
     DfSkeletonComponent,
     DfEmptyStateComponent,
-    DfAaCopyComponent,
+    DfCopyComponent,
     DfAaScopesComponent,
     DfAaServersComponent,
     DfAaAgentsComponent,

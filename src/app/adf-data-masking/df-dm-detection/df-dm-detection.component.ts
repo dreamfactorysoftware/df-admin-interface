@@ -6,15 +6,15 @@ import {
   Output,
   inject,
 } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { NgFor, NgIf } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
+import { keepRowFocus } from 'src/app/shared/utilities/keep-row-focus';
 import { DfDataMaskingApiService } from '../data-masking-api.service';
 import { DataMaskingStore } from '../data-masking.store';
 import { baselineDef, classDef, classesByTier } from '../data-masking.catalog';
@@ -43,12 +43,9 @@ import {
   imports: [
     NgIf,
     NgFor,
-    NgClass,
     MatButtonModule,
     MatDialogModule,
-    MatIconModule,
     MatProgressSpinnerModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfEmptyStateComponent,
     DfSkeletonComponent,
@@ -71,10 +68,6 @@ export class DfDmDetectionComponent implements OnInit {
 
   ngOnInit(): void {
     if (!this.store.rules) this.store.loadRules();
-  }
-
-  tierOf(cls: string): string {
-    return classDef(cls)?.tier ?? 'clear';
   }
 
   /** The baseline that added a rule (source `baseline:<id>`), or null. */
@@ -115,8 +108,7 @@ export class DfDmDetectionComponent implements OnInit {
     const data: RuleDialogData = { save: d => this.store.addRule(d) };
     this.dialog.open(DfDmRuleDialogComponent, {
       autoFocus: 'first-tabbable',
-      width: '560px',
-      maxWidth: 'calc(100vw - 32px)',
+      ...DF_DIALOG.middle,
       injector: this.injector,
       data,
     });
@@ -139,18 +131,23 @@ export class DfDmDetectionComponent implements OnInit {
       title: t('detection.deleteTitle'),
       message: [this.sentenceOf(rule), kept].filter(Boolean).join('\n'),
       confirm: t('detection.deleteConfirm'),
-      cancel: t('cancel'),
+      cancel: this.transloco.translate('keepIt'),
       danger: true,
       extra: ruleOnly.length
         ? t('detection.deleteUnmask', { count: ruleOnly.length })
         : undefined,
     };
     this.dialog
-      .open(DfDmConfirmDialogComponent, { data, autoFocus: 'dialog' })
+      .open(DfDmConfirmDialogComponent, { ...DF_DIALOG.small, data })
       .afterClosed()
       .subscribe(choice => {
+        if (!choice) return;
+        keepRowFocus(
+          '[data-testid="dm-rule-delete"]',
+          '[data-testid="dm-add-rule"]'
+        );
         if (choice === 'extra') this.store.deleteRule(rule, ruleOnly);
-        else if (choice) this.store.deleteRule(rule);
+        else this.store.deleteRule(rule);
       });
   }
 

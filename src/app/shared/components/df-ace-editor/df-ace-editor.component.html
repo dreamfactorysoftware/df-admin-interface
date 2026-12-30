@@ -1,1 +1,4 @@
 <div #editor class="editor"></div>
+<p *ngIf="!readonly" class="leave" aria-hidden="true">
+  {{ 'codeEditorLeave' | transloco }}
+</p>

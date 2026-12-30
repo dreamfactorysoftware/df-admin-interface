@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { RouterTestingModule } from '@angular/router/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { of } from 'rxjs';
 import { DfDynamicFieldComponent } from 'src/app/shared/components/df-dynamic-field/df-dynamic-field.component';
@@ -15,6 +17,7 @@ import { DfAnalyticsService } from 'src/app/shared/services/df-analytics.service
 import { DfPresentationService } from 'src/app/shared/services/df-presentation.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
+import { DfSetupService } from 'src/app/shared/setup/df-setup.service';
 import { ConfigSchema, ServiceType } from 'src/app/shared/types/service';
 import {
   mapCamelToSnake,
@@ -57,6 +60,10 @@ jest.mock(
       standalone: true,
       template: '',
       providers: [
+        {
+          provide: DfSetupService,
+          useValue: { state: signal(null), hidden: signal(false) },
+        },
         {
           provide: forms.NG_VALUE_ACCESSOR,
           useExisting: DfArrayFieldComponent,
@@ -284,6 +291,7 @@ async function setup(options: SetupOptions): Promise<Harness> {
       HttpClientTestingModule,
       NoopAnimationsModule,
       MatSnackBarModule,
+      RouterTestingModule,
       TranslocoTestingModule.forRoot({
         langs: { en: { ...rootEn, services: servicesEn } },
         translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
@@ -301,16 +309,13 @@ async function setup(options: SetupOptions): Promise<Harness> {
             parent: null,
             data: {},
           },
+          queryParamMap: of(convertToParamMap({ view: 'settings' })),
           data: of({
             groups: [options.group],
             serviceTypes: options.serviceTypes,
             data: options.data,
           }),
         },
-      },
-      {
-        provide: Router,
-        useValue: { url: '/api-connections/x', navigate: jest.fn() },
       },
       {
         provide: SERVICES_SERVICE_TOKEN,
@@ -324,7 +329,6 @@ async function setup(options: SetupOptions): Promise<Harness> {
       {
         provide: DfAnalyticsService,
         useValue: {
-          getDashboardStats: () => of({ services: { total: 3 } }),
           clearCache: jest.fn(),
         },
       },
@@ -339,6 +343,7 @@ async function setup(options: SetupOptions): Promise<Harness> {
     ],
   }).compileComponents();
 
+  jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const fixture = TestBed.createComponent(DfServiceDetailsComponent);
   fixture.detectChanges();
   return {
@@ -387,15 +392,15 @@ function dynamicField(h: Harness, name: string) {
   return found;
 }
 
+/** The Advanced section, opened: its body is rendered only then. */
 function advancedOptions(h: Harness): Element {
-  const found = Array.from(h.el.querySelectorAll('mat-expansion-panel')).find(
-    p =>
-      p
-        .querySelector('mat-expansion-panel-header')
-        ?.textContent?.includes('Advanced Options')
-  );
+  const found = h.el.querySelector('[data-testid="advanced"]');
   if (!found) {
-    throw new Error('Advanced Options panel not rendered');
+    throw new Error('Advanced not rendered');
+  }
+  if (!h.component.advancedOpen) {
+    h.component.advancedOpen = true;
+    h.fixture.detectChanges();
   }
   return found;
 }
@@ -407,7 +412,7 @@ const inAdvanced = (h: Harness) => {
 const inPanel = (h: Harness) => (el: Element) => !!el.closest(PANEL);
 
 const OAUTH_NAMES = [...BACKEND_AUTH_FIELD_NAMES];
-// What Advanced Options lists for an rws schema on develop: every field but
+// What Advanced lists for an rws schema: every field but
 // the base URL, in schema order.
 const RWS_ADVANCED_NAMES = [
   'replaceLink',
@@ -453,13 +458,6 @@ describe('backend-auth-fields', () => {
 // ---------------------------------------------------------------------------
 
 describe('DfServiceDetailsComponent Backend Authentication panel', () => {
-  // The form and df-dynamic-field log on every render and writeValue.
-  let log: jest.SpyInstance;
-  beforeAll(() => {
-    log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-  });
-  afterAll(() => log.mockRestore());
-
   afterEach(() => {
     TestBed.inject(DfPresentationService).set(false);
     localStorage.clear();
@@ -482,9 +480,6 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
       expect(p.querySelector('.disclosure__title')?.textContent?.trim()).toBe(
         servicesEn.backendAuth.title
       );
-      expect(p.querySelector('.disclosure__eyebrow')?.textContent?.trim()).toBe(
-        servicesEn.backendAuth.eyebrow
-      );
       expect(p.querySelector('.disclosure__summary')?.textContent?.trim()).toBe(
         servicesEn.backendAuth.summary.off
       );
@@ -494,7 +489,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
       expect(renderedFieldNames(h, inPanel(h))).toEqual([]);
     });
 
-    it('sits between the base URL and Advanced Options', () => {
+    it('sits between the base URL and Advanced', () => {
       const adv = advancedOptions(h);
       const p = panel(h)!;
       const baseUrl = dynamicField(h, 'baseUrl').nativeElement as Element;
@@ -506,7 +501,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
       ).toBeTruthy();
     });
 
-    it('takes the fields out of Advanced Options and keeps the others', () => {
+    it('takes the fields out of Advanced and keeps the others', () => {
       expect(renderedFieldNames(h, inAdvanced(h))).toEqual(RWS_ADVANCED_NAMES);
       openPanel(h);
       expect(renderedFieldNames(h, inAdvanced(h))).toEqual(RWS_ADVANCED_NAMES);
@@ -514,6 +509,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
 
     it('renders every schema field exactly once', () => {
       openPanel(h);
+      advancedOptions(h);
       const all = renderedFieldNames(h, () => true).sort();
       expect(all).toEqual(
         schemaOf(RWS_TYPE_WITH_OAUTH)
@@ -562,9 +558,9 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
       h.fixture.detectChanges();
       expect(summary()).toBe(servicesEn.backendAuth.summary.incomplete);
       expect(alert()?.textContent).toContain(
-        'OAuth2 Client ID, OAuth2 Client Secret'
+        'OAuth2 client ID, OAuth2 client secret'
       );
-      expect(alert()?.textContent).not.toContain('OAuth2 Grant Type');
+      expect(alert()?.textContent).not.toContain('OAuth2 grant type');
 
       h.component.getConfigControl('oauthClientId').setValue('id');
       h.component.getConfigControl('oauthClientSecret').setValue('s3cret');
@@ -580,12 +576,12 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
     it('does not save a half-filled panel, and opens it instead', () => {
       h.component.serviceForm.patchValue({ name: 'remote' });
       h.component.getConfigControl('oauthTokenUrl').setValue('https://idp/t');
-      h.component.save(false, false);
+      h.component.save();
       h.fixture.detectChanges();
 
       expect(h.create).not.toHaveBeenCalled();
       expect(h.openSnackBar).toHaveBeenCalledTimes(1);
-      expect(h.openSnackBar.mock.calls[0][0]).toContain('OAuth2 Client ID');
+      expect(h.openSnackBar.mock.calls[0][0]).toContain('OAuth2 client ID');
       expect(h.openSnackBar.mock.calls[0][1]).toBe('error');
       expect(
         panel(h)!
@@ -601,7 +597,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
       h.component.getConfigControl('oauthTokenUrl').setValue('https://idp/t');
       h.component.getConfigControl('oauthClientId').setValue('id');
       h.component.getConfigControl('oauthClientSecret').setValue('s3cret');
-      h.component.save(false, false);
+      h.component.save();
 
       expect(h.openSnackBar).not.toHaveBeenCalled();
       expect(h.create).toHaveBeenCalledTimes(1);
@@ -619,7 +615,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
 
     it('saves with the panel never opened and no token URL', () => {
       h.component.serviceForm.patchValue({ name: 'remote' });
-      h.component.save(false, false);
+      h.component.save();
       expect(h.create).toHaveBeenCalledTimes(1);
       const sent = mapCamelToSnake(h.create.mock.calls[0][0]) as any;
       expect(sent.resource[0].config.oauth_token_url).toBeNull();
@@ -627,7 +623,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
 
     it('drops the cached first-API stats once the service is created', () => {
       h.component.serviceForm.patchValue({ name: 'remote' });
-      h.component.save(false, false);
+      h.component.save();
       expect(h.create).toHaveBeenCalledTimes(1);
       expect(
         TestBed.inject(DfAnalyticsService).clearCache
@@ -639,7 +635,6 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
       chooseType(h, 'soap');
       expect(panel(h)).toBeNull();
       expect(renderedFieldNames(h, inAdvanced(h))).toEqual([
-        'wsdl',
         'options',
         'cacheEnabled',
       ]);
@@ -671,7 +666,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
         ).value
       ).toBe(OAUTH_CONFIG.oauthTokenUrl);
 
-      h.component.save(false, false);
+      h.component.save();
       expect(h.update).toHaveBeenCalledTimes(1);
       const [id, payload] = h.update.mock.calls[0];
       expect(id).toBe(300);
@@ -696,7 +691,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
         data: rwsService({ ...RWS_CONFIG_NO_OAUTH, ...OAUTH_CONFIG }),
       });
       h.component.getConfigControl('oauthTokenUrl').setValue('');
-      h.component.save(false, false);
+      h.component.save();
       expect(h.openSnackBar).not.toHaveBeenCalled();
       expect(h.update).toHaveBeenCalledTimes(1);
     });
@@ -714,7 +709,7 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
         panel(h)!.querySelector('.disclosure__summary')?.textContent?.trim()
       ).toBe(servicesEn.backendAuth.summary.off);
 
-      h.component.save(false, false);
+      h.component.save();
       expect(h.update.mock.calls[0][1].config).toEqual({
         ...config,
         content: '',
@@ -762,7 +757,6 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
       });
       chooseType(h, 'rws');
       expect(panel(h)).toBeNull();
-      expect(h.el.querySelector('df-disclosure')).toBeNull();
       expect(renderedFieldNames(h, inAdvanced(h))).toEqual(RWS_ADVANCED_NAMES);
       expect(renderedFieldNames(h, () => true)).toEqual([
         'baseUrl',
@@ -770,13 +764,14 @@ describe('DfServiceDetailsComponent Backend Authentication panel', () => {
       ]);
     });
 
-    it('SOAP service: no panel, all fields in Advanced Options', async () => {
+    it('SOAP service: no panel, all but the WSDL under Advanced', async () => {
       const h = await setup({
         group: 'Remote Service',
         serviceTypes: [RWS_TYPE_WITH_OAUTH, SOAP_TYPE],
       });
       chooseType(h, 'soap');
       expect(panel(h)).toBeNull();
+      advancedOptions(h);
       expect(renderedFieldNames(h, () => true)).toEqual([
         'wsdl',
         'options',

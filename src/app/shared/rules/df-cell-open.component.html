@@ -1,0 +1,45 @@
+<section *ngIf="rule" aria-live="polite">
+  <h1 class="df-title">
+    <df-sentence
+      [words]="words"
+      [mark]="mark"
+      [quiet]="true"
+      [press]="press"
+      (pressed)="pressed.emit($event)"></df-sentence
+    ><ng-container *ngIf="!mark">.</ng-container>
+  </h1>
+  <p class="made">
+    <ng-container *ngFor="let word of made; trackBy: byPlace"
+      ><code *ngIf="word.slot === 'code'; else plain">{{ word.text }}</code
+      ><ng-template #plain
+        ><a
+          *ngIf="word.slot === 'role' && role as door; else text"
+          class="df-link df-name"
+          [routerLink]="door.path"
+          >{{ word.text }}</a
+        ><ng-template #text>{{ word.text }}</ng-template></ng-template
+      ></ng-container
+    >
+    <ng-container *ngFor="let one of yes">
+      {{
+        (one.until ? 'rules.cell.yesUntil' : 'rules.cell.yes')
+          | transloco
+            : {
+                by: one.by,
+                on: one.on | date: 'MMM d',
+                until: one.until | date: 'MMM d, y',
+              }
+      }}
+    </ng-container>
+    <ng-container *ngFor="let note of notes"> {{ note }}</ng-container>
+  </p>
+  <div class="actions">
+    <ng-content></ng-content>
+    <button type="button" class="act close" (click)="closed.emit()">
+      <span
+        >{{ 'rules.cell.close' | transloco
+        }}<kbd aria-hidden="true">Esc</kbd></span
+      >
+    </button>
+  </div>
+</section>

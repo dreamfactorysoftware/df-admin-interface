@@ -39,7 +39,6 @@ jest.mock(
     [
       'isScript',
       'cache',
-      'hideScmActions',
       'scmRepository',
       'scmReference',
       'type',
@@ -55,31 +54,6 @@ jest.mock(
     return { DfScriptEditorComponent };
   }
 );
-jest.mock(
-  'src/app/shared/components/df-link-service/df-link-service.component',
-  () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const core = require('@angular/core');
-    class DfLinkServiceComponent {}
-    [
-      'cache',
-      'cacheScope',
-      'storageServiceId',
-      'storagePath',
-      'content',
-      'storageServiceIdControl',
-      'scmRepositoryControl',
-      'scmReferenceControl',
-    ].forEach(name => core.Input()(DfLinkServiceComponent.prototype, name));
-    core.Component({
-      selector: 'df-link-service',
-      standalone: true,
-      template: '',
-    })(DfLinkServiceComponent);
-    return { DfLinkServiceComponent };
-  }
-);
-
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const rootEn = require('src/assets/i18n/en.json');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -204,6 +178,70 @@ describe('DfScriptDetailsComponent script engines', () => {
     });
   });
 
+  describe('choosing the event', () => {
+    const EVENTS = {
+      claims: {
+        'claims._table.{table_name}': {
+          type: 'api',
+          endpoints: ['claims._table.{table_name}.get.pre_process'],
+          parameter: { table_name: ['member', 'claim'] },
+        },
+        claims: { type: 'api', endpoints: ['claims.get.pre_process'] },
+      },
+    };
+    beforeEach(() => {
+      setup({ type: 'create', data: { resource: ['claims'] } }, null);
+      jest
+        .spyOn(TestBed.inject(EVENTS_SERVICE_TOKEN), 'getAll')
+        .mockReturnValue(of(EVENTS));
+      component.selectedServiceItem = 'claims';
+      component.selectedServiceItemEvent();
+      component.selectedEventItem = 'claims._table.{table_name}';
+      component.selectedEventItemEvent();
+      component.selectedRouteItem =
+        'claims._table.{table_name}.get.pre_process';
+      component.selectedRoute();
+    });
+
+    it('is for every table until one is chosen, and again after', () => {
+      expect(component.completeScriptName).toBe(
+        'claims._table.{table_name}.get.pre_process'
+      );
+      component.selectTable = 'member';
+      component.selectedRoute();
+      expect(component.completeScriptName).toBe(
+        'claims._table.member.get.pre_process'
+      );
+      component.selectTable = '';
+      component.selectedRoute();
+      expect(component.completeScriptName).toContain('{table_name}');
+    });
+
+    it('starts again when the endpoint changes, and asks before saving', () => {
+      component.selectedEventItem = 'claims';
+      component.selectedEventItemEvent();
+      expect(component.completeScriptName).toBe('');
+      fixture.detectChanges();
+      fixture.nativeElement
+        .querySelector('form')
+        .dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+      expect(eventScripts.create).not.toHaveBeenCalled();
+      const errors = Array.from(
+        fixture.nativeElement.querySelectorAll('mat-error')
+      ).map(error => (error as HTMLElement).textContent);
+      expect(errors).toEqual(['Choose when it runs']);
+    });
+
+    it('opens the new script', () => {
+      component.submit();
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['../', 'claims._table.{table_name}.get.pre_process'],
+        expect.anything()
+      );
+    });
+  });
+
   describe('editing a script whose engine is turned off', () => {
     beforeEach(() =>
       setup({ type: 'edit', data: { ...PHP_SCRIPT } }, ['nodejs', 'python3'])
@@ -232,9 +270,11 @@ describe('DfScriptDetailsComponent script engines', () => {
       component.submit();
       expect(eventScripts.update).toHaveBeenCalledWith(
         PHP_SCRIPT.name,
-        expect.objectContaining({ type: 'php', isActive: false })
+        expect.objectContaining({ type: 'php', isActive: false }),
+        expect.anything()
       );
-      expect(router.navigate).toHaveBeenCalled();
+      // Saved in place: the page stays open for the next change.
+      expect(router.navigate).not.toHaveBeenCalled();
       expect(component.saveRefused).toBeNull();
     });
 

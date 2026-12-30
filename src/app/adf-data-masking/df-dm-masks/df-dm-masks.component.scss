@@ -1,112 +1,91 @@
-@use '../dm-tier' as *;
-@use '../dm-controls' as *;
-@include dm-tiers;
-@include dm-select;
+@use '../../../styles/screens' as *;
 
 :host {
   display: block;
 }
 
-.masks {
-  display: grid;
-  gap: var(--df-space-5);
-  max-width: 920px;
-}
-
-.tier-head {
-  align-items: center;
-  color: var(--df-text);
-  display: flex;
-  font-size: var(--df-font-size-md);
-  font-weight: var(--df-font-weight-heading);
-  gap: var(--df-space-2);
-  margin: 0 0 var(--df-space-1);
-}
-
-.dot {
-  background: var(--dm-tier-fill);
-  border-radius: 50%;
-  height: 8px;
-  width: 8px;
+.df-select {
+  width: 100%;
 }
 
 .row {
   align-items: center;
-  border-bottom: 1px solid var(--df-border-2);
+  border-bottom: 1px solid var(--df-border);
   display: grid;
-  gap: var(--df-space-4);
-  grid-template-columns: minmax(180px, 1fr) 176px minmax(0, 1.5fr);
-  min-height: 44px;
-  padding: 0 var(--df-space-2);
-
-  &:first-of-type {
-    border-top: 1px solid var(--df-border-2);
-  }
+  gap: var(--df-gap-control) var(--df-gap-item);
+  grid-template-columns: minmax(0, 1fr) 240px minmax(0, 3fr);
+  min-height: var(--df-row);
+  padding-block: var(--df-row-fit);
+  box-sizing: border-box;
 }
 
-.cls {
-  align-items: center;
-  color: var(--df-text);
-  display: flex;
-  font-size: var(--df-font-size-sm);
-  gap: var(--df-space-1);
+.head {
+  border-bottom-color: var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+  min-height: var(--df-head);
 }
 
-.lock {
-  color: var(--dm-tier);
-  font-size: 14px;
-  height: 14px;
-  width: 14px;
+// A row that names the group below it.
+.tier-head {
+  align-content: end;
+  border-bottom: 1px solid var(--df-border);
+  box-sizing: border-box;
+  font: var(--df-type-lead);
+  letter-spacing: 0;
+  margin: 0;
+  min-height: var(--df-row);
+  padding: var(--df-gap-block) 0 var(--df-gap-control);
 }
 
-// One or two examples side by side: the class sample, and for classes that
-// are often numeric, what a number comes back as.
+// What is stored, and beside it what comes instead. Kinds that are often
+// numbers have a second line for those.
 .examples {
-  align-items: center;
-  column-gap: var(--df-space-5);
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  gap: var(--df-gap-word) 0;
   min-width: 0;
-  row-gap: var(--df-space-1);
+
+  .head & {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--df-gap-item);
+  }
 }
 
 .example {
   align-items: center;
-  display: flex;
-  gap: var(--df-space-2);
+  display: grid;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  grid-template-columns: 1fr 1fr;
   min-width: 0;
 }
 
 .before {
-  color: var(--df-text-muted);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--df-text-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.example df-masked-value {
-  // The kept characters are the point of the example: shorten the input.
-  flex-shrink: 0;
-}
-
-.arrow {
-  color: var(--df-text-faint);
-  flex-shrink: 0;
-  font-size: 14px;
-  height: 14px;
-  width: 14px;
-}
-
-@media (max-width: 760px) {
+@include narrow {
   .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: var(--df-space-2);
-    row-gap: var(--df-space-2);
+    grid-template-columns: minmax(0, 1fr) 240px;
+    padding-block: var(--df-gap-control);
   }
 
   .examples {
     grid-column: 1 / -1;
+  }
+
+  .head {
+    display: none;
+  }
+
+  .masks {
+    border-top: 1px solid var(--df-text);
+  }
+}
+
+@include phone {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

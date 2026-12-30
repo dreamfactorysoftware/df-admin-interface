@@ -4,7 +4,7 @@ import {
   DfManageTableComponent,
   DfManageTableModules,
 } from 'src/app/shared/components/df-manage-table/df-manage-table.component';
-import { Component, Inject } from '@angular/core';
+import { ChangeDetectorRef, Component, Inject, inject } from '@angular/core';
 import { RoleRow, RoleType } from 'src/app/shared/types/role';
 import { ROLE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
@@ -12,17 +12,26 @@ import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import {
-  trigger,
-  state,
-  style,
-  animate,
-  transition,
-} from '@angular/animations';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { DfDuplicateDialogComponent } from 'src/app/shared/components/df-duplicate-dialog/df-duplicate-dialog.component';
-import { faCopy, faEye } from '@fortawesome/free-solid-svg-icons';
-import { catchError, throwError } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { catchError, filter, of, switchMap } from 'rxjs';
+import { DfRoleCopyService } from 'src/app/adf-apps/key-control/df-role-copy.service';
+import { firstNames } from 'src/app/shared/access/sharing';
+import { URLS } from 'src/app/shared/constants/urls';
+import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
+import { silent } from 'src/app/shared/utilities/http-contexts';
+import { recordedSince } from 'src/app/shared/calls/call-words';
+import { Summary } from 'src/app/shared/calls/calls.types';
+import { daysAgo } from 'src/app/shared/calls/df-call-counts.service';
+import { DfCallsService } from 'src/app/shared/calls/df-calls.service';
+import { parseDfDate } from 'src/app/shared/utilities/access-usage';
+
+/** Further back than any log goes. */
+const LOG_DAYS = 365;
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-manage-roles-table',
@@ -33,21 +42,14 @@ import { catchError, throwError } from 'rxjs';
   ],
   standalone: true,
   imports: DfManageTableModules,
-  animations: [
-    trigger('detailExpand', [
-      state('collapsed,void', style({ height: '0px', minHeight: '0' })),
-      state('expanded', style({ height: '*' })),
-      transition(
-        'expanded <=> collapsed',
-        animate('225ms cubic-bezier(0.4, 0.0, 0.2, 1)')
-      ),
-    ]),
-  ],
 })
 export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow> {
+  private cdr = inject(ChangeDetectorRef);
+  private http = inject(HttpClient);
+  private copies = inject(DfRoleCopyService);
+  private snackbar = inject(DfSnackbarService);
   override emptyStateMessage = 'emptyState.roles.message';
   override emptyStateActionLabel = 'emptyState.roles.action';
-  expandedElement: any | null;
   constructor(
     @Inject(ROLE_SERVICE_TOKEN)
     private roleService: DfBaseCrudService,
@@ -63,11 +65,6 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
     const duplicateAction = {
       label: 'duplicate',
       function: (row: RoleRow) => this.duplicateRole(row),
-      ariaLabel: {
-        key: 'duplicateRole',
-        param: 'name',
-      },
-      icon: faCopy,
     };
 
     const viewScopeAction = {
@@ -76,11 +73,6 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
         this.router.navigate([row.id, 'scope'], {
           relativeTo: this._activatedRoute,
         }),
-      ariaLabel: {
-        key: 'roles.roleScope.action',
-        param: 'name',
-      },
-      icon: faEye,
     };
 
     if (this.actions.additional) {
@@ -97,9 +89,39 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
       );
     }
     this.enableAccessUsage('role', { header: 'accessUsage.lastUsed' });
+    inject(DfCallsService)
+      .summary({ since: daysAgo(LOG_DAYS) })
+      .pipe(
+        catchError(() => of(null)),
+        untilDestroyed(this)
+      )
+      .subscribe(log => this.leaveTestsOut(log));
   }
 
+  /** As on the page of a role: the log knows tests from calls, and what was
+   *  before it stays as it was known. */
+  private leaveTestsOut(log: Summary | null): void {
+    const from = log && recordedSince(log);
+    if (!log || !from || log.truncated || !this.accessUsage) return;
+    const last = new Map<number, Date>();
+    for (const { roleId, lastAt } of log.rows) {
+      if (roleId === null || !lastAt) continue;
+      const other = last.get(roleId);
+      if (!other || lastAt > other) last.set(roleId, lastAt);
+    }
+    const usage = this.accessUsage;
+    usage.lastOf = id => {
+      const before = parseDfDate(usage.get(id)?.lastUsedAt);
+      return last.get(id) ?? (before && before < from ? before : null);
+    };
+    this.cdr.markForCheck();
+  }
+
+  protected override compactColumns = ['lastUsed'];
+
   filterQuery = getFilterQuery('roles');
+
+  protected override deleteNote = () => 'deleteNote.role';
 
   override columns = [
     {
@@ -134,113 +156,87 @@ export class DfManageRolesTableComponent extends DfManageTableComponent<RoleRow>
   }
 
   override deleteRow(row: RoleRow): void {
-    this.roleService.delete(row.id).subscribe(() => {
-      this.refreshTable();
-    });
+    this.roleService
+      .delete(row.id, { snackbarSuccess: 'roles.deleteSuccess' })
+      .subscribe(() => this.refreshTable());
   }
 
-  refreshTable(limit?: number, offset?: number, filter?: string): void {
+  refreshTable(
+    limit?: number,
+    offset?: number,
+    filter = this.searchFilter()
+  ): void {
     this.fetchTable(this.roleService, { limit, offset, filter });
   }
 
+  /** With what goes along: access, lookups, rate limits and masking. */
   duplicateRole(row: RoleRow): void {
-    // First, get the full role details with related data
-    this.roleService
-      .get<any>(row.id, {
-        related: 'role_service_access_by_role_id,lookup_by_role_id',
-      })
-      .pipe(
-        catchError(error => {
-          console.error('Failed to fetch role details:', error);
-          return throwError(() => error);
+    const restoreFocus = dialogOpener();
+    this.copies.read(row.id).subscribe(source => {
+      if (!source) {
+        this.snackbar.openSnackBar('roles.duplicate.unread', 'error');
+        return;
+      }
+      const say = (key: string, params?: Record<string, unknown>) =>
+        this._translateService.translate<string>(key, params);
+      const { privateLookups, limits, realValues } = source;
+      this.dialog
+        .open(DfDuplicateDialogComponent, {
+          data: {
+            title: 'roles.duplicate.title',
+            label: 'roles.duplicate.nameLabel',
+            note: [
+              say(
+                `roles.duplicate.${limits.length ? 'withLimit' : 'sameAccess'}`
+              ),
+              ...(realValues ? [say('apps.duplicate.masked')] : []),
+              ...(privateLookups.length
+                ? [
+                    say('apps.duplicate.lookups', {
+                      names: privateLookups.join(', '),
+                    }),
+                  ]
+                : []),
+            ].join(' '),
+            originalName: source.role.name,
+            existingNames: source.names,
+          },
+          restoreFocus,
         })
-      )
-      .subscribe(roleData => {
-        // Get all existing role names for validation
-        this.roleService
-          .getAll<GenericListResponse<RoleType>>({ limit: 1000 })
-          .subscribe(allRoles => {
-            const existingNames = allRoles.resource.map(r => r.name);
+        .afterClosed()
+        .pipe(
+          filter(Boolean),
+          switchMap((name: string) => this.copies.create(source, name))
+        )
+        .subscribe({
+          next: () => {
+            this.snackbar.openSnackBar(
+              'roles.alerts.duplicateSuccess',
+              'success'
+            );
+            this.refreshTable();
+          },
+          error: err => this.snackbar.openError(normalizeError(err)),
+        });
+    });
+  }
 
-            const dialogRef = this.dialog.open(DfDuplicateDialogComponent, {
-              width: '400px',
-              data: {
-                title: 'roles.duplicate.title',
-                message: 'roles.duplicate.message',
-                label: 'roles.duplicate.nameLabel',
-                originalName: roleData.name,
-                existingNames: existingNames,
-              },
-            });
-
-            dialogRef.afterClosed().subscribe(newName => {
-              if (newName) {
-                // Create a copy of the role with all its configurations
-                // Using snake_case for the API payload
-                const duplicatedRole = {
-                  name: newName,
-                  description: `${roleData.description || ''} (copy)`,
-                  is_active: roleData.isActive || roleData.is_active,
-                  // Copy service access permissions - check both camelCase and snake_case
-                  role_service_access_by_role_id:
-                    (
-                      roleData.roleServiceAccessByRoleId ||
-                      roleData.role_service_access_by_role_id
-                    )?.map((access: any) => ({
-                      service_id: access.serviceId || access.service_id,
-                      component: access.component,
-                      verb_mask: access.verbMask || access.verb_mask,
-                      requestor_mask:
-                        access.requestorMask || access.requestor_mask,
-                      filters:
-                        access.filters?.map((filter: any) => ({
-                          name: filter.name || filter.field,
-                          operator: filter.operator,
-                          value: filter.value,
-                        })) || [],
-                      filter_op: access.filterOp || access.filter_op || 'AND',
-                    })) || [],
-                  // Copy lookup keys - check both camelCase and snake_case
-                  lookup_by_role_id:
-                    (
-                      roleData.lookupByRoleId || roleData.lookup_by_role_id
-                    )?.map((lookup: any) => ({
-                      name: lookup.name,
-                      value: lookup.value,
-                      private: lookup.private,
-                      description: lookup.description,
-                    })) || [],
-                };
-
-                // Wrap in resource array as expected by the API
-                const payload = {
-                  resource: [duplicatedRole],
-                };
-
-                console.log(
-                  'Sending payload:',
-                  JSON.stringify(payload, null, 2)
-                );
-
-                // Create the new role
-                this.roleService
-                  .create(payload, {
-                    snackbarSuccess: 'roles.alerts.duplicateSuccess',
-                    fields: '*',
-                    related: 'role_service_access_by_role_id,lookup_by_role_id',
-                  })
-                  .pipe(
-                    catchError(error => {
-                      console.error('Failed to duplicate role:', error);
-                      return throwError(() => error);
-                    })
-                  )
-                  .subscribe(() => {
-                    this.refreshTable();
-                  });
-              }
-            });
-          });
+  /** Names the keys that lose access. */
+  override confirmDelete(row: RoleRow): void {
+    this.http
+      .get<GenericListResponse<{ name: string }>>(URLS.APP, {
+        params: { fields: 'name', filter: `role_id=${row.id}`, limit: 0 },
+        context: silent(),
+      })
+      .pipe(catchError(() => of(null)))
+      .subscribe(keys => {
+        if (!keys) return super.confirmDelete(row);
+        const names = keys.resource.map(({ name }) => name);
+        super.confirmDelete(
+          row,
+          names.length ? 'deleteNote.roleKeys' : 'deleteNote.roleUnused',
+          { names: firstNames(names) }
+        );
       });
   }
 }

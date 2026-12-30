@@ -1,0 +1,53 @@
+/* Schema and record: a list of names with what belongs to each. */
+:host {
+  display: block;
+}
+
+.panel-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--df-bg);
+}
+h3 {
+  margin: 0;
+  font: var(--df-type-lead);
+}
+dl {
+  margin: 0 0 var(--df-gap-block);
+  border-top: 1px solid var(--df-text);
+}
+dt {
+  padding-top: var(--df-gap-control);
+  overflow-wrap: anywhere;
+
+  small {
+    margin-left: var(--df-gap-control);
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+  }
+}
+dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  margin: 0;
+  padding-bottom: var(--df-gap-control);
+  border-bottom: 1px solid var(--df-border);
+  color: var(--df-text-2);
+}
+.panel-value {
+  color: var(--df-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+
+  pre {
+    width: 100%;
+    max-height: var(--df-scroll);
+  }
+}
+.is-null {
+  color: var(--df-text-2);
+}

@@ -1,0 +1,31 @@
+@use '../../../styles/screens' as *;
+
+/* A slim line above the app: a message and its links. */
+@mixin df-strip {
+  :host {
+    display: block;
+  }
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 var(--df-gap-item);
+    box-sizing: border-box;
+    min-height: var(--df-row-dense);
+    padding: var(--df-gap-word) var(--df-gap-item);
+    border-bottom: 1px solid var(--df-border);
+    font: var(--df-type-note);
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--df-control-word);
+      color: var(--df-text);
+
+      @include touch {
+        min-height: var(--df-row);
+      }
+    }
+  }
+}

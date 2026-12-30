@@ -1,29 +1,37 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import {
-  faArrowsRotate,
-  faChartLine,
-  faCircleInfo,
-  faMessage,
-  faTriangleExclamation,
-  faXmark,
-} from '@fortawesome/free-solid-svg-icons';
+import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
-import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
+import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
+import { ROUTES } from 'src/app/shared/types/routes';
+import { DfAiBudgetsLinkComponent } from '../adf-ai-budgets/df-ai-budgets-link.component';
+import { DfColumnsChartComponent } from './components/df-columns-chart/df-columns-chart.component';
+import { DfCostEstimatorComponent } from './components/df-cost-estimator/df-cost-estimator.component';
 import {
-  DimensionSeriesRowRaw,
-  ExpensiveCallRowRaw,
+  DfExpensiveCallsComponent,
+  ExpensiveCallRow,
+} from './components/df-expensive-calls/df-expensive-calls.component';
+import { DfTaskEstimatorComponent } from './components/df-task-estimator/df-task-estimator.component';
+import {
+  DfUsageBarsComponent,
+  UsageBarRow,
+} from './components/df-usage-bars/df-usage-bars.component';
+import {
+  DfUsageSummaryComponent,
+  SummaryCell,
+} from './components/df-usage-summary/df-usage-summary.component';
+import {
+  BudgetRowRaw,
   TimeRange,
   UsageBundle,
   UsageFilters,
@@ -31,31 +39,35 @@ import {
   createEmptyFilters,
   n,
 } from './services/usage.service';
+import { ProviderRates } from './types/usage';
+import { DaySlots, daySlots, slotUnit } from './utils/calendar-date';
 import {
-  GroupRow,
-  ProviderRates,
-  TimeBucket,
-  UsageSummary,
-} from './types/usage';
+  ChartSeries,
+  OTHER_COLOR,
+  SERIES_COLORS,
+  stackSeries,
+  sumBySlot,
+} from './utils/chart-series';
 import { formatUSD, ratesFromBundle } from './utils/cost';
-import { DfUsageStackedAreaComponent } from './components/df-usage-stacked-area/df-usage-stacked-area.component';
-import { DfUsageBarsComponent } from './components/df-usage-bars/df-usage-bars.component';
-import { DfUsageSummaryComponent } from './components/df-usage-summary/df-usage-summary.component';
-import { DfCostEstimatorComponent } from './components/df-cost-estimator/df-cost-estimator.component';
-import { DfTaskEstimatorComponent } from './components/df-task-estimator/df-task-estimator.component';
-import { DfAiBudgetsLinkComponent } from '../adf-ai-budgets/df-ai-budgets-link.component';
 import {
-  DfCostByDimensionComponent,
-  DimensionSeriesPoint,
-} from './components/df-cost-by-dimension/df-cost-by-dimension.component';
-import {
-  DfExpensiveCallsComponent,
-  ExpensiveCallRow,
-} from './components/df-expensive-calls/df-expensive-calls.component';
-import {
-  DfSpendBreakdownComponent,
-  SpendSlice,
-} from './components/df-spend-breakdown/df-spend-breakdown.component';
+  DIMENSIONS,
+  Dimension,
+  FailureRow,
+  MCP_DIMENSIONS,
+  McpDimension,
+  amount,
+  appLabel,
+  dimensionPoints,
+  failureRows,
+  groupRows,
+  mcpCells,
+  mcpRows,
+  measureOf,
+  memberLabel,
+  serviceLabel,
+  summaryCells,
+  userLabel,
+} from './utils/usage-view';
 
 interface ActiveFilterChip {
   dimension: keyof UsageFilters;
@@ -63,32 +75,60 @@ interface ActiveFilterChip {
   label: string;
 }
 
-/** The primary lens applied across every chart. Each maps to a real filter
- *  dimension the backend already aggregates by; picking a member narrows the
- *  whole dashboard through that identity. There is no `tag` scope because
- *  ai_usage_log has no tag column — inventing one would fabricate data. */
-export type ScopeDim = 'none' | 'tenant' | 'role' | 'key';
+interface FilterOption {
+  value: string | number;
+  label: string;
+}
 
-/** Budget health, derived from spend-vs-cap ratios, driving the token color
- *  of the meter (ok = success, warning >= 0.8 or projected over, danger =
- *  already over cap). */
-export type BudgetStatus = 'ok' | 'warning' | 'danger';
+/** over = past the cap, risk = heading past it or 80% used. */
+export type BudgetStatus = 'ok' | 'risk' | 'over';
 
-/** Budget row enriched with the resolved service label + computed ratios for
- *  cleaner template binding. */
 export interface BudgetRow {
   serviceId: number;
-  serviceLabel: string;
-  budgetUsd: number;
-  spentMonthUsd: number;
-  projectedMonthEndUsd: number;
-  spentRatio: number; // 0..1+ (>1 means already over)
-  projectedRatio: number; // 0..1+ (>1 means projected to exceed)
-  onTrack: boolean;
-  daysIntoMonth: number;
-  daysInMonth: number;
+  label: string;
   status: BudgetStatus;
+  spent: string;
+  cap: string;
+  note: string;
+  /** Percent of the bar: spent so far, and the projected rest. */
+  spentWidth: number;
+  projectedWidth: number;
 }
+
+interface Chart {
+  title: string;
+  unit: 'usd' | 'count';
+  slots: DaySlots;
+  series: ChartSeries[];
+}
+
+const FILTERS: { key: keyof UsageFilters; label: string }[] = [
+  { key: 'provider', label: 'Provider' },
+  { key: 'service_id', label: 'Connection' },
+  { key: 'model', label: 'Model' },
+  { key: 'app_id', label: 'App' },
+  { key: 'user_id', label: 'User' },
+  { key: 'role_id', label: 'Role' },
+  { key: 'resource', label: 'Endpoint' },
+  { key: 'status', label: 'Status' },
+];
+
+const CHIP_NAMES: Record<keyof UsageFilters, string> = {
+  provider: 'provider',
+  service_id: 'connection',
+  model: 'model',
+  app_id: 'app',
+  user_id: 'user',
+  role_id: 'role',
+  resource: 'endpoint',
+  status: 'status',
+};
+
+const MEASURE_NAMES = {
+  cost: 'Cost',
+  tokens: 'Tokens',
+  requests: 'Requests',
+} as const;
 
 @Component({
   selector: 'df-ai-usage',
@@ -96,137 +136,93 @@ export interface BudgetRow {
   imports: [
     CommonModule,
     FormsModule,
-    RouterLink,
     MatButtonModule,
     MatButtonToggleModule,
-    MatCardModule,
     MatChipsModule,
     MatFormFieldModule,
+    MatIconModule,
     MatProgressSpinnerModule,
     MatSelectModule,
-    MatTooltipModule,
-    FontAwesomeModule,
-    DfUsageStackedAreaComponent,
+    DfAiBudgetsLinkComponent,
+    DfColumnsChartComponent,
+    DfCostEstimatorComponent,
+    DfDisclosureComponent,
+    DfEmptyStateComponent,
+    DfExpensiveCallsComponent,
+    DfTaskEstimatorComponent,
     DfUsageBarsComponent,
     DfUsageSummaryComponent,
-    DfCostEstimatorComponent,
-    DfTaskEstimatorComponent,
-    DfCostByDimensionComponent,
-    DfExpensiveCallsComponent,
-    DfSpendBreakdownComponent,
-    DfAiBudgetsLinkComponent,
   ],
   templateUrl: './df-ai-usage.component.html',
   styleUrls: ['./df-ai-usage.component.scss'],
 })
-export class DfAiUsageComponent implements OnInit {
+export class DfAiUsageComponent implements OnInit, OnDestroy {
   private api = inject(UsageService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private request?: Subscription;
+
+  readonly filterFields = FILTERS;
+  readonly dimensions = DIMENSIONS;
+  readonly mcpDimensions = MCP_DIMENSIONS;
+  readonly otherColor = OTHER_COLOR;
 
   loading = true;
   errorMessage: string | null = null;
   bundle: UsageBundle | null = null;
   range: TimeRange = '7d';
-
-  // ─── Scope lens (tenant / role / key) ─────────────────────────────────
-  // A single, promoted lens over the whole dashboard. Selecting a member
-  // writes a single-value filter into `filters` on the mapped dimension, so
-  // the backend re-aggregates and EVERY chart re-slices. It is the same
-  // mechanism as the detailed Filters card, surfaced as one prominent
-  // control. `tenant` = AI Connection (the budget/billing boundary),
-  // `role` = RBAC role, `key` = App / API key.
-  scopeDim: ScopeDim = 'none';
-  scopeValue: number | null = null;
-  private readonly scopeFilterKey: Record<
-    Exclude<ScopeDim, 'none'>,
-    keyof UsageFilters
-  > = {
-    tenant: 'service_id',
-    role: 'role_id',
-    key: 'app_id',
-  };
-
-  // Filter state. Mutated in place via toggleFilter / removeChip; refresh()
-  // is called once after each mutation. Sent as-is to the backend.
   filters: UsageFilters = createEmptyFilters();
 
-  // Derived views are cached here on each refresh. The template binds to these
-  // as stable references, NOT recomputed on every change-detection tick —
-  // otherwise every CD pass hands child components new array/Map refs and
-  // forces ngOnChanges → rebuild loops that pin a CPU core.
-  summary: UsageSummary = this.emptySummary();
-  /** AI requests in the window; 0 (empty state) when the payload has none. */
+  // Everything the template shows is computed once per load, not per change
+  // detection: the children are OnPush and redraw when a reference changes.
   totalRequests = 0;
-  series: TimeBucket[] = [];
-  byUser: GroupRow[] = [];
-  byRole: GroupRow[] = [];
-  byService: GroupRow[] = [];
-  byApp: GroupRow[] = [];
-  byProvider: GroupRow[] = [];
-  byResource: GroupRow[] = [];
-  byModel: GroupRow[] = [];
-  byErrorClass: GroupRow[] = [];
+  cells: SummaryCell[] = [];
   budgets: BudgetRow[] = [];
-  visibleBudgets: BudgetRow[] = []; // budgets narrowed to the active scope
-  budgetWarnings: BudgetRow[] = []; // those projected to exceed budget
-  activeChips: ActiveFilterChip[] = [];
-
-  // ─── New analytics views (the "where is my money going" surfaces) ─────
-  // Multi-dim cost-over-time series, one DimensionSeriesPoint array per
-  // dimension. Top N by cost + Other bucket, mapped to display labels here
-  // so the chart component stays generic.
-  costByModelSeries: DimensionSeriesPoint[] = [];
-  costByUserSeries: DimensionSeriesPoint[] = [];
-  costByAppSeries: DimensionSeriesPoint[] = [];
-  costByProviderSeries: DimensionSeriesPoint[] = [];
-  /** Top N most expensive single calls in the window. */
-  expensiveCalls: ExpensiveCallRow[] = [];
-
-  // ─── Categorical spend breakdowns (share of the bill) ─────────────────
-  // "By model" is real (by_model carries cost_usd). "By tag" has NO backing:
-  // ai_usage_log has no tag column and the aggregator exposes no tag
-  // dimension, so per the data rule that breakdown is omitted, never faked.
-  spendByModel: SpendSlice[] = [];
-  /** True only when at least one model actually cost money — gates whether
-   *  the by-model breakdown panel renders at all (omit, not empty). */
-  hasModelSpend = false;
-
-  // MCP-side views — distinct from the AI panels because MCP is INBOUND
-  // traffic from external AI agents (Claude Desktop, Cursor). Token cost is
-  // borne by the calling client, NOT by DreamFactory.
-  mcpTotalRequests = 0;
-  mcpBytesIn = 0;
-  mcpBytesOut = 0;
-  mcpAvgDurationMs = 0;
-  mcpByClient: GroupRow[] = [];
-  mcpByTool: GroupRow[] = [];
-  mcpByUser: GroupRow[] = [];
-  mcpByService: GroupRow[] = [];
-  mcpByApp: GroupRow[] = [];
-  mcpByMethod: GroupRow[] = [];
-
-  // Filter dropdown option lists, populated from the bundle.
-  providerOptions: string[] = [];
-  modelOptions: string[] = [];
-  serviceOptions: { id: number; label: string }[] = [];
-  userOptions: { id: number; label: string }[] = [];
-  roleOptions: { id: number; label: string }[] = [];
-  appOptions: { id: number; label: string }[] = [];
-  resourceOptions: string[] = [];
-  readonly statusOptions: string[] = ['success', 'error'];
-
-  connectionProviders: Map<number, string> = new Map();
-  costInputSessions: ReturnType<DfAiUsageComponent['buildCostInputSessions']> =
-    [];
+  budgetDay = '';
+  dimension: Dimension = 'model';
+  chart: Chart | null = null;
+  chartTitle = '';
+  rows: UsageBarRow[] = [];
+  colors: Record<string, string> = {};
+  selected: (string | number)[] = [];
+  highlight: string | null = null;
+  tokens: Chart | null = null;
+  tokenKeys: { label: string; color: string; total: number }[] = [];
+  failures: FailureRow[] = [];
+  calls: ExpensiveCallRow[] = [];
+  callsTitle = '';
+  providers: UsageBarRow[] = [];
   defaultRates: Record<string, ProviderRates> = {};
 
-  faArrowsRotate = faArrowsRotate;
-  faChartLine = faChartLine;
-  faCircleInfo = faCircleInfo;
-  faMessage = faMessage;
-  faTriangleExclamation = faTriangleExclamation;
-  faXmark = faXmark;
+  mcpRequests = 0;
+  mcpCells: SummaryCell[] = [];
+  mcpDimension: McpDimension = 'client';
+  mcpRows: UsageBarRow[] = [];
+
+  /** Only while there is something to filter, or a filter to take back. */
+  showFilters = false;
+  /** Small screens only: the filter fields start folded. */
+  filtersOpen = false;
+  options: Record<keyof UsageFilters, FilterOption[]> = {
+    provider: [],
+    service_id: [],
+    model: [],
+    app_id: [],
+    user_id: [],
+    role_id: [],
+    resource: [],
+    status: [
+      { value: 'success', label: 'success' },
+      { value: 'error', label: 'error' },
+      { value: 'partial', label: 'partial' },
+    ],
+  };
+  activeChips: ActiveFilterChip[] = [];
+  emptyAction = '';
+
+  private groups: Record<Dimension, UsageBarRow[]> | null = null;
+  private mcpGroups: Record<McpDimension, UsageBarRow[]> | null = null;
+  private colorMemory = new Map<Dimension, Map<string, string>>();
 
   ngOnInit(): void {
     // Deep link: /ai/usage?service_id=<id> opens with that service selected
@@ -238,25 +234,22 @@ export class DfAiUsageComponent implements OnInit {
     this.refresh();
   }
 
+  ngOnDestroy(): void {
+    this.request?.unsubscribe();
+  }
+
   refresh(): void {
     this.loading = true;
-    this.errorMessage = null;
-    this.api
+    // Only the last question counts: a slow answer to an earlier range or
+    // filter must not replace it.
+    this.request?.unsubscribe();
+    this.request = this.api
       .loadAll(this.range, this.filters)
       .pipe(finalize(() => (this.loading = false)))
-      .subscribe({
-        next: bundle => {
-          this.bundle = bundle;
-          this.recomputeViews();
-        },
-        error: err => {
-          // This dashboard renders plain English strings; keep the fallback
-          // when normalizeError yields an errors.* i18n key.
-          const message = normalizeError(err).message;
-          this.errorMessage = message.startsWith('errors.')
-            ? 'Failed to load usage.'
-            : message;
-        },
+      .subscribe(bundle => {
+        this.bundle = bundle;
+        this.errorMessage = bundle.failed ? 'Usage could not be loaded.' : null;
+        this.recomputeViews(bundle);
       });
   }
 
@@ -265,115 +258,36 @@ export class DfAiUsageComponent implements OnInit {
     this.refresh();
   }
 
-  /** Switch the primary lens. Clears the previously-scoped dimension's
-   *  filter, then waits for a member to be picked before re-querying. */
-  setScopeDim(dim: ScopeDim): void {
-    if (dim === this.scopeDim) return;
-    const hadFilter = this.clearScopeFilter();
-    this.scopeDim = dim;
-    this.scopeValue = null;
-    // Only re-query if clearing the old scope actually changed the filter
-    // set; picking the new dimension alone doesn't narrow anything yet.
-    if (hadFilter) {
-      this.refresh();
-    }
+  setDimension(dimension: Dimension): void {
+    this.dimension = dimension;
+    this.highlight = null;
+    this.buildBreakdown();
   }
 
-  /** Pick a specific member within the active scope. Writes a single-value
-   *  filter on the mapped dimension so every chart re-slices. */
-  onScopeValueChange(value: number | null): void {
-    this.scopeValue = value;
-    if (this.scopeDim === 'none') return;
-    const key = this.scopeFilterKey[this.scopeDim];
-    this.filters = { ...this.filters, [key]: value == null ? [] : [value] };
+  setMcpDimension(dimension: McpDimension): void {
+    this.mcpDimension = dimension;
+    this.mcpRows = this.mcpGroups?.[dimension] ?? [];
+  }
+
+  /** A click on a member of the breakdown adds or removes it as a filter. */
+  drill(row: UsageBarRow): void {
+    const key = this.dimensionFilter();
+    this.toggleFilter(key, key.endsWith('_id') ? Number(row.key) : row.key);
+  }
+
+  toggleFilter(dimension: keyof UsageFilters, value: string | number): void {
+    const list = this.filters[dimension] as (string | number)[];
+    this.filters = {
+      ...this.filters,
+      [dimension]: list.includes(value)
+        ? list.filter(v => v !== value)
+        : [...list, value],
+    };
     this.refresh();
   }
 
-  /** Options for the scope member picker, drawn from the same lookups the
-   *  detailed filters use. */
-  scopeMemberOptions(): { id: number; label: string }[] {
-    switch (this.scopeDim) {
-      case 'tenant':
-        return this.serviceOptions;
-      case 'role':
-        return this.roleOptions;
-      case 'key':
-        return this.appOptions;
-      default:
-        return [];
-    }
-  }
-
-  scopeMemberLabel(): string {
-    switch (this.scopeDim) {
-      case 'tenant':
-        return 'Connection';
-      case 'role':
-        return 'Role';
-      case 'key':
-        return 'API key';
-      default:
-        return '';
-    }
-  }
-
-  /** Keep the scope member picker in sync with the underlying filter, so
-   *  clearing the matching chip in the Filters card also resets the lens. */
-  private syncScopeValue(): void {
-    if (this.scopeDim === 'none') {
-      this.scopeValue = null;
-      return;
-    }
-    const list = this.filters[this.scopeFilterKey[this.scopeDim]] as number[];
-    this.scopeValue = list.length === 1 ? list[0] : null;
-  }
-
-  /** Clear the filter bound to the current scope dimension. Returns whether
-   *  anything was actually removed. */
-  private clearScopeFilter(): boolean {
-    if (this.scopeDim === 'none') return false;
-    const key = this.scopeFilterKey[this.scopeDim];
-    if ((this.filters[key] as Array<string | number>).length > 0) {
-      this.filters = { ...this.filters, [key]: [] };
-      return true;
-    }
-    return false;
-  }
-
-  jumpToService(row: GroupRow): void {
-    this.router.navigate(['/ai/connections', row.key]);
-  }
-
-  /** Drill-down: clicking a bars row toggles the corresponding filter. */
-  drillByProvider(row: GroupRow): void {
-    this.toggleFilter('provider', row.key);
-  }
-  drillByUser(row: GroupRow): void {
-    const id = Number(row.key);
-    if (Number.isFinite(id) && id > 0) this.toggleFilter('user_id', id);
-  }
-  drillByRole(row: GroupRow): void {
-    const id = Number(row.key);
-    if (Number.isFinite(id) && id > 0) this.toggleFilter('role_id', id);
-  }
-  drillByApp(row: GroupRow): void {
-    const id = Number(row.key);
-    if (Number.isFinite(id) && id > 0) this.toggleFilter('app_id', id);
-  }
-  drillByService(row: GroupRow): void {
-    const id = Number(row.key);
-    if (Number.isFinite(id) && id > 0) this.toggleFilter('service_id', id);
-  }
-
-  /** Toggle a single (dimension, value) pair on the active filter set. */
-  toggleFilter(dimension: keyof UsageFilters, value: string | number): void {
-    const list = this.filters[dimension] as Array<string | number>;
-    const idx = list.indexOf(value);
-    if (idx >= 0) {
-      list.splice(idx, 1);
-    } else {
-      list.push(value);
-    }
+  onSelectChange(key: keyof UsageFilters, next: (string | number)[]): void {
+    this.filters = { ...this.filters, [key]: next };
     this.refresh();
   }
 
@@ -383,590 +297,307 @@ export class DfAiUsageComponent implements OnInit {
 
   clearFilters(): void {
     this.filters = createEmptyFilters();
-    this.scopeDim = 'none';
-    this.scopeValue = null;
     this.refresh();
   }
 
-  hasActiveFilters(): boolean {
-    return this.activeChips.length > 0;
-  }
-
-  /** ngModel hook for each select; mutates filters and refreshes. */
-  onSelectChange<K extends keyof UsageFilters>(
-    key: K,
-    next: UsageFilters[K]
-  ): void {
-    this.filters = { ...this.filters, [key]: next };
-    this.refresh();
-  }
-
-  private recomputeViews(): void {
-    const r = this.bundle?.raw;
-    this.totalRequests = n(r?.total_requests);
-    if (!r) {
-      this.summary = this.emptySummary();
-      this.series = [];
-      this.byUser = [];
-      this.byRole = [];
-      this.byService = [];
-      this.byApp = [];
-      this.byProvider = [];
-      this.byResource = [];
-      this.byModel = [];
-      this.byErrorClass = [];
-      this.budgets = [];
-      this.visibleBudgets = [];
-      this.budgetWarnings = [];
-      this.connectionProviders = new Map();
-      this.costInputSessions = [];
-      this.activeChips = [];
-      this.costByModelSeries = [];
-      this.costByUserSeries = [];
-      this.costByAppSeries = [];
-      this.costByProviderSeries = [];
-      this.expensiveCalls = [];
-      this.spendByModel = [];
-      this.hasModelSpend = false;
-      return;
+  onEmptyAction(): void {
+    if (this.activeChips.length) {
+      this.clearFilters();
+    } else if (this.hasConnection()) {
+      this.router.navigate(['/', ROUTES.AI, ROUTES.AI_CHAT_UI]);
+    } else {
+      this.router.navigate([
+        '/',
+        ROUTES.AI,
+        ROUTES.AI_CONNECTIONS,
+        ROUTES.CREATE,
+      ]);
     }
-
-    const totalTokens = r.total_input_tokens + r.total_output_tokens;
-    const sparklines = this.buildSparklines(r);
-    const deltas = this.buildDeltas(r);
-    this.summary = {
-      sessionCount: r.total_requests,
-      inputTokens: r.total_input_tokens,
-      outputTokens: r.total_output_tokens,
-      totalTokens,
-      toolCalls: 0,
-      avgTokensPerSession: r.total_requests
-        ? Math.round(totalTokens / r.total_requests)
-        : 0,
-      avgToolCallsPerSession: 0,
-      errors: r.errors,
-      partials: r.partials ?? 0,
-      avgLatencyMs: r.avg_latency_ms,
-      latencyP50Ms: r.latency_p50_ms,
-      latencyP95Ms: r.latency_p95_ms,
-      latencyP99Ms: r.latency_p99_ms,
-      totalCostUsd: r.total_cost_usd,
-      deltas,
-      sparklines,
-    };
-
-    this.series = (r.series ?? []).map(b => ({
-      date: b.date,
-      inputTokens: n(b.input_tokens),
-      outputTokens: n(b.output_tokens),
-      toolCalls: 0,
-      sessions: n(b.requests),
-      costUsd: n(b.cost_usd),
-    }));
-
-    this.byUser = (r.by_user ?? []).map(row => {
-      const id = row.user_id ?? 0;
-      const label = id
-        ? (this.bundle?.users.get(id) ?? `user #${id}`)
-        : 'anonymous';
-      return this.toRow(String(id), label, row);
-    });
-
-    this.byRole = (r.by_role ?? []).map(row => {
-      const id = row.role_id ?? 0;
-      const label = id
-        ? (this.bundle?.roles.get(id) ?? `role #${id}`)
-        : '(no role)';
-      return this.toRow(String(id), label, row);
-    });
-
-    this.byService = (r.by_service ?? []).map(row => {
-      const id = row.service_id ?? 0;
-      const svc = this.bundle?.services.get(id);
-      const label = svc?.label || svc?.name || `service #${id}`;
-      return this.toRow(String(id), label, row);
-    });
-
-    this.byApp = (r.by_app ?? []).map(row => {
-      const id = row.app_id ?? 0;
-      const label = id
-        ? (this.bundle?.apps.get(id) ?? `app #${id}`)
-        : '(no app)';
-      return this.toRow(String(id), label, row);
-    });
-
-    this.byProvider = (r.by_provider ?? []).map(row =>
-      this.toRow(row.provider ?? 'unknown', row.provider ?? 'unknown', row)
-    );
-
-    this.byModel = (r.by_model ?? []).map(row => {
-      const base = this.toRow(row.model, `${row.model} (${row.provider})`, row);
-      base.costPer1kTokens = n(row.cost_per_1k_tokens);
-      return base;
-    });
-
-    // Categorical "share of spend by model" — same real by_model rows, cast
-    // to the breakdown's shape. Zero-cost members are dropped inside the
-    // component; if nothing is priced the whole panel is omitted upstream.
-    this.spendByModel = this.byModel.map(row => ({
-      key: row.key,
-      label: row.label,
-      costUsd: row.costUsd,
-    }));
-    this.hasModelSpend = this.spendByModel.some(s => s.costUsd > 0);
-
-    // Multi-dim cost-over-time series. Each one is mapped to display
-    // labels HERE so the chart component stays generic / reusable.
-    this.costByModelSeries = this.toDimensionSeries(r.series_by_model, bucket =>
-      String(bucket)
-    );
-    this.costByProviderSeries = this.toDimensionSeries(
-      r.series_by_provider,
-      bucket => String(bucket)
-    );
-    this.costByUserSeries = this.toDimensionSeries(r.series_by_user, bucket => {
-      const id = Number(bucket);
-      if (!Number.isFinite(id) || id <= 0) return String(bucket);
-      return this.bundle?.users.get(id) ?? `user #${id}`;
-    });
-    this.costByAppSeries = this.toDimensionSeries(r.series_by_app, bucket => {
-      const id = Number(bucket);
-      if (!Number.isFinite(id) || id <= 0) return String(bucket);
-      return this.bundle?.apps.get(id) ?? `app #${id}`;
-    });
-
-    this.expensiveCalls = this.toExpensiveCalls(r.most_expensive_calls);
-
-    this.byResource = (r.by_resource ?? []).map(row => ({
-      key: row.resource,
-      label: row.resource,
-      inputTokens: 0,
-      outputTokens: 0,
-      totalTokens: n(row.requests),
-      toolCalls: 0,
-      sessions: n(row.requests),
-      costUsd: 0,
-    }));
-
-    this.byErrorClass = (r.by_error_class ?? []).map(row => ({
-      key: row.class,
-      label: this.errorClassLabel(row.class),
-      inputTokens: 0,
-      outputTokens: 0,
-      totalTokens: n(row.count),
-      toolCalls: 0,
-      sessions: n(row.count),
-      costUsd: 0,
-    }));
-
-    this.budgets = (r.budgets ?? []).map(row => {
-      const budget = n(row.monthly_budget_usd);
-      const spent = n(row.spent_month_usd);
-      const projected = n(row.projected_month_end_usd);
-      const svc = this.bundle?.services.get(row.service_id);
-      const spentRatio = budget > 0 ? spent / budget : 0;
-      const projectedRatio = budget > 0 ? projected / budget : 0;
-      return {
-        serviceId: row.service_id,
-        serviceLabel: svc?.label || svc?.name || `service #${row.service_id}`,
-        budgetUsd: budget,
-        spentMonthUsd: spent,
-        projectedMonthEndUsd: projected,
-        spentRatio,
-        projectedRatio,
-        onTrack: row.on_track,
-        daysIntoMonth: row.days_into_month,
-        daysInMonth: row.days_in_month,
-        status: this.budgetStatus(spentRatio, projectedRatio, row.on_track),
-      };
-    });
-    this.budgetWarnings = this.budgets.filter(b => !b.onTrack);
-    // Budgets are per-connection (the aggregator ignores request filters), so
-    // narrow the panel to the scoped connection when the tenant lens is set.
-    this.visibleBudgets =
-      this.scopeDim === 'tenant' && this.scopeValue != null
-        ? this.budgets.filter(b => b.serviceId === this.scopeValue)
-        : this.budgets;
-
-    const services = this.bundle?.services;
-    const providerFallback = r.by_provider?.[0]?.provider ?? 'unknown';
-    const cp = new Map<number, string>();
-    if (services) {
-      for (const row of r.by_service ?? []) {
-        const svcId = row.service_id ?? 0;
-        const svc = services.get(svcId);
-        if (svc?.type === 'ai_connection') {
-          cp.set(svcId, providerFallback);
-        }
-      }
-    }
-    this.connectionProviders = cp;
-
-    this.costInputSessions = this.buildCostInputSessions(r);
-
-    this.defaultRates = ratesFromBundle(r.default_rates);
-
-    this.providerOptions = (r.by_provider ?? [])
-      .map(row => row.provider ?? '')
-      .filter(p => p);
-    this.modelOptions = (r.by_model ?? []).map(row => row.model);
-    this.resourceOptions = (r.by_resource ?? []).map(row => row.resource);
-    this.serviceOptions = Array.from(this.bundle?.services.values() ?? [])
-      .map(s => ({ id: s.id, label: s.label || s.name }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-    this.userOptions = Array.from(this.bundle?.users.entries() ?? [])
-      .map(([id, label]) => ({ id, label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-    this.roleOptions = Array.from(this.bundle?.roles.entries() ?? [])
-      .map(([id, label]) => ({ id, label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-    this.appOptions = Array.from(this.bundle?.apps.entries() ?? [])
-      .map(([id, label]) => ({ id, label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-
-    this.activeChips = this.buildActiveChips();
-    this.syncScopeValue();
-
-    this.recomputeMcpViews();
   }
 
-  private recomputeMcpViews(): void {
-    const m = this.bundle?.mcp;
-    if (!m) {
-      this.mcpTotalRequests = 0;
-      this.mcpBytesIn = 0;
-      this.mcpBytesOut = 0;
-      this.mcpAvgDurationMs = 0;
-      this.mcpByClient = [];
-      this.mcpByTool = [];
-      this.mcpByUser = [];
-      this.mcpByService = [];
-      this.mcpByApp = [];
-      this.mcpByMethod = [];
-      return;
-    }
-
-    this.mcpTotalRequests = m.total_requests;
-    this.mcpBytesIn = m.total_bytes_in;
-    this.mcpBytesOut = m.total_bytes_out;
-    this.mcpAvgDurationMs = m.avg_duration_ms;
-
-    this.mcpByClient = (m.by_client ?? []).map(row => ({
-      key: row.client_id ?? 'unknown',
-      label: row.client_name || row.client_id || 'unknown client',
-      inputTokens: n(row.bytes_in),
-      outputTokens: n(row.bytes_out),
-      totalTokens: n(row.bytes_in) + n(row.bytes_out),
-      toolCalls: 0,
-      sessions: n(row.requests),
-      costUsd: 0,
-    }));
-
-    this.mcpByTool = (m.by_tool ?? []).map(row => ({
-      key: row.tool_name,
-      label: row.tool_name,
-      inputTokens: n(row.bytes_in),
-      outputTokens: n(row.bytes_out),
-      totalTokens: n(row.bytes_in) + n(row.bytes_out),
-      toolCalls: n(row.requests),
-      sessions: n(row.requests),
-      costUsd: 0,
-    }));
-
-    this.mcpByUser = (m.by_user ?? []).map(row => {
-      const id = row.user_id ?? 0;
-      const label = id
-        ? (this.bundle?.users.get(id) ?? `user #${id}`)
-        : 'anonymous';
-      return {
-        key: String(id),
-        label,
-        inputTokens: n(row.bytes_in),
-        outputTokens: n(row.bytes_out),
-        totalTokens: n(row.bytes_in) + n(row.bytes_out),
-        toolCalls: 0,
-        sessions: n(row.requests),
-        costUsd: 0,
-      };
-    });
-
-    this.mcpByService = (m.by_service ?? []).map(row => {
-      const id = row.service_id ?? 0;
-      const svc = this.bundle?.services.get(id);
-      return {
-        key: String(id),
-        label: svc?.label || svc?.name || `service #${id}`,
-        inputTokens: n(row.bytes_in),
-        outputTokens: n(row.bytes_out),
-        totalTokens: n(row.bytes_in) + n(row.bytes_out),
-        toolCalls: 0,
-        sessions: n(row.requests),
-        costUsd: 0,
-      };
-    });
-
-    this.mcpByApp = (m.by_app ?? []).map(row => {
-      const id = row.app_id ?? 0;
-      const label = id
-        ? (this.bundle?.apps.get(id) ?? `app #${id}`)
-        : '(no app)';
-      return {
-        key: String(id),
-        label,
-        inputTokens: n(row.bytes_in),
-        outputTokens: n(row.bytes_out),
-        totalTokens: n(row.bytes_in) + n(row.bytes_out),
-        toolCalls: 0,
-        sessions: n(row.requests),
-        costUsd: 0,
-      };
-    });
-
-    this.mcpByMethod = (m.by_method ?? []).map(row => ({
-      key: row.method,
-      label: row.method,
-      inputTokens: 0,
-      outputTokens: 0,
-      totalTokens: 0,
-      toolCalls: 0,
-      sessions: n(row.requests),
-      costUsd: 0,
-    }));
+  trackByKey(_: number, item: { key: string }): string {
+    return item.key;
   }
 
-  private buildActiveChips(): ActiveFilterChip[] {
-    const chips: ActiveFilterChip[] = [];
-    const labelFor = {
-      provider: (v: string | number) => `provider: ${v}`,
-      service_id: (v: string | number) => {
-        const s = this.bundle?.services.get(Number(v));
-        return `connection: ${s?.label || s?.name || `#${v}`}`;
-      },
-      model: (v: string | number) => `model: ${v}`,
-      user_id: (v: string | number) =>
-        `user: ${this.bundle?.users.get(Number(v)) ?? `#${v}`}`,
-      role_id: (v: string | number) =>
-        `role: ${this.bundle?.roles.get(Number(v)) ?? `#${v}`}`,
-      app_id: (v: string | number) =>
-        `app: ${this.bundle?.apps.get(Number(v)) ?? `#${v}`}`,
-      resource: (v: string | number) => `endpoint: ${v}`,
-      status: (v: string | number) => `status: ${v}`,
-    } as const;
-
-    (Object.keys(this.filters) as (keyof UsageFilters)[]).forEach(dim => {
-      const list = this.filters[dim] as (string | number)[];
-      list.forEach(value =>
-        chips.push({ dimension: dim, value, label: labelFor[dim](value) })
-      );
-    });
-    return chips;
+  trackByLabel(_: number, item: { label: string }): string {
+    return item.label;
   }
 
-  private buildCostInputSessions(r: NonNullable<UsageBundle['raw']>) {
-    return (r.by_service ?? []).map(row => ({
-      id: row.service_id ?? 0,
-      service_id: row.service_id ?? 0,
-      ai_service_id: row.service_id ?? 0,
-      ai_role_id: 0,
-      status: 'active' as const,
-      service_name: '',
-      total_input_tokens: n(row.input_tokens),
-      total_output_tokens: n(row.output_tokens),
-      tool_call_count: 0,
-    }));
-  }
-
-  private emptySummary(): UsageSummary {
-    return {
-      sessionCount: 0,
-      inputTokens: 0,
-      outputTokens: 0,
-      totalTokens: 0,
-      toolCalls: 0,
-      avgTokensPerSession: 0,
-      avgToolCallsPerSession: 0,
-      errors: 0,
-      partials: 0,
-      avgLatencyMs: 0,
-      latencyP50Ms: 0,
-      latencyP95Ms: 0,
-      latencyP99Ms: 0,
-      totalCostUsd: 0,
-    };
-  }
-
-  /** Compute period-over-period deltas as fractions (1.0 = +100%). Returns
-   *  null for any metric where the previous period had zero baseline — we
-   *  can't divide by zero, and "infinitely more" isn't a useful number. */
-  private buildDeltas(
-    r: NonNullable<UsageBundle['raw']>
-  ): UsageSummary['deltas'] {
-    const prev = r.previous;
-    if (!prev) {
-      return undefined;
-    }
-    const pct = (current: number, previous: number): number | null =>
-      previous > 0 ? (current - previous) / previous : null;
-    return {
-      requests: pct(r.total_requests, prev.total_requests),
-      inputTokens: pct(r.total_input_tokens, prev.total_input_tokens),
-      outputTokens: pct(r.total_output_tokens, prev.total_output_tokens),
-      totalTokens: pct(
-        r.total_input_tokens + r.total_output_tokens,
-        prev.total_input_tokens + prev.total_output_tokens
-      ),
-      errors: pct(r.errors, prev.errors),
-      latency: pct(r.latency_p50_ms, prev.latency_p50_ms),
-      cost: pct(r.total_cost_usd, prev.total_cost_usd),
-    };
-  }
-
-  /** Per-day sparkline arrays straight from the time-series. */
-  private buildSparklines(
-    r: NonNullable<UsageBundle['raw']>
-  ): UsageSummary['sparklines'] {
-    const series = r.series ?? [];
-    if (series.length === 0) {
-      return undefined;
-    }
-    return {
-      requests: series.map(b => n(b.requests)),
-      inputTokens: series.map(b => n(b.input_tokens)),
-      outputTokens: series.map(b => n(b.output_tokens)),
-      totalTokens: series.map(b => n(b.input_tokens) + n(b.output_tokens)),
-      errors: series.map(b => n(b.errors)),
-      cost: series.map(b => n(b.cost_usd)),
-    };
-  }
-
-  formatUsd(v: number): string {
-    // Delegates to the shared, hoisted Intl formatters — this is called from
-    // *ngFor rows in the template, i.e. rows × change-detection cycles.
-    return formatUSD(v);
-  }
-
-  /** Classify a budget into ok / warning / danger for token-driven meter
-   *  color. Already over cap = danger; projected to blow the cap or past 80%
-   *  of it = warning; otherwise ok. */
-  private budgetStatus(
-    spentRatio: number,
-    projectedRatio: number,
-    onTrack: boolean
-  ): BudgetStatus {
-    if (spentRatio >= 1) return 'danger';
-    if (!onTrack || projectedRatio >= 1 || spentRatio >= 0.8) return 'warning';
-    return 'ok';
-  }
-
-  // trackBy helpers for the template's *ngFor loops — without them the
-  // default differ tears down and rebuilds every row whenever the source
-  // array is replaced (each fetch/filter change).
   trackBudget(_: number, b: BudgetRow): number {
     return b.serviceId;
   }
 
+  trackOption(_: number, o: FilterOption): string | number {
+    return o.value;
+  }
+
   trackChip(_: number, chip: ActiveFilterChip): string {
-    return `${String(chip.dimension)}:${chip.value}`;
+    return `${chip.dimension}:${chip.value}`;
   }
 
-  trackOptionId(_: number, o: { id: number }): number {
-    return o.id;
+  private recomputeViews(bundle: UsageBundle): void {
+    const r = bundle.raw;
+    const slots = daySlots(
+      (r.series ?? []).map(b => b.date),
+      r.since,
+      r.period
+    );
+    const cost = n(r.total_cost_usd);
+    this.totalRequests = n(r.total_requests);
+    this.groups = groupRows(bundle);
+    this.cells = summaryCells(r, slots);
+    this.failures = failureRows(r);
+    this.calls = this.toCalls(bundle);
+    // The server ranks by cost, then newest. Without prices that is a list
+    // of the latest calls.
+    this.callsTitle = cost > 0 ? 'Most expensive calls' : 'Latest calls';
+    this.providers = this.groups.provider;
+    this.defaultRates = ratesFromBundle(r.default_rates);
+    this.budgets = this.toBudgets(r.budgets ?? [], bundle);
+    this.budgetDay = r.budgets?.length
+      ? `Day ${r.budgets[0].days_into_month} of ${r.budgets[0].days_in_month}`
+      : '';
+    this.buildTokens(bundle, slots);
+    this.buildBreakdown();
+
+    this.mcpGroups = mcpRows(bundle);
+    this.mcpRequests = n(bundle.mcp.total_requests);
+    this.mcpCells = mcpCells(bundle.mcp);
+    this.mcpRows = this.mcpGroups[this.mcpDimension];
+
+    this.collectOptions(bundle);
+    this.activeChips = this.buildChips(bundle);
+    this.showFilters = this.totalRequests > 0 || this.activeChips.length > 0;
+    this.emptyAction = this.activeChips.length
+      ? 'Clear filters'
+      : this.hasConnection()
+        ? 'Open chat'
+        : 'Connect a model';
   }
 
-  /** Map raw error_class identifier into a human label for the bars panel. */
-  private errorClassLabel(cls: string): string {
-    const map: Record<string, string> = {
-      timeout: 'Timeout',
-      rate_limit: 'Rate-limited',
-      auth: 'Auth failure',
-      model_not_found: 'Model not found',
-      context_overflow: 'Context too long',
-      connectivity: 'Connectivity',
-      provider_5xx: 'Provider 5xx',
-      provider_4xx: 'Provider 4xx',
-      other: 'Other',
-      unknown: 'Unknown',
-    };
-    return map[cls] ?? cls;
-  }
-
-  private toRow(
-    key: string,
-    label: string,
-    r: {
-      requests: number | string;
-      input_tokens?: number | string;
-      output_tokens?: number | string;
-      cost_usd?: number | string;
+  /** Chart and table for the dimension in view. */
+  private buildBreakdown(): void {
+    const { bundle, dimension, groups } = this;
+    if (!bundle || !groups) {
+      return;
     }
-  ): GroupRow {
-    const inputTokens = n(r.input_tokens);
-    const outputTokens = n(r.output_tokens);
-    return {
-      key,
-      label,
-      inputTokens,
-      outputTokens,
-      totalTokens: inputTokens + outputTokens,
-      toolCalls: 0,
-      sessions: n(r.requests),
-      costUsd: n(r.cost_usd),
+    const r = bundle.raw;
+    const measure = measureOf(r);
+    const slots = daySlots(
+      (r.series ?? []).map(b => b.date),
+      r.since,
+      r.period
+    );
+    const points = dimensionPoints(r, dimension, measure);
+    const title = `${MEASURE_NAMES[measure]} per ${slotUnit(slots)}`;
+    let memory = this.colorMemory.get(dimension);
+    if (!memory) {
+      this.colorMemory.set(dimension, (memory = new Map()));
+    }
+    // Role, connection and endpoint have no series of their own on the
+    // server: one ink column with the total per day.
+    const series = points
+      ? stackSeries(
+          slots,
+          points,
+          key => memberLabel(bundle, dimension, key),
+          memory
+        )
+      : [
+          {
+            key: 'total',
+            label: MEASURE_NAMES[measure],
+            color: SERIES_COLORS[0],
+            values: sumBySlot(
+              slots,
+              (r.series ?? []).map(b => ({
+                date: b.date,
+                value: amount(b, measure),
+              }))
+            ),
+          },
+        ];
+    this.chartTitle = title;
+    this.chart = slots.count
+      ? { title, unit: measure === 'cost' ? 'usd' : 'count', slots, series }
+      : null;
+    this.colors = points
+      ? Object.fromEntries(series.map(s => [s.key, s.color]))
+      : {};
+    this.rows = groups[dimension];
+    this.selected = this.filters[this.dimensionFilter()];
+  }
+
+  /** The table row under the pointer, as a layer of the chart. */
+  setHighlight(key: string | null): void {
+    this.highlight = key !== null && this.colors[key] ? key : null;
+  }
+
+  private buildTokens(bundle: UsageBundle, slots: DaySlots): void {
+    const r = bundle.raw;
+    const layers = [
+      { label: 'Input', total: n(r.total_input_tokens), field: 'input_tokens' },
+      {
+        label: 'Output',
+        total: n(r.total_output_tokens),
+        field: 'output_tokens',
+      },
+    ] as const;
+    this.tokenKeys = layers.map((l, i) => ({
+      label: l.label,
+      color: SERIES_COLORS[i],
+      total: l.total,
+    }));
+    this.tokens =
+      slots.count && layers[0].total + layers[1].total > 0
+        ? {
+            title: `Tokens per ${slotUnit(slots)}`,
+            unit: 'count',
+            slots,
+            series: layers.map((l, i) => ({
+              key: l.label,
+              label: l.label,
+              color: SERIES_COLORS[i],
+              values: sumBySlot(
+                slots,
+                (r.series ?? []).map(b => ({
+                  date: b.date,
+                  value: n(b[l.field]),
+                }))
+              ),
+            })),
+          }
+        : null;
+  }
+
+  /** Budgets are kept per connection, so only that filter narrows them. */
+  private toBudgets(rows: BudgetRowRaw[], bundle: UsageBundle): BudgetRow[] {
+    const only = this.filters.service_id;
+    return rows
+      .filter(b => !only.length || only.includes(b.service_id))
+      .map(b => {
+        const cap = n(b.monthly_budget_usd);
+        const spent = n(b.spent_month_usd);
+        const projected = n(b.projected_month_end_usd);
+        const status: BudgetStatus =
+          spent >= cap
+            ? 'over'
+            : !b.on_track || projected >= cap || spent >= cap * 0.8
+              ? 'risk'
+              : 'ok';
+        const spentWidth = cap > 0 ? Math.min(100, (spent / cap) * 100) : 100;
+        const end = cap > 0 ? Math.min(100, (projected / cap) * 100) : 100;
+        const note =
+          status === 'over'
+            ? `Over by ${formatUSD(spent - cap)}`
+            : projected > cap
+              ? `Heading for ${formatUSD(projected)}, ${formatUSD(projected - cap)} over`
+              : `Heading for ${formatUSD(projected)}`;
+        return {
+          serviceId: b.service_id,
+          label: serviceLabel(bundle, b.service_id),
+          status,
+          spent: formatUSD(spent),
+          cap: formatUSD(cap),
+          note,
+          spentWidth,
+          projectedWidth: Math.max(0, end - spentWidth),
+        };
+      });
+  }
+
+  private toCalls(bundle: UsageBundle): ExpensiveCallRow[] {
+    return (bundle.raw.most_expensive_calls ?? []).map(c => ({
+      id: c.id,
+      provider: c.provider,
+      model: c.model,
+      resource: c.resource,
+      userLabel: userLabel(bundle, c.user_id ?? 0),
+      appLabel: appLabel(bundle, c.app_id ?? 0),
+      serviceLabel: serviceLabel(bundle, c.service_id),
+      inputTokens: n(c.input_tokens),
+      outputTokens: n(c.output_tokens),
+      costUsd: n(c.cost_usd),
+      latencyMs: n(c.latency_ms),
+      status: c.status,
+      createdAt: c.created_at,
+    }));
+  }
+
+  /**
+   * Providers, models and endpoints are only known from the usage itself, and
+   * a filtered answer names just the ones that match. Options seen before
+   * stay, so a second value can be added.
+   */
+  private collectOptions(bundle: UsageBundle): void {
+    const r = bundle.raw;
+    const merge = (
+      key: 'provider' | 'model' | 'resource',
+      values: (string | undefined)[]
+    ) => {
+      const all = new Set([
+        ...this.options[key].map(o => o.value as string),
+        ...values.filter((v): v is string => !!v),
+      ]);
+      this.options[key] = [...all]
+        .sort((a, b) => a.localeCompare(b))
+        .map(v => ({ value: v, label: v }));
     };
+    merge(
+      'provider',
+      (r.by_provider ?? []).map(x => x.provider)
+    );
+    merge(
+      'model',
+      (r.by_model ?? []).map(x => x.model)
+    );
+    merge(
+      'resource',
+      (r.by_resource ?? []).map(x => x.resource)
+    );
+    const byLabel = (entries: Iterable<[number, string]>) =>
+      Array.from(entries, ([value, label]) => ({ value, label })).sort((a, b) =>
+        a.label.localeCompare(b.label)
+      );
+    this.options.service_id = byLabel(
+      Array.from(bundle.services.values(), s => [s.id, s.label || s.name])
+    );
+    this.options.user_id = byLabel(bundle.users);
+    this.options.role_id = byLabel(bundle.roles);
+    this.options.app_id = byLabel(bundle.apps);
   }
 
-  /** Flatten the backend's series_by_<dim> rows into the chart-friendly
-   *  shape, preserving the __other__ sentinel for the chart's gray layer. */
-  private toDimensionSeries(
-    rows: DimensionSeriesRowRaw[] | undefined,
-    labelFor: (bucket: string | number) => string
-  ): DimensionSeriesPoint[] {
-    if (!rows || rows.length === 0) return [];
-    return rows.map(r => {
-      const rawBucket = r.bucket;
-      const isOther = rawBucket === '__other__';
-      const key = isOther ? '__other__' : labelFor(rawBucket);
-      return {
-        date: r.date,
-        bucket: key,
-        cost: n(r.cost_usd),
-        requests: n(r.requests),
-      };
-    });
+  private buildChips(bundle: UsageBundle): ActiveFilterChip[] {
+    const names: Partial<Record<keyof UsageFilters, Map<number, string>>> = {
+      user_id: bundle.users,
+      role_id: bundle.roles,
+      app_id: bundle.apps,
+    };
+    return FILTERS.flatMap(({ key }) =>
+      (this.filters[key] as (string | number)[]).map(value => {
+        const service = bundle.services.get(Number(value));
+        const name = !key.endsWith('_id')
+          ? value
+          : ((key === 'service_id'
+              ? service?.label || service?.name
+              : names[key]?.get(Number(value))) ?? `#${value}`);
+        return {
+          dimension: key,
+          value,
+          label: `${CHIP_NAMES[key]}: ${name}`,
+        };
+      })
+    );
   }
 
-  /** Map most_expensive_calls rows to the table component's display shape,
-   *  resolving user/app/service ids to labels via the bundle lookups. */
-  private toExpensiveCalls(
-    rows: ExpensiveCallRowRaw[] | undefined
-  ): ExpensiveCallRow[] {
-    if (!rows || rows.length === 0) return [];
-    return rows.map(r => {
-      const userId = r.user_id ?? 0;
-      const appId = r.app_id ?? 0;
-      const userLabel = userId
-        ? (this.bundle?.users.get(userId) ?? `user #${userId}`)
-        : '-';
-      const appLabel = appId
-        ? (this.bundle?.apps.get(appId) ?? `app #${appId}`)
-        : '-';
-      const svc = this.bundle?.services.get(r.service_id);
-      const serviceLabel =
-        svc?.label || svc?.name || `service #${r.service_id}`;
-      return {
-        id: r.id,
-        provider: r.provider,
-        model: r.model,
-        resource: r.resource,
-        userLabel,
-        appLabel,
-        serviceLabel,
-        inputTokens: n(r.input_tokens),
-        outputTokens: n(r.output_tokens),
-        costUsd: n(r.cost_usd),
-        latencyMs: n(r.latency_ms),
-        status: r.status,
-        createdAt: r.created_at,
-      };
-    });
+  private dimensionFilter(): keyof UsageFilters {
+    return (DIMENSIONS.find(d => d.key === this.dimension) ?? DIMENSIONS[0])
+      .filter;
+  }
+
+  private hasConnection(): boolean {
+    return [...(this.bundle?.services.values() ?? [])].some(
+      s => s.type === 'ai_connection'
+    );
   }
 }

@@ -17,7 +17,7 @@ import {
   fetchBackendCatalog,
   McpBackendService,
   parseMcpConfig,
-  SYSTEM_MCP_TOOL_COUNT,
+  systemMcpToolCount,
   systemMcpEnabledCount,
 } from './fixtures/mcp-model';
 
@@ -87,6 +87,18 @@ async function openToolsTab(page: Page): Promise<void> {
   });
 }
 
+/** Tool naming, delivery, housekeeping and the full config are under Advanced. */
+async function openAdvancedSettings(page: Page): Promise<void> {
+  const header = page
+    .getByTestId('mcp-settings-advanced')
+    .locator('.disclosure__header')
+    .first();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') {
+    await header.click();
+  }
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
 function headerToolsLiveChip(page: Page): Locator {
   return page.locator('.mcp-head').getByRole('button', { name: /tools live/ });
 }
@@ -117,11 +129,11 @@ test.describe('MCP editor — Connect tab', () => {
   test('list -> open the MCP server lands on Connect with URL, probe and live count', async ({
     page,
   }) => {
-    // AI → MCP list.
+    // The list of agents, which the old address leads to.
     await page.goto('/dreamfactory/dist/#/ai/mcp');
-    const row = page.getByRole('row', { name: new RegExp(fx.mcp) });
+    const row = page.getByRole('row', { name: /E2E MCP/ });
     await expect(row).toBeVisible({ timeout: 15_000 });
-    await row.click();
+    await row.getByRole('link').first().click();
 
     // Lands on the redesigned editor, Connect tab active.
     await expect(page.getByTestId('mcp-connect-tab')).toBeVisible({
@@ -141,7 +153,7 @@ test.describe('MCP editor — Connect tab', () => {
 
     // Probe: live 401 renders as the positive reachability state.
     await expect(page.getByTestId('mcp-probe-chip')).toHaveText(
-      /✓ Reachable — auth enforced/,
+      /Reachable, asks for a sign-in or a key/,
       { timeout: 15_000 }
     );
 
@@ -163,6 +175,7 @@ test.describe('MCP editor — Connect tab', () => {
     const panel = page.getByTestId('mcp-client-panel');
 
     // Claude Code panel: the documented one-liner.
+    await page.getByTestId('mcp-place-program').click();
     await page.getByTestId('mcp-client-chip-claude-code').click();
     await expect(panel).toContainText(
       `claude mcp add --transport http ${fx.mcp} ${url}`
@@ -190,8 +203,10 @@ test.describe('MCP editor — Connect tab', () => {
     );
     expect(await panel.textContent()).not.toMatch(/[0-9a-f]{32}/);
 
-    // The OAuth card renders credentials from config with the secret masked.
+    // For a client that cannot register itself: the credentials from config,
+    // with the secret masked.
     const oauthCard = page.getByTestId('mcp-oauth-card');
+    await oauthCard.getByRole('button', { name: /by hand/ }).click();
     await expect(oauthCard).toContainText(snapshot.config.oauth_client_id);
     expect(await oauthCard.textContent()).not.toContain(
       snapshot.config.oauth_client_secret
@@ -304,20 +319,21 @@ test.describe('MCP editor — Settings tab (discard only)', () => {
   test('tool-naming radio reflects the stored value with the honest subnote', async ({
     page,
   }) => {
+    await openAdvancedSettings(page);
     const stored = snapshot.config.tool_style; // null | 'prefixed' | 'merged'
     const prefixedRadio = page.getByTestId('mcp-toolstyle-prefixed');
     const mergedRadio = page.getByTestId('mcp-toolstyle-merged');
     if (stored === 'merged') {
       await expect(mergedRadio.locator('input')).toBeChecked();
       await expect(mergedRadio).toContainText(
-        'Matches the recommended default.'
+        'Shared by all services, such as get_tables (recommended)'
       );
     } else {
       // null renders as prefixed — labeled server default, never "Auto".
       await expect(prefixedRadio.locator('input')).toBeChecked();
       if (stored === null) {
         await expect(prefixedRadio).toContainText(
-          'Server default (per-service names).'
+          /One set per service.*\(server default\)/s
         );
       }
     }
@@ -329,11 +345,11 @@ test.describe('MCP editor — Settings tab (discard only)', () => {
     page,
   }) => {
     const toggle = page.getByTestId('mcp-apikey-toggle');
-    const switchBtn = toggle.locator('button[role="switch"]');
-    await expect(switchBtn).toHaveAttribute('aria-checked', 'true');
+    const box = toggle.getByRole('checkbox');
+    await expect(box).toBeChecked();
 
-    await toggle.click();
-    await expect(switchBtn).toHaveAttribute('aria-checked', 'false');
+    await box.click();
+    await expect(box).not.toBeChecked();
     const dirtyBar = page.getByTestId('mcp-dirty-bar');
     await expect(dirtyBar).toBeVisible();
     await expect(dirtyBar).toContainText('Unsaved changes');
@@ -341,12 +357,13 @@ test.describe('MCP editor — Settings tab (discard only)', () => {
     // DISCARD — nothing is saved by this suite.
     await page.getByTestId('mcp-discard').click();
     await expect(dirtyBar).toHaveCount(0);
-    await expect(switchBtn).toHaveAttribute('aria-checked', 'true');
+    await expect(box).toBeChecked();
   });
 
   test('full-config viewer masks the secret; housekeeping renders', async ({
     page,
   }) => {
+    await openAdvancedSettings(page);
     const fullConfig = page.getByTestId('mcp-fullconfig');
     await expect(fullConfig).toBeVisible();
     const json = JSON.parse((await fullConfig.textContent()) ?? '{}');
@@ -385,6 +402,8 @@ test.describe('system_mcp variant', () => {
     const sys = await api.getService(fx.sysId);
     expect(sys.type).toBe('system_mcp');
     const enabled = systemMcpEnabledCount(sys.config);
+    const count = systemMcpToolCount(sys.config);
+    expect([18, 22, 23]).toContain(count);
 
     await gotoMcpEditor(page, fx.sysId);
     // The redesigned editor, not the legacy page.
@@ -399,12 +418,10 @@ test.describe('system_mcp variant', () => {
 
     await openToolsTab(page);
     await expect(
-      page.getByText(
-        `System API tools (${enabled} of ${SYSTEM_MCP_TOOL_COUNT})`
-      )
+      page.getByText(`System API tools (${enabled} of ${count})`)
     ).toBeVisible();
 
-    // Read system / Modify system groups summing to the fixed 18.
+    // Read system / Modify system groups summing to the fixed catalog.
     const readRow = page.locator('.mcp-group-row', {
       hasText: 'Read system',
     });
@@ -417,8 +434,7 @@ test.describe('system_mcp variant', () => {
     // with nothing disabled, y per group sums to the fixed catalog.
     const readN = await numberFrom(readRow, /of (\d+) on/);
     const modifyN = await numberFrom(modifyRow, /of (\d+) on/);
-    expect(readN + modifyN).toBe(SYSTEM_MCP_TOOL_COUNT);
-    expect(SYSTEM_MCP_TOOL_COUNT).toBe(18);
+    expect(readN + modifyN).toBe(count);
 
     // Scope is fixed: no exposure picker, no per-service rows.
     await expect(page.getByTestId('mcp-expose-btn')).toHaveCount(0);
@@ -427,6 +443,7 @@ test.describe('system_mcp variant', () => {
     // Settings: nothing to consolidate — no Tool naming radio.
     await page.getByTestId('mcp-tab-settings').click();
     await expect(page.getByTestId('mcp-settings-tab')).toBeVisible();
+    await openAdvancedSettings(page);
     await expect(page.getByTestId('mcp-toolstyle-merged')).toHaveCount(0);
     await expect(page.getByTestId('mcp-toolstyle-prefixed')).toHaveCount(0);
     // Catalog delivery still exists for system servers.
@@ -478,7 +495,7 @@ test.describe('legacy regression guard', () => {
 
   test('a non-MCP service still gets the legacy editor', async ({ page }) => {
     await page.goto(
-      `/dreamfactory/dist/#/api-connections/api-types/database/${fx.dbId}`
+      `/dreamfactory/dist/#/api-connections/api-types/database/${fx.dbId}?view=settings`
     );
     const legacy = page.locator('df-service-details');
     await expect(legacy).toBeVisible({ timeout: 15_000 });

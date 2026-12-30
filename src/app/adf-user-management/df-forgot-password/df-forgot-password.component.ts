@@ -13,6 +13,7 @@ import {
   DfAlertComponent,
 } from '../../shared/components/df-alert/df-alert.component';
 import { matchValidator } from '../../shared/validators/match.validator';
+import type { PasswordReset } from '../../shared/types/system';
 import { ROUTES } from '../../shared/types/routes';
 import { DfPasswordService } from '../services/df-password.service';
 
@@ -23,10 +24,40 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { NgIf } from '@angular/common';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatCardModule } from '@angular/material/card';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { DfServerCommandComponent } from 'src/app/shared/components/df-server-command/df-server-command.component';
+import { DfPasswordToggleComponent } from 'src/app/shared/components/df-password-toggle/df-password-toggle.component';
 import { UntilDestroy } from '@ngneat/until-destroy';
+
+interface WithoutMail {
+  who: 'everybody' | 'administrators' | 'users';
+  /** Null where the command would refuse whoever gets no email. */
+  command: string | null;
+  /** The command is for users only, and administrators get no email. */
+  askAdmin: boolean;
+  /** It has to be run in the folder of DreamFactory. */
+  inFolder: boolean;
+}
+
+/** Goes by the server alone, never by an account. */
+export function withoutMail(reset?: PasswordReset): WithoutMail | null {
+  if (!reset) return null;
+  const { byMail, command, commandFor, installation } = reset;
+  if (byMail.administrators && byMail.users) return null;
+  const refused = commandFor !== 'all' && !byMail.administrators;
+  return {
+    who: byMail.users
+      ? 'administrators'
+      : byMail.administrators
+        ? 'users'
+        : 'everybody',
+    command: refused && byMail.users ? null : command,
+    askAdmin: refused,
+    inFolder: installation !== 'docker',
+  };
+}
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-forgot-password',
@@ -36,13 +67,14 @@ import { UntilDestroy } from '@ngneat/until-destroy';
   imports: [
     MatCardModule,
     DfAlertComponent,
-    MatDividerModule,
     NgIf,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
     RouterLink,
+    DfPasswordToggleComponent,
+    DfServerCommandComponent,
     TranslocoPipe,
   ],
 })
@@ -52,6 +84,8 @@ export class DfForgotPasswordComponent implements OnInit {
   alertType: AlertType = 'error';
   loginAttribute = 'email';
   hasSecurityQuestion = false;
+  /** What stands above the form where no email is sent. */
+  withoutMail: WithoutMail | null = null;
   /** Which endpoint owns the account whose security question is shown. */
   private isAdmin = false;
   forgetPasswordForm: FormGroup;
@@ -85,6 +119,7 @@ export class DfForgotPasswordComponent implements OnInit {
   ngOnInit() {
     this.systemConfigDataService.environment$.subscribe(env => {
       this.loginAttribute = env.authentication.loginAttribute;
+      this.withoutMail = withoutMail(env.authentication.passwordReset);
       if (this.loginAttribute === 'username') {
         this.forgetPasswordForm.controls['username'].setValidators([
           Validators.required,
@@ -119,12 +154,12 @@ export class DfForgotPasswordComponent implements OnInit {
           );
         } else {
           // The server answers the same whether or not the address has an
-          // account, and whether or not mail is configured, so never claim
-          // that an email was sent.
+          // account, so never claim that an email was sent.
+          const nobody = this.withoutMail?.who === 'everybody';
           this.alertMsg = this.translateService.translate(
-            'userManagement.alerts.resetEmailSent'
+            `userManagement.alerts.${nobody ? 'noResetEmail' : 'resetEmailSent'}`
           );
-          this.alertType = 'success';
+          this.alertType = nobody ? 'error' : 'success';
           this.showAlert = true;
         }
       });

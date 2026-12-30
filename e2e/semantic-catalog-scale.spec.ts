@@ -48,7 +48,7 @@ async function openCatalog(page: Page) {
 }
 
 async function add(page: Page, way: string) {
-  // No entries, so the ways to add are on the page itself.
+  await page.getByTestId('semantic-drafts').getByTestId('semantic-add').click();
   await page.getByTestId(`semantic-add-${way}`).click();
 }
 

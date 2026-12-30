@@ -1,0 +1,142 @@
+@use '../../styles/screens' as *;
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-section);
+  margin-top: var(--df-gap-block);
+}
+
+.part,
+.answer,
+.link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--df-gap-item);
+}
+
+h3,
+h4 {
+  margin: 0;
+  font: var(--df-type-section);
+  letter-spacing: var(--df-tracking-section);
+}
+
+h4 {
+  font: var(--df-type-lead);
+}
+
+.answer {
+  gap: var(--df-gap-word);
+  width: 100%;
+}
+
+.others,
+.link {
+  /* A word beside a field asks this column for its room. */
+  container-type: inline-size;
+  width: 100%;
+  max-width: var(--df-measure);
+}
+
+df-server-address,
+df-page-address,
+df-key-link,
+df-key-link-list,
+df-charged-rows {
+  width: 100%;
+}
+
+.df-code {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--df-measure);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// Written for somebody else: between two lines, as it is copied.
+article {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--df-gap-item) 0;
+  border-top: 1px solid var(--df-text);
+  border-bottom: 1px solid var(--df-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+th,
+td {
+  box-sizing: border-box;
+  height: var(--df-row-dense);
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
+  border-bottom: 1px solid var(--df-border);
+  font: var(--df-type-body);
+  text-align: left;
+  white-space: nowrap;
+}
+
+td {
+  max-width: var(--df-field-m);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+th {
+  border-bottom-color: var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+.told {
+  display: grid;
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-word);
+  color: var(--df-text-2);
+
+  p {
+    margin: var(--df-gap-word) 0 0;
+  }
+
+  .act {
+    justify-self: start;
+    margin-top: var(--df-gap-control);
+  }
+}
+
+.stored {
+  margin-top: var(--df-gap-control);
+}
+
+.legend {
+  display: grid;
+  gap: var(--df-gap-control);
+  max-width: var(--df-measure);
+  overflow-wrap: anywhere;
+}
+
+@include phone {
+  .sub .act {
+    margin-left: 0;
+  }
+
+  .actions {
+    .mat-mdc-unelevated-button,
+    .mat-mdc-outlined-button {
+      width: 100%;
+    }
+  }
+}

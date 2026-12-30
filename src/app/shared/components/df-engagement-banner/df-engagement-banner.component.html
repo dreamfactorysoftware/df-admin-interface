@@ -1,13 +1,6 @@
-<ng-container *ngIf="showBanner">
-  <div class="engagement-banner">
-    <div class="banner-content">
-      <span class="banner-text">
-        {{ 'engagementBanner.message' | transloco }}
-      </span>
-      <button class="cta-button" (click)="openCalendly()">
-        {{ 'engagementBanner.ctaButton' | transloco }}
-      </button>
-    </div>
-  </div>
-  <div class="banner-spacer"></div>
-</ng-container>
+<div *ngIf="showBanner" class="engagement-banner strip" dfBannerHeight>
+  <span>{{ 'engagementBanner.message' | transloco }}</span>
+  <a [href]="calendlyUrl" target="_blank" rel="noopener">
+    {{ 'engagementBanner.ctaButton' | transloco }}
+  </a>
+</div>

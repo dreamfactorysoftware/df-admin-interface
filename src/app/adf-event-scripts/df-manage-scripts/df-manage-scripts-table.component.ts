@@ -5,6 +5,7 @@ import {
 import { ScriptObject } from '../../shared/types/scripts';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { Component, Inject } from '@angular/core';
+import { SCRIPT_TYPES } from 'src/app/shared/constants/scripts';
 import { EVENT_SCRIPT_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -12,7 +13,6 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
 import { UntilDestroy } from '@ngneat/until-destroy';
-import { Actions } from 'src/app/shared/types/table';
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -41,7 +41,10 @@ export class DfManageScriptsTableComponent extends DfManageTableComponent<Script
     },
     {
       columnDef: 'type',
-      cell: (row: ScriptObject) => row.type,
+      cell: (row: ScriptObject) =>
+        SCRIPT_TYPES.some(type => type.value === row.type)
+          ? this._translateService.translate(`scriptTypes.${row.type}`)
+          : row.type,
       header: 'type',
     },
     {
@@ -49,17 +52,7 @@ export class DfManageScriptsTableComponent extends DfManageTableComponent<Script
     },
   ];
 
-  override actions: Actions<ScriptObject> = {
-    ...this.actions,
-    default: {
-      label: 'view',
-      function: (row: ScriptObject) =>
-        this.router.navigate([row.name], { relativeTo: this._activatedRoute }),
-      ariaLabel: {
-        key: 'view',
-      },
-    },
-  };
+  protected override rowLink = (row: ScriptObject) => [row.name];
 
   constructor(
     @Inject(EVENT_SCRIPT_SERVICE_TOKEN)
@@ -81,14 +74,14 @@ export class DfManageScriptsTableComponent extends DfManageTableComponent<Script
   override refreshTable(
     limit?: number,
     offset?: number,
-    filter?: string
+    filter = this.searchFilter()
   ): void {
     this.fetchTable(this.eventScriptService, { limit, offset, filter });
   }
 
   override deleteRow(row: ScriptObject): void {
     this.eventScriptService
-      .delete(row.name)
+      .delete(row.name, { snackbarSuccess: 'scripts.deleteSuccessMsg' })
       .subscribe(() => this.refreshTable());
   }
 }

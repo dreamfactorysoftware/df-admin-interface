@@ -1,0 +1,89 @@
+@use '../../../styles/screens' as *;
+
+/* Rows of "Who can call it" and "Protection": name, words, action. */
+:host {
+  display: block;
+}
+li {
+  display: grid;
+  /* Name and words on one line, also where the words go on below. */
+  align-items: baseline;
+  align-content: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  box-sizing: border-box;
+  min-height: var(--df-row);
+  margin: 0;
+  padding-block: var(--df-row-fit);
+}
+li:has(> .values) {
+  padding-block: var(--df-gap-control);
+}
+.caller {
+  grid-template-columns:
+    minmax(120px, 220px) minmax(0, 1fr)
+    120px var(--df-field-m) var(--df-control);
+}
+.guard {
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) auto;
+}
+.none {
+  margin: 0;
+}
+.agents {
+  grid-column: 2 / -1;
+}
+/* Under what it reads, as it is about that. */
+.values {
+  grid-column: 2 / -1;
+  padding-bottom: var(--df-gap-control);
+  > .quiet {
+    display: block;
+    margin-bottom: var(--df-gap-word);
+  }
+}
+.name {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  /* What is pressed is higher than the word. */
+  @include touch {
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+}
+.quiet {
+  color: var(--df-text-2);
+}
+.menu {
+  align-self: center;
+  justify-self: end;
+}
+.more {
+  margin-top: var(--df-gap-control);
+}
+
+/* The words move under the name; the menu keeps the edge. */
+@include narrow {
+  .caller,
+  .guard {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: var(--df-gap-control);
+
+    > * {
+      grid-column: 1;
+    }
+    > .menu {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+    }
+    > :empty {
+      display: none;
+    }
+  }
+  .guard > .action {
+    justify-self: start;
+    min-width: 0;
+  }
+}

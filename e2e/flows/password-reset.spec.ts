@@ -11,10 +11,14 @@ import { routeOf } from './support/system';
  *
  * Needs a mail catcher that the backend's password email service delivers
  * to, with the Mailpit HTTP API at MAILPIT_URL (for example
- * http://127.0.0.1:8025). Skipped without it.
+ * http://127.0.0.1:8025). The flows that read a mail are skipped without it.
  */
 const MAILPIT = process.env['MAILPIT_URL'];
-test.skip(!MAILPIT, 'MAILPIT_URL is not set: these flows read the reset email');
+const needsMail = () =>
+  test.skip(
+    !MAILPIT,
+    'MAILPIT_URL is not set: this flow reads the reset email'
+  );
 test.describe.configure({ timeout: 240_000 });
 
 const USER_PASSWORD = /\/api\/v2\/user\/password/;
@@ -93,6 +97,7 @@ test('user: forgot password -> email link -> new password -> logged in', async (
   api,
   watch,
 }) => {
+  needsMail();
   watch.allowHttp({
     status: 403,
     method: 'GET',
@@ -128,6 +133,7 @@ test('admin: forgot password -> email link (no admin=1) -> new password -> logge
   api,
   watch,
 }) => {
+  needsMail();
   watch.allowHttp({
     status: 401,
     method: 'POST',
@@ -213,7 +219,7 @@ test('a mistyped short password shows the login error, not a reset prompt', asyn
   const res = await submitLogin(page, { email, password: 'short-typo' });
   expect(res.status()).toBe(401);
   await expect(page.locator('df-alert')).toContainText(/Invalid credentials/);
-  await expect(page.getByText('Password Security Notice')).toHaveCount(0);
+  await expect(page.getByText('Choose a longer password')).toHaveCount(0);
   expect(routeOf(new URL(page.url()))).toBe('/auth/login');
   await expect(loginForm(page).email).toHaveValue(email);
 });

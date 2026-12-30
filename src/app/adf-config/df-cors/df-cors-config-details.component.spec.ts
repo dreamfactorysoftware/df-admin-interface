@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from 'src/transloco-loader';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 describe('DfCorsConfigDetailsComponent', () => {
@@ -17,6 +18,7 @@ describe('DfCorsConfigDetailsComponent', () => {
       imports: [
         DfCorsConfigDetailsComponent,
         HttpClientTestingModule,
+        MatSnackBarModule,
         NoopAnimationsModule,
       ],
       providers: [

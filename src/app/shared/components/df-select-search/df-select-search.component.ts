@@ -115,28 +115,32 @@ export class DfSearchPipe implements PipeTransform {
         position: sticky;
         top: -8px;
         z-index: 1;
-        margin-top: -8px;
-        padding: 8px 12px;
         display: flex;
-        gap: 8px;
-        background: var(--mat-select-panel-background-color, inherit);
-        border-bottom: 1px solid rgba(127, 127, 127, 0.25);
+        gap: var(--df-gap-control);
+        margin-top: calc(-1 * var(--df-gap-control));
+        padding: var(--df-gap-control) var(--df-inset);
+        border-bottom: 1px solid var(--df-border);
+        background: var(--df-field);
       }
       input,
       select {
-        font: inherit;
+        height: var(--df-control);
+        padding: 0 var(--df-gap-control);
+        box-sizing: border-box;
+        border: 1px solid var(--df-border-strong);
+        border-radius: var(--df-radius-sm);
+        background: var(--df-field);
         color: inherit;
-        background: transparent;
-        border: 1px solid rgba(127, 127, 127, 0.4);
-        border-radius: 4px;
-        padding: 6px 8px;
+        font: inherit;
       }
       input {
         flex: 1;
         min-width: 0;
       }
-      select option {
-        color: initial;
+      input:focus {
+        border-color: var(--df-text);
+        outline: 1px solid var(--df-text);
+        outline-offset: -2px;
       }
     `,
   ],
@@ -162,7 +166,9 @@ export class DfSelectSearchComponent implements OnInit {
       .pipe(untilDestroyed(this))
       .subscribe((open: boolean) => {
         if (open) this.input.nativeElement.focus();
-        else this.query = ''; // show the chosen value again on the trigger
+        // Show the chosen value again on the trigger. The panel may close while
+        // the page is being drawn, so this waits until that is done.
+        else void Promise.resolve().then(() => (this.query = ''));
       });
 
     // Typing on the select itself (tabbed in while closed, or in the moment
@@ -199,6 +205,7 @@ export class DfSelectSearchComponent implements OnInit {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter') this.highlight?.();
     if (event.key === 'Escape' && this.query) {
       this.setQuery('');
       event.stopPropagation();
@@ -211,15 +218,24 @@ export class DfSelectSearchComponent implements OnInit {
   }
 
   // Wait for the filtered options to render, then highlight the first real
-  // match (not a pinned wildcard) so typing + Enter picks what was searched.
+  // match (not a pinned wildcard) so typing + Enter picks what was searched,
+  // and picks nothing when nothing matches.
   private activateFirst(): void {
-    setTimeout(() => {
+    const highlight = () => {
+      // Enter does not wait for it, and it does not come a second time.
+      if (this.highlight !== highlight) return;
+      this.highlight = undefined;
+      // A closed select would take the highlighted option as its value.
+      if (!this.select.panelOpen) return;
       const q = this.query.trim().toLowerCase();
       const options = this.select.options.toArray();
       const match = options.findIndex(
         o => !!q && o.viewValue.toLowerCase().includes(q)
       );
-      this.select._keyManager?.setActiveItem(Math.max(match, 0));
-    });
+      this.select._keyManager?.setActiveItem(q ? match : 0);
+    };
+    this.highlight = highlight;
+    setTimeout(highlight);
   }
+  private highlight?: () => void;
 }

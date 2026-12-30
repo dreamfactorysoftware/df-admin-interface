@@ -63,7 +63,7 @@
         <input
           #nameInput
           matInput
-          class="conds__code"
+          class="df-name"
           autocomplete="off"
           spellcheck="false"
           data-testid="semantic-condition-param"
@@ -93,7 +93,7 @@
                 [attr.aria-label]="
                   ('semanticCatalog.editor.remove' | transloco) + ' ' + v
                 ">
-                <mat-icon>cancel</mat-icon>
+                <mat-icon svgIcon="close"></mat-icon>
               </button>
             </mat-chip-row>
             <input
@@ -146,7 +146,7 @@
             (ngModelChange)="edit(r, { value: $event })" />
           <mat-autocomplete #known="matAutocomplete">
             <mat-option *ngFor="let v of suggestions(r)" [value]="v.value"
-              ><span class="conds__code">{{ v.value }}</span
+              ><span class="df-name">{{ v.value }}</span
               >&ngsp;
               <span class="conds__meaning">{{ v.name }}</span></mat-option
             >
@@ -162,10 +162,9 @@
       type="button"
       class="cond__remove"
       data-testid="semantic-condition-remove"
-      [matTooltip]="removeLabel(r)"
       [attr.aria-label]="removeLabel(r)"
       (click)="remove(i)">
-      <mat-icon>close</mat-icon>
+      <mat-icon svgIcon="close"></mat-icon>
     </button>
 
     <div class="cond__ask" *ngIf="params && !isNullOp(r.op) && !isListOp(r.op)">
@@ -189,7 +188,7 @@
     <textarea
       matInput
       cdkTextareaAutosize
-      class="conds__code"
+      class="df-name"
       spellcheck="false"
       data-testid="semantic-conditions-text"
       [attr.aria-label]="'semanticCatalog.conditions.text' | transloco"
@@ -202,7 +201,7 @@
     class="conds__param"
     *ngFor="let p of params; trackBy: byName"
     data-testid="semantic-conditions-param">
-    <span class="conds__code">{{ p.name }}</span>
+    <span class="df-name">{{ p.name }}</span>
     <ng-container
       [ngTemplateOutlet]="details"
       [ngTemplateOutletContext]="{ $implicit: p }">
@@ -246,19 +245,16 @@
 <div class="conds__actions">
   <button
     *ngIf="!asText"
-    mat-button
+    class="act"
     type="button"
-    class="conds__add"
     data-testid="semantic-conditions-add"
     (click)="add()">
-    <mat-icon>add</mat-icon>
     {{ 'semanticCatalog.conditions.add' | transloco }}
   </button>
   <button
     *ngIf="!asText || fitsRows"
-    mat-button
+    class="act"
     type="button"
-    class="conds__mode"
     data-testid="semantic-conditions-mode"
     (click)="toggleText()">
     {{

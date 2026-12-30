@@ -37,13 +37,6 @@ describe('DfChatToolResultComponent', () => {
     expect(component.expanded).toBe(true);
   });
 
-  it('respects startExpanded input', () => {
-    component.message = makeMessage({});
-    component.startExpanded = true;
-    fixture.detectChanges();
-    expect(component.expanded).toBe(true);
-  });
-
   it('toggles expansion on header click', () => {
     component.message = makeMessage({});
     fixture.detectChanges();

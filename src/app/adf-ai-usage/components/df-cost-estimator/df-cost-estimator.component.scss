@@ -1,0 +1,19 @@
+@use '../usage-table';
+
+:host {
+  display: block;
+}
+p {
+  margin: 0 0 var(--df-gap-item);
+  color: var(--df-text-2);
+}
+.cost {
+  @include usage-table.surface;
+}
+table {
+  @include usage-table.table;
+}
+input {
+  width: 104px;
+  text-align: right;
+}

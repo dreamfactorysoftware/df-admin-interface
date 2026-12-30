@@ -52,7 +52,7 @@ export class DfBaseCrudService {
       this.getOptions({
         limit: 0,
         offset: 0,
-        includeCount: true,
+        fields: 'name',
       })
     );
   }
