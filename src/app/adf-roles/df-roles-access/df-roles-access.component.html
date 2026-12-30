@@ -67,10 +67,7 @@
                 <mat-label>{{
                   'roles.accessOverview.tableHeadings.component' | transloco
                 }}</mat-label>
-                <mat-select
-                  formControlName="component"
-                  panelWidth="null"
-                  required>
+                <mat-select formControlName="component" panelWidth="null">
                   <df-select-search
                     #componentSearch
                     [types]="
@@ -82,17 +79,9 @@
                         | dfSearch: componentSearch.query : componentSearch.type
                     "
                     [value]="option"
-                    >{{ option }}</mat-option
+                    >{{ option || '(service root)' }}</mat-option
                   >
                 </mat-select>
-                <mat-error
-                  *ngIf="
-                    formArray.controls[getFormArrayIndex(i)]
-                      ?.get('component')
-                      ?.hasError('required')
-                  ">
-                  Component is required
-                </mat-error>
               </mat-form-field>
             </td>
           </ng-container>

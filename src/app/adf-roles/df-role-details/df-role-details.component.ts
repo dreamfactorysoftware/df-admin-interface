@@ -128,7 +128,8 @@ export class DfRoleDetailsComponent implements OnInit {
                     item.serviceId ? item.serviceId : 0,
                     [Validators.required]
                   ),
-                  component: new FormControl(item.component),
+                  // The API reads the service root back as null (#607).
+                  component: new FormControl(item.component ?? ''),
                   access: new FormControl(
                     this.handleAccessValue(item.verbMask),
                     [Validators.required]
