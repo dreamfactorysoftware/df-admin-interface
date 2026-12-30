@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkdf_admin_interface=self.webpackChunkdf_admin_interface||[]).push([[6098],{2017:e=>{e.exports=JSON.parse('{"draft":{"title":"Save as endpoint","api":"API","new":"New API","gone":"This source is not active any more, or was deleted."},"related":"Columns of {{table}}"}')}}]);

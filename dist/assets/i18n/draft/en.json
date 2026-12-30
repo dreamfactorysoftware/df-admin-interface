@@ -1,0 +1,673 @@
+{
+  "wait": "Reading what is here",
+  "failed": "The rules could not be read.",
+  "unread": "The draft could not be read.",
+  "again": "Try again",
+  "copied": "Copied",
+  "name": "Name",
+  "nameExample": "Example app",
+  "mail": "Mail",
+  "like": "Same as",
+  "likeNobody": "Nobody, choose below",
+  "kind": {
+    "label": "What it is",
+    "key": "An app",
+    "agent": "An AI agent"
+  },
+  "taken": "{{who}} is there already.",
+  "takeFree": "Call it {{name}}",
+  "discard": "Discard",
+  "looking": "Looking for personal data",
+  "checking": "Checking",
+  "notSaved": "Nothing was saved.",
+  "notChecked": "The draft could not be checked.",
+  "needs": "Your account may not make this live. Ask an administrator with more rights.",
+  "make": {
+    "one": "Make it live",
+    "all": "Make all {{n}} live",
+    "busy": "Making it live",
+    "anyway": "Make it live anyway",
+    "two": "Make both live"
+  },
+  "hit": {
+    "line": "{{who}} loses {{what}}.",
+    "verbs": "{{verbs}} on {{what}}",
+    "fewerRows": "{{who}} gets fewer rows of {{what}}.",
+    "otherRows": "{{who}} gets other rows of {{what}}.",
+    "title": "Take this away?",
+    "ask": {
+      "fewerRows": "Give fewer rows?",
+      "otherRows": "Give other rows?"
+    },
+    "text": "{{who}} {{more}} This counts as soon as it is live.",
+    "more": "And {{n}} more."
+  },
+  "sheet": {
+    "title": {
+      "page": "What {{name}} gets",
+      "leaves": "What leaves this server",
+      "stays": "What does not",
+      "not_enforced": "What no rule checks",
+      "others": "What it changed for those who had it",
+      "prepared": "Notes of whoever prepared it"
+    },
+    "stored": "{{table}}, as stored: {{columns}}.",
+    "covered": "{{table}}, covered: {{columns}}.",
+    "notLooked": "{{table}}: every column as stored. Nobody has looked for personal data in it.",
+    "sameColumns": "{{table}}: its columns arrive as before this change.",
+    "notRead": "{{table}}: which of its columns arrive as stored could not be read.",
+    "asBefore": "The same as before: {{names}}.",
+    "moreTables": {
+      "one": "{{n}} more table that has no line here.",
+      "other": "{{n}} more tables that have no line here."
+    },
+    "nothing": "{{table}}, nothing arrives of: {{columns}}.",
+    "held": "{{table}}, held back until somebody decides: {{columns}}.",
+    "rows": "{{table}}: only some rows, chosen by {{columns}}.",
+    "tables": {
+      "one": "Not readable in {{api}}: {{names}}.",
+      "other": "Not readable in {{api}}: {{names}}."
+    },
+    "readOnly": "{{who}} cannot add, change or delete anything.",
+    "after": "What {{who}} does with the data once it has it.",
+    "noLimit": "How often {{who}} calls: there is no limit, so it can read every row it may read.",
+    "noEnd": "How long {{who}} may call: its access has no end, somebody has to stop it.",
+    "laterTables": "Tables that are added to {{api}} later are readable too.",
+    "laterColumns": "Personal columns that are added later reach {{who}} as stored until somebody decides.",
+    "procedures": "What procedures of {{api}} return or change: rules about tables do not count in them.",
+    "notCovered": "Which values are personal: this server covers none.",
+    "made": "Made live on {{when}}.",
+    "madeBy": "Made live by {{by}} on {{when}}.",
+    "preparedBy": "Prepared by {{by}}.",
+    "undone": "All of it was taken back on {{when}}.",
+    "then": "This is how it was at that moment. Later changes are not in it.",
+    "notKept": "This server does not keep this page: print it before you leave.",
+    "print": "Print or save as PDF",
+    "now": "See what counts now",
+    "wait": "Reading",
+    "none": "Nothing was written down for this change",
+    "failed": "This page could not be read",
+    "changes": "See it in Changes",
+    "door": "What leaves and what does not, to forward"
+  },
+  "needed": {
+    "rows": {
+      "one": "{{columns}} says which rows {{who}} gets, and nobody has decided about it. It is held back: the right rows come, without its value, and a call that asks for one value finds nothing.",
+      "other": "{{columns}} say which rows {{who}} gets, and nobody has decided about them. They are held back: the right rows come, without their values, and a call that asks for one value finds nothing."
+    },
+    "links": {
+      "one": "{{columns}} links tables that {{who}} reads, and nobody has decided about it. It is held back: a program cannot go from one record to the other.",
+      "other": "{{columns}} link tables that {{who}} reads, and nobody has decided about them. They are held back: a program cannot go from one record to the other."
+    },
+    "give": {
+      "one": "Give it as stored",
+      "other": "Give them as stored"
+    },
+    "back": "Keep back",
+    "see": "See the columns",
+    "door": {
+      "one": "Needed, but held back: 1 column",
+      "other": "Needed, but held back: {{n}} columns"
+    }
+  },
+  "title": {
+    "who": "Who gets what?",
+    "nothing": "{{who}} gets nothing",
+    "loses": "{{who}} no longer gets {{what}}",
+    "andLoses": "no longer gets {{what}}",
+    "change": "What changes for {{who}}?",
+    "same": "{{who}} gets the same data as before",
+    "calls": "{{who}} may call {{what}}",
+    "andCalls": "may call {{what}}"
+  },
+  "sub": {
+    "covered": "Personal columns are covered.",
+    "notCovered": "This server covers no personal data: everything arrives as it is stored.",
+    "setting": "Columns nobody has decided about follow the setting for new keys.",
+    "like": "{{who}} gets its own role, copied from {{like}}.",
+    "nobodyElse": "Nobody else gets anything different.",
+    "along": "The same counts for {{names}}: they share the role.",
+    "only": "Only for {{who}}",
+    "unknown": "Not understood: {{words}}. Choose it below by hand.",
+    "lost": "What you pasted is not kept when the page is loaded again.",
+    "unlisted": "Nobody has looked for personal data in {{api}}. Until then everything in it arrives as stored.",
+    "unseen": "This account does not see what is covered.",
+    "pasteAgain": "Paste it again",
+    "back": "This is the draft you left.",
+    "beginAgain": "Begin a new one",
+    "waits": "You have a draft for {{who}}.",
+    "goOn": "Go on with it",
+    "noDelete": "{{who}} cannot delete."
+  },
+  "verb": {
+    "read": "Read",
+    "create": "Add",
+    "change": "Change",
+    "delete": "Delete"
+  },
+  "cell": {
+    "title": "{{who}} and {{table}}",
+    "column": "Only rows where",
+    "is": "Is",
+    "value": "Value",
+    "remove": "Remove",
+    "someRows": "Only some rows",
+    "another": "One more condition",
+    "done": "Done",
+    "nameless": "it",
+    "from": {
+      "this": "this value",
+      "email": "e-mail of whoever calls",
+      "id": "user id of whoever calls",
+      "lookup": "{{name}} of whoever calls"
+    },
+    "needsPerson": "A call without a signed-in person is refused, and so is one from a person without this value.",
+    "tryAs": "Try with a person, by e-mail",
+    "count": "Count the rows",
+    "share": {
+      "rows": "{{n}} of {{of}} rows",
+      "noValue": "This person does not have the value, so the call is refused.",
+      "nobody": "Nobody here has this e-mail.",
+      "failed": "The rows could not be counted."
+    }
+  },
+  "does": {
+    "c": "adds only",
+    "u": "changes only",
+    "d": "deletes only",
+    "rc": "also adds",
+    "ru": "also changes",
+    "rd": "also deletes",
+    "cu": "adds and changes only",
+    "cd": "adds and deletes only",
+    "ud": "changes and deletes only",
+    "rcu": "also adds and changes",
+    "rcd": "also adds and deletes",
+    "rud": "also changes and deletes",
+    "cud": "adds, changes and deletes only",
+    "rcud": "also adds, changes and deletes"
+  },
+  "head": {
+    "nameless": "New caller",
+    "r": "reads",
+    "c": "adds",
+    "u": "changes",
+    "d": "deletes",
+    "rc": "reads and adds",
+    "ru": "reads and changes",
+    "rd": "reads and deletes",
+    "cu": "adds and changes",
+    "cd": "adds and deletes",
+    "ud": "changes and deletes",
+    "rcu": "reads, adds and changes",
+    "rcd": "reads, adds and deletes",
+    "rud": "reads, changes and deletes",
+    "cud": "adds, changes and deletes",
+    "rcud": "reads and writes"
+  },
+  "note": {
+    "wasRefused": "was refused",
+    "gone": "no longer",
+    "someRows": "only some rows",
+    "noNewRows": "new rows refused",
+    "covered": {
+      "one": "{{n}} column covered",
+      "other": "{{n}} columns covered"
+    },
+    "held": {
+      "one": "{{n}} held back",
+      "other": "{{n}} held back"
+    },
+    "left": {
+      "one": "nothing of {{n}} column",
+      "other": "nothing of {{n}} columns"
+    },
+    "chosen": {
+      "one": "{{n}} column chosen",
+      "other": "{{n}} columns chosen"
+    },
+    "whichRows": "which rows is open"
+  },
+  "grid": {
+    "caption": "The draft: data down, who gets it across",
+    "data": "Data",
+    "you": "you get all of it",
+    "draft": "draft",
+    "draftOf": "draft, one row of each table",
+    "today": "today",
+    "every": "all {{n}} tables, and later ones",
+    "plusEvery": "Let it read all {{n}} tables",
+    "give": "Give {{who}} {{table}}",
+    "closed": "No key reads it",
+    "noTables": "The tables of {{api}} could not be read.",
+    "reading": "Reading the tables",
+    "isEmpty": "No tables yet",
+    "find": "Find a table",
+    "found": "all {{n}} tables found",
+    "foundOne": "the table found",
+    "plusFound": "Let it read the {{n}} tables found",
+    "plusFoundOne": "Let it read the table found",
+    "noneFound": "No table has this in its name",
+    "restFound": "{{n}} more found",
+    "rest": "{{n}} other tables",
+    "choose": "Choose tables",
+    "hidden": "{{n}} more APIs are not yours",
+    "changesNothing": "and changes nothing",
+    "anotherApi": "Another API",
+    "whichApi": "Choose an API",
+    "costs": "The tables of {{api}} are not listed yet. Asking it can cost money.",
+    "list": "List the tables",
+    "each": "every table, also later ones",
+    "plusEach": "Let it read every table",
+    "plusLater": "Let it read later tables too",
+    "nothing": "nothing",
+    "let": "Let it read",
+    "moreColumns": "{{n}} more",
+    "oneByOne": "One by one",
+    "noTools": "An AI agent has tools for tables and files. {{api}} is neither.",
+    "takeOut": "Take it out",
+    "customTool": "Make a custom tool",
+    "customToolLater": "A custom tool can call it: add one on the agent's page once it is live.",
+    "procedures": {
+      "one": "{{n}} stored procedure",
+      "other": "{{n}} stored procedures"
+    },
+    "called": {
+      "one": "may call {{n}}",
+      "other": "may call {{n}}"
+    },
+    "close": "Close",
+    "findProcedure": "Find a procedure",
+    "noProcedure": "No procedure has this in its name",
+    "mayChange": "may change data",
+    "letCall": "Let it call",
+    "letCallOf": "Let {{who}} call {{name}}",
+    "noCall": "Take it back",
+    "noCallOf": "{{who}} no longer calls {{name}}",
+    "open": "Choose"
+  },
+  "limit": {
+    "none": "with no limit",
+    "minute": {
+      "one": "{{n}} call a minute at most",
+      "other": "{{n}} calls a minute at most"
+    },
+    "hour": {
+      "one": "{{n}} call an hour at most",
+      "other": "{{n}} calls an hour at most"
+    },
+    "day": {
+      "one": "{{n}} call a day at most",
+      "other": "{{n}} calls a day at most"
+    },
+    "7-day": {
+      "other": "{{n}} calls in 7 days at most",
+      "one": "{{n}} call in 7 days at most"
+    },
+    "30-day": {
+      "other": "{{n}} calls in 30 days at most",
+      "one": "{{n}} call in 30 days at most"
+    },
+    "calls": "Calls",
+    "per": "In",
+    "a": {
+      "minute": "a minute",
+      "hour": "an hour",
+      "day": "a day"
+    },
+    "set": "Set",
+    "no": "No limit"
+  },
+  "unclear": {
+    "title": "Which {{table}}?"
+  },
+  "rows": {
+    "asked": "Not understood: {{text}}. Say which rows are meant.",
+    "beside": "There is a condition on this column already. Both together, or only this one: {{text}}?",
+    "instead": "Only this one",
+    "both": "Both together",
+    "right": "These conditions are right",
+    "out": "Take it out",
+    "loose": "Which table is this for: {{text}}?"
+  },
+  "prepared": {
+    "byClient": "Prepared by {{client}}, for {{name}}. Nothing is live.",
+    "byClientOnly": "Prepared by {{client}}. Nothing is live.",
+    "byAi": "Prepared by an AI client, for {{name}}. Nothing is live.",
+    "byAiOnly": "Prepared by an AI client. Nothing is live.",
+    "byPerson": "Prepared by {{name}}. Nothing is live.",
+    "byNobody": "Prepared for you to look at. Nothing is live.",
+    "notes": {
+      "one": "{{n}} note",
+      "other": "{{n}} notes"
+    }
+  },
+  "closed": {
+    "ended": "This draft has ended",
+    "endedText": "A draft is kept for 24 hours. Nothing of it is live.",
+    "used": "This draft is live",
+    "usedText": "It was made live already.",
+    "usedBy": "{{name}} made it live, {{when}}.",
+    "usedDoor": "See it in Changes",
+    "replaced": "A later draft took its place",
+    "replacedText": "Nothing of this one is live.",
+    "replacedDoor": "Open the later one",
+    "changed": "This draft is out of date",
+    "changedText": "Somebody changed something it is about after it was prepared. Nothing of it is live.",
+    "more": "This draft cannot be shown here",
+    "moreText": "It holds something this page has no place for. Nothing of it is live.",
+    "another": "Begin a new draft"
+  },
+  "real": {
+    "blocked": {
+      "one": "{{who}} cannot add rows to {{table}} while {{n}} column does not come as stored",
+      "other": "{{who}} cannot add rows to {{table}} while {{n}} columns do not come as stored"
+    },
+    "choose": "Choose what {{who}} gets"
+  },
+  "unseen": {
+    "title": "Nobody has looked for personal data in {{tables}}",
+    "costs": "Until then everything in it arrives as stored. Looking reads some rows from {{api}}. That can cost money.",
+    "failed": "{{api}} could not be read. Until then everything in it arrives as stored.",
+    "look": "Look anyway"
+  },
+  "open": {
+    "title": {
+      "one": "{{n}} column is held back until somebody decides",
+      "other": "{{n}} columns are held back until somebody decides"
+    },
+    "decide": "Decide for this caller",
+    "decides": "Decides",
+    "whatFor": "What it is for",
+    "goes": "{{who}} gets the question by mail when this is live.",
+    "copy": "The question for {{who}} is there to copy when this is live.",
+    "writers": "Until then calls of {{who}} may not find the row to change."
+  },
+  "receiver": {
+    "title": "Does somebody else get the key?",
+    "text": "Optional. Nothing is sent: when this is live you make a link that shows the key once."
+  },
+  "first": {
+    "title": "Put an API on your data. Each app and AI agent gets only what you allow.",
+    "another": "Connect a database",
+    "example": "Example",
+    "madeUp": "one made-up customer",
+    "you": "You get",
+    "youAs": "as administrator",
+    "agent": "An AI agent gets",
+    "app": "An app gets",
+    "allowed": "with the access you gave it",
+    "keyless": "Without a key",
+    "stranger": "a stranger",
+    "sample": "Made-up data",
+    "sampleText": "Two tables, members and claims. Nobody in them is real. You can delete them again.",
+    "useSample": "Use sample data",
+    "sampleRule": "Example app reads members and claims",
+    "own": "Your own data",
+    "paste": "Paste a connection string, or the mail from your database team",
+    "stays": "It stays on this server. A password is covered at once.",
+    "unknown": "No connection found in it. It needs a host, a database, a user and a password, such as: host db1, database shop, user app, password ...",
+    "connect": "Connect",
+    "connecting": "Connecting",
+    "other": "Paste another",
+    "which": "Which database is it?",
+    "noDriver": "This server cannot connect to {{type}}.",
+    "orFields": "Or fill in fields:",
+    "moreTypes": "{{n}} more",
+    "fields": "all databases",
+    "who": "Who reads what",
+    "whoExample": "dashboard reads claims and members",
+    "draft": "Draft the rule",
+    "byHand": "Choose by hand",
+    "leftOut": "That text has a password in it. It was left out.",
+    "missing": "Not in the text: {{what}}.",
+    "allFields": "All fields"
+  },
+  "person": {
+    "name": "Name",
+    "born": "Born",
+    "ssn": "National ID",
+    "plan": "Plan",
+    "state": "State"
+  },
+  "connected": {
+    "title": "{{api}} answers, with {{n}} tables",
+    "one": "{{api}} answers, with 1 table",
+    "mark": "connected",
+    "text": "You get all of it. Nobody else gets anything yet.",
+    "with": "Connected",
+    "withKey": "Everybody with a key",
+    "nothing": "nothing",
+    "disconnect": "Disconnect",
+    "reads": "Reading the rows"
+  },
+  "setting": {
+    "engine": "database type",
+    "username": "user",
+    "password": "password",
+    "host": "host",
+    "port": "port",
+    "database": "database",
+    "serviceName": "service",
+    "schema": "schema",
+    "dsn": "address"
+  },
+  "took": {
+    "caller": "caller",
+    "newCaller": "new caller",
+    "newAgent": "new AI agent",
+    "role": "role",
+    "table": "table",
+    "api": "API",
+    "read": "read",
+    "write": "read, add, change",
+    "add": "read, add",
+    "delete": "read, delete",
+    "limit": "limit",
+    "covered": "how it arrives",
+    "ticket": "ticket",
+    "web": "web address",
+    "refused": "refused",
+    "connection": "connection",
+    "unknown": "not understood",
+    "perhaps": "not looked up yet",
+    "change": "read, change",
+    "column": "column",
+    "rows": "which rows",
+    "group": "group",
+    "server": "another server",
+    "procedure": "procedure",
+    "not": "not given"
+  },
+  "line": {
+    "asRule": "A rule",
+    "asConnection": "A database",
+    "asNetwork": "Another server",
+    "network": "Create an API for {{host}}",
+    "asGroup": "A group of people",
+    "group": "Set what the group {{name}} gets when it signs in",
+    "choose": "Choose the tables",
+    "lines": "Read {{n}} lines",
+    "draft": "Open the draft",
+    "connect": "Connect it",
+    "answer": "See what it means here",
+    "asQuestion": "A question",
+    "toRule": "See the rule",
+    "yes": "Yes. {{text}}.",
+    "no": "No. {{text}}.",
+    "stopped": "{{who}} is stopped and gets nothing now. Once started: {{text}}.",
+    "getsNothing": "{{who}} gets nothing",
+    "tryAs": "Try it as {{who}}",
+    "moreApis": {
+      "one": "{{text}} and something in {{n}} more API",
+      "other": "{{text}} and something in {{n}} more APIs"
+    },
+    "whoCan": "{{who}} can {{does}} in {{api}}. So can administrators.",
+    "nobodyCan": "Only administrators can {{does}} in {{api}}.",
+    "agentAdmin": "Only for an administrator who signs in to it: {{who}} then reads {{table}} in {{api}}.",
+    "agentNot": "No. {{who}} does not read {{table}} in {{api}}.",
+    "agentUnknown": "What {{who}} reads could not be looked up.",
+    "changes": "Changes {{when}}",
+    "meanings": "What columns mean",
+    "nobodyCalled": "Nobody here is called {{who}}.",
+    "whoThen": "Who gets {{what}}",
+    "agentReads": {
+      "one": "Yes. {{who}} reads {{table}} in {{api}} with the key {{keys}}.",
+      "other": "Yes. {{who}} reads {{table}} in {{api}} with the keys {{keys}}."
+    }
+  },
+  "lines": {
+    "answers": {
+      "one": "{{n}} answer",
+      "other": "{{n}} answers"
+    },
+    "lost": {
+      "one": "{{answers}}, {{n}} line not understood",
+      "other": "{{answers}}, {{n}} lines not understood"
+    },
+    "all": "Draft {{n}} rules",
+    "open": "Open the draft",
+    "back": "Back to the lines",
+    "words": "Not understood: {{words}}",
+    "rows": "Only rows: {{text}}.",
+    "group": "The group {{name}} gets in by signing in, not with a key",
+    "groupText": "Under Single sign-on a group gets a role.",
+    "signOn": "Open Single sign-on",
+    "network": "An API for {{host}}",
+    "networkOpen": "Create the API",
+    "connection": "Connection",
+    "web": "Pages at {{address}} want to call this server",
+    "webText": "They still need a key.",
+    "cors": "Open CORS",
+    "database": "A database at {{host}}",
+    "unknown": "Not understood: {{words}}",
+    "like": "{{who}} gets the same as {{like}}",
+    "refused": "{{who}} was refused",
+    "allowed": "{{who}} may read {{table}}, so it is something else",
+    "notIncluded": "Its role {{role}} does not include {{table}}",
+    "calls": "See the calls",
+    "question": "A question. The rules say who gets what."
+  },
+  "live": {
+    "tried": "Tried {{at}}",
+    "wrong": "not as it should be",
+    "answer": {
+      "one": "{{n}} table answers",
+      "other": "{{n}} tables answer"
+    },
+    "status": "{{table}} answers {{status}}",
+    "silent": "{{table}} does not answer",
+    "gone": "This key is gone",
+    "failed": "The key could not be read",
+    "off": "The key or its role is off, so it was not tried.",
+    "trying": "Trying it with the key",
+    "see": "See the calls",
+    "noRows": "No rows yet",
+    "copy": "Copy message",
+    "file": "Save the OpenAPI file",
+    "record": "More ways to call it",
+    "costs": "Not tried: reading from {{api}} can cost money.",
+    "tryPaid": "Try it anyway",
+    "covered": {
+      "one": "{{names}} arrives covered, for example as \"{{example}}\".",
+      "other": "{{names}} arrive covered, {{column}} for example as \"{{example}}\"."
+    },
+    "notMade": "Not live: {{names}}. Saving stopped there.",
+    "draftAgain": "Draft it again",
+    "several": "{{names}} are live",
+    "call": "The first call",
+    "copyCall": "Copy the call with the key",
+    "copyKey": "Copy the key",
+    "comes": "What comes back",
+    "try": "Try it with the key",
+    "others": "For somebody else",
+    "othersText": "Only if another person builds with it. This text and a link to the key are for them.",
+    "left": "Not tried: {{names}}. One try reads {{reads}} tables and asks for {{refuses}} forbidden ones at most.",
+    "leftMore": "Not tried: {{names}} and {{n}} more. One try reads {{reads}} tables and asks for {{refuses}} forbidden ones at most.",
+    "held": {
+      "one": "{{names}} is held back until somebody decides.",
+      "other": "{{names}} are held back until somebody decides."
+    },
+    "refused": "Refused: {{names}}.",
+    "changeRefused": "A change to {{table}} was refused.",
+    "changeAnswered": "A change to {{table}} without a record was not refused, {{status}}. Nothing was changed.",
+    "changeSilent": "A change to {{table}} brought no answer.",
+    "mayChange": "It may change {{names}}, so changing was not tried.",
+    "web": "Does a web page call it?",
+    "forbidden": "What it must not get",
+    "nothing": {
+      "one": "Nothing of {{names}} arrives.",
+      "other": "Nothing of {{names}} arrives."
+    },
+    "told": "What was tried",
+    "toldRead": "Answered: {{names}}.",
+    "toldRefused": "Reading refused, {{status}}: {{names}}.",
+    "toldChange": "Changing refused, {{status}}: {{names}}. The call had no record in it.",
+    "webCode": "The call from a page",
+    "copyCode": "Copy the code",
+    "needsPerson": "Rows of {{names}} come only for a signed-in person, so the key alone is refused."
+  },
+  "message": {
+    "title": "The message to send"
+  },
+  "after": {
+    "question": "The access is live. The question was not sent.",
+    "agent": "The access is live. The server for the agent was not made.",
+    "limits": "The access is live, without its limit."
+  },
+  "undo": {
+    "undo": "Undo",
+    "text": "Takes back everything this draft changed.",
+    "sure": "{{who}} has what it had before, at once.",
+    "yes": "Undo it",
+    "keep": "Keep it",
+    "done": "Taken back",
+    "changes": "See the changes",
+    "final": "This cannot be taken back in one press.",
+    "stop": "Stop {{who}}",
+    "sureNew": "What this made is gone at once, the key too."
+  },
+  "agent": {
+    "title": "Its server is ready",
+    "connect": "Connect {{who}}"
+  },
+  "link": {
+    "title": "The link to the key"
+  },
+  "question": {
+    "title": "The question for {{who}}",
+    "text": "What are {{columns}}? They are held back from {{who}} until then. No answer by {{day}} is a no.",
+    "mailed": "Sent to {{who}}.",
+    "copy": "Copy the question",
+    "said": "What did {{who}} say?",
+    "answer": {
+      "not_personal": "Not personal",
+      "covered": "Keep covered"
+    },
+    "kept": "Kept as said by {{who}}, told to you today.",
+    "nobody": "Nobody was asked",
+    "nobodyText": {
+      "one": "{{columns}} is held back until somebody decides.",
+      "other": "{{columns}} are held back until somebody decides."
+    },
+    "mail": "{{who}} asks for these columns: {{columns}}.\nAre they personal? You answer here, without an account:\n{{link}}\nNo answer by {{day}} is a no."
+  },
+  "coverageLost": "What is covered could not be read, so nothing can go live yet.",
+  "liveNoKey": "Live. No key has the role {{role}} yet.",
+  "lacks": {
+    "unclear": "Say first which API is meant.",
+    "name": "It has no name yet.",
+    "nameAndTable": "It has no name and no table yet.",
+    "taken": "The name is taken. Choose another one.",
+    "table": "Choose a table or an API first.",
+    "rows": "Say which rows are meant, or take the condition out.",
+    "change": "Nothing is different from what is live now.",
+    "coverage": "The coverage could not be read. Read it again first.",
+    "check": "The check did not work. Try it again first.",
+    "wait": "Still checking. Press again in a moment.",
+    "why": "Say why it needs personal data as stored.",
+    "noTools": "An agent cannot get one of these APIs like this. Take it out first."
+  },
+  "scanChanged": "Something has changed while the scan ran. Look at the draft again, then make it live.",
+  "scanFound": "The scan has found something about {{columns}}. Look at what arrives, then make it live."
+}

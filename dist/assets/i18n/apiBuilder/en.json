@@ -1,0 +1,9 @@
+{
+  "draft": {
+    "title": "Save as endpoint",
+    "api": "API",
+    "new": "New API",
+    "gone": "This source is not active any more, or was deleted."
+  },
+  "related": "Columns of {{table}}"
+}

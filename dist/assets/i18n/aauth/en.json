@@ -1,16 +1,14 @@
 {
   "cancel": "Cancel",
-  "retry": "Retry",
-  "copy": "Copy",
-  "copied": "Copied",
+  "retry": "Try again",
   "enabled": "Enabled",
   "issuer": "Issuer",
-  "issuerMissing": "Set DF_AAUTH_ISSUER to an https URL",
+  "issuerMissing": "Set DF_AAUTH_ISSUER in the .env file to this server's https URL",
   "metadata": "Resource metadata",
   "tabs": {
     "label": "Section",
     "scopes": "Scopes",
-    "servers": "Person Servers",
+    "servers": "Person servers",
     "agents": "Agents",
     "activity": "Activity",
     "grants": "Grants",
@@ -28,14 +26,15 @@
     "enabled": "Enabled",
     "edit": "Edit",
     "empty": "No roles",
-    "openRoles": "Open Roles",
+    "openRoles": "Open roles",
     "noMatch": "No matching roles",
     "invalid": "Scopes use lowercase letters, digits and . _ : - (up to 64)",
-    "taken": "{{scope}} is already used by another role"
+    "taken": "{{scope}} is already used by another role",
+    "addDescription": "Add description"
   },
   "servers": {
     "add": "Add",
-    "issuerInput": "Person Server issuer",
+    "issuerInput": "Person server issuer",
     "name": "Name",
     "issuer": "Issuer",
     "scopes": "Scopes",
@@ -44,14 +43,14 @@
     "enabled": "Enabled",
     "local": "This DreamFactory",
     "remove": "Remove",
-    "lastUsed": "Last used",
-    "empty": "No Person Servers",
+    "empty": "No person servers",
     "confirmRemove": {
       "title": "Remove {{name}}?",
-      "message": "Tokens from this Person Server will stop working.",
+      "message": "Tokens from this person server will stop working.",
       "confirm": "Remove"
     },
-    "none": "No scopes"
+    "none": "No scopes",
+    "badIssuer": "Enter a full URL, such as https://ps.example.com"
   },
   "agents": {
     "name": "Name",
@@ -59,7 +58,6 @@
     "provider": "Provider",
     "lastSeen": "Last seen",
     "requests": "Requests",
-    "blocked": "Blocked",
     "empty": "No agents yet",
     "allowed": "Allowed",
     "unit": {
@@ -74,7 +72,6 @@
     "scope": "Scope",
     "request": "Request",
     "result": "Result",
-    "refresh": "Refresh",
     "more": "Load more",
     "empty": "No activity yet",
     "filter": "Result",
@@ -93,7 +90,7 @@
     "reasonHeader": "Reason",
     "reason": {
       "stepUp": "Auth token does not cover this scope",
-      "untrustedPs": "Person Server is not trusted",
+      "untrustedPs": "Person server is not trusted",
       "personInactive": "Person is inactive or deleted",
       "roleRevoked": "Person no longer holds this role",
       "roleUnavailable": "Role is unavailable"
@@ -130,14 +127,12 @@
     "badJson": "The body isn't valid JSON",
     "code": "Code",
     "approve": "Approve",
-    "copyCode": "Copy code",
     "waiting": "Waiting for approval",
     "running": "Running",
     "failed": "Failed",
     "result": "Response",
     "request": "Request",
     "response": "Response",
-    "headers": "Headers",
     "tokens": "Tokens",
     "header": "Header",
     "payload": "Payload",
@@ -150,7 +145,7 @@
     "lane": {
       "agent": "Agent",
       "api": "API",
-      "ps": "Person Server"
+      "ps": "Person server"
     },
     "kind": {
       "agent_token": "Agent token",
@@ -160,7 +155,8 @@
       "poll": "Poll",
       "auth_token": "Auth token",
       "reuse": "Cached tokens"
-    }
+    },
+    "off": "Enable AAuth to send requests"
   },
   "toast": {
     "enabled": "AAuth is on",
@@ -171,5 +167,6 @@
     "agentAllowed": "Unblocked {{name}}",
     "grantRevoked": "Grant revoked",
     "reset": "Tokens forgotten"
-  }
+  },
+  "about": "Lets agents sign in for a person and get one of your roles."
 }
