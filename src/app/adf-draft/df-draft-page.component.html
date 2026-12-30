@@ -1,0 +1,371 @@
+<df-first-page
+  *ngIf="view() === 'connect'"
+  [another]="another()"
+  [pasted]="connection()"
+  [asked]="asked()"></df-first-page>
+
+<df-request-lines
+  *ngIf="view() === 'lines'"
+  [lines]="lines()"
+  (chosen)="choose($event)"
+  (opened)="openLine($event)"></df-request-lines>
+
+<ng-container *ngIf="view() === 'wait'">
+  <h1 class="df-title df-headline" tabindex="-1">
+    {{ 'nav.home.draft.header' | transloco }}
+  </h1>
+  <p
+    *ngIf="store.rules.state() !== 'failed' && !unread(); else failed"
+    class="sub quiet"
+    role="status">
+    {{ 'draft.wait' | transloco }}
+  </p>
+  <ng-template #failed>
+    <p class="sub" role="alert">
+      {{ (unread() ? 'draft.unread' : 'draft.failed') | transloco }}
+    </p>
+    <button
+      type="button"
+      class="act"
+      (click)="unread() ? beginAgain() : store.rules.readAgain()">
+      {{ 'draft.again' | transloco }}
+    </button>
+  </ng-template>
+</ng-container>
+
+<ng-container *ngIf="view() === 'closed' && closed() as end">
+  <h1 class="df-title df-headline" tabindex="-1" data-testid="draft-closed">
+    {{ 'draft.closed.' + end.why | transloco }}
+  </h1>
+  <p class="sub">
+    {{ end.text }}
+    <a
+      *ngIf="end.door as to"
+      class="act"
+      [routerLink]="to.path"
+      [queryParams]="to.query"
+      >{{ 'draft.closed.' + end.why + 'Door' | transloco }}</a
+    >
+    <a
+      *ngIf="end.sheet as to"
+      class="act"
+      data-testid="closed-sheet"
+      [routerLink]="to.path"
+      >{{ 'draft.sheet.door' | transloco }}</a
+    >
+  </p>
+  <a mat-stroked-button class="another" [routerLink]="draftPath">{{
+    'draft.closed.another' | transloco
+  }}</a>
+</ng-container>
+
+<ng-container *ngIf="view() === 'draft'">
+  <p
+    *ngIf="preparedText() as text"
+    class="prepared"
+    role="status"
+    data-testid="draft-prepared">
+    {{ text }}
+    <button
+      *ngIf="store.prepared()?.notes?.length as n"
+      type="button"
+      class="act"
+      [attr.aria-expanded]="notesOpen()"
+      (click)="notesOpen.set(!notesOpen())">
+      {{ notesText(n) }}
+    </button>
+  </p>
+  <ul *ngIf="notesOpen()" class="prepared" data-testid="draft-notes">
+    <li *ngFor="let note of store.prepared()?.notes; trackBy: byIndex">
+      {{ note }}
+    </li>
+  </ul>
+  <h1 class="df-title df-headline" tabindex="-1" data-testid="draft-title">
+    <ng-container *ngFor="let one of heads(); trackBy: byRef">
+      <span class="line">
+        <df-sentence
+          *ngIf="one.head as head; else nameless"
+          [words]="head.words"
+          [mark]="
+            store.unchanged(one.caller)
+              ? null
+              : { tone: 'un', word: 'draft.grid.draft' | transloco }
+          "
+          [quiet]="true"
+          [press]="press"
+          (pressed)="pressed($event, one.caller.ref)"></df-sentence>
+        <ng-template #nameless>{{ 'draft.title.who' | transloco }}</ng-template>
+      </span>
+    </ng-container>
+  </h1>
+  <p *ngIf="sub().length" class="sub" data-testid="draft-sub">
+    <ng-container *ngFor="let text of sub()">{{ text }} </ng-container>
+  </p>
+  <p *ngFor="let one of along(); trackBy: byIndex" class="sub">
+    {{ 'draft.sub.along' | transloco: { names: one.names } }}
+    <button
+      *ngIf="one.own"
+      type="button"
+      class="act"
+      (click)="store.apart(one.caller.ref)">
+      <df-named
+        key="draft.sub.only"
+        [names]="{ who: one.caller.name }"></df-named>
+    </button>
+  </p>
+  <p
+    *ngIf="unknown().length"
+    class="sub"
+    role="status"
+    data-testid="draft-unknown">
+    {{ 'draft.sub.unknown' | transloco: { words: unknown().join(', ') } }}
+  </p>
+  <p *ngIf="lost()" class="sub" role="status" data-testid="draft-lost">
+    {{ 'draft.sub.lost' | transloco }}
+    <button type="button" class="act" (click)="pasteAgain()">
+      {{ 'draft.sub.pasteAgain' | transloco }}
+    </button>
+  </p>
+  <p *ngIf="back()" class="sub" role="status" data-testid="draft-back">
+    {{ 'draft.sub.back' | transloco }}
+    <button type="button" class="act" (click)="beginAgain()">
+      {{ 'draft.sub.beginAgain' | transloco }}
+    </button>
+  </p>
+  <p *ngIf="waits() as other" class="sub" data-testid="draft-waits">
+    {{ 'draft.sub.waits' | transloco: { who: other.who } }}
+    <a class="act" [routerLink]="draftPath" [queryParams]="other.query">{{
+      'draft.sub.goOn' | transloco
+    }}</a>
+  </p>
+
+  <ng-container *ngFor="let one of heads(); trackBy: byRef">
+    <div
+      *ngIf="naming() === one.caller.ref && !one.caller.existing"
+      class="name">
+      <label class="df-field"
+        >{{ 'draft.name' | transloco }}
+        <input
+          #name
+          autocomplete="off"
+          data-testid="draft-name"
+          [placeholder]="'draft.nameExample' | transloco"
+          [value]="one.caller.name"
+          [attr.aria-invalid]="
+            store.problem()?.ref === one.caller.ref ||
+            (nameAsked() && !one.caller.name.trim()) ||
+            null
+          "
+          (input)="store.rename(one.caller.ref, name.value)"
+      /></label>
+      <label class="df-field"
+        >{{ 'draft.kind.label' | transloco }}
+        <select
+          #kind
+          data-testid="draft-kind"
+          (change)="store.setKind(one.caller.ref, $any(kind.value))">
+          <option value="key" [selected]="one.caller.kind === 'key'">
+            {{ 'draft.kind.key' | transloco }}
+          </option>
+          <option value="agent" [selected]="one.caller.kind === 'agent'">
+            {{ 'draft.kind.agent' | transloco }}
+          </option>
+        </select></label
+      >
+      <label *ngIf="models().length" class="df-field"
+        >{{ 'draft.like' | transloco }}
+        <select
+          #like
+          data-testid="draft-like"
+          (change)="makeLike(one.caller, like.value)">
+          <option value="">{{ 'draft.likeNobody' | transloco }}</option>
+          <option
+            *ngFor="let model of models()"
+            [value]="model.id"
+            [selected]="model.id === one.caller.like?.caller">
+            {{ model.name }}
+          </option>
+        </select></label
+      >
+    </div>
+    <p
+      *ngIf="store.problem()?.ref === one.caller.ref"
+      class="wrong"
+      role="alert">
+      {{ 'draft.taken' | transloco: { who: one.caller.name } }}
+      <button
+        type="button"
+        class="act"
+        (click)="store.rename(one.caller.ref, store.problem()!.free)">
+        <df-named
+          key="draft.takeFree"
+          [names]="{ name: store.problem()?.free }"></df-named>
+      </button>
+    </p>
+  </ng-container>
+
+  <section
+    class="unclear"
+    data-testid="draft-unclear"
+    *ngFor="let one of store.unclear(); trackBy: byIndex">
+    <h2>{{ 'draft.unclear.title' | transloco: { table: one.table } }}</h2>
+    <div class="actions">
+      <button
+        *ngFor="let api of one.apis"
+        mat-stroked-button
+        type="button"
+        (click)="store.settle(one, api)">
+        <span class="df-name">{{ labelOf(api) }}</span>
+      </button>
+    </div>
+  </section>
+
+  <section
+    class="unclear"
+    data-testid="draft-loose"
+    *ngFor="let one of store.looseRows(); trackBy: byIndex">
+    <h2>{{ 'draft.rows.loose' | transloco: { text: one.text } }}</h2>
+    <button type="button" class="act" (click)="store.dropRows(one)">
+      {{ 'draft.rows.out' | transloco }}
+    </button>
+  </section>
+
+  <div class="body" [class.alone]="!sideShown()">
+    <df-draft-grid
+      [compare]="sideShown() ? 1 : 2"
+      [canAsk]="canName()"
+      (ask)="askSomebody()"></df-draft-grid>
+    <df-draft-side
+      *ngIf="sideShown()"
+      (choose)="columnsOf($event)"></df-draft-side>
+  </div>
+
+  <div class="before">
+    <div
+      *ngFor="let one of needed(); trackBy: byIndex"
+      class="needed"
+      data-testid="draft-needed">
+      <p>{{ one.text }}</p>
+      <div class="actions">
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="needed-stored"
+          (click)="decide(one.need, 'stored')">
+          {{ one.give }}
+        </button>
+        <button
+          type="button"
+          class="act"
+          data-testid="needed-back"
+          (click)="decide(one.need, 'nothing')">
+          {{ 'draft.needed.back' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="act"
+          data-testid="needed-see"
+          (click)="seeNeeded(one.need)">
+          {{ 'draft.needed.see' | transloco }}
+        </button>
+      </div>
+    </div>
+    <div *ngIf="hit().length" class="hit" data-testid="draft-hit">
+      <p *ngFor="let one of hit(); trackBy: byIndex">
+        {{ one.text }}
+      </p>
+    </div>
+    <div *ngIf="others().length" data-testid="draft-others">
+      <p>{{ 'rules.columns.others' | transloco }}</p>
+      <p *ngFor="let one of others(); trackBy: byIndex">
+        {{ 'rules.columns.other' | transloco: one }}
+      </p>
+    </div>
+    <p *ngIf="store.error() as error" class="wrong" role="alert">
+      {{ 'draft.notSaved' | transloco }} {{ error.message | transloco }}
+      <df-error-detail [error]="error"></df-error-detail>
+    </p>
+    <p *ngIf="store.checkError() as error" class="wrong" role="alert">
+      {{ 'draft.notChecked' | transloco }} {{ error.message | transloco }}
+      <button type="button" class="act" (click)="store.checkAgain()">
+        {{ 'draft.again' | transloco }}
+      </button>
+    </p>
+    <p
+      *ngIf="store.coverage() === 'lost'"
+      class="wrong"
+      role="alert"
+      data-testid="draft-coverage-lost">
+      {{ 'draft.coverageLost' | transloco }}
+      <button type="button" class="act" (click)="store.rules.readAgain()">
+        {{ 'draft.again' | transloco }}
+      </button>
+    </p>
+    <p *ngIf="store.check()?.needs?.length" class="wrong" role="alert">
+      {{ 'draft.needs' | transloco }}
+    </p>
+  </div>
+  <div class="df-actions">
+    <p
+      *ngIf="lacks() as what"
+      class="wrong"
+      role="alert"
+      data-testid="draft-lacks">
+      {{ 'draft.lacks.' + what | transloco }}
+    </p>
+    <p
+      *ngIf="store.scanned()"
+      class="wrong"
+      role="alert"
+      data-testid="draft-scanned">
+      {{
+        (store.found().length ? 'draft.scanFound' : 'draft.scanChanged')
+          | transloco: { columns: store.found().join(', ') }
+      }}
+    </p>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="draft-make"
+      [attr.aria-disabled]="!store.ready() || store.busy() || null"
+      (click)="make()">
+      {{
+        (store.busy() ? 'draft.make.busy' : makeKey())
+          | transloco: { n: callers().length }
+      }}
+    </button>
+    <button
+      *ngIf="lines().length > 1"
+      type="button"
+      class="act"
+      (click)="backToLines()">
+      {{ 'draft.lines.back' | transloco }}
+    </button>
+    <button
+      type="button"
+      class="act"
+      data-testid="draft-discard"
+      (click)="discard()">
+      {{ 'draft.discard' | transloco }}
+    </button>
+    <button
+      *ngIf="neededColumns() as n"
+      type="button"
+      class="act"
+      data-testid="draft-needed-door"
+      (click)="toNeeded()">
+      {{
+        'draft.needed.door.' + (n === 1 ? 'one' : 'other') | transloco: { n: n }
+      }}
+    </button>
+    <span
+      *ngIf="store.checking() || store.looking()"
+      class="quiet"
+      role="status"
+      >{{
+        (store.looking() ? 'draft.looking' : 'draft.checking') | transloco
+      }}</span
+    >
+  </div>
+</ng-container>

@@ -18,6 +18,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Observable, finalize } from 'rxjs';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { URLS } from 'src/app/shared/constants/urls';
 import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
@@ -89,15 +90,12 @@ export function tableNameFrom(fileName: string): string {
               exists
                 ? t('dataExplorer.import.exists')
                 : (error.message | transloco)
-            }}
+            }}<i class="df-square no" aria-hidden="true"></i>
           </p>
           <df-error-detail *ngIf="!exists" [error]="error"></df-error-detail>
         </div>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close [disabled]="busy">
-          {{ 'cancel' | transloco }}
-        </button>
+      <mat-dialog-actions>
         <button
           mat-flat-button
           color="primary"
@@ -110,6 +108,9 @@ export function tableNameFrom(fileName: string): string {
               : t('dataExplorer.import.start')
           }}
         </button>
+        <button mat-button type="button" mat-dialog-close [disabled]="busy">
+          {{ 'cancel' | transloco }}
+        </button>
       </mat-dialog-actions>
     </form>
   `,
@@ -119,19 +120,16 @@ export function tableNameFrom(fileName: string): string {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--df-space-3);
-        margin-bottom: var(--df-space-4);
+        gap: var(--df-gap-control);
+        margin-bottom: var(--df-gap-item);
         overflow-wrap: anywhere;
       }
-      mat-form-field {
-        width: 100%;
-      }
       p {
-        margin: var(--df-space-3) 0 0;
+        margin: var(--df-gap-control) 0 0;
         color: var(--df-text-2);
       }
       .error p {
-        color: var(--df-danger-text, var(--df-text));
+        color: var(--df-text);
         overflow-wrap: anywhere;
       }
     `,
@@ -203,8 +201,7 @@ export class DfImportCsvDialog {
     return this.dialog
       .open<DfImportCsvComponent, Target, string>(DfImportCsvComponent, {
         data: target,
-        width: '480px',
-        maxWidth: '95vw',
+        ...DF_DIALOG.small,
       })
       .afterClosed();
   }

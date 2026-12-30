@@ -3,7 +3,7 @@
   align-items: center;
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
+  gap: var(--df-gap-word);
   max-width: 100%;
   min-width: 0;
 }
@@ -20,12 +20,9 @@
 
 .term {
   background: var(--df-surface-2);
-  border-radius: var(--df-radius-sm);
-  font-size: var(--df-font-size-xs);
-  line-height: 20px;
   max-width: 100%;
   overflow: hidden;
-  padding: 0 6px;
+  padding: 0 var(--df-gap-word);
   text-overflow: ellipsis;
   white-space: pre;
 }
@@ -33,7 +30,6 @@
 // A regex stays on the sentence's line; the full pattern is its title.
 .pattern {
   flex: 1 1 0;
-  font-size: var(--df-font-size-xs);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

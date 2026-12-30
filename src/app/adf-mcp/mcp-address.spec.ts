@@ -1,4 +1,4 @@
-import { addressFor, addressRequest } from './mcp-address';
+import { addressFor, addressRequest, withEntered } from './mcp-address';
 import { McpHealth, isPublicAddress } from './mcp-effective';
 
 const health = (app_url: string): McpHealth => ({
@@ -43,6 +43,24 @@ describe('addressFor', () => {
       differs: false,
     });
   });
+});
+
+it('takes the address an admin entered before the one it found', () => {
+  const found = { origin: page, configured: 'http://localhost', differs: true };
+  const entered = 'https://api.test';
+  expect(withEntered(found, entered)).toEqual({
+    origin: entered,
+    configured: 'http://localhost',
+    differs: true,
+    entered: true,
+  });
+  expect(withEntered({ ...found, configured: entered }, entered)).toMatchObject(
+    { origin: entered, differs: false }
+  );
+  expect(withEntered({ ...found, configured: null }, entered)).toMatchObject({
+    differs: false,
+  });
+  expect(withEntered(found, null)).toBe(found);
 });
 
 it('writes the request with both addresses', () => {

@@ -1,0 +1,48 @@
+@use '../../styles/screens' as *;
+
+// What the two pages have in common that somebody opens by a link.
+:host {
+  display: block;
+}
+
+h2 {
+  margin: 0;
+  font: var(--df-type-section);
+}
+
+p {
+  margin: 0;
+}
+
+.sub {
+  margin-top: var(--df-gap-control);
+}
+
+.what {
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-item);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  margin-top: var(--df-gap-block);
+}
+
+.quiet {
+  color: var(--df-text-2);
+}
+
+.wrong {
+  color: var(--df-danger);
+}
+
+@include phone {
+  .actions button {
+    flex: 1 1 100%;
+  }
+}

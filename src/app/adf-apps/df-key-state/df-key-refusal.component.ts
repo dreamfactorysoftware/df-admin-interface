@@ -49,6 +49,7 @@ import { formatRelativeTime } from 'src/app/shared/utilities/access-usage';
 import { silent } from 'src/app/shared/utilities/http-contexts';
 import { isAutoProvisionedService } from 'src/app/shared/utilities/user-services';
 import { tablesWithout } from '../key-control/key-state';
+import { DfPaidReadsService } from 'src/app/shared/live/paid-reads.service';
 
 interface RoleRecord {
   roleServiceAccessByRoleId?: Array<{
@@ -119,6 +120,7 @@ export class DfKeyRefusalComponent implements OnInit {
 
   private http = inject(HttpClient);
   private lookup = inject(DfApiLookupService);
+  private paid = inject(DfPaidReadsService);
   private roles = inject(ROLE_SERVICE_TOKEN);
   private transloco = inject(TranslocoService);
   private destroyRef = inject(DestroyRef);
@@ -229,6 +231,15 @@ export class DfKeyRefusalComponent implements OnInit {
   }
 
   labelOf = labelOf;
+
+  /** By hand. What this block picks by itself reads nothing that can cost
+   *  money. */
+  pick(api: ApiRecord): void {
+    this.paid
+      .ask([api.name])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.choose(api));
+  }
 
   choose(api: ApiRecord | undefined): void {
     if (!api) return;

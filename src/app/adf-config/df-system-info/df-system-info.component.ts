@@ -2,7 +2,6 @@ import { AsyncPipe, NgClass, NgFor, NgIf, formatDate } from '@angular/common';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, OnInit } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { UntilDestroy } from '@ngneat/until-destroy';
@@ -44,7 +43,6 @@ const CLIENT = 'systemInfo.client.';
     AsyncPipe,
     DfSecretComponent,
     MatButtonModule,
-    MatIconModule,
     NgClass,
     NgFor,
     NgIf,

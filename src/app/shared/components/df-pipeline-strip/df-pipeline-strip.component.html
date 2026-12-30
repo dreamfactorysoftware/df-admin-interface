@@ -10,12 +10,16 @@
 
     <ol *ngIf="nodes.length">
       <li *ngFor="let node of nodes; trackBy: trackByKind">
-        <span class="port" aria-hidden="true" [attr.data-st]="node.light"
-          ><i class="lk"></i><i class="ac"></i
-        ></span>
         <span class="name">{{ t('nodes.' + node.kind + '.title') }}</span>
-        <span class="detail">{{ t(node.detailKey, node.detailParams) }}</span>
+        <span class="detail"
+          >{{ t(node.detailKey, node.detailParams)
+          }}<i
+            *ngIf="node.light === 'open'"
+            class="df-square no"
+            aria-hidden="true"></i
+        ></span>
         <a
+          class="act"
           [routerLink]="node.addLink ?? node.link"
           [attr.aria-label]="
             (node.addLink ? t('add') : t('view')) +

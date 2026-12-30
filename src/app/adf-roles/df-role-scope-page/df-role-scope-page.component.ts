@@ -37,7 +37,7 @@ import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
   styles: [
     `
       .edit {
-        margin-bottom: 24px;
+        margin-bottom: var(--df-gap-block);
       }
     `,
   ],

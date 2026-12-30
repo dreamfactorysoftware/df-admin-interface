@@ -74,11 +74,11 @@
       "many_many": "Many to many"
     },
     "field": "Field",
-    "refServiceId": "Reference service",
+    "refServiceId": "Reference database",
     "refTable": "Reference table",
     "refField": "Reference field",
     "junction": "Junction table",
-    "junctionServiceId": "Junction service",
+    "junctionServiceId": "Junction database",
     "junctionTable": "Junction table",
     "junctionField": "Junction field",
     "junctionRefField": "Junction reference field",

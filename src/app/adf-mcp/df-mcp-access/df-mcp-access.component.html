@@ -23,22 +23,29 @@
     class="mcp-state mcp-access-note"
     *ngIf="!requireRoleAccess"
     data-testid="mcp-access-open">
-    <span class="port" data-st="warn" aria-hidden="true"
-      ><i class="lk"></i><i class="ac"></i
+    <span
+      >Everyone who signs in can connect. Roles only limit what they can
+      read<span class="df-square un" aria-hidden="true"></span
     ></span>
-    Everyone who signs in can connect. Roles only limit what they can read.
   </p>
 
   <p class="mcp-access-note" *ngIf="loading">Loading roles…</p>
 
   <ng-container *ngIf="!loading">
-    <ul class="df-list" *ngIf="granted.length > 0">
+    <ul class="df-list">
+      <li class="mcp-row" data-testid="mcp-access-admin">
+        <span>An administrator, signed in</span>
+        <span class="mcp-hint">Everything this server offers</span>
+        <df-caller-values [who]="admin" [shared]="false"></df-caller-values>
+      </li>
       <li
         class="mcp-row"
         *ngFor="let row of granted; trackBy: trackByRole"
         [attr.data-role]="row.name"
         data-testid="mcp-access-granted">
-        <a [routerLink]="[roleRoute, row.roleId]">{{ row.name }}</a>
+        <a class="df-link df-name" [routerLink]="[roleRoute, row.roleId]">{{
+          row.name
+        }}</a>
         <span class="mcp-hint" data-testid="mcp-access-does">
           <ng-container *ngFor="let d of does[row.roleId]; let last = last"
             ><ng-container *ngIf="d.api">{{ d.api }}: </ng-container
@@ -50,12 +57,16 @@
           *ngTemplateOutlet="stats; context: { $implicit: row }"></ng-container>
         <button
           *ngIf="row.exists"
-          mat-button
+          class="act"
           type="button"
           data-testid="mcp-access-edit"
           (click)="open('edit', row)">
           Edit
         </button>
+        <df-caller-values
+          *ngIf="who[row.roleId] as who"
+          [who]="who"
+          [shared]="false"></df-caller-values>
       </li>
     </ul>
     <p
@@ -72,9 +83,12 @@
           *ngFor="let row of seen; trackBy: trackByRole"
           [attr.data-role]="row.name"
           data-testid="mcp-access-seen">
-          <a *ngIf="row.exists" [routerLink]="[roleRoute, row.roleId]">{{
-            row.name
-          }}</a>
+          <a
+            *ngIf="row.exists"
+            class="df-link df-name"
+            [routerLink]="[roleRoute, row.roleId]"
+            >{{ row.name }}</a
+          >
           <span *ngIf="!row.exists">{{ row.name }} (deleted)</span>
           <ng-container
             *ngTemplateOutlet="
@@ -83,7 +97,7 @@
             "></ng-container>
           <button
             *ngIf="row.exists"
-            mat-button
+            class="act"
             type="button"
             data-testid="mcp-access-grant"
             [disabled]="granting === row.roleId"
@@ -98,11 +112,10 @@
 
 <ng-template #stats let-row>
   <span class="mcp-row-end df-numeric">
-    <ng-container *ngIf="row.keyName">key {{ row.keyName }} · </ng-container>
+    <ng-container *ngIf="row.through">{{ row.through }} · </ng-container>
     <ng-container *ngIf="access; else noCounts">
       {{ row.requests }} {{ row.requests === 1 ? 'request' : 'requests'
-      }}<span *ngIf="row.denied > 0"
-        >, <span class="mcp-denied">{{ row.denied }} denied</span></span
+      }}<span *ngIf="row.denied > 0">, {{ row.denied }} denied</span
       ><ng-container *ngIf="row.lastSeen">
         · last {{ row.lastSeen | date: 'MMM d, HH:mm' }}</ng-container
       >

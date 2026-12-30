@@ -2,24 +2,10 @@ import {
   HttpClientTestingModule,
   HttpTestingController,
 } from '@angular/common/http/testing';
-import { Injectable } from '@angular/core';
-import {
-  ComponentFixture,
-  TestBed,
-  fakeAsync,
-  tick,
-} from '@angular/core/testing';
-import { MatSnackBarModule } from '@angular/material/snack-bar';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ActivatedRoute } from '@angular/router';
-import {
-  Translation,
-  TranslocoLoader,
-  provideTransloco,
-} from '@ngneat/transloco';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { BehaviorSubject, of } from 'rxjs';
-import { DfSideNavComponent } from 'src/app/shared/components/df-side-nav/df-side-nav.component';
-import { DfNavService } from 'src/app/shared/components/df-side-nav/df-nav.service';
+import { RouterTestingModule } from '@angular/router/testing';
+import { DfMayOpenService } from 'src/app/shared/shell/may-open.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { Nav } from 'src/app/shared/types/nav';
@@ -31,9 +17,6 @@ import {
   SemanticAvailability,
   SemanticAvailabilityService,
 } from './semantic-availability.service';
-
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const EN: Translation = require('../../assets/i18n/en.json');
 
 const user = (id: number, isSysAdmin = true) =>
   ({ id, isSysAdmin, sessionToken: `token-${id}` }) as UserSession;
@@ -152,34 +135,25 @@ describe('SemanticAvailabilityService', () => {
   }));
 });
 
-@Injectable()
-class InlineLoader implements TranslocoLoader {
-  getTranslation() {
-    return of(EN);
-  }
-}
-
 /**
- * The entry in the real side nav. A root admin gets the whole route table with
+ * The entry in the list every menu, search and page asks. A root admin gets the whole route table with
  * no tab filter, so the gate cannot live in the tab filter alone.
  */
-describe('side nav: Semantic Catalog entry', () => {
-  let fixture: ComponentFixture<DfSideNavComponent>;
+describe('what is listed: Semantic Catalog entry', () => {
   let available$: BehaviorSubject<boolean>;
   let userData$: BehaviorSubject<UserSession | null>;
   let restrictedAccess$: BehaviorSubject<string[]>;
 
   const ai = () =>
-    TestBed.inject(DfNavService)
-      .nav()
-      .find((n: Nav) => n.route === ROUTES.AI)?.subRoutes ?? [];
+    TestBed.inject(DfMayOpenService)
+      .pages()
+      .filter((n: Nav) => n.path.startsWith('/ai/'));
   const aiRoutes = () => ai().map(n => n.route);
 
   function create(who: Partial<UserSession>, tabs: string[] = []) {
     userData$.next(who as UserSession);
     restrictedAccess$.next(tabs);
-    fixture = TestBed.createComponent(DfSideNavComponent);
-    fixture.detectChanges();
+    TestBed.inject(DfMayOpenService);
   }
 
   beforeEach(() => {
@@ -187,18 +161,8 @@ describe('side nav: Semantic Catalog entry', () => {
     userData$ = new BehaviorSubject<UserSession | null>(null);
     restrictedAccess$ = new BehaviorSubject<string[]>([]);
     TestBed.configureTestingModule({
-      imports: [
-        DfSideNavComponent,
-        HttpClientTestingModule,
-        NoopAnimationsModule,
-        MatSnackBarModule,
-      ],
+      imports: [HttpClientTestingModule, RouterTestingModule],
       providers: [
-        provideTransloco({
-          config: { defaultLang: 'en', availableLangs: ['en'] },
-          loader: InlineLoader,
-        }),
-        { provide: ActivatedRoute, useValue: { data: of({}) } },
         { provide: SemanticAvailabilityService, useValue: { available$ } },
         {
           provide: DfUserDataService,
@@ -226,14 +190,10 @@ describe('side nav: Semantic Catalog entry', () => {
   it('appears as one plain link, with no reload', () => {
     create(rootAdmin);
     available$.next(true);
-    fixture.detectChanges();
     const at = aiRoutes().indexOf(ROUTES.AI_SEMANTIC_CATALOG);
     expect(at).toBeGreaterThan(-1);
     expect(ai()[at].subRoutes).toBeUndefined();
-    const link = (fixture.nativeElement as HTMLElement).querySelector(
-      '[data-testid="nav-ai-semantic-catalog"]'
-    );
-    expect(link?.textContent?.trim()).toBe('Semantic catalog');
+    expect(ai()[at].linkPath).toBeUndefined();
   });
 
   it.each([

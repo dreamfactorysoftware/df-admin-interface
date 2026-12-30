@@ -5,7 +5,7 @@
   (action)="connect()"></df-empty-state>
 
 <ng-template #page>
-  <div class="bar">
+  <div class="bar df-field-row">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'schemaContracts.service' | transloco }}</mat-label>
       <mat-select
@@ -14,7 +14,7 @@
         <mat-option
           *ngFor="let svc of sqlServices; trackBy: trackByName"
           [value]="svc.name">
-          {{ svc.label || svc.name }}
+          <span class="df-name">{{ svc.label || svc.name }}</span>
         </mat-option>
       </mat-select>
     </mat-form-field>
@@ -96,13 +96,13 @@
       </details>
     </df-alert>
 
-    <div class="df-list">
+    <div class="wide">
       <table mat-table [dataSource]="res.tables" [trackBy]="trackByName">
         <ng-container matColumnDef="name">
           <th mat-header-cell *matHeaderCellDef>
             {{ 'schemaContracts.table' | transloco }}
           </th>
-          <td mat-cell *matCellDef="let row">{{ row.name }}</td>
+          <td mat-cell *matCellDef="let row" class="df-name">{{ row.name }}</td>
         </ng-container>
 
         <ng-container matColumnDef="drift">
@@ -130,7 +130,7 @@
           <td mat-cell *matCellDef="let row" class="actions">
             <button
               *ngIf="!row.locked"
-              mat-stroked-button
+              mat-button
               type="button"
               [disabled]="busyAction"
               [attr.aria-label]="
@@ -141,7 +141,7 @@
             </button>
             <button
               *ngIf="row.drift?.hasDrift"
-              mat-stroked-button
+              mat-button
               type="button"
               [attr.aria-label]="
                 'schemaContracts.showDriftName' | transloco: { name: row.name }
@@ -186,7 +186,11 @@
         <button mat-menu-item (click)="viewHistory(row)">
           {{ 'schemaContracts.history' | transloco }}
         </button>
-        <button *ngIf="row.locked" mat-menu-item (click)="unlock(row)">
+        <button
+          *ngIf="row.locked"
+          mat-menu-item
+          class="df-menu-last"
+          (click)="unlock(row)">
           {{ 'schemaContracts.unlock' | transloco }}
         </button>
       </ng-template>
@@ -243,7 +247,7 @@
           </mat-form-field>
         </div>
       </div>
-      <div class="actions">
+      <div class="df-actions">
         <button
           mat-flat-button
           color="primary"
@@ -252,9 +256,9 @@
         </button>
         <button
           *ngIf="summary.snapshotCounts.active || summary.mode !== 'none'"
-          mat-stroked-button
+          mat-button
           type="button"
-          color="warn"
+          class="apart"
           [disabled]="busyAction"
           (click)="unlockService()">
           {{ 'schemaContracts.settings.unlockAll' | transloco }}

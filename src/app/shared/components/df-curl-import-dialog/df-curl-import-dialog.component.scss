@@ -1,24 +1,20 @@
 .curl-import {
   display: grid;
-  gap: var(--df-space-4);
-  width: min(640px, 100%);
+  gap: var(--df-gap-item);
+  width: 100%;
   box-sizing: border-box;
 
-  /* the floating label sits above the field, and the dialog scrolls */
-  mat-form-field {
-    margin-top: var(--df-space-2);
-  }
   textarea {
     font-family: var(--df-font-mono);
   }
   h2 {
     margin: 0;
-    font-size: var(--df-font-size-md);
+    font: var(--df-type-body);
   }
   &__list {
     display: grid;
     grid-template-columns: minmax(100px, max-content) minmax(0, 1fr);
-    gap: var(--df-space-1) var(--df-space-4);
+    gap: var(--df-gap-word) var(--df-gap-item);
     margin: 0;
 
     dt {
@@ -26,13 +22,12 @@
     }
     dd {
       margin: 0;
-      font-family: var(--df-font-mono);
-      font-size: var(--df-font-size-xs);
+      font: var(--df-type-code);
       overflow-wrap: anywhere;
     }
   }
   &__warnings {
     margin: 0;
-    padding-left: var(--df-space-4);
+    padding-left: var(--df-gap-item);
   }
 }

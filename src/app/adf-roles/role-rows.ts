@@ -9,6 +9,8 @@ import {
 export interface RoleRow extends AccessRow {
   /** It lets only some records through. */
   filtered?: boolean;
+  /** Which records, as text to compare with. */
+  filters?: string;
 }
 
 /** What a tick stands for. */
@@ -105,13 +107,27 @@ export function lineFor(
   };
 }
 
-/** Whether the ticks can show all there is to a row. */
-export function fitsTicks(row: RoleRow): boolean {
+/** Whether the ticks show all that a row allows. It may count for scripts as
+ *  well, and what goes with a ticked table adds nothing to say: the list of
+ *  tables, their structure and the description of the API. */
+export function fitsTicks(row: RoleRow, rows: RoleRow[] = []): boolean {
+  if (!(row.requestorMask & API) || row.filtered) return false;
   const path = plainPath(row.component);
+  if (!row.service) return path === EVERYTHING;
+  if (/^(\*|_table\/.+)$/.test(path)) return true;
+  if (row.verbMask & ~VERB.GET) return false;
+  if (path === '_table' || path === '_spec') return true;
+  const [, table] = /^_schema\/(.+?)(\/\*)?$/.exec(path) ?? [];
   return (
-    row.requestorMask === API &&
-    !row.filtered &&
-    (row.service ? /^(\*|_table\/.+)$/.test(path) : path === EVERYTHING)
+    !!table &&
+    rows.some(
+      other =>
+        sameApi(other, row.service) &&
+        [tablePath(table), EVERY_TABLE].some(
+          wanted => plainPath(other.component) === plainPath(wanted)
+        ) &&
+        !!(other.verbMask & VERB.GET)
+    )
   );
 }
 

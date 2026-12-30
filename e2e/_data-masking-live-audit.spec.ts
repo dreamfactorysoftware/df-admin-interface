@@ -165,7 +165,7 @@ async function shot(
   if (opts.top) {
     await page.evaluate(() => {
       document
-        .querySelectorAll('mat-sidenav-content, .mat-drawer-content')
+        .querySelectorAll('.shell-content')
         .forEach(e => (e.scrollTop = 0));
       window.scrollTo(0, 0);
     });
@@ -1174,9 +1174,7 @@ test('compliance: every Fix link opens a real admin page', async () => {
     await page.waitForTimeout(1500);
     expect(page.url(), route).toContain(path);
     await expect(page.locator('df-paywall')).toHaveCount(0);
-    await expect(
-      page.locator('mat-sidenav-content, main').first()
-    ).toBeVisible();
+    await expect(page.locator('main').first()).toBeVisible();
   }
   await page.goto(CP);
   await expect(page.getByTestId('cp-detail')).toBeVisible({ timeout: 60_000 });
@@ -1191,8 +1189,10 @@ test('compliance: every HIPAA check is the server check', async () => {
   await expect(page.locator('#cp-title')).toHaveText(`${d.name} baseline`);
   const pass = d.controls.filter((c: any) => c.status === 'pass').length;
   const fail = d.controls.filter((c: any) => c.status === 'fail').length;
+  // With masking not on, some that pass are not in force yet.
+  const isOn = (await api.get('/system/data_masking')).mode === 'on';
   await expect(page.getByTestId('cp-score')).toHaveText(
-    new RegExp(`${pass}\\s+of ${pass + fail}`)
+    new RegExp(`${isOn ? pass : '\\d+'}\\s+of ${pass + fail}`)
   );
   const manual = d.controls.filter((c: any) => c.status === 'manual');
   if (manual.length) {
@@ -1203,18 +1203,34 @@ test('compliance: every HIPAA check is the server check', async () => {
   }
   for (const c of d.controls) {
     const row = page.getByTestId(`cp-control-${c.id}`);
-    await expect(row).toHaveClass(new RegExp(`is-${c.status}`));
+    const waits = !isOn && (c.status === 'pass' || c.status === 'fail');
+    await expect(row).toHaveClass(
+      new RegExp(`is-(${c.status}${waits ? '|inactive' : ''})`)
+    );
+    const shown = await row.getAttribute('class');
     await expect(row.locator('.c-title')).toHaveText(c.title);
     await expect(row.locator('.ref')).toHaveText(c.refs);
-    await expect(row.locator('.c-detail')).toHaveCount(
-      c.detail && c.status !== 'pass' ? 1 : 0
-    );
+    // The heading says it for all of them.
+    if (shown?.includes('is-inactive')) {
+      await expect(row.locator('.c-detail')).toHaveCount(0);
+      await expect(row.getByTestId('cp-fix')).toHaveCount(0);
+      continue;
+    }
+    // The server's own sentence: at once, or behind "Exact setting".
     if (c.detail && c.status !== 'pass') {
-      await expect(row.locator('.c-detail')).toHaveText(c.detail);
+      const exact = row.getByTestId('cp-exact');
+      const behind = (await exact.count()) > 0;
+      if (behind) await exact.click();
+      await expect(
+        behind ? row.getByTestId('cp-exact-text') : row.locator('.c-detail')
+      ).toHaveText(c.detail);
     }
     // Every failing check DreamFactory can fix has one action: a link to
     // the page that fixes it, or Apply (a button).
-    const linked = c.status === 'fail' && c.fix?.kind === 'link' && c.fix.route;
+    // A setting of the server itself is asked for instead.
+    const asks = (await row.getByTestId('cp-ask').count()) > 0;
+    const linked =
+      !asks && c.status === 'fail' && c.fix?.kind === 'link' && c.fix.route;
     const applies = c.status === 'fail' && c.fix?.kind === 'apply';
     await expect(row.getByTestId('cp-fix')).toHaveCount(
       linked || applies ? 1 : 0

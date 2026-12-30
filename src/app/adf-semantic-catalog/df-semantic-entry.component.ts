@@ -10,7 +10,6 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuPanel } from '@angular/material/menu';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfSemanticRunComponent } from './df-semantic-run.component';
 import { SemanticEntryView } from './semantic-entry-view';
@@ -31,7 +30,6 @@ export interface SemanticProblem {
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfSemanticRunComponent,
   ],

@@ -1,9 +1,10 @@
-import { Routes } from '@angular/router';
+import { Router, Routes } from '@angular/router';
 import { routes as appRoutes } from 'src/app/routes';
 import { ROUTES } from '../types/routes';
 import {
   accessibleRoutes,
   generateBreadcrumb,
+  isLeaving,
   recordLabelFromRouteData,
   transformRoutes,
 } from './route';
@@ -89,7 +90,7 @@ describe('Route Utilities', () => {
   });
 
   it.each([
-    ['/alerts', ['system-settings', 'alerts']],
+    ['/alerts', ['alerts']],
     ['/agents', ['ai', 'agents']],
     ['/admin-settings/logs', ['system-settings', 'logs']],
     [
@@ -136,5 +137,20 @@ describe('Route Utilities', () => {
       expect(recordLabelFromRouteData({ data: 'paywall' })).toBeUndefined();
       expect(recordLabelFromRouteData(undefined)).toBeUndefined();
     });
+  });
+});
+
+describe('isLeaving', () => {
+  const router = (to: string | null) =>
+    ({
+      url: '/home/show?api=claims',
+      getCurrentNavigation: () => (to ? { extractedUrl: to } : null),
+      serializeUrl: (url: string) => url,
+    }) as unknown as Router;
+
+  it('knows another page from another state of this one', () => {
+    expect(isLeaving(router('/api-security/deciders'))).toBe(true);
+    expect(isLeaving(router('/home/show?api=loans'))).toBe(false);
+    expect(isLeaving(router(null))).toBe(false);
   });
 });

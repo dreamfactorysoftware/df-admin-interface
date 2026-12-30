@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Component, Inject, OnInit, inject } from '@angular/core';
 import {
   FormBuilder,
   FormGroup,
@@ -6,7 +6,7 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, take, throwError } from 'rxjs';
+import { catchError, debounceTime, of, take, throwError } from 'rxjs';
 import {
   applyServerErrorsToForm,
   normalizeError,
@@ -24,7 +24,7 @@ import {
 } from 'src/app/shared/types/limit';
 import { UserProfile } from 'src/app/shared/types/user';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatOptionModule } from '@angular/material/core';
 import { NgFor, NgIf } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
@@ -35,12 +35,26 @@ import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.comp
 import { LIMIT_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { UntilDestroy } from '@ngneat/until-destroy';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
+import { Caller } from 'src/app/shared/access/access.types';
+import { DfCallersService } from 'src/app/shared/access/df-callers.service';
+import { sharedWith } from 'src/app/shared/access/sharing';
 import {
   GenericCreateResponse,
   GenericUpdateResponse,
 } from 'src/app/shared/types/generic-http';
 import { Service } from 'src/app/shared/types/service';
+import { DfRehearsalComponent } from 'src/app/shared/rehearsal/df-rehearsal.component';
+import { DfRehearsalSinceComponent } from 'src/app/shared/rehearsal/df-rehearsal-since.component';
+import { DfRehearsalService } from 'src/app/shared/rehearsal/df-rehearsal.service';
+import { DfCallsService } from 'src/app/shared/calls/df-calls.service';
+import { pressId } from 'src/app/shared/interceptors/change-id.interceptor';
+import { watchedAfter } from 'src/app/shared/rehearsal/watched-after';
+import type {
+  Rehearsal,
+  RehearsalRequest,
+  Watched,
+} from 'src/app/shared/rehearsal/rehearsal.types';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 
 type Target = 'serviceId' | 'roleId' | 'userId' | 'endpoint';
@@ -64,6 +78,12 @@ const ALL_TARGETS: Target[] = ['serviceId', 'roleId', 'userId', 'endpoint'];
 @Component({
   selector: 'df-limit',
   templateUrl: './df-limit-details.component.html',
+  styles: [
+    '.counts { margin: 0; color: var(--df-text-2); }',
+    '.rehearsal { display: block; margin-top: var(--df-gap-block); max-width: var(--df-measure); }',
+    '.rehearsal:empty { display: none; }',
+    '.df-actions { max-width: var(--df-measure); }',
+  ],
   standalone: true,
   imports: [
     DfAlertComponent,
@@ -74,10 +94,12 @@ const ALL_TARGETS: Target[] = ['serviceId', 'roleId', 'userId', 'endpoint'];
     NgFor,
     MatOptionModule,
     NgIf,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     MatButtonModule,
     TranslocoPipe,
     TextFieldModule,
+    DfRehearsalComponent,
+    DfRehearsalSinceComponent,
   ],
 })
 export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
@@ -108,6 +130,20 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
 
   type = 'create';
 
+  private callers = inject(DfCallersService);
+  private calls = inject(DfCallsService);
+  private keys: Caller[] = [];
+  /** The keys of the chosen role: they use up one limit together. */
+  sharing = '';
+  private rehearsal = inject(DfRehearsalService);
+  /** The limit as it would be; null while it is not complete, switched off or
+   *  as it is saved. */
+  change: RehearsalRequest | null = null;
+  rehearsed: Rehearsal | null = null;
+  /** Whose calls came since it was made, on the page it leads to. */
+  readonly watched: Watched | null = window.history.state?.watched ?? null;
+  private asSaved = '';
+
   constructor(
     @Inject(LIMIT_SERVICE_TOKEN)
     private limitService: DfBaseCrudService,
@@ -132,6 +168,17 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   ngOnInit(): void {
+    this.callers
+      .all()
+      .pipe(
+        catchError(() => of([])),
+        untilDestroyed(this)
+      )
+      .subscribe(keys => {
+        this.keys = keys;
+        this.nameKeys();
+      });
+    this.formGroup.valueChanges.subscribe(() => this.nameKeys());
     this.formGroup.controls['limitType'].valueChanges.subscribe(type =>
       this.showTargets(type)
     );
@@ -147,8 +194,44 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
           this.preselectService();
           this.preselectRole();
         }
+        this.asSaved = type === 'edit' ? JSON.stringify(this.limit()) : '';
+        this.rehearse();
       }
     );
+    this.formGroup.valueChanges
+      .pipe(debounceTime(300), untilDestroyed(this))
+      .subscribe(() => this.rehearse());
+  }
+
+  /** What the server needs to know of it, to look at the calls on record. */
+  private limit(): Record<string, unknown> | null {
+    const { formGroup } = this;
+    const value = formGroup.value;
+    const targets = TARGETS[value.limitType] ?? [];
+    if (
+      !value.active ||
+      formGroup.controls['limitRate'].invalid ||
+      targets.some(name => !value[name])
+    ) {
+      return null;
+    }
+    return {
+      type: value.limitType,
+      rate: Number(value.limitRate),
+      period: value.limitPeriod,
+      verb: value.verb ?? null,
+      ...Object.fromEntries(targets.map(name => [name, value[name]])),
+    };
+  }
+
+  private rehearse(): void {
+    const limit = this.limit();
+    this.change =
+      limit && JSON.stringify(limit) !== this.asSaved ? { limit } : null;
+  }
+
+  private nameKeys(): void {
+    this.sharing = sharedWith(this.keys, this.formGroup.value.roleId || null);
   }
 
   private edit(limit: LimitType): void {
@@ -252,6 +335,7 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
         });
     } else {
       const payload = this.assembleLimitPayload() as CreateLimitPayload;
+      const press = pressId();
       this.limitService
         .create<GenericCreateResponse>(
           { resource: [payload] },
@@ -265,6 +349,10 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
           this.formGroup.markAsPristine();
           this.router.navigate(['../', res.resource[0].id], {
             relativeTo: this.activatedRoute,
+            state: {
+              watched: watchedAfter(this.rehearsal, this.rehearsed),
+              press,
+            },
           });
         });
     }
@@ -279,6 +367,24 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
       this.showAlert = true;
     }
     return throwError(() => e);
+  }
+
+  /** Takes back the limit that was made a moment ago. */
+  undo(): void {
+    const id = this.limitTypeToEdit?.id;
+    if (!id) return;
+    this.calls
+      .takeBack(window.history.state?.press, ['limit'], () =>
+        this.limitService.delete(id)
+      )
+      .subscribe({
+        next: () => {
+          this.snackbarService.openSnackBar('limits.undone', 'success');
+          this.formGroup.markAsPristine();
+          this.onCancel();
+        },
+        error: err => this.snackbarService.openError(normalizeError(err)),
+      });
   }
 
   onCancel(): void {

@@ -399,7 +399,7 @@ test('review: deliberate decisions (keep notes masked, a sign-up date is not a b
     // 2. fecha_alta is when the customer signed up: not sensitive.
     await openTable(clear.service, clear.table);
     await colRow(clear.column).getByTestId('dm-clear').click();
-    const toast = page.locator('df-dm-undo-toast');
+    const toast = page.locator('df-undo-toast');
     await expect(toast).toContainText(`${clear.column} marked not sensitive`);
     await waitFor(
       () => column(CLEAR_ID),
@@ -549,7 +549,7 @@ test('masks: changing a format re-renders the example and the columns', async ()
   await expect(page.getByTestId('dm-masks')).toBeVisible();
   const from = snap.emailFormat ?? 'token';
   const to = from === 'initial' ? 'token' : 'initial';
-  const label = { initial: 'First letter', token: 'Token' }[to];
+  const label = { initial: 'First letters', token: 'Stand-in' }[to];
   await page.getByTestId('dm-format-email').click();
   await page.getByRole('option', { name: label }).click();
   await waitFor(
@@ -578,9 +578,12 @@ test('masks: changing a format re-renders the example and the columns', async ()
   await evidence('07-masks-email-changed');
   // Back to what it was.
   const back =
-    { initial: 'First letter', token: 'Token', redact: 'Redact', null: 'Null' }[
-      from
-    ] ?? from;
+    {
+      initial: 'First letters',
+      token: 'Stand-in',
+      redact: 'Covered',
+      null: 'Empty',
+    }[from] ?? from;
   await page.getByTestId('dm-format-email').click();
   await page.getByRole('option', { name: back, exact: true }).click();
   await waitFor(
@@ -632,7 +635,7 @@ test('detection: live rule test, add a rule, delete it', async () => {
   );
   await evidence('08-rule-added');
   await row.getByRole('button', { name: 'Delete rule' }).click();
-  // Delete asks first and says the rule's columns stay masked.
+  // Delete asks first and says the rule's columns stay covered.
   await expect(page.locator('mat-dialog-container')).toContainText(
     'Delete rule?'
   );

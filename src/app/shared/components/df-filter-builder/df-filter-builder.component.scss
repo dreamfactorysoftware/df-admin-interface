@@ -1,25 +1,17 @@
-@use '../df-try-it/native-field' as *;
-
 :host {
   display: grid;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   justify-items: start;
   container-type: inline-size;
 }
 
 .filter-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) 36px;
-  gap: var(--df-space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr)) var(--df-control);
+  gap: var(--df-gap-control);
   align-items: center;
   width: 100%;
 
-  select,
-  input {
-    @include native-field;
-    width: 100%;
-    font: inherit;
-  }
   /* join | - | -, then field and operator, then the value */
   &__join {
     max-width: 88px;
@@ -33,9 +25,10 @@
   }
 }
 
+/* design: three fields need this much */
 @container (min-width: 560px) {
   .filter-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 36px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) var(--df-control);
 
     &__op,
     &__value {

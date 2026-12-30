@@ -8,9 +8,11 @@ import {
   OnInit,
   Output,
   SimpleChanges,
+  inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { Observable, Subject, Subscription, of } from 'rxjs';
 import {
   catchError,
@@ -48,7 +50,7 @@ export interface PickerItem {
 @Component({
   selector: 'df-picker-list',
   standalone: true,
-  imports: [NgFor, NgIf, FormsModule, MatIconModule],
+  imports: [NgFor, NgIf, FormsModule, MatIconModule, TranslocoPipe],
   template: `
     <div class="picker" [attr.data-testid]="testId">
       <label
@@ -67,7 +69,7 @@ export interface PickerItem {
           *ngIf="query"
           type="button"
           class="picker__clear"
-          aria-label="Clear search"
+          [attr.aria-label]="'pickerList.clear' | transloco"
           (click)="onQuery('')">
           <mat-icon svgIcon="close"></mat-icon>
         </button>
@@ -80,14 +82,16 @@ export interface PickerItem {
         {{ status }}
       </p>
 
-      <div *ngIf="loading" class="picker__muted">Loading {{ noun }}…</div>
+      <div *ngIf="loading" class="picker__muted">
+        {{ 'pickerList.loading' | transloco: { noun: things } }}
+      </div>
 
       <ul
         *ngIf="!loading && visible.length > 0"
         class="picker__list"
         [class.picker__list--bounded]="searchable"
         [attr.role]="single ? 'radiogroup' : null"
-        [attr.aria-label]="single ? noun : null"
+        [attr.aria-label]="single ? things : null"
         [attr.data-testid]="testId + '-list'">
         <li
           *ngFor="let it of visible; let i = index; trackBy: trackById"
@@ -112,7 +116,7 @@ export interface PickerItem {
                 *ngIf="!single && isSelected(it.id)"
                 svgIcon="check"></mat-icon>
             </span>
-            <span class="picker__label">{{ it.label }}</span>
+            <span class="picker__label df-name">{{ it.label }}</span>
             <code *ngIf="it.code" class="picker__code">{{ it.code }}</code>
           </button>
           <button
@@ -130,7 +134,7 @@ export interface PickerItem {
             class="picker__more-btn"
             [attr.data-testid]="testId + '-more'"
             (click)="showMore()">
-            Show {{ nextPage }} more
+            {{ 'pickerList.more' | transloco: { n: nextPage } }}
           </button>
         </li>
       </ul>
@@ -140,25 +144,28 @@ export interface PickerItem {
         class="picker__muted"
         [attr.data-testid]="testId + '-nomatch'">
         {{
-          searching ? 'Searching…' : 'No ' + noun + ' match “' + query + '”.'
+          (searching ? 'pickerList.searching' : 'pickerList.noMatch')
+            | transloco: { noun: things, query }
         }}
       </p>
     </div>
   `,
   styles: [
     `
+      @use '../../../../styles/screens' as *;
+
       .picker {
         display: grid;
-        gap: 8px;
+        gap: var(--df-gap-control);
         min-width: 0;
       }
       .picker__search {
         display: flex;
         align-items: center;
-        gap: 8px;
-        max-width: 360px;
-        height: var(--df-field-height);
-        padding: 0 12px;
+        gap: var(--df-gap-control);
+        max-width: var(--df-field-l);
+        height: var(--df-control);
+        padding: 0 var(--df-inset);
         box-sizing: border-box;
         border: 1px solid var(--df-border-strong);
         border-radius: var(--df-radius-sm);
@@ -202,47 +209,45 @@ export interface PickerItem {
       }
       .picker__clear {
         display: inline-flex;
-        padding: 4px;
+        padding: var(--df-gap-word);
       }
       .picker__status,
       .picker__muted {
         margin: 0;
         color: var(--df-text-2);
-        font-size: var(--df-font-size-xs);
+        font: var(--df-type-note);
       }
 
       /* One surface of toggle rows, as many columns as fit. */
       .picker__list {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 0 var(--df-gap-item);
         margin: 0;
-        padding: 4px;
+        padding: 0;
         list-style: none;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius);
-        background: var(--df-surface);
+        border-block: 1px solid var(--df-border);
       }
       /* Keeps the page the same height at 10 or 1,000 records. */
       .picker__list--bounded {
-        max-height: 264px;
+        max-height: calc(var(--df-scroll) / 2);
         overflow-y: auto;
         overscroll-behavior: contain;
       }
       li {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: var(--df-gap-control);
         min-width: 0;
       }
       .picker__chip {
         flex: 1;
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: var(--df-gap-control);
         min-width: 0;
-        min-height: 36px;
-        padding: 0 8px;
-        border-radius: var(--df-radius-sm);
+        min-height: var(--df-control);
+        padding: 0;
         text-align: left;
       }
       .picker__chip:hover {
@@ -267,7 +272,7 @@ export interface PickerItem {
         height: 12px;
       }
       .picker__chip[aria-pressed='true'] .picker__box {
-        border-color: var(--df-accent);
+        border-color: var(--df-text);
         background: var(--df-accent);
         color: var(--df-accent-contrast);
       }
@@ -275,7 +280,8 @@ export interface PickerItem {
         border-radius: 50%;
       }
       .picker__chip[aria-checked='true'] .picker__box {
-        border: 5px solid var(--df-accent);
+        /* design: the dot of a chosen answer */
+        border: 5px solid var(--df-text);
       }
       .picker__label {
         min-width: 0;
@@ -294,9 +300,9 @@ export interface PickerItem {
       }
       .picker__link {
         flex: none;
-        padding-right: 8px;
+        padding-right: var(--df-gap-control);
         color: var(--df-text-2);
-        font-size: var(--df-font-size-xs);
+        font: var(--df-type-note);
         text-decoration: underline;
         text-underline-offset: 3px;
       }
@@ -304,25 +310,20 @@ export interface PickerItem {
         grid-column: 1 / -1;
       }
       .picker__more-btn {
-        min-height: 36px;
-        padding: 0 8px;
+        min-height: var(--df-control);
+        padding: 0;
         color: var(--df-text-2);
         text-decoration: underline;
         text-underline-offset: 3px;
       }
-      @media (pointer: coarse), (max-width: 599px) {
-        .picker__chip,
-        .picker__more-btn {
-          min-height: 44px;
-        }
+      @include touch {
         .picker__link {
-          min-width: 44px;
-          line-height: 44px;
-          box-sizing: border-box;
+          min-width: var(--df-control-word);
+          line-height: var(--df-control-word);
         }
         .picker__clear {
-          padding: 14px;
-          margin-right: -12px;
+          padding: var(--df-inset);
+          margin-right: calc(-1 * var(--df-inset));
         }
       }
     `,
@@ -336,8 +337,8 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
   /** One answer instead of any number. */
   @Input() single = false;
   @Input() loading = false;
-  /** Plural noun for copy: "roles", "data services". */
-  @Input() noun = 'items';
+  /** Plural noun for copy, translated: "roles", "data services". */
+  @Input() noun = '';
   /** True when the host could only load part of the collection. The status
    *  line says so and a query is also sent to `remoteSearch`. */
   @Input() truncated = false;
@@ -353,6 +354,8 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
 
   @Output() toggle = new EventEmitter<PickerId>();
   @Output() itemActionClick = new EventEmitter<PickerItem>();
+
+  private transloco = inject(TranslocoService);
 
   query = '';
   searching = false;
@@ -406,7 +409,11 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   get placeholder(): string {
-    return `Search ${this.noun}…`;
+    return this.say('search');
+  }
+
+  get things(): string {
+    return this.noun || this.transloco.translate('pickerList.items');
   }
 
   get nextPage(): number {
@@ -417,17 +424,27 @@ export class DfPickerListComponent implements OnInit, OnChanges, OnDestroy {
   get status(): string {
     if (this.loading) return '';
     if (this.query) {
-      if (this.searching) return 'Searching…';
+      if (this.searching) return this.say('searching');
       if (this.matches.length === 0) return '';
-      return `${this.matches.length} ${this.noun} match`;
+      return this.say('match', { n: this.matches.length });
     }
     if (this.truncated) {
-      return `Showing the first ${this.items.length} ${this.noun} only. Search to find the rest.`;
+      return this.say('truncated', { n: this.items.length });
     }
     if (this.hiddenCount > 0) {
-      return `${this.visible.length} of ${this.items.length} ${this.noun} shown`;
+      return this.say('shown', {
+        visible: this.visible.length,
+        n: this.items.length,
+      });
     }
     return '';
+  }
+
+  private say(key: string, params: Record<string, unknown> = {}): string {
+    return this.transloco.translate(`pickerList.${key}`, {
+      noun: this.things,
+      ...params,
+    });
   }
 
   isSelected(id: PickerId): boolean {

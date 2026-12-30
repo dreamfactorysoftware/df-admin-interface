@@ -1,3 +1,10 @@
+import {
+  provideRealValues,
+  reads,
+  realValues,
+  valuesCaller,
+} from 'src/app/shared/access/real-values.fixture';
+import { column } from 'src/app/adf-data-masking/dm-testing';
 import { Component, Input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
@@ -15,6 +22,8 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfDataMaskingApiService } from 'src/app/adf-data-masking/data-masking-api.service';
 import * as fileUtils from 'src/app/shared/utilities/file';
+import { DfQuestionsService } from 'src/app/adf-rules/questions.service';
+import { DfRulesService } from 'src/app/shared/rules/df-rules.service';
 import { DfComplianceComponent } from './df-compliance.component';
 import {
   DfMaskingImpactService,
@@ -22,6 +31,7 @@ import {
 } from 'src/app/adf-data-masking/masking-impact.service';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
+import { TableReadersService } from 'src/app/adf-data-explorer/services/table-readers.service';
 import { DfComplianceApiService } from '../compliance-api.service';
 import {
   control,
@@ -47,34 +57,35 @@ const facts = () =>
     overview: overview('preview'),
     services: [{ service: 'crm', label: 'CRM', tables: [{ name: 'a' }] }],
     all: [],
-    people: {
-      keys: [{ name: 'Bot' }],
-      access: { admins: { mode: 'all', grants: [] }, roles: [], version: 'v' },
-      log: [
-        {
-          id: 1,
-          at: '2026-10-28T10:00:00Z',
-          actor: 'API key: Bot (AI session)',
-          kind: 'preview',
-          text: 'Would mask 1 column',
-          target: 'crm.a',
-        },
-      ],
-    },
+    access: { admins: { mode: 'all', grants: [] }, roles: [], version: 'v' },
+    values: realValues([
+      valuesCaller('agent', 'mcp:1:key:1', {
+        name: 'Bot',
+        reads: [reads('crm', 'a', { ssn: 'real' })],
+      }),
+    ]),
     impact: {
-      mode: 'preview',
       scanned: 40,
       columns: [],
       databases: 1,
-      callers: [],
-      logKnown: true,
+      readers: [],
+      unread: [],
+      unchecked: 0,
+      notChecked: 0,
     },
   }) as unknown as MaskingFacts;
 
 describe('DfComplianceComponent', () => {
+  afterEach(() => localStorage.clear());
+
   let fixture: ComponentFixture<DfComplianceComponent>;
   let api: Record<string, jest.Mock>;
-  let masking: { overview: jest.Mock; setMode: jest.Mock };
+  let masking: {
+    overview: jest.Mock;
+    setMode: jest.Mock;
+    tableCount: jest.Mock;
+    activity: jest.Mock;
+  };
   let dialog: { open: jest.Mock };
   let closeWith: unknown;
   let query: BehaviorSubject<ParamMap>;
@@ -121,15 +132,19 @@ describe('DfComplianceComponent', () => {
         )
       ),
       apply: jest.fn(() => of(detail({ adopted: true, changes: [] }))),
-      changesWithModeOn: jest.fn(() =>
-        of([{ id: 'mode', text: 'Turn masking on (now Preview).' }])
-      ),
       stopTracking: jest.fn(() => of({})),
       report: jest.fn(() => of('control,status\n')),
+      requestLog: jest.fn(() => of(null)),
+      asked: jest.fn(() => of([])),
+      keepAsked: jest.fn((change: (asked: unknown[]) => unknown[]) =>
+        of(change([]))
+      ),
     };
     masking = {
       overview: jest.fn(() => of(overview('preview'))),
       setMode: jest.fn(() => of(overview('on'))),
+      tableCount: jest.fn(() => of(0)),
+      activity: jest.fn(() => of({ events: [], hasMore: false })),
     };
     closeWith = undefined;
     dialog = {
@@ -138,12 +153,34 @@ describe('DfComplianceComponent', () => {
     TestBed.configureTestingModule({
       imports: [DfComplianceComponent, NoopAnimationsModule, cpTransloco()],
       providers: [
+        provideRealValues(),
+        // The first sheet of the report has tests of its own.
+        {
+          provide: DfRulesService,
+          useValue: { state: () => 'reading', book: () => null },
+        },
+        { provide: DfQuestionsService, useValue: { live$: of(null) } },
         provideRouter([]),
         { provide: DfComplianceApiService, useValue: api },
         { provide: DfDataMaskingApiService, useValue: masking },
         {
           provide: DfMaskingImpactService,
           useValue: { load: () => of(facts()) },
+        },
+        {
+          provide: TableReadersService,
+          useValue: {
+            sources: () =>
+              of({
+                keys: [],
+                roles: [],
+                people: [],
+                admins: [],
+                agents: [],
+                servers: [],
+                values: realValues(),
+              }),
+          },
         },
         { provide: DfUserDataService, useValue: { userData: { name: 'Ada' } } },
         { provide: DfSystemConfigDataService, useValue: { environment: {} } },
@@ -154,6 +191,24 @@ describe('DfComplianceComponent', () => {
       ],
     });
     TestBed.overrideProvider(MatDialog, { useValue: dialog });
+  });
+
+  it('asks once for the kind of organization where none is followed', () => {
+    api['list'].mockReturnValue(
+      of([
+        summary({ id: 'hipaa', adopted: false }),
+        summary({ id: 'pci_dss', vertical: 'payments', adopted: false }),
+      ])
+    );
+    create();
+    expect(q('cp-ask-kind')).not.toBeNull();
+    expect(api['get']).not.toHaveBeenCalled();
+    q('cp-kind-payments')!.click();
+    fixture.detectChanges();
+    expect(q('cp-ask-kind')).toBeNull();
+    expect(api['get']).toHaveBeenCalledWith('pci_dss');
+    // The next visit opens it.
+    expect(localStorage.getItem('complianceBaseline')).toBe('pci_dss');
   });
 
   it('groups baselines by vertical in the rail, with scores', () => {
@@ -177,7 +232,7 @@ describe('DfComplianceComponent', () => {
     expect(q('cp-score')!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '1 of 3'
     );
-    expect(q('cp-rest')!.textContent?.trim()).toBe('2 open');
+    expect(q('cp-rest')!.textContent?.trim()).toBe('2 not met');
     const meter = el().querySelector('[role="meter"]')!;
     expect(meter.getAttribute('aria-valuenow')).toBe('1');
     expect(meter.getAttribute('aria-valuemax')).toBe('3');
@@ -187,9 +242,14 @@ describe('DfComplianceComponent', () => {
   it('gives each check a spoken status, refs as chips and at most one action', () => {
     create({ baseline: 'hipaa' });
     const review = q('cp-control-masking.review')!;
-    expect(review.querySelector('.sr-only')?.textContent).toBe('Open:');
+    expect(review.querySelector('.cdk-visually-hidden')?.textContent).toBe(
+      'Not met:'
+    );
     expect(review.querySelector('.c-detail')?.textContent).toBe(
-      '24 columns to review'
+      'The scan took these columns for personal data, and nobody has decided about them.'
+    );
+    expect(review.querySelector('[data-testid="cp-stake"]')?.textContent).toBe(
+      'For someone who knows the data.'
     );
     expect(
       Array.from(review.querySelectorAll('.ref')).map(r => r.textContent)
@@ -199,6 +259,10 @@ describe('DfComplianceComponent', () => {
       '/api-security/data-masking?tab=columns'
     );
     expect(fix.getAttribute('aria-label')).toBe('Fix: Review queue is empty');
+    // The button says that the reader can do it.
+    expect(
+      q('cp-control-access.ai')!.querySelector('[data-testid="cp-stake"]')
+    ).toBeNull();
     // Its own setting, not all of Apply.
     (
       q('cp-control-access.ai')!.querySelector(
@@ -211,7 +275,9 @@ describe('DfComplianceComponent', () => {
     // Set, but Preview masks nothing: neither green nor counted.
     const mode = q('cp-control-masking.mode')!;
     expect(mode.classList).toContain('is-inactive');
-    expect(mode.querySelector('.port')?.getAttribute('data-st')).toBe('warn');
+    expect(mode.querySelector('.df-square')?.getAttribute('data-st')).toBe(
+      'warn'
+    );
     // n/a trails the checks that count.
     const ids = Array.from(
       q('cp-controls')!.querySelectorAll('[data-testid^="cp-control-"]')
@@ -231,38 +297,36 @@ describe('DfComplianceComponent', () => {
     expect(q('cp-control-manual.encryption')).toBeTruthy();
   });
 
-  it('Apply confirms with exactly the server changes and the turn-on option', () => {
+  it('Apply confirms with exactly the server changes', () => {
     create({ baseline: 'hipaa' });
-    expect(q('cp-apply')!.textContent).toContain('2');
-    closeWith = { turnOn: true };
+    expect(q('cp-apply')!.textContent).toContain('Apply HIPAA');
+    closeWith = true;
     q('cp-apply')!.click();
     const data = dialog.open.mock.calls[0][1].data;
     expect(data.name).toBe('HIPAA');
     expect(data.changes).toEqual(hipaa.changes);
-    expect(data.offerTurnOn).toBe(true);
-    expect(api['apply']).toHaveBeenCalledWith('hipaa', true);
+    expect(api['apply']).toHaveBeenCalledWith('hipaa');
   });
 
-  it('hands the dialog what Apply would change with masking turned on', () => {
+  it('counts no rule that matches nothing, and offers no Apply for only those', () => {
+    const idle = { id: 'rule:0', text: 'A rule', matches: 0, new: 0 };
+    const mode = { id: 'mode', text: 'Masking mode: Preview' };
+    hipaa = detail({ changes: [mode, idle] });
     create({ baseline: 'hipaa' });
+    expect(fixture.componentInstance.matter(hipaa)).toEqual([mode]);
     q('cp-apply')!.click();
-    const data = dialog.open.mock.calls[0][1].data;
-    let shown: unknown;
-    data.changesOn$.subscribe((c: unknown) => (shown = c));
-    expect(api['changesWithModeOn']).toHaveBeenCalledWith('hipaa');
-    expect(shown).toEqual([
-      { id: 'mode', text: 'Turn masking on (now Preview).' },
-    ]);
+    const { changes, idle: rest } = dialog.open.mock.calls[0][1].data;
+    expect([changes, rest]).toEqual([[mode], [idle]]);
   });
 
-  it('does not offer turning masking on when it already is', () => {
-    masking.overview.mockReturnValue(of(overview('on')));
+  it('offers no Apply where only rules that match nothing are left', () => {
+    const idle = { id: 'rule:0', text: 'A rule', matches: 0, new: 0 };
+    hipaa = detail({ changes: [idle] });
+    masking.overview.mockReturnValue(
+      of({ ...overview('on'), features: ['baseline_chosen'] })
+    );
     create({ baseline: 'hipaa' });
-    q('cp-apply')!.click();
-    expect(dialog.open.mock.calls[0][1].data.offerTurnOn).toBe(false);
-    expect(dialog.open.mock.calls[0][1].data.changesOn$).toBeUndefined();
-    // Cancel applies nothing.
-    expect(api['apply']).not.toHaveBeenCalled();
+    expect(q('cp-apply')).toBeNull();
   });
 
   it('a tracked baseline with nothing to change or fix has no Apply, but Stop tracking', () => {
@@ -279,6 +343,16 @@ describe('DfComplianceComponent', () => {
     expect(q('cp-tracking')!.textContent).toContain('Tracking');
     q('cp-stop')!.click();
     expect(api['stopTracking']).toHaveBeenCalledWith('hipaa');
+  });
+
+  it('a tracked baseline has no Apply where the server lists nothing it would do', () => {
+    hipaa = detail({ adopted: true, changes: [] });
+    masking.overview.mockReturnValue(
+      of({ ...overview('preview'), features: ['baseline_chosen'] })
+    );
+    create({ baseline: 'hipaa' });
+    expect(q('cp-apply')).toBeNull();
+    expect(q('cp-stop')).toBeTruthy();
   });
 
   it('a server setting offers ready text for whoever runs the server', () => {
@@ -299,9 +373,98 @@ describe('DfComplianceComponent', () => {
     expect(text).toContain('Check: API served over HTTPS (HIPAA baseline)');
     expect(text).toContain('Found: Set APP_URL.');
     expect(text).toContain('compliance?baseline=hipaa');
+
+    // In words first, with the exact setting one click away.
+    const row = q('cp-control-platform.https')!;
+    expect(row.querySelector('.c-detail')?.textContent).toContain('not https');
+    expect(row.textContent).not.toContain('APP_URL');
+    q('cp-exact')!.click();
+    fixture.detectChanges();
+    expect(q('cp-exact-text')!.textContent).toContain('Set APP_URL.');
+
+    // The line remembers who was asked.
+    dialog.open.mock.calls[0][1].data.note(' Tom ');
+    fixture.detectChanges();
+    expect(q('cp-asked')!.textContent).toMatch(/^Asked Tom, .+ \(Ada\)$/);
+    expect(q('cp-ask')!.textContent).toContain('Ask again');
   });
 
-  it('the report states the mode and what is open, and claims nothing', () => {
+  it('the line about logged reads knows the request log', () => {
+    hipaa = detail({
+      controls: [
+        control({ id: 'platform.audit', status: 'fail', detail: 'No log.' }),
+      ],
+    });
+    create({ baseline: 'hipaa' });
+    const line = () =>
+      q('cp-control-platform.audit')!.querySelector('.c-detail')!.textContent;
+    expect(line()).toContain('It cannot be made up for later.');
+    fixture.componentInstance.store.requestLog = {
+      since: new Date(2026, 11, 25, 20),
+      days: 90,
+    };
+    fixture.detectChanges();
+    expect(line()).toContain('since Dec 25, 2026, 20:00');
+    expect(line()).toContain('after 90 days');
+    expect(line()).not.toContain('made up');
+  });
+
+  it('a database without tables keeps no check open by itself', () => {
+    masking.overview.mockReturnValue(of(overview('on')));
+    const all = facts();
+    all.services = [
+      {
+        service: 'crm',
+        label: 'CRM',
+        scannedAt: new Date().toISOString(),
+        tables: [{ name: 'a' }],
+      },
+      { service: 'db', label: 'Local', scannedAt: null, tables: [] },
+    ] as unknown as MaskingFacts['services'];
+    TestBed.overrideProvider(DfMaskingImpactService, {
+      useValue: { load: () => of(all) },
+    });
+    hipaa = detail({
+      controls: [
+        control({
+          status: 'fail',
+          detail:
+            'Masking is on, but 1 database has never been scanned: Local.',
+        }),
+      ],
+    });
+    create({ baseline: 'hipaa' });
+    expect(masking.tableCount.mock.calls).toEqual([['db']]);
+    fixture.detectChanges();
+    expect(q('cp-control-masking.mode')!.classList).toContain('is-pass');
+  });
+
+  it('starts at the first open point for whoever came for those', () => {
+    jest.useFakeTimers();
+    create({ baseline: 'hipaa', at: 'open' });
+    document.body.append(el());
+    jest.runOnlyPendingTimers();
+    const first = q('cp-group-fail-high')!.querySelector('h3');
+    expect(document.activeElement).toBe(first);
+    expect(first?.textContent).toMatch(/^High, not met: \d$/);
+    el().remove();
+    jest.useRealTimers();
+  });
+
+  it('puts open checks before all others, by how much is at stake', () => {
+    create({ baseline: 'hipaa' });
+    const groups = Array.from(
+      el().querySelectorAll('[data-testid^="cp-group-"]')
+    ).map(g => g.getAttribute('data-testid'));
+    expect(groups).toEqual([
+      'cp-group-fail-high',
+      'cp-group-fail-medium',
+      'cp-group-inactive',
+      'cp-group-na',
+    ]);
+  });
+
+  it('the report says who gets real values and what is open, and claims nothing', () => {
     create({ baseline: 'hipaa', report: '1' });
     const text = q('cp-report')!.textContent!.replace(/\s+/g, ' ');
     expect(text).toContain('HIPAA baseline report');
@@ -309,6 +472,9 @@ describe('DfComplianceComponent', () => {
     expect(text).toContain('Prepared byAda');
     expect(q('cp-report-mode')!.textContent).toContain('Real values');
     expect(text).toContain('Not in force');
+    expect(text).toContain('No column was marked not personal by a person.');
+    // Said once.
+    expect(text.split('most harmful first')).toHaveLength(2);
     window.dispatchEvent(new Event('beforeprint'));
     expect(document.querySelectorAll('.cp-sheet').length).toBe(1);
     window.dispatchEvent(new Event('afterprint'));
@@ -335,11 +501,10 @@ describe('DfComplianceComponent', () => {
     fixture.detectChanges();
     expect(nav).toHaveBeenCalledWith(
       [],
-      expect.objectContaining({
-        queryParams: { baseline: 'soc2' },
-        replaceUrl: true,
-      })
+      expect.objectContaining({ queryParams: { baseline: 'soc2' } })
     );
+    // Its own step in the browser's history.
+    expect(nav.mock.calls[0][1]?.replaceUrl).toBeFalsy();
     expect(el().querySelector('#cp-title')?.textContent).toBe('SOC 2 baseline');
     query.next(convertToParamMap({ baseline: 'pci_dss' }));
     fixture.detectChanges();
@@ -381,43 +546,92 @@ describe('DfComplianceComponent', () => {
       });
     });
 
-    it('the Fix turns masking on, and only that', () => {
+    it('leads to the page where that is decided', () => {
       create({ baseline: 'hipaa' });
-      expect(q('cp-apply')).toBeTruthy();
       const row = q('cp-control-masking.mode')!;
       expect(row.classList).toContain('is-fail');
-      const fix = row.querySelector('[data-testid="cp-fix"]') as HTMLElement;
-      expect(fix).toBeTruthy();
-      closeWith = true;
-      fix.click();
-      const data = dialog.open.mock.calls[0][1].data;
-      expect(data.columns).toBe('12 columns');
-      expect(masking.setMode).toHaveBeenCalledWith('on');
-      expect(api['apply']).not.toHaveBeenCalled();
-    });
-
-    it('the header Apply leaves "turn masking on" for the admin to tick', () => {
-      create({ baseline: 'hipaa' });
-      q('cp-apply')!.click();
-      expect(dialog.open.mock.calls[0][1].data.turnOn).toBe(false);
-    });
-
-    it('before the first scan, never offers turning masking on; the Fix goes to Data Masking', () => {
-      masking.overview.mockReturnValue(
-        of(overview('preview', { finishedAt: null, columns: 0 }))
-      );
-      create({ baseline: 'hipaa' });
-      const fix = q('cp-control-masking.mode')!.querySelector(
-        '[data-testid="cp-fix"]'
-      )!;
-      expect(fix.tagName).toBe('A');
+      const fix = row.querySelector('[data-testid="cp-fix"]')!;
       expect(fix.getAttribute('href')).toBe('/api-security/data-masking');
-      q('cp-apply')!.click();
-      const data = dialog.open.mock.calls[0][1].data;
-      expect(data.offerTurnOn).toBe(false);
-      expect(data.turnOn).toBe(false);
-      expect(data.changesOn$).toBeUndefined();
     });
+  });
+
+  it('leads to the rules where real values lack a reason', () => {
+    hipaa = detail({
+      controls: [
+        control({
+          id: 'masking.mode',
+          status: 'fail',
+          code: 'real_without_reason',
+          detail: '2 callers get personal columns as stored without a reason.',
+        }),
+      ],
+    });
+    create({ baseline: 'hipaa' });
+    const row = q('cp-control-masking.mode')!;
+    expect(row.textContent).toContain('without a reason');
+    expect(
+      row.querySelector('[data-testid="cp-fix"]')!.getAttribute('href')
+    ).toMatch(/^\/home/);
+  });
+
+  it('names who gets real values for a reason, where the check passes', () => {
+    const said = 'Masking is on, with 1 exception: Letters.';
+    hipaa = detail({
+      controls: [
+        control({
+          id: 'masking.mode',
+          status: 'pass',
+          code: 'reasons',
+          detail: said,
+        }),
+      ],
+    });
+    create({ baseline: 'hipaa' });
+    const row = q('cp-control-masking.mode')!;
+    expect(row.textContent).toContain(said);
+    expect(row.querySelector('[data-testid="cp-look"]')).not.toBeNull();
+  });
+
+  it('leads from a check about marked columns to exactly those', () => {
+    hipaa = detail({
+      controls: [
+        control({
+          id: 'masking.classes',
+          status: 'fail',
+          fix: {
+            kind: 'link',
+            route: '/api-security/data-masking?filter=clear',
+          },
+        }),
+      ],
+    });
+    const marked = { verdict: 'clear', class: null, source: 'admin' } as const;
+    TestBed.overrideProvider(DfMaskingImpactService, {
+      useValue: {
+        load: () =>
+          of({
+            ...facts(),
+            all: [
+              column({ ...marked, id: 'crm.a.ssn', reasonNeeded: true }),
+              column({ ...marked, id: 'crm.b.ssn', reasonNeeded: true }),
+              column({ ...marked, id: 'crm.b.note' }),
+              column({
+                ...marked,
+                id: 'crm.c.ssn',
+                reasonNeeded: true,
+                reason: 'Sample rows',
+              }),
+            ],
+          }),
+      },
+    });
+    create({ baseline: 'hipaa' });
+    const fix = q('cp-control-masking.classes')!.querySelector(
+      '[data-testid="cp-fix"]'
+    )!;
+    expect(fix.getAttribute('href')).toBe(
+      '/api-security/data-masking?column=crm.a.ssn&column=crm.b.ssn'
+    );
   });
 
   it('shows the first scan Apply started, with its progress', () => {
@@ -438,7 +652,7 @@ describe('DfComplianceComponent', () => {
         })
       )
     );
-    closeWith = { turnOn: false };
+    closeWith = true;
     q('cp-apply')!.click();
     fixture.detectChanges();
     expect(q('cp-scanning')!.textContent).toContain('Scanning databases…');
@@ -447,7 +661,7 @@ describe('DfComplianceComponent', () => {
       openSnackBar: jest.Mock;
     };
     expect(snack.openSnackBar).toHaveBeenCalledWith(
-      'HIPAA baseline applied. Scanning…',
+      'HIPAA applied. Scanning…',
       'success'
     );
     fixture.destroy();

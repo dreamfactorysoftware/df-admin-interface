@@ -1,10 +1,9 @@
 <div *ngIf="showAlert" class="alert-container" [class]="alertType">
-  <span class="port" [attr.data-st]="light" aria-hidden="true"
-    ><i class="lk"></i><i class="ac"></i
-  ></span>
   <span class="alert-message" [attr.role]="role"
     ><ng-content></ng-content
+    ><i *ngIf="tone" class="df-square" [class]="tone" aria-hidden="true"></i
   ></span>
+  <ng-content select="button, a[mat-stroked-button]"></ng-content>
   <button
     *ngIf="dismissible"
     mat-icon-button
@@ -14,4 +13,7 @@
     (click)="dismissAlert()">
     <mat-icon svgIcon="close"></mat-icon>
   </button>
+  <div class="details">
+    <ng-content select="df-error-detail"></ng-content>
+  </div>
 </div>

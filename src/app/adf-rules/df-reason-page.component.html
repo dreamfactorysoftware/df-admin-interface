@@ -1,0 +1,280 @@
+<df-back [to]="page.cameFrom() ?? above"></df-back>
+
+<ng-container *ngIf="state() === 'reasons'; else other">
+  <ng-container *ngIf="first() as one; else settled">
+    <h1
+      class="df-title df-headline"
+      tabindex="-1"
+      data-testid="reason-headline">
+      <label for="reason">{{
+        'rules.reason.sees.' + (many() ? 'other' : 'one')
+          | transloco: { who: who(), kind: one.name }
+      }}</label
+      ><df-mark
+        *ngIf="!text(one.kind)"
+        tone="un"
+        [word]="'rules.mark.noReason' | transloco"></df-mark>
+    </h1>
+    <div class="df-form">
+      <div>
+        <input
+          id="reason"
+          class="df-input"
+          type="text"
+          autocomplete="off"
+          maxlength="200"
+          data-testid="reason-text"
+          aria-describedby="reason-lacks"
+          [attr.aria-invalid]="lacks() === one.kind || null"
+          [value]="texts()[one.kind] || ''"
+          #why
+          (input)="write(one.kind, why.value)"
+          (keydown.enter)="yes(one.kind, why)" />
+        <p id="reason-lacks" class="lacks" role="alert">
+          <ng-container *ngIf="lacks() === one.kind">{{
+            'rules.reason.lacks' | transloco
+          }}</ng-container>
+        </p>
+      </div>
+      <label class="df-field day"
+        >{{ 'rules.reason.again' | transloco }}
+        <input
+          type="date"
+          [min]="least"
+          [value]="until()"
+          #day
+          (change)="until.set(day.value)"
+      /></label>
+      <p class="note">
+        {{ 'rules.reason.changesNothing' | transloco: { api: api()!.label } }}
+      </p>
+    </div>
+    <div class="actions">
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="reason-yes"
+        [attr.aria-disabled]="!text(one.kind) || !!busy() || null"
+        (click)="yes(one.kind, why)">
+        {{ 'rules.reason.yes' | transloco: { kind: one.name } }}
+      </button>
+      <ng-container *ngTemplateOutlet="askButton"></ng-container>
+    </div>
+    <ng-container *ngTemplateOutlet="question"></ng-container>
+
+    <section *ngIf="month() as month" class="draft">
+      <h2>{{ 'rules.reason.month' | transloco }}</h2>
+      <small>{{ 'rules.reason.monthNothing' | transloco }}</small>
+      <dl>
+        <ng-container *ngFor="let at of month.columns">
+          <dt class="df-name">{{ at.table }}.{{ at.column }}</dt>
+          <dd>{{ 'rules.reason.monthLike' | transloco }}</dd>
+        </ng-container>
+      </dl>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="reason-month"
+        [attr.aria-disabled]="!!busy() || null"
+        (click)="onlyMonth()">
+        {{ 'rules.reason.monthDo' | transloco: { who: who() } }}
+      </button>
+    </section>
+
+    <div class="line" *ngFor="let one of rest(); trackBy: byKind">
+      <label class="df-field"
+        >{{
+          'rules.reason.also.' + (many() ? 'other' : 'one')
+            | transloco: { kind: one.name }
+        }}
+        <input
+          type="text"
+          autocomplete="off"
+          maxlength="200"
+          [attr.aria-invalid]="lacks() === one.kind || null"
+          [attr.aria-describedby]="'lacks-' + one.kind"
+          [value]="texts()[one.kind] || ''"
+          #also
+          (input)="write(one.kind, also.value)"
+          (keydown.enter)="yes(one.kind, also)"
+      /></label>
+      <button
+        type="button"
+        class="act"
+        [attr.aria-disabled]="!text(one.kind) || !!busy() || null"
+        (click)="yes(one.kind, also)">
+        {{ 'rules.reason.yes' | transloco: { kind: one.name } }}
+      </button>
+      <p class="lacks" [id]="'lacks-' + one.kind" role="alert">
+        <ng-container *ngIf="lacks() === one.kind">{{
+          'rules.reason.lacks' | transloco
+        }}</ng-container>
+      </p>
+    </div>
+  </ng-container>
+  <ng-template #settled>
+    <h1
+      class="df-title df-headline"
+      tabindex="-1"
+      data-testid="reason-headline">
+      {{
+        (keeps() ? 'rules.reason.nothingOpen' : 'rules.reason.notKept')
+          | transloco: { who: who(), api: api()!.label }
+      }}
+    </h1>
+    <ul class="said" *ngIf="rule()?.values?.yes?.length">
+      <li *ngFor="let one of rule()!.values!.yes">
+        {{ 'rules.kinds.' + one.kind | transloco }}:
+        {{
+          'rules.cell.yes'
+            | transloco: { by: one.by, on: one.on | date: 'MMM d, y' }
+        }}
+      </li>
+    </ul>
+  </ng-template>
+</ng-container>
+
+<ng-template #other>
+  <ng-container *ngIf="state() === 'columns'; else none">
+    <h1
+      class="df-title df-headline"
+      tabindex="-1"
+      data-testid="reason-headline">
+      {{
+        'rules.reason.columns.' + (columns().length === 1 ? 'one' : 'other')
+          | transloco: { n: columns().length, api: api()!.label }
+      }}
+    </h1>
+    <ul class="columns" *ngIf="columns().length">
+      <li class="df-name" *ngFor="let one of columns().slice(0, most)">
+        {{ one }}
+      </li>
+    </ul>
+    <p *ngIf="columns().length > most">
+      {{ 'rules.reason.most' | transloco: { n: most } }}
+    </p>
+    <div class="actions" *ngIf="columns().length">
+      <a
+        mat-flat-button
+        color="primary"
+        [routerLink]="review"
+        [queryParams]="{ filter: 'review', service: api()!.name }"
+        >{{ 'rules.reason.self' | transloco }}</a
+      >
+      <ng-container *ngTemplateOutlet="askButton"></ng-container>
+    </div>
+    <ng-container *ngTemplateOutlet="question"></ng-container>
+  </ng-container>
+</ng-template>
+
+<ng-template #none>
+  <h1 class="df-title df-headline" tabindex="-1">
+    {{ 'nav.home.reason.header' | transloco }}
+  </h1>
+  <p *ngIf="state() === 'reading'" role="status">
+    {{ 'rules.page.reading' | transloco }}
+  </p>
+  <p *ngIf="state() === 'gone'">{{ 'rules.reason.gone' | transloco }}</p>
+  <p *ngIf="state() === 'failed'" role="alert">
+    {{ 'rules.failed' | transloco }}
+    <button type="button" class="act" (click)="rules.readAgain()">
+      {{ 'rules.table.again' | transloco }}
+    </button>
+  </p>
+</ng-template>
+
+<ng-template #askButton>
+  <ng-container *ngIf="keeps() && !link()">
+    <button
+      *ngIf="persons().length && !pending()"
+      mat-stroked-button
+      type="button"
+      data-testid="reason-ask"
+      [attr.aria-expanded]="asking()"
+      (click)="asking.set(!asking())">
+      {{ 'rules.wait.ask' | transloco: { who: personName() } }}
+    </button>
+    <span *ngIf="!persons().length" class="nobody">
+      {{ 'rules.reason.nobody' | transloco: { api: api()!.label } }}
+      <a class="act" [routerLink]="deciders.path">{{
+        'rules.reason.name' | transloco
+      }}</a>
+    </span>
+  </ng-container>
+</ng-template>
+
+<ng-template #question>
+  <p *ngIf="pending() as open" role="status" data-testid="reason-pending">
+    {{
+      'rules.reason.pending'
+        | transloco
+          : {
+              who: open.contact.name,
+              since: open.askedAt | date: 'MMM d',
+              by: open.answerBy | date: 'EEEE, MMM d',
+            }
+    }}
+  </p>
+  <form
+    class="df-form"
+    *ngIf="asking()"
+    (submit)="$event.preventDefault(); ask()">
+    <label class="df-field" *ngIf="persons().length > 1">
+      {{ 'rules.reason.whom' | transloco }}
+      <select #whom (change)="person.set(+whom.value)">
+        <option
+          *ngFor="let one of persons()"
+          [value]="one.contactId"
+          [selected]="one.contactId === person()">
+          {{ one.name }}
+        </option>
+      </select>
+    </label>
+    <label class="df-field">
+      {{ 'rules.reason.whatFor' | transloco }}
+      <input
+        type="text"
+        maxlength="200"
+        [value]="whatFor()"
+        #purpose
+        (input)="whatFor.set(purpose.value)" />
+    </label>
+    <label class="df-field day">
+      {{ 'rules.reason.answerBy' | transloco }}
+      <input
+        type="date"
+        [min]="least"
+        [max]="latest"
+        [value]="answerBy()"
+        #by
+        (change)="answerBy.set(by.value)" />
+    </label>
+    <p class="note">{{ 'rules.reason.noAnswer' | transloco }}</p>
+    <button
+      mat-stroked-button
+      type="submit"
+      data-testid="reason-send"
+      [attr.aria-disabled]="!!busy() || null">
+      {{
+        (mails() ? 'rules.reason.send' : 'rules.reason.make')
+          | transloco: { who: personName() }
+      }}
+    </button>
+  </form>
+  <div *ngIf="link() as address" class="link" role="status">
+    <p>
+      {{
+        (mailed() ? 'rules.reason.sent' : 'rules.reason.passOn')
+          | transloco: { who: personName() }
+      }}
+    </p>
+    <code>{{ address }}</code>
+    <df-copy
+      [text]="address"
+      [name]="'rules.reason.link' | transloco"></df-copy>
+  </div>
+  <p *ngIf="wrong() as text" class="wrong" role="alert">
+    {{ text | transloco }}
+  </p>
+</ng-template>

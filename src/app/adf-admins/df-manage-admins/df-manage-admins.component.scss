@@ -2,16 +2,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 16px;
-  margin-bottom: 16px;
+  gap: 0 var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
 
   mat-radio-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 16px;
+    gap: 0 var(--df-gap-item);
   }
 }
 .admins-read-only {
-  margin: 0 0 16px;
+  margin: 0 0 var(--df-gap-item);
   color: var(--df-text-2);
 }

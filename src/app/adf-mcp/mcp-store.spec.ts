@@ -324,7 +324,7 @@ describe('derived shortcuts', () => {
     expect(store.isBareToolEnabled('search')).toBe(true);
     store.setBareTool('search', false);
     expect(store.isBareToolEnabled('search')).toBe(false);
-    expect(store.effective().globalTools).toBe(4);
+    expect(store.effective().globalTools).toBe(3);
   });
 
   it('touch() notifies subscribers and bumps the version', () => {
@@ -361,22 +361,22 @@ describe('memoization (version-keyed derivations)', () => {
 
   it('mutations and markSaved/discard invalidate through the touch bump', () => {
     const store = makeStore({ exposed_services: ['crm'] });
-    expect(store.effective().total).toBe(16 + 5);
-    expect(store.totalTools()).toBe(21);
-    store.setTool('crm', 'create_records', false);
-    expect(store.effective().total).toBe(20);
+    expect(store.effective().total).toBe(16 + 4);
     expect(store.totalTools()).toBe(20);
+    store.setTool('crm', 'create_records', false);
+    expect(store.effective().total).toBe(19);
+    expect(store.totalTools()).toBe(19);
     // savedEffective refreshes when the saved snapshot moves.
     const savedBefore = store.savedEffective();
-    expect(savedBefore.total).toBe(21);
+    expect(savedBefore.total).toBe(20);
     store.markSaved();
     expect(store.savedEffective()).not.toBe(savedBefore);
-    expect(store.savedEffective().total).toBe(20);
-    expect(store.savedTotalTools()).toBe(20);
+    expect(store.savedEffective().total).toBe(19);
+    expect(store.savedTotalTools()).toBe(19);
     store.setTool('crm', 'update_records', false);
-    expect(store.effective().total).toBe(19);
+    expect(store.effective().total).toBe(18);
     store.discard();
-    expect(store.effective().total).toBe(20);
+    expect(store.effective().total).toBe(19);
   });
 
   it('assigning backendServices invalidates the cached math', () => {
@@ -448,5 +448,26 @@ describe('a tool by the name a client calls', () => {
     expect(s.cfg.disabledTools.has('list_apis')).toBe(true);
     expect(s.isServedTool('ping')).toBe(false);
     expect(s.isServedTool('gone')).toBeNull();
+  });
+});
+
+describe('answers', () => {
+  const daemon = (status: string) =>
+    ({ checks: [{ id: 'daemon.mcp', status }] }) as McpEditorStore['health'];
+
+  it('follows the check of the server, and says nothing without one', () => {
+    const store = makeStore();
+    expect(store.answers).toBeNull();
+    store.health = daemon('ok');
+    expect(store.answers).toBe(true);
+    store.health = daemon('error');
+    expect(store.answers).toBe(false);
+  });
+
+  it('is false for a stopped server', () => {
+    const store = makeStore();
+    store.health = daemon('ok');
+    store.service.isActive = false;
+    expect(store.answers).toBe(false);
   });
 });

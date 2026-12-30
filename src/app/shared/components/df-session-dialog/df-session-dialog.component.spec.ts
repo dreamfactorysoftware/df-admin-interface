@@ -28,7 +28,7 @@ describe('DfSessionDialogComponent', () => {
         { provide: DfSessionService, useValue: session },
         {
           provide: DfUserDataService,
-          useValue: { userData: { id: 7, email: 'dana@example.com' } },
+          useValue: { userData: { id: 7, email: 'dora@example.com' } },
         },
         {
           provide: DfSystemConfigDataService,
@@ -45,7 +45,7 @@ describe('DfSessionDialogComponent', () => {
 
   it('shows the address, fixed, and logs the same person in', () => {
     const { page, input } = render();
-    expect(input('name').value).toBe('dana@example.com');
+    expect(input('name').value).toBe('dora@example.com');
     expect(input('name').readOnly).toBe(true);
     page.login();
     expect(auth.login).not.toHaveBeenCalled();
@@ -53,7 +53,7 @@ describe('DfSessionDialogComponent', () => {
     page.form.patchValue({ password: 'secret' });
     page.login();
     expect(auth.login).toHaveBeenCalledWith({
-      email: 'dana@example.com',
+      email: 'dora@example.com',
       password: 'secret',
     });
     expect(ref.close).toHaveBeenCalledWith('new');

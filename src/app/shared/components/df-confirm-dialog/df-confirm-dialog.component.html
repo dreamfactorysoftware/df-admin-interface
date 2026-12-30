@@ -1,22 +1,23 @@
 <h2 mat-dialog-title>{{ title | transloco: { name: data.item } }}</h2>
 <div mat-dialog-content *ngIf="message">
-  {{ message | transloco: { name: data.item } }}
+  {{ message | transloco: messageParams }}
 </div>
-<div mat-dialog-actions align="end">
-  <button
-    mat-button
-    mat-dialog-close
-    data-testid="confirm-dialog-cancel"
-    type="button">
-    {{ 'cancel' | transloco }}
-  </button>
+<div mat-dialog-actions>
   <button
     mat-flat-button
-    (click)="onClose()"
+    (click)="onClose($event)"
     [attr.cdkFocusInitial]="isDestructive ? null : ''"
     data-testid="confirm-dialog-confirm"
     type="button"
-    [color]="isDestructive ? 'warn' : 'primary'">
+    color="primary">
     {{ confirmLabel | transloco }}
+  </button>
+  <button
+    mat-button
+    mat-dialog-close
+    [attr.cdkFocusInitial]="isDestructive ? '' : null"
+    data-testid="confirm-dialog-cancel"
+    type="button">
+    {{ cancelLabel | transloco }}
   </button>
 </div>

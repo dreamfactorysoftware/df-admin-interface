@@ -5,6 +5,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { TranslocoTestingModule } from '@ngneat/transloco';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { SemanticCatalogApiService } from 'src/app/adf-semantic-catalog/semantic-catalog-api.service';
@@ -15,13 +16,16 @@ import {
   SERVICE_TYPE_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
-import { readOnlyKeys } from '../mcp-effective';
+import { readOnlyKeys, serializeMcpConfig } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
 import {
   DfMcpHousekeepingDialogComponent,
   McpHousekeepingDialogData,
 } from './df-mcp-housekeeping-dialog.component';
 import { DfMcpSettingsComponent } from './df-mcp-settings.component';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const en = require('src/assets/i18n/en.json');
 
 function makeStore(
   overrides: {
@@ -91,7 +95,15 @@ describe('DfMcpSettingsComponent', () => {
     cacheService.delete.mockReturnValue(of({}));
     semanticApi.overview.mockReturnValue(of([]));
     await TestBed.configureTestingModule({
-      imports: [DfMcpSettingsComponent, RouterTestingModule],
+      imports: [
+        DfMcpSettingsComponent,
+        RouterTestingModule,
+        TranslocoTestingModule.forRoot({
+          langs: { en },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+          preloadLangs: true,
+        }),
+      ],
       providers: [
         provideNoopAnimations(),
         { provide: DfSnackbarService, useValue: snackbar },
@@ -299,19 +311,19 @@ describe('DfMcpSettingsComponent', () => {
       expect(store.dirty()).toBe(true);
     });
 
-    it('the tools need the catalog: without it their switch rests, value kept', () => {
+    it('the tools need the catalog: without it their box rests, value kept', () => {
       const store = makeStore();
       store.cfg.semanticCatalog = true;
       store.cfg.semanticTools = true;
       create(store);
       const tools = () =>
         byTestId('mcp-semantic-tools-toggle')!.querySelector(
-          'button[role="switch"]'
-        ) as HTMLButtonElement;
+          'input[type="checkbox"]'
+        ) as HTMLInputElement;
       expect(tools().disabled).toBe(false);
       flip('mcp-semantic-catalog-toggle');
       expect(tools().disabled).toBe(true);
-      expect(tools().getAttribute('aria-checked')).toBe('true');
+      expect(tools().checked).toBe(true);
       expect(store.cfg.semanticTools).toBe(true);
       flip('mcp-semantic-catalog-toggle');
       expect(tools().disabled).toBe(false);
@@ -360,6 +372,32 @@ describe('DfMcpSettingsComponent', () => {
       expect(byTestId('mcp-semantic-databases')).toBeNull();
       expect(byTestId('mcp-semantic-catalog-toggle')).toBeTruthy();
       expect(byTestId('mcp-semantic-tools-toggle')).toBeTruthy();
+    });
+
+    it('lets a System API server only prepare, where the server knows it', () => {
+      const store = makeStore({ type: 'system_mcp' });
+      create(store);
+      expect(byTestId('mcp-drafts-only')).toBeNull();
+      store.cfg.rest = { drafts_only: false };
+      store.savedCfg.rest = { drafts_only: false };
+      store.touch();
+      fixture.detectChanges();
+      expect(store.dirty()).toBe(false);
+      expect(byTestId('mcp-drafts-live')?.textContent).toContain(
+        'It makes changes live by itself'
+      );
+      (
+        byTestId('mcp-drafts-only')?.querySelector('input') as HTMLInputElement
+      ).click();
+      fixture.detectChanges();
+      expect(store.dirty()).toBe(true);
+      const sent = serializeMcpConfig(store.cfg, 'system_mcp');
+      expect(sent['draftsOnly']).toBe(true);
+      expect(sent).not.toHaveProperty('drafts_only');
+      // Clients that are connected keep their connection.
+      expect(store.connectionAffecting()).toBe(false);
+      store.discard();
+      expect(store.draftsOnly).toBe(false);
     });
 
     it('asks nothing for a system_mcp server, which serves no databases', () => {
@@ -581,6 +619,12 @@ describe('DfMcpSettingsComponent', () => {
         'This URI is already in the list'
       );
 
+      for (const wrong of ['', 'not a uri', 'example.com/cb']) {
+        cmp.newRedirectUri = wrong;
+        cmp.addRedirect();
+        expect(cmp.redirectError).not.toBe('');
+        expect(store.cfg.redirectUris).toHaveLength(2);
+      }
       cmp.removeRedirect(0);
       expect(store.cfg.redirectUris).toEqual(['https://example.com/cb']);
       expect(store.dirty()).toBe(true);
@@ -647,7 +691,7 @@ describe('DfMcpSettingsComponent', () => {
       );
     });
 
-    it('both slide-toggles use the primary palette', () => {
+    it('both boxes use the primary palette', () => {
       create(makeStore());
       expect(byTestId('mcp-set-active')!.getAttribute('color')).toBe('primary');
       expect(byTestId('mcp-apikey-toggle')!.getAttribute('color')).toBe(

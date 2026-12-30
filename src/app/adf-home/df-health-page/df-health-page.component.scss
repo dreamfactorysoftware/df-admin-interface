@@ -1,0 +1,54 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+p {
+  margin: 0;
+}
+
+.again {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  margin-top: var(--df-gap-control);
+}
+
+li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 8em;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  align-items: center;
+  min-height: var(--df-row);
+  padding: var(--df-gap-word) 0;
+  overflow-wrap: anywhere;
+}
+
+.act {
+  justify-self: end;
+}
+
+.text {
+  color: var(--df-text-2);
+}
+
+.fix {
+  grid-column: 1 / -1;
+}
+
+.told {
+  margin-top: var(--df-gap-item);
+}
+
+@include phone {
+  li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .text {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

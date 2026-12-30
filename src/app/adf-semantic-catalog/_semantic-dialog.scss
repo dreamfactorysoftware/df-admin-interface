@@ -9,8 +9,8 @@
   }
 
   h3 {
-    font-size: var(--df-font-size-md);
-    letter-spacing: normal;
+    font: var(--df-type-lead);
+    letter-spacing: 0;
     margin: 0;
   }
 
@@ -18,60 +18,39 @@
     position: relative;
   }
 
-  // A quiet button that opens the rest of a form; its text starts where the
-  // fields do.
-  .more-options.mat-mdc-button {
-    margin-left: -10px;
-  }
-
   // What went wrong, between the form and the buttons it answers.
   .problem {
-    border-top: 1px solid var(--df-danger-border);
-    color: var(--df-danger);
     margin: 0;
     // A long list of reasons must not push the form or the buttons away.
-    max-height: 25vh;
+    max-height: calc(var(--df-scroll) / 2);
     overflow-wrap: anywhere;
     overflow-y: auto;
-    padding: var(--df-space-3) var(--df-space-5);
+    padding: var(--df-inset) var(--df-gap-block) 0;
     white-space: pre-line;
   }
 
   // Counts and names in the result lists of a draft or an import.
-  .count {
+  .count,
+  .quiet {
     color: var(--df-text-2);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
   }
 
   .result {
     display: grid;
-    gap: var(--df-space-5);
+    gap: var(--df-gap-block);
 
     p {
       margin: 0;
     }
 
     ul {
-      list-style: none;
-      margin: var(--df-space-2) 0 0;
-      padding: 0;
+      margin-top: var(--df-gap-control);
     }
 
     li {
-      border-top: 1px solid var(--df-border-2);
       overflow-wrap: anywhere;
-      padding: var(--df-space-2) 0;
+      padding-block: var(--df-gap-control);
     }
-  }
-
-  .quiet {
-    color: var(--df-text-2);
-  }
-
-  // Its box starts where the fields do.
-  .check {
-    margin-left: -7px;
   }
 
   // Along the top edge of the buttons.
@@ -80,12 +59,5 @@
     position: absolute;
     right: 0;
     top: 0;
-  }
-
-  @media (max-width: 640px) {
-    // Three buttons on one line at 360px.
-    mat-dialog-actions button {
-      padding: 0 var(--df-space-2);
-    }
   }
 }

@@ -3,8 +3,8 @@
 }
 
 h3 {
-  margin: 16px 0 0;
-  font-size: var(--df-font-size-lg);
+  margin: var(--df-gap-item) 0 0;
+  font: var(--df-type-lead);
 }
 p {
   margin: 0;
@@ -14,18 +14,15 @@ p {
   color: var(--df-danger);
 }
 
-.crumbs {
-  margin-left: -12px;
-}
 .buttons {
   display: flex;
-  gap: 8px;
+  gap: var(--df-gap-control);
 }
 .with-button {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--df-gap-control);
 }
 
 /* Long folders scroll here, not the page. */
@@ -36,10 +33,9 @@ ul {
 li button {
   display: flex;
   align-items: center;
-  gap: 12px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: var(--df-row);
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
@@ -53,10 +49,5 @@ li button {
   }
   &:focus-visible {
     outline-offset: -2px;
-  }
-  .mat-icon {
-    width: 16px;
-    height: 16px;
-    color: var(--df-text-2);
   }
 }

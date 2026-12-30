@@ -13,10 +13,20 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  take,
+  throwError,
+} from 'rxjs';
 import { describeAccess } from 'src/app/shared/access/access-words';
 import { freeName, grantRows } from 'src/app/shared/access/give-access.logic';
 import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
@@ -26,6 +36,14 @@ import {
   SERVICE_TYPE_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
+import {
+  DfRealValuesService,
+  RealValues,
+  Values,
+  maskedFor,
+} from 'src/app/shared/access/df-real-values.service';
+import { DfValuesChoiceComponent } from 'src/app/shared/access/df-values-choice.component';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import {
   GenericCreateResponse,
@@ -34,28 +52,40 @@ import {
 import { ROUTES } from 'src/app/shared/types/routes';
 import { TranslatableText } from 'src/app/shared/utilities/access-usage';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
-import { SYSTEM_MCP_TOOLS } from '../../adf-services/df-service-details/system-mcp-tools';
+import { systemMcpTools } from '../../adf-services/df-service-details/system-mcp-tools';
 import {
-  MCP_CLIENTS,
+  CHATGPT_TOOLS,
   McpClientId,
   clientName,
+  firstClient,
+  goesTo,
+  ownModel,
   rememberClient,
-} from '../df-mcp-connect/df-mcp-connect.component';
+  rememberModelHere,
+} from '../mcp-client-choice';
+import { DfMcpClientChoiceComponent } from '../df-mcp-client-choice.component';
 import { DfMcpPersonalComponent } from '../df-mcp-personal.component';
 import { serverGrantRows } from '../mcp-access';
-import { McpAgentApiService } from '../mcp-agent-api.service';
 import {
   McpContextService,
   PersonalTable,
   personalIn,
 } from '../mcp-context.service';
+import { McpPaidService } from '../mcp-paid.service';
 import {
   ADMIN_ROWS,
   reachOf,
+  adminSentence,
+  AgentReach,
   reachSentence,
   rowsThroughServer,
   toAccessRows,
 } from '../mcp-reach';
+import {
+  ApprovedMeanings,
+  McpServerApiService,
+} from '../mcp-server-api.service';
+import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { DfMcpAccessApiService, McpRole } from '../mcp-access-api.service';
 import {
   EffectiveBreakdown,
@@ -94,6 +124,18 @@ interface ApiGroup {
 /** A search box only helps once the list no longer fits at a glance. */
 const SEARCH_FROM = 8;
 
+/** More tables than this open only when asked. */
+const TABLES_AT_A_GLANCE = 15;
+
+/** No role has this id, so it has no exception yet. */
+const NEW_ROLE = 0;
+
+/** Hours a key can work, as many as the server takes. */
+const KEY_LIVES = [0, 1, 4, 8, 24];
+
+/** Of the tools an agent will get, so many are named. */
+const MOST_NAMES = 24;
+
 @Component({
   selector: 'df-mcp-create',
   standalone: true,
@@ -105,10 +147,13 @@ const SEARCH_FROM = 8;
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
+    MatRadioModule,
     MatSelectModule,
     DfAlertComponent,
     DfDisclosureComponent,
+    DfMcpClientChoiceComponent,
     DfMcpPersonalComponent,
+    DfValuesChoiceComponent,
     TranslocoPipe,
   ],
   templateUrl: './df-mcp-create.component.html',
@@ -132,6 +177,10 @@ export class DfMcpCreateComponent implements OnInit {
 
   /* ------------------------------ identity ------------------------------ */
   serverType: McpCreateType = 'mcp';
+  /** A System API server only prepares changes; null where the server does not
+   *  have the setting. */
+  draftsOnly: boolean | null = null;
+  private draftsAsked = false;
   name = '';
   label = '';
   labelTouched = false;
@@ -162,21 +211,55 @@ export class DfMcpCreateComponent implements OnInit {
   /** Clients may bring an API key instead of signing in. */
   allowKeys = false;
 
-  /** A role that is created along with the server. */
-  newRole = false;
+  /** A role that is created along with the server: chosen to begin with. */
+  newRole = true;
   newRoleName = '';
   private newRoleNamed = false;
+  private newRoleChosen = false;
   newRoleKey = true;
+  /** Hours the key works; 0: until somebody stops it. */
+  keyHours = 0;
+  readonly keyLives = KEY_LIVES;
+  /** This server has keys that end by themselves. */
+  keysEnd = false;
   /** Tables with personal data stay closed for it. */
-  leaveOutPersonal = true;
+  get leaveOutPersonal(): boolean {
+    return this.leavesOut ?? !(this.newKeysMasked || this.wouldReadNothing);
+  }
+  /** What somebody chose. */
+  private leavesOut: boolean | null = null;
+  /** What it gets of personal data it reads. */
+  newRoleValues: Values = 'masked';
+  /** "api/table" -> open for the new role or not, where somebody decided. */
+  private decided = new Map<string, boolean>();
+  /** Databases whose tables were opened or closed by hand. */
+  private byHand = new Map<string, boolean>();
 
   /* ------------------------------ the client ------------------------------ */
-  readonly clients = MCP_CLIENTS;
-  client: McpClientId = 'claude';
+  /** Null until somebody picks one. */
+  private picked: McpClientId | null = null;
+  get client(): McpClientId {
+    return this.picked ?? firstClient(this.origin);
+  }
+  get origin(): string {
+    return this.address.origin();
+  }
+  /** Somebody said that the model runs in this network. */
+  modelHere = false;
+  /** Something can be read, so it goes somewhere. */
+  private readable = false;
+  get goes() {
+    return this.readable ? goesTo(this.client, this.modelHere) : null;
+  }
   /** "Claude can read 3 tables…"; empty until the tables are known. */
   reach = '';
+  /** The same for whoever signs in as an administrator, where it differs. */
+  adminReach = '';
   personal: PersonalTable[] = [];
-  maskingOn: boolean | null = null;
+  masked: boolean | null = null;
+  /** Whom `masked` is about. */
+  subject = '';
+  private values: RealValues | null = null;
   private tables = new Map<string, string[] | null>();
   private asked = new Set<string>();
   private allPersonal: PersonalTable[] = [];
@@ -191,6 +274,14 @@ export class DfMcpCreateComponent implements OnInit {
   /** Explicit Read-only / Read & write click after a clone overrides the
    *  cloned curation (same precedence rule as the edit-time picker). */
   accessTouchedAfterClone = false;
+
+  /** Null while unknown, and from a server that does not say. */
+  meanings: ApprovedMeanings | null = null;
+  private meaningsOf = '';
+  private meaningsPicked: boolean | null = null;
+  get passOn(): boolean {
+    return !!this.meanings && (this.meaningsPicked ?? this.meanings.preset);
+  }
 
   /** tool_style is invisible at create: 'merged' unless a clone copied one. */
   toolStyle: ToolStyle = 'merged';
@@ -211,20 +302,26 @@ export class DfMcpCreateComponent implements OnInit {
     private serviceTypeService: DfBaseCrudService,
     private snackbarService: DfSnackbarService,
     private accessApi: DfMcpAccessApiService,
-    private agentApi: McpAgentApiService,
-    private contexts: McpContextService
+    private contexts: McpContextService,
+    private paid: McpPaidService,
+    private address: DfServerAddressService,
+    private realValues: DfRealValuesService,
+    private serverApi: McpServerApiService,
+    private user: DfUserDataService
   ) {}
 
   ngOnInit(): void {
+    // The client to begin with depends on it.
+    this.address.load().subscribe(() => this.describe());
     this.loadInstance();
-    this.agentApi.maskingOn().subscribe(on => {
-      this.maskingOn = on;
-      // Masked, they can stay in.
-      if (on) this.leaveOutPersonal = false;
+    this.realValues.read(true).subscribe(values => {
+      this.values = values;
       this.describe();
     });
+    this.accessApi.keysEnd().subscribe(can => (this.keysEnd = can));
     this.accessApi.roles().subscribe(roles => {
       this.roles = roles.filter(r => r.isActive !== false);
+      this.preselectRole();
       this.refresh();
     });
   }
@@ -277,16 +374,23 @@ export class DfMcpCreateComponent implements OnInit {
       return;
     }
     this.selected.add(wanted);
+    this.preselectRole();
+    this.suggestName();
+    this.prefilled = this.entries();
+  }
+
+  /** A role that comes along takes the place of a new one. */
+  private preselectRole(): void {
     const role = Number(
       this.activatedRoute.snapshot?.queryParamMap?.get('role')
     );
-    if (this.roles.some(({ id }) => id === role)) {
-      this.pickedRoles.add(role);
-      // The role was made together with a key.
-      this.allowKeys = true;
+    if (!this.selected.size || !this.roles.some(({ id }) => id === role)) {
+      return;
     }
-    this.suggestName();
-    this.prefilled = this.entries();
+    this.pickedRoles.add(role);
+    this.newRole = false;
+    // The role was made together with a key.
+    this.allowKeys = true;
   }
 
   /** Recompute what the lists show after a selection, search or load. */
@@ -311,7 +415,27 @@ export class DfMcpCreateComponent implements OnInit {
       name => !this.backendServices.some(s => s.name === name)
     );
     this.lookBehind();
+    this.countMeanings();
     this.describe();
+  }
+
+  /** Explained columns and terms are of no use if the agent never gets them. */
+  private countMeanings(): void {
+    const databases = this.apis()
+      .filter(s => s.kind === 'db')
+      .map(s => s.name);
+    const wanted = databases.join(',');
+    if (wanted === this.meaningsOf) return;
+    this.meaningsOf = wanted;
+    this.meanings = null;
+    if (!wanted) return;
+    this.serverApi.approvedMeanings(databases).subscribe(found => {
+      if (wanted === this.meaningsOf) this.meanings = found;
+    });
+  }
+
+  setPassOn(on: boolean): void {
+    this.meaningsPicked = on;
   }
 
   /** The first API names the server until somebody types a name. */
@@ -329,6 +453,9 @@ export class DfMcpCreateComponent implements OnInit {
     return this.backendServices.filter(s => this.selected.has(s.name));
   }
 
+  /** Their tables are not listed, as asking them can cost money. */
+  private unasked: string[] = [];
+
   /** Tables and personal data of an API, read once when it is first picked. */
   private lookBehind(): void {
     const fresh = this.apis().filter(
@@ -337,10 +464,15 @@ export class DfMcpCreateComponent implements OnInit {
     if (!fresh.length) return;
     fresh.forEach(s => this.asked.add(s.name));
     forkJoin({
-      tables: this.agentApi.tables(fresh.map(s => s.name)),
+      tables: this.contexts.tables(fresh),
       personal: this.contexts.personal(fresh),
     }).subscribe(({ tables, personal }) => {
       tables.forEach((names, api) => this.tables.set(api, names));
+      this.unasked.push(
+        ...fresh
+          .filter(api => !tables.get(api.name) && this.paid.asksFirst(api))
+          .map(({ name }) => name)
+      );
       this.allPersonal = [...this.allPersonal, ...personal];
       this.describe();
     });
@@ -354,12 +486,159 @@ export class DfMcpCreateComponent implements OnInit {
   /** The tables the new role gets; null = all of them, later ones too. */
   private newRoleTables(api: McpBackendService): string[] | null {
     const all = this.tables.get(api.name);
-    if (!this.leaveOutPersonal) return null;
-    const closed = new Set(
-      this.allPersonal.filter(p => p.api === api.name).map(p => p.table)
-    );
     // Unlisted tables cannot be told apart, so none of them is opened.
-    return closed.size ? (all ?? []).filter(t => !closed.has(t)) : null;
+    if (!all) return this.personalIn(api.name).size ? [] : null;
+    const open = all.filter(table => this.isOpenTable(api.name, table));
+    return open.length === all.length ? null : open;
+  }
+
+  /* ------------------------------ its tables ------------------------------ */
+  /** The tables of a picked database, once they are known. */
+  tablesOf(api: McpBackendService): string[] {
+    return this.selected.has(api.name) ? (this.tables.get(api.name) ?? []) : [];
+  }
+
+  private personalIn(api: string): Set<string> {
+    return new Set(
+      this.allPersonal.filter(p => p.api === api).map(p => p.table)
+    );
+  }
+
+  /** What makes a table personal: "full_name, birth_date". */
+  personalColumns(api: string, table: string): string {
+    return (
+      this.allPersonal
+        .find(p => p.api === api && p.table === table)
+        ?.columns.join(', ') ?? ''
+    );
+  }
+
+  /** How many tables the new role reads. */
+  openLabel(api: McpBackendService): string {
+    const all = this.tablesOf(api);
+    const open = all.filter(t => this.isOpenTable(api.name, t)).length;
+    return `${open} of ${all.length} ${all.length === 1 ? 'table' : 'tables'}`;
+  }
+
+  /** "4 tables, 2 with personal data" */
+  tablesLabel(api: McpBackendService): string {
+    const all = this.tablesOf(api);
+    const personal = all.filter(t => this.personalIn(api.name).has(t)).length;
+    const count = `${all.length} ${all.length === 1 ? 'table' : 'tables'}`;
+    return personal ? `${count}, ${personal} with personal data` : count;
+  }
+
+  isOpened(api: McpBackendService): boolean {
+    const { length } = this.tablesOf(api);
+    return (
+      this.newRoleOn &&
+      length > 0 &&
+      (this.byHand.get(api.name) ?? length <= TABLES_AT_A_GLANCE)
+    );
+  }
+
+  toggleTables(api: McpBackendService): void {
+    this.byHand.set(api.name, !this.isOpened(api));
+  }
+
+  /** There is something for it to read. */
+  get newRoleFits(): boolean {
+    return this.serverType === 'mcp' && this.selected.size > 0;
+  }
+
+  get newRoleOn(): boolean {
+    return this.who === 'roles' && this.newRole && this.newRoleFits;
+  }
+
+  get keysAllowed(): boolean {
+    return this.allowKeys || (this.newRoleOn && this.newRoleKey);
+  }
+
+  /** New roles get real values here, and this one reads some. */
+  get asksValues(): boolean {
+    return (
+      this.newRoleOn &&
+      !!this.values?.byCaller &&
+      this.values.newKeys === 'real' &&
+      this.personalHere.some(({ api, table }) => this.isOpenTable(api, table))
+    );
+  }
+
+  get canGrant(): boolean {
+    return !!this.values?.canGrant;
+  }
+
+  setValues(values: Values): void {
+    this.newRoleValues = values;
+    this.describe();
+  }
+
+  /** Until its tables are known, nobody can say what the new role reads. */
+  get reading(): boolean {
+    return (
+      this.newRoleOn &&
+      this.apis().some(s => s.kind === 'db' && !this.tables.has(s.name))
+    );
+  }
+
+  /** Masked, they can stay in. */
+  private get newKeysMasked(): boolean {
+    return this.values?.newKeys === 'masked';
+  }
+
+  /** Every table that was picked holds personal data, and this server can mask
+   *  it for the new role. */
+  private get wouldReadNothing(): boolean {
+    const apis = this.apis();
+    return (
+      !!this.values?.byCaller &&
+      apis.length > 0 &&
+      apis.every(({ name }) => {
+        const personal = this.personalIn(name);
+        const tables = this.tables.get(name);
+        return !!tables?.length && tables.every(table => personal.has(table));
+      })
+    );
+  }
+
+  /** So many of the tables with personal data are in all the same. */
+  get personalOpen(): number {
+    return this.personalHere.filter(({ api, table }) =>
+      this.isOpenTable(api, table)
+    ).length;
+  }
+
+  isOpenTable(api: string, table: string): boolean {
+    return (
+      this.decided.get(`${api}/${table}`) ??
+      !(this.leaveOutPersonal && this.personalIn(api).has(table))
+    );
+  }
+
+  setTable(api: string, table: string, open: boolean): void {
+    this.decided.set(`${api}/${table}`, open);
+    this.describe();
+  }
+
+  setLeaveOut(on: boolean): void {
+    this.leavesOut = on;
+    for (const { api, table } of this.personalHere) {
+      this.decided.delete(`${api}/${table}`);
+    }
+    this.describe();
+  }
+
+  /** The client by name; the button says what the page is called. */
+  get connectLabel(): string {
+    const name =
+      this.client === 'json' ? 'your agent' : clientName(this.client);
+    const values =
+      !this.reach || !this.personal.length || this.masked === null
+        ? ''
+        : this.masked
+          ? ', masked'
+          : ', real values';
+    return `Connect ${name}${values}`;
   }
 
   private newRoleRows(serverId: number | null) {
@@ -406,7 +685,7 @@ export class DfMcpCreateComponent implements OnInit {
 
     const known = apis.every(s => s.kind !== 'db' || this.tables.has(s.name));
     if (this.serverType === 'system_mcp' || !apis.length || !known) {
-      this.reach = '';
+      this.reach = this.adminReach = '';
       this.personal = [];
       return;
     }
@@ -415,9 +694,10 @@ export class DfMcpCreateComponent implements OnInit {
         ? this.roles.filter(r => this.pickedRoles.has(r.id))
         : [];
     const choices = [
-      ...(this.who === 'roles' && this.newRole
+      ...(this.newRoleOn
         ? [
             {
+              id: NEW_ROLE,
               name: this.newRoleName,
               rows: this.newRoleRows(null).map(r => ({
                 service: names.get(r.service_id) ?? null,
@@ -428,14 +708,30 @@ export class DfMcpCreateComponent implements OnInit {
             },
           ]
         : []),
-      ...picked.map(r => ({ name: r.name, rows: toAccessRows(r.rows, names) })),
+      ...picked.map(r => ({
+        id: r.id,
+        name: r.name,
+        rows: toAccessRows(r.rows, names),
+      })),
     ];
     const reaches = choices.map(c => ({
       name: c.name,
-      reach: reachOf(cfg, apis, c.rows, this.tables),
+      reach: reachOf(cfg, apis, c.rows, this.tables, this.unasked),
     }));
+    const masked = (choices.length ? choices.map(c => c.id) : [null]).map(id =>
+      id === NEW_ROLE && this.asksValues
+        ? this.newRoleValues === 'masked'
+        : maskedFor(
+            this.values,
+            id === null ? { admin: null, ai: true } : { role: id, ai: true }
+          )
+    );
+    this.masked = masked.every(is => is === masked[0]) ? masked[0] : null;
     const client = clientName(this.client);
-    const admin = reachOf(cfg, apis, ADMIN_ROWS, this.tables);
+    this.subject = reaches.length
+      ? client
+      : `${client}, signed in by an administrator,`;
+    const admin = reachOf(cfg, apis, ADMIN_ROWS, this.tables, this.unasked);
     this.reach = reaches.length
       ? reaches
           .slice(0, 3)
@@ -446,7 +742,20 @@ export class DfMcpCreateComponent implements OnInit {
             )
           )
           .join('\n')
-      : reachSentence(`${client}, signed in by an administrator,`, admin);
+      : reachSentence(this.subject, admin);
+    this.readable = (
+      reaches.length ? reaches.map(({ reach }) => reach) : [admin]
+    ).some(({ apis }) => apis.some(({ reached }) => reached));
+    const gets = (reach: AgentReach) => reachSentence('It', reach);
+    const real =
+      maskedFor(this.values, { admin: null, ai: true }) === false &&
+      personalIn(admin, this.allPersonal).length > 0;
+    this.adminReach =
+      reaches.length &&
+      (reaches.some(({ reach }) => gets(reach) !== gets(admin)) ||
+        (real && masked.some(is => is)))
+        ? adminSentence(admin, { real })
+        : '';
     this.personal = this.allPersonal.filter(p =>
       (reaches.length ? reaches.map(r => r.reach) : [admin]).some(
         reach => personalIn(reach, [p]).length
@@ -458,20 +767,20 @@ export class DfMcpCreateComponent implements OnInit {
     const base = this.label || this.labelSuggestion();
     return base
       ? freeName(
-          `${base} reader`,
+          `${base}, read-only`,
           new Set(this.roles.map(r => r.name.toLowerCase()))
         )
       : '';
   }
 
   setClient(id: McpClientId): void {
-    this.client = id;
+    this.picked = id;
     this.describe();
   }
 
   setNewRole(on: boolean): void {
+    this.newRoleChosen = true;
     this.newRole = on;
-    if (on && this.newRoleKey) this.allowKeys = true;
     this.describe();
   }
 
@@ -480,14 +789,14 @@ export class DfMcpCreateComponent implements OnInit {
     this.newRoleNamed = !!name.trim();
   }
 
-  setNewRoleKey(on: boolean): void {
-    this.newRoleKey = on;
-    if (on) this.allowKeys = true;
-  }
-
   /* ------------------------------ type ------------------------------ */
   setSystem(on: boolean): void {
     this.serverType = on ? 'system_mcp' : 'mcp';
+    if (!on || this.draftsAsked) return;
+    this.draftsAsked = true;
+    this.serverApi
+      .knowsDraftsOnly()
+      .subscribe(knows => (this.draftsOnly = knows ? false : null));
   }
 
   /* ------------------------------ identity ------------------------------ */
@@ -496,7 +805,7 @@ export class DfMcpCreateComponent implements OnInit {
     this.nameByHand = el.value.length > 0;
     this.name = el.value
       .toLowerCase()
-      .replace(/\s+/g, '')
+      .replace(/\s+/g, '_')
       .replace(/[^a-z0-9_-]/g, '');
     // Reflect the sanitized value even when Angular sees no binding change.
     el.value = this.name;
@@ -529,7 +838,7 @@ export class DfMcpCreateComponent implements OnInit {
   }
 
   get urlPreview(): string {
-    return `${window.location.origin}/mcp/${this.name || '…'}`;
+    return `${this.origin}/mcp/${this.name || '…'}`;
   }
 
   nameTaken(): boolean {
@@ -584,10 +893,13 @@ export class DfMcpCreateComponent implements OnInit {
     this.pickedRoles.has(id)
       ? this.pickedRoles.delete(id)
       : this.pickedRoles.add(id);
+    // One of these is enough, unless somebody wants a new one as well.
+    if (!this.newRoleChosen) this.newRole = !this.pickedRoles.size;
     this.describe();
   }
 
   readonly trackByName = (_: number, s: McpBackendService): string => s.name;
+  readonly trackByTable = (_: number, table: string): string => table;
   readonly trackByTitle = (_: number, g: ApiGroup): string => g.title;
   readonly trackByRole = (_: number, r: McpRole): number => r.id;
 
@@ -639,22 +951,27 @@ export class DfMcpCreateComponent implements OnInit {
   /**
    * The disabled_tools set the server would be created with right now.
    * Read-only compiles the write/execute verbs of every selected service;
-   * an untouched clone keeps the cloned curation verbatim.
+   * an untouched clone keeps the cloned curation, but for what only ChatGPT
+   * asks for.
    */
   compiledDisabledTools(): Set<string> {
     if (this.serverType === 'system_mcp') return new Set();
+    const chatGpt = this.client === 'chatgpt';
     if (this.cloneApplied && !this.accessTouchedAfterClone) {
-      return new Set(this.clonedDisabled);
+      return new Set(
+        [...this.clonedDisabled].filter(
+          tool => !chatGpt || !CHATGPT_TOOLS.includes(tool)
+        )
+      );
     }
+    const out = new Set<string>(chatGpt ? [] : CHATGPT_TOOLS);
     if (this.access === 'ro') {
-      const out = new Set<string>();
       for (const name of this.selected) {
         const svc = this.backendServices.find(s => s.name === name);
         if (svc) readOnlyKeys(svc).forEach(k => out.add(k));
       }
-      return out;
     }
-    return new Set();
+    return out;
   }
 
   /** Read-only holds for the whole server, so a tool or API that is added later
@@ -672,6 +989,7 @@ export class DfMcpCreateComponent implements OnInit {
     cfg.allowWrites = this.allowWrites();
     cfg.toolStyle = this.toolStyle;
     cfg.lazyMode = 'auto';
+    cfg.semanticCatalog = this.passOn;
     cfg.allowApiKeyAuth = false;
     return cfg;
   }
@@ -680,10 +998,20 @@ export class DfMcpCreateComponent implements OnInit {
     return effectiveTools(this.draftConfig(), this.backendServices);
   }
 
+  /** What agents will see the tools called; a long list ends with a number. */
+  toolNames(): { names: string[]; more: number } {
+    const all =
+      this.serverType === 'system_mcp'
+        ? systemMcpTools(this.draftsOnly).map(({ name }) => name)
+        : this.breakdown().names;
+    const names = all.length > MOST_NAMES ? all.slice(0, MOST_NAMES) : all;
+    return { names, more: all.length - names.length };
+  }
+
   consequenceMain(): string {
     if (this.serverType === 'system_mcp') {
       // Derived from the catalog, never hardcoded (§8).
-      return `Agents will get the ${SYSTEM_MCP_TOOLS.length} System API admin tools.`;
+      return `Agents will get the ${systemMcpTools(this.draftsOnly).length} System API admin tools.`;
     }
     const b = this.breakdown();
     if (this.selected.size === 0) {
@@ -712,6 +1040,7 @@ export class DfMcpCreateComponent implements OnInit {
     return (
       this.instanceLoaded &&
       !this.saving &&
+      !this.reading &&
       this.name.length > 0 &&
       !this.nameTaken()
     );
@@ -732,11 +1061,15 @@ export class DfMcpCreateComponent implements OnInit {
             disabledTools: [...this.compiledDisabledTools()].sort(),
             toolStyle: this.toolStyle,
             lazyMode: 'auto',
-            allowApiKeyAuth: this.allowKeys,
+            allowApiKeyAuth: this.keysAllowed,
             allowWrites: this.allowWrites(),
             requireRoleAccess: this.who === 'roles',
+            ...(this.meanings ? { semanticCatalog: this.passOn } : {}),
           }
-        : { requireRoleAccess: this.who === 'roles' };
+        : {
+            requireRoleAccess: this.who === 'roles',
+            ...(this.draftsOnly !== null && { draftsOnly: this.draftsOnly }),
+          };
     this.servicesService
       .create<GenericCreateResponse>(
         {
@@ -783,7 +1116,7 @@ export class DfMcpCreateComponent implements OnInit {
           )
         )
     );
-    if (this.who === 'roles' && this.newRole) steps.push(this.makeRole(id));
+    if (this.newRoleOn) steps.push(this.makeRole(id));
     if (!steps.length) return this.finish(id);
     forkJoin(steps).subscribe(results => {
       const failed = results.filter(problem => !!problem);
@@ -800,10 +1133,8 @@ export class DfMcpCreateComponent implements OnInit {
   /** Resolves to what went wrong, if anything did. */
   private makeRole(serverId: number): Observable<string | null> {
     const name = this.newRoleName.trim() || this.freeRoleName();
-    // Without an API there is still the server itself to reach.
-    const rows = this.selected.size
-      ? this.newRoleRows(serverId)
-      : serverGrantRows(serverId, []);
+    const rows = this.newRoleRows(serverId);
+    const mask = this.asksValues && this.newRoleValues === 'masked';
     return this.accessApi
       .createRole(
         name,
@@ -812,21 +1143,46 @@ export class DfMcpCreateComponent implements OnInit {
       )
       .pipe(
         switchMap(roleId =>
-          this.newRoleKey
-            ? this.accessApi.createAppKey(name, roleId).pipe(
-                map(() => null),
-                catchError(() => of(`${name} has no key yet.`))
+          // Before there is a key that could read anything.
+          (mask ? this.realValues.maskRole(roleId) : of(null)).pipe(
+            switchMap(() =>
+              this.newRoleKey
+                ? this.makeKey(name, roleId).pipe(
+                    map(() => null),
+                    catchError(() => of(`${name} has no key yet.`))
+                  )
+                : of(null)
+            ),
+            catchError(() =>
+              of(
+                `${name} could not be covered, so it has no key yet. Its values are set under Data masking.`
               )
-            : of(null)
+            )
+          )
         ),
         catchError(() => of(`the role ${name} could not be created.`))
       );
+  }
+
+  private makeKey(name: string, roleId: number): Observable<unknown> {
+    if (!this.keysEnd || !this.keyHours) {
+      return this.accessApi.createAppKey(name, roleId);
+    }
+    return this.user.userData$.pipe(
+      take(1),
+      switchMap(user =>
+        user
+          ? this.accessApi.createEndingKey(name, roleId, this.keyHours, user.id)
+          : throwError(() => new Error('no session'))
+      )
+    );
   }
 
   private finish(id: number | null): void {
     this.saving = false;
     this.createdOk = true;
     rememberClient(this.name, this.client);
+    rememberModelHere(this.name, this.modelHere && ownModel(this.client));
     this.router.navigate(
       id == null ? ['../'] : ['../', id],
       id == null

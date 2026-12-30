@@ -48,6 +48,8 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
   @Input() serviceName = '';
   /** Route group ('Database', 'File', ...); selects the probe endpoint. */
   @Input() serviceGroup?: string | null;
+  /** One that costs money for each use is not asked by itself. */
+  @Input() serviceType = '';
   /** One that is switched off cannot answer, so it is not asked. */
   @Input() active = true;
   /** Opt-in flag; only set when the service explicitly carries it. */
@@ -157,7 +159,7 @@ export class DfServiceHealthPanelComponent implements OnInit, OnChanges {
     const name = this.serviceName;
     this.probeError = null;
     this.asked = this.probeService
-      .probe(name, this.serviceGroup)
+      .probe(name, this.serviceGroup, this.serviceType)
       .pipe(untilDestroyed(this))
       .subscribe(result => {
         // Guard against a verdict that lands after the inputs moved on.

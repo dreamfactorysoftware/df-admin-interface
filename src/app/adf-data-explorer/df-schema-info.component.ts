@@ -43,7 +43,7 @@ import { TableSchemaResponse } from './services/data-explorer.service';
           <ng-container
             *ngFor="let field of schema.field; trackBy: trackByName">
             <dt>
-              {{ field.name }}
+              <span class="df-name">{{ field.name }}</span>
               <small>{{ field.dbType }}</small>
             </dt>
             <dd>
@@ -62,7 +62,7 @@ import { TableSchemaResponse } from './services/data-explorer.service';
               <button
                 *ngIf="field.isForeignKey && field.refTable as table"
                 type="button"
-                class="panel-link"
+                class="df-link df-name"
                 (click)="navigateToTable.emit(table)">
                 {{ table }}.{{ field.refField }}
               </button>
@@ -76,13 +76,13 @@ import { TableSchemaResponse } from './services/data-explorer.service';
             <ng-container
               *ngFor="let rel of schema.related; trackBy: trackByName">
               <dt>
-                {{ rel.name }}
+                <span class="df-name">{{ rel.name }}</span>
                 <small>{{ rel.type }}</small>
               </dt>
               <dd>
                 <button
                   type="button"
-                  class="panel-link"
+                  class="df-link df-name"
                   (click)="navigateToTable.emit(rel.refTable)">
                   {{ rel.refTable }}.{{ rel.refField }}
                 </button>

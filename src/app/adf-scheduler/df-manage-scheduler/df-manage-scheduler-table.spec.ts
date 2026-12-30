@@ -131,11 +131,10 @@ describe('DfManageSchedulerTableComponent "Last run" column', () => {
     expect(lastRunCells()).toEqual([]);
     expect(el.textContent).not.toContain('Never');
     expect(headers()).toEqual([
-      'Active',
       'ID',
       'Name',
       'Description',
-      'Service',
+      'API',
       'Component',
       'Method',
       'Every',

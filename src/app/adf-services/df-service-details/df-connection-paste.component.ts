@@ -14,7 +14,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { ConnectionParts, parseConnection } from './connection-string';
+import { coverSecrets, showIn, uncover } from 'src/app/shared/shell/line-text';
+import { ConnectionParts, readConnection } from './connection-string';
 
 /**
  * Takes a pasted connection string and hands its parts to the form. The text
@@ -51,7 +52,7 @@ import { ConnectionParts, parseConnection } from './connection-string';
           data-testid="connection-paste-input"
           [placeholder]="example"
           (paste)="onPaste($event)"
-          (input)="failed.set(false)"
+          (input)="onInput($event)"
           (blur)="onLeave()"
           (keydown.enter)="onEnter($event)"
           (keydown.escape)="close($event)" />
@@ -80,6 +81,8 @@ export class DfConnectionPasteComponent {
   @ViewChild('input') private input?: ElementRef<HTMLInputElement>;
   readonly open = signal(false);
   readonly failed = signal(false);
+  /** Behind the bars, until the field closes. */
+  private raw = '';
 
   /** Takes the whole line then. */
   @HostBinding('class.open') get isOpen(): boolean {
@@ -95,6 +98,7 @@ export class DfConnectionPasteComponent {
     event?.stopPropagation();
     this.open.set(false);
     this.failed.set(false);
+    this.raw = '';
   }
 
   onPaste(event: ClipboardEvent): void {
@@ -104,24 +108,35 @@ export class DfConnectionPasteComponent {
     else this.failed.set(true);
   }
 
+  /** A program that fills in the field, or the menu of the browser, may send no
+   *  paste: many characters at once are one, too. */
+  onInput(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    const before = this.raw;
+    this.raw = uncover(field.value, before);
+    const pasted = this.raw.length - before.length > 1;
+    if (pasted && this.read(this.raw)) return;
+    this.failed.set(pasted);
+    showIn(field, coverSecrets(this.raw));
+  }
+
   onEnter(event: Event): void {
     // Enter must not submit the form around this field.
     event.preventDefault();
-    const text = this.input?.nativeElement.value ?? '';
-    if (!this.read(text)) this.failed.set(true);
+    if (!this.read(this.raw)) this.failed.set(true);
   }
 
   /** Typed and left with Tab. */
   onLeave(): void {
-    const text = this.input?.nativeElement.value ?? '';
-    if (this.open() && text.trim() && !this.read(text)) this.failed.set(true);
+    if (this.open() && this.raw.trim() && !this.read(this.raw))
+      this.failed.set(true);
   }
 
   private read(text: string): boolean {
-    const parts = parseConnection(text);
-    if (!parts) return false;
+    const found = readConnection(text);
+    if (!found) return false;
     this.close();
-    this.parsed.emit(parts);
+    this.parsed.emit(found.parts);
     return true;
   }
 }

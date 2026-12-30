@@ -108,7 +108,7 @@
     "scripts": "(from scripts only)",
     "filtered": "(some records only)",
     "tables": "Choose tables",
-    "change": "Change",
+    "change": "Edit",
     "close": "Close",
     "remove": "Remove {{api}}",
     "what": "Table",
@@ -121,7 +121,33 @@
     "listOnly": "Only the list, no single records",
     "fromWider": "Allowed by a wider line",
     "failed": "The tables could not be read.",
-    "add": "Add an API"
+    "add": "Add an API",
+    "api": {
+      "at": "Last call {{at}}",
+      "before": "Last answered call before {{at}}",
+      "none": "No call since {{since}}",
+      "unanswered": "No answered call since {{since}}"
+    },
+    "last": {
+      "at": "{{at}}",
+      "before": "before {{at}}",
+      "none": "no call",
+      "unanswered": "none answered"
+    },
+    "lastNote": "Every call recorded since {{since}}, tests left out.",
+    "structureNote": "Reading the structure of a table counts as reading it.",
+    "scriptsNote": "Calls inside PHP scripts are not recorded.",
+    "personal": {
+      "real": "{{columns}}: as stored",
+      "masked": "{{columns}}: covered",
+      "has": "{{columns}}: personal data",
+      "check": "{{columns}}: to check",
+      "nothing": "{{columns}}: nothing",
+      "held": "{{columns}}: held back until decided"
+    },
+    "unscanned": "Nobody has looked for personal data here yet.",
+    "scan": "Scan it",
+    "choose": "Choose an API"
   },
   "keys": {
     "heading": "Keys with this role",
@@ -131,10 +157,54 @@
     "calls": "{{count}} calls in 30 days, the last {{ago}}",
     "none": "No key uses this role.",
     "failed": "The keys could not be read.",
-    "give": "Give a key"
+    "give": "Give a key",
+    "refused": "Refused",
+    "no": "No calls",
+    "one": "1 call",
+    "many": "{{count}} calls",
+    "week": "{{what}} in 7 days",
+    "since": "{{what}} since {{date}}",
+    "last": "{{calls}}, last call {{ago}}",
+    "noneSince": "No calls since {{date}}",
+    "tested": "Only tested so far",
+    "some": ", {{n}} of them refused"
   },
   "paths": "Paths",
   "pathCount": "Rows: {{count}}",
   "settings": "Settings",
-  "off": "This role is off. Every call with it is refused."
+  "off": "This role is off. Every call with it is refused.",
+  "effect": {
+    "refusedOne": "Would have refused {{count}} call of {{who}}, {{what}}, {{last}}.",
+    "refusedMany": "Would have refused {{count}} calls of {{who}}, {{what}}, last {{last}}.",
+    "atLeastOne": "Would have refused at least {{count}} call of {{who}}, {{what}}, last {{last}}.",
+    "atLeastMany": "Would have refused at least {{count}} calls of {{who}}, {{what}}, last {{last}}.",
+    "unsureOne": "Not certain for {{count}} call of {{who}}, {{what}}, {{last}}.",
+    "unsureMany": "Not certain for {{count}} calls of {{who}}, {{what}}, last {{last}}.",
+    "more": "Not certain for {{count}} more.",
+    "why": {
+      "scripts": "It depends on whether a script made them, which is not recorded.",
+      "records": "Which records a changed filter leaves them is not worked out here.",
+      "related": "They also read related tables, which may be refused.",
+      "admins": "Someone signed in made them. An admin would still get answers."
+    },
+    "title": "Calls this change would have refused",
+    "unsureTitle": "Calls that could go either way",
+    "program": "{{name}} {{verdict}}.",
+    "programUnknown": "{{name}}: {{verdict}}.",
+    "programsOne": "And 1 more program.",
+    "programs": "And {{n}} more programs.",
+    "saved": "Once this is saved"
+  },
+  "undo": {
+    "action": "Undo",
+    "confirm": "Undo",
+    "title": "Open this again?",
+    "dropsTitle": "Undo the last save?",
+    "opens": "Keys with this role could use again: {{what}}.",
+    "more": "And {{count}} more.",
+    "drops": "Changes on this page that are not saved yet are lost.",
+    "done": "Undone",
+    "outdated": "Someone changed this role since. Nothing was undone."
+  },
+  "nothingToSave": "Nothing was changed, so nothing was saved."
 }

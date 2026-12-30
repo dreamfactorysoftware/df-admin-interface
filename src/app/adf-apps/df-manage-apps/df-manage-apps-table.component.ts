@@ -1,3 +1,4 @@
+import { DfCopyComponent } from '../../shared/components/df-copy/df-copy.component';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, ElementRef, Inject, inject } from '@angular/core';
@@ -12,32 +13,36 @@ import {
   LIMIT_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
-import {
-  GenericCreateResponse,
-  GenericListResponse,
-} from 'src/app/shared/types/generic-http';
+import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
-import { UntilDestroy } from '@ngneat/until-destroy';
-import { generateApiKey } from 'src/app/shared/utilities/hash';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { AdditonalAction, Column } from 'src/app/shared/types/table';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
-import { DfDuplicateDialogComponent } from 'src/app/shared/components/df-duplicate-dialog/df-duplicate-dialog.component';
-import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { faCopy } from 'src/app/shared/icons';
-import { catchError, filter, forkJoin, of, switchMap, throwError } from 'rxjs';
+import { Observable, Subscription, catchError, forkJoin, of } from 'rxjs';
 import { UsageService, n } from 'src/app/adf-ai-usage/services/usage.service';
 import { LimitType } from 'src/app/shared/types/limit';
-import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
 import { DfAccessUsageService } from 'src/app/shared/services/df-access-usage.service';
 import { isBuiltIn } from 'src/app/shared/utilities/built-in-key';
 import { ownCalls } from 'src/app/shared/live/own-calls';
 import { parseDfDate } from 'src/app/shared/utilities/access-usage';
+import { DfKeyWatchComponent } from '../df-key-watch/df-key-watch.component';
 import { DfKeyControlService } from '../key-control/df-key-control.service';
-import { KeyState, keyState } from '../key-control/key-state';
-import { DfSecretComponent } from 'src/app/shared/components/df-secret/df-secret.component';
+import { StartKeyChoice } from '../key-control/df-start-key-dialog.component';
+import { KeyState, KeyWord, keyState } from '../key-control/key-state';
+import { DfPresentationService } from 'src/app/shared/services/df-presentation.service';
+import { maskSecret } from 'src/app/shared/utilities/mask';
+import { countText } from 'src/app/shared/calls/call-counts';
+import { shortTime } from 'src/app/shared/calls/when';
+import {
+  DfKeyCallsService,
+  KeyCalls,
+  deniedIn,
+  onlyTested,
+  weekOf,
+} from './key-calls.service';
 
 /** Threshold state for a key's rate-limit meter. */
 type MeterVariant = 'ok' | 'warning' | 'danger';
@@ -45,6 +50,8 @@ type MeterVariant = 'ok' | 'warning' | 'danger';
 /** A key's live budget meter: real consumed-vs-cap pulled from the rate-limit
  *  cache counter that governs the key's role. Never synthesized. */
 interface KeyMeter {
+  /** Its rate limit. */
+  id: number;
   consumed: number;
   cap: number;
   ratio: number; // clamped 0..1 for the bar width
@@ -75,6 +82,9 @@ interface VirtualKeyRow {
   roleChangedAt: Date | null;
 }
 
+/** What a key is, whoever calls with it. */
+const WITHOUT_CALLS: KeyWord[] = ['stopped', 'roleOff', 'noRole', 'builtIn'];
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-manage-apps-table',
@@ -86,9 +96,10 @@ interface VirtualKeyRow {
   standalone: true,
   imports: [
     ...DfManageTableModules,
-    DfSecretComponent,
+    DfCopyComponent,
     DecimalPipe,
     CurrencyPipe,
+    DfKeyWatchComponent,
   ],
 })
 export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKeyRow> {
@@ -101,6 +112,23 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
   private meterByRole = new Map<number, KeyMeter>();
   private control = inject(DfKeyControlService);
   private table = inject<ElementRef<HTMLElement>>(ElementRef);
+  private keyCalls = inject(DfKeyCallsService);
+  private readingCalls = new Subscription();
+  /** Null where the server keeps no log of calls, undefined until it is read. */
+  calls: KeyCalls | null | undefined;
+  /** Key -> what its cells say. */
+  callCells = new Map<
+    number,
+    { calls: string; refused: string | 0; limited: string | 0 }
+  >();
+  private lastTexts = new Map<number, string>();
+  /** Key -> when it was made. A database can give it the number of an earlier
+   *  one, whose calls are not its own. */
+  private made = new Map<number, Date | null>();
+  /** Keys somebody asked to see; all others are covered. */
+  private shownKeys = new Set<number>();
+  /** The key that was just stopped: somebody may still try it. */
+  stopped: { id: number; name: string } | null = null;
   /** The copy that was just made, until its row is shown. */
   private newId: number | null = null;
 
@@ -129,7 +157,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
         disabled: (row: VirtualKeyRow) => !row.launchUrl,
       },
       {
-        label: 'apps.key.copy',
+        label: 'giveAccess.copyKey',
         function: (row: VirtualKeyRow) => this.copyKey(row),
       },
       {
@@ -143,7 +171,6 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     const duplicateAction = {
       label: 'duplicate',
       function: (row: VirtualKeyRow) => this.duplicateApp(row),
-      icon: faCopy,
     };
 
     if (this.actions.additional) {
@@ -165,6 +192,10 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     }
 
     this.loadMetrics();
+    this.loadCalls();
+    inject(DfPresentationService)
+      .on$.pipe(untilDestroyed(this))
+      .subscribe(on => on && this.shownKeys.clear());
     this.enableAccessUsage('app', {
       header: 'accessUsage.lastUsed',
       before: 'meter',
@@ -172,14 +203,24 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     inject(DfAccessUsageService)
       .load('app')
       .subscribe(({ available }) => {
-        if (available) this.insert('meter', this.callsColumn);
+        this.lastTexts.clear();
+        if (available && !this.columns.includes(this.callsColumn)) {
+          this.insert('meter', this.callsColumn);
+        }
       });
   }
 
   private readonly callsColumn = {
     columnDef: 'calls',
-    cell: (row: VirtualKeyRow) => this.accessUsage?.get(row.id)?.requests30d,
-    header: 'apps.facts.calls',
+    // The log where there is one. Until that is known nothing is shown: the
+    // older count is for another period, and of an earlier key as well.
+    cell: (row: VirtualKeyRow) =>
+      this.calls
+        ? (this.calls.counts.get(row.id)?.calls ?? 0)
+        : this.calls === null
+          ? this.accessUsage?.get(row.id)?.requests30d
+          : undefined,
+    header: 'apps.facts.callsWeek',
   };
   /** Only shown when some key has used AI. */
   private readonly aiColumns = [
@@ -203,6 +244,9 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
       ...this.columns.slice(at),
     ];
   }
+
+  /** Working, refused, stopped, built in: every key has something to say. */
+  protected override showsState = () => true;
 
   override columns: Array<Column<VirtualKeyRow>> = [
     {
@@ -236,7 +280,14 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
   ];
 
   mapDataToTable(data: AppType[]): VirtualKeyRow[] {
-    const rows = data.map((app: AppType) => this.enrich(this.baseRow(app)));
+    for (const app of data) this.made.set(app.id, parseDfDate(app.createdDate));
+    this.lastTexts.clear();
+    const all = data.map((app: AppType) => this.enrich(this.baseRow(app)));
+    // Those every install comes with are not what people look for.
+    const rows = [
+      ...all.filter(row => !isBuiltIn(row)),
+      ...all.filter(isBuiltIn),
+    ];
     this.goToNew(rows);
     return rows;
   }
@@ -327,7 +378,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
         continue;
       }
       const consumed = cache?.attempts ?? 0;
-      const meter = this.toMeter(consumed, cap, limit.period);
+      const meter = this.toMeter(limit.id, consumed, cap, limit.period);
       const existing = byRole.get(limit.roleId);
       if (!existing || meter.ratio > existing.ratio) {
         byRole.set(limit.roleId, meter);
@@ -336,7 +387,12 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     return byRole;
   }
 
-  private toMeter(consumed: number, cap: number, period: string): KeyMeter {
+  private toMeter(
+    id: number,
+    consumed: number,
+    cap: number,
+    period: string
+  ): KeyMeter {
     const ratio = Math.max(0, Math.min(1, cap > 0 ? consumed / cap : 0));
     let variant: MeterVariant = 'ok';
     if (ratio >= 0.9) {
@@ -345,6 +401,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
       variant = 'warning';
     }
     return {
+      id,
       consumed,
       cap,
       ratio,
@@ -352,6 +409,65 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
       variant,
       label: `${consumed} / ${cap}`,
     };
+  }
+
+  private loadCalls(): void {
+    // An older answer must not follow a newer one.
+    this.readingCalls.unsubscribe();
+    this.readingCalls = this.keyCalls
+      .read()
+      .pipe(untilDestroyed(this))
+      .subscribe(calls => {
+        this.calls = calls;
+        this.callCells = new Map(
+          [...(calls?.counts ?? [])]
+            .filter(([, count]) => count.calls)
+            .map(([id, count]) => [
+              id,
+              {
+                calls: countText(count.calls, calls?.atLeast),
+                refused:
+                  count.refused && countText(count.refused, calls?.atLeast),
+                limited:
+                  count.limited && countText(count.limited, calls?.atLeast),
+              },
+            ])
+        );
+        this.lastTexts.clear();
+        if (!calls) {
+          this.callsColumn.header = 'apps.facts.calls';
+          return;
+        }
+        if (this.accessUsage) this.accessUsage.lastOf = this.lastCall;
+        if (!this.columns.includes(this.callsColumn)) {
+          this.insert('meter', this.callsColumn);
+        }
+      });
+  }
+
+  /** From the log; from before the log began, what was known until then. */
+  private lastCall = (id: number): Date | null => {
+    const { calls } = this;
+    const before = this.own(id, this.accessUsage?.get(id)?.lastUsedAt);
+    return (
+      calls?.last.get(id) ??
+      (calls && before && before < calls.from ? before : null)
+    );
+  };
+
+  private own(id: number, at?: string | null): Date | null {
+    const date = parseDfDate(at);
+    const made = this.made.get(id);
+    return date && made && date < made ? null : date;
+  }
+
+  lastText(id: number): string {
+    let text = this.lastTexts.get(id);
+    if (text === undefined) {
+      text = shortTime(this.lastCall(id));
+      this.lastTexts.set(id, text);
+    }
+    return text;
   }
 
   private enrichExistingRows(): void {
@@ -365,34 +481,87 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
 
   filterQuery = getFilterQuery('apps');
 
-  protected override deleteNote = () => 'deleteNote.app';
-
-  /** How the key is doing, by the same rule as on its own page. */
+  /**
+   * How the key is doing, by the same rule as on its own page. With a log of
+   * calls a refusal is a rule at work, and only one that needs somebody
+   * carries the orange light.
+   */
   stateOf(row: VirtualKeyRow): KeyState {
     const usage = this.accessUsage?.get(row.id);
-    const lastDeniedAt = parseDfDate(usage?.lastDeniedAt);
+    const lastDeniedAt = deniedIn(
+      this.calls,
+      row.id,
+      this.own(row.id, usage?.lastDeniedAt)
+    );
     return keyState(
       {
         ...row,
+        builtIn: isBuiltIn(row),
         // A key it does not list yet was only just made.
         usageKnown: !!this.accessUsage?.available,
-        lastUsedAt: parseDfDate(usage?.lastUsedAt),
+        lastUsedAt: this.own(row.id, usage?.lastUsedAt),
         lastDeniedAt,
         ownRefusalAt: ownCalls(row.id, lastDeniedAt).refusedAt,
+        look: this.calls ? this.calls.look.has(row.id) : null,
+        tested: this.onlyTested(row.id),
+        week: weekOf(this.calls, row.id),
       },
       Date.now()
     );
   }
 
+  /** Null while the log is read, where the state depends on its calls. */
+  knownState(row: VirtualKeyRow): KeyState | null {
+    const state = this.stateOf(row);
+    return this.calls === undefined && !WITHOUT_CALLS.includes(state.word)
+      ? null
+      : state;
+  }
+
+  onlyTested = (id: number): boolean =>
+    onlyTested(
+      this.calls,
+      id,
+      this.own(id, this.accessUsage?.get(id)?.lastUsedAt)
+    );
+
+  isShown = (row: VirtualKeyRow): boolean => this.shownKeys.has(row.id);
+
+  keyText(row: VirtualKeyRow): string {
+    return this.isShown(row) ? row.apiKey : maskSecret(row.apiKey);
+  }
+
+  toggleKey(row: VirtualKeyRow): void {
+    if (!this.shownKeys.delete(row.id)) this.shownKeys.add(row.id);
+  }
+
+  /** Only what is wrong has a mark; red where it gets no answer at all. */
+  squareOf({ light }: KeyState): string {
+    return { warn: 'un', open: 'no', ok: '', idle: '' }[light];
+  }
+
   /** Where there is no room for a column, only this is worth a word. */
   refuses({ word }: KeyState): boolean {
-    return ['stopped', 'stoppedCalled', 'refused', 'roleOff'].includes(word);
+    return ['stopped', 'stoppedCalled', 'refused', 'some', 'roleOff'].includes(
+      word
+    );
   }
 
   /** Stopping asks first; starting takes nothing away. */
   toggle(row: VirtualKeyRow): void {
-    (row.active ? this.control.stop(row) : this.control.start(row)).subscribe({
-      next: () => this.refreshTable(),
+    const asked: Observable<void | StartKeyChoice> = row.active
+      ? this.control.stop(row)
+      : this.control.start(row);
+    asked.subscribe({
+      next: choice => {
+        if (choice === 'replace') {
+          this.replaceKey(row);
+          return;
+        }
+        this.stopped = row.active ? { id: row.id, name: row.name } : null;
+        this.refreshTable();
+        this.loadCalls();
+      },
       // The interceptor has said what went wrong.
       error: () => undefined,
     });
@@ -404,38 +573,21 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
     }
   }
 
+  /** The page of the key asks, and leads through what comes after. */
   private replaceKey(row: VirtualKeyRow): void {
-    this.dialog
-      .open(DfConfirmDialogComponent, {
-        data: {
-          title: 'apps.key.replaceTitle',
-          message: row.active
-            ? 'apps.key.replaceMessage'
-            : 'apps.key.replaceStopped',
-          confirm: 'apps.key.replace',
-          item: row.name,
-          destructive: true,
-        },
-        restoreFocus: dialogOpener(),
-      })
-      .afterClosed()
-      .pipe(
-        filter(Boolean),
-        switchMap(() =>
-          this.appsService.update(
-            row.id,
-            { api_key: generateApiKey() },
-            { snackbarSuccess: 'apps.key.replaced' }
-          )
-        )
-      )
-      .subscribe(() => this.refreshTable());
+    this.router.navigate(this.linkOf(row) ?? [row.id], {
+      relativeTo: this._activatedRoute,
+      queryParams: { replace: 1 },
+    });
   }
 
-  override deleteRow(row: VirtualKeyRow): void {
-    this.appsService
-      .delete(row.id, { snackbarSuccess: 'apps.deleteSuccess' })
-      .subscribe(() => this.refreshTable());
+  /** Names what nobody would need after it. */
+  override confirmDelete(row: VirtualKeyRow): void {
+    this.control.delete(row).subscribe({
+      next: () => this.refreshTable(),
+      // The interceptor has said what went wrong.
+      error: () => undefined,
+    });
   }
 
   refreshTable(
@@ -454,84 +606,14 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
   }
 
   duplicateApp(row: VirtualKeyRow): void {
-    // First, get the full app details
-    this.appsService
-      .get<AppType>(row.id)
-      .pipe(
-        catchError(error => {
-          console.error('Failed to fetch app details:', error);
-          return throwError(() => error);
-        })
-      )
-      .subscribe(app => {
-        // Get all existing app names for validation
-        this.appsService
-          .getAll<GenericListResponse<AppType>>({ limit: 1000 })
-          .subscribe(allApps => {
-            const existingNames = allApps.resource.map(a => a.name);
-
-            const dialogRef = this.dialog.open(DfDuplicateDialogComponent, {
-              width: '400px',
-              data: {
-                title: 'apps.duplicate.title',
-                message: 'apps.duplicate.message',
-                label: 'apps.duplicate.nameLabel',
-                note: app.roleId
-                  ? this._translateService.translate('apps.duplicate.note')
-                  : undefined,
-                originalName: app.name,
-                existingNames: existingNames,
-              },
-            });
-
-            dialogRef.afterClosed().subscribe(newName => {
-              if (newName) {
-                // Create a copy of the app with the new name
-                // Using snake_case as expected by the API
-                const duplicatedApp = {
-                  name: newName,
-                  description: app.description,
-                  api_key: generateApiKey(),
-                  is_active: app.isActive,
-                  type: app.type,
-                  role_id: app.roleId || null,
-                  // Copy app location specific fields
-                  url: app.url || null,
-                  storage_service_id: app.storageServiceId || null,
-                  storage_container: app.storageContainer || null,
-                  path: app.path || null,
-                  // Copy additional settings
-                  requires_fullscreen: app.requiresFullscreen,
-                  allow_fullscreen_toggle: app.allowFullscreenToggle,
-                  toggle_location: app.toggleLocation,
-                };
-
-                // Wrap in resource array as expected by the API
-                const payload = {
-                  resource: [duplicatedApp],
-                };
-
-                // Create the new app
-                this.appsService
-                  .create<GenericCreateResponse>(payload, {
-                    snackbarSuccess: 'apps.alerts.duplicateSuccess',
-                    fields: '*',
-                    related: 'role_by_role_id',
-                  })
-                  .pipe(
-                    catchError(error => {
-                      console.error('Failed to duplicate app:', error);
-                      return throwError(() => error);
-                    })
-                  )
-                  .subscribe(({ resource }) => {
-                    this.newId = resource[0].id;
-                    this.showAll();
-                  });
-              }
-            });
-          });
-      });
+    this.control.duplicate(row.id).subscribe({
+      next: id => {
+        this.newId = id;
+        this.showAll();
+      },
+      // The interceptor has said what went wrong.
+      error: () => undefined,
+    });
   }
 
   /** A search or filter would hide the row that was just made. */

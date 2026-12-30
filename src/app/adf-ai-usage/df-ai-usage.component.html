@@ -20,12 +20,11 @@
     </button>
     <button
       type="button"
-      mat-icon-button
+      mat-button
       class="usage__refresh"
-      aria-label="Refresh"
       [disabled]="loading"
       (click)="refresh()">
-      <mat-icon svgIcon="refresh"></mat-icon>
+      Read again
     </button>
     <df-ai-budgets-link></df-ai-budgets-link>
   </div>
@@ -42,6 +41,7 @@
       <mat-label>{{ f.label }}</mat-label>
       <mat-select
         multiple
+        placeholder="All"
         [ngModel]="filters[f.key]"
         (ngModelChange)="onSelectChange(f.key, $event)">
         <mat-option
@@ -72,10 +72,10 @@
   </div>
 
   <div *ngIf="errorMessage" class="usage__error" role="alert">
-    <span>{{ errorMessage }}</span>
-    <button mat-stroked-button type="button" (click)="refresh()">
-      Try again
-    </button>
+    <span
+      >{{ errorMessage }}<span class="df-square no" aria-hidden="true"></span
+    ></span>
+    <button class="act" type="button" (click)="refresh()">Try again</button>
   </div>
 
   <div *ngIf="bundle" class="usage__body" [class.usage__body--stale]="loading">
@@ -98,15 +98,13 @@
           <li
             *ngFor="let b of budgets; trackBy: trackBudget"
             [attr.data-status]="b.status">
-            <span class="usage__budget-name">
-              <span
-                class="port"
-                aria-hidden="true"
-                [attr.data-st]="b.status === 'ok' ? 'ok' : 'open'"
-                ><i class="lk"></i><i class="ac"></i
-              ></span>
-              {{ b.label }}
-            </span>
+            <span class="usage__budget-name"
+              ><span class="df-name">{{ b.label }}</span
+              ><span
+                *ngIf="b.status !== 'ok'"
+                class="df-square no"
+                aria-hidden="true"></span
+            ></span>
             <span class="usage__budget-bar" aria-hidden="true">
               <span [style.width.%]="b.spentWidth"></span>
               <span [style.width.%]="b.projectedWidth"></span>

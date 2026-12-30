@@ -1,3 +1,4 @@
+import { DfServerAddressService } from '../../access/df-server-address.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DfUserDetailsBaseComponent } from './df-user-details-base.component';
@@ -17,7 +18,7 @@ import { MatCheckboxChange } from '@angular/material/checkbox';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { ROUTES } from '../../types/routes';
 import { BehaviorSubject, of, throwError } from 'rxjs';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
 import { DfBaseCrudService } from '../../services/df-base-crud.service';
 
 @UntilDestroy({ checkProperties: true })
@@ -100,6 +101,22 @@ describe('DfUserDetailsBaseComponent', () => {
     component.userType = 'users';
     const expectedRoute = `/${ROUTES.ADMIN_SETTINGS}/${ROUTES.USERS}`;
     expect(component.cancelRoute).toEqual(expectedRoute);
+  });
+
+  it('has the address that others use in the text to sign in', () => {
+    const server = TestBed.inject(DfServerAddressService);
+    jest.spyOn(server, 'load').mockReturnValue(of(null));
+    jest.spyOn(server, 'origin').mockReturnValue('https://api.test');
+    const translate = jest.spyOn(TestBed.inject(TranslocoService), 'translate');
+    expect(component.signInText).toBe('');
+    component.toggleSignIn();
+    expect(component.signInText).toBeTruthy();
+    expect(translate).toHaveBeenLastCalledWith(
+      'userManagement.invite.text',
+      expect.objectContaining({
+        address: expect.stringMatching(/^https:\/\/api\.test\//),
+      })
+    );
   });
 
   it('should add password controls', () => {

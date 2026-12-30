@@ -4,7 +4,6 @@ import { DfApi } from './fixtures/df-api';
 
 const PAGE = '/dreamfactory/dist/#/system-settings/config/server-settings';
 const NAV_ENTRY = 'nav-system-settings-config-server-settings';
-const OVERVIEW_CARD = 'a.section-card[aria-label="Server settings"]';
 const INFO_LINK = 'system-info-log-level-change';
 
 /**
@@ -61,18 +60,12 @@ test.describe('Server settings', () => {
     await loginAsAdmin(page);
     await waitForAppReady(page);
 
-    // nav entry
+    // listed with every other page
+    await page.getByTestId('menu-everything').click();
     await expect(
       page.getByTestId('nav-system-settings-config-system-info')
     ).toHaveCount(1);
     await expect(page.getByTestId(NAV_ENTRY)).toHaveCount(0);
-
-    // overview card
-    await page.goto('/dreamfactory/dist/#/system-settings');
-    await expect(
-      page.locator('a.section-card[aria-label="System info"]')
-    ).toBeVisible();
-    await expect(page.locator(OVERVIEW_CARD)).toHaveCount(0);
 
     // System Info "Change" link
     await page.goto('/dreamfactory/dist/#/system-settings/config/system-info');
@@ -90,20 +83,15 @@ test.describe('Server settings', () => {
     expect(serverSettingCalls).toEqual([]);
   });
 
-  test('entry points lead to the page: nav, overview card, System Info link', async ({
+  test('entry points lead to the page: Everything, System Info link', async ({
     page,
   }) => {
     needsSupport();
     await loginAsAdmin(page);
     await waitForAppReady(page);
 
+    await page.getByTestId('menu-everything').click();
     await expect(page.getByTestId(NAV_ENTRY)).toHaveAttribute(
-      'href',
-      /#\/system-settings\/config\/server-settings$/
-    );
-
-    await page.goto('/dreamfactory/dist/#/system-settings');
-    await expect(page.locator(OVERVIEW_CARD)).toHaveAttribute(
       'href',
       /#\/system-settings\/config\/server-settings$/
     );
@@ -128,7 +116,7 @@ test.describe('Server settings', () => {
     // Hash-only change: no reload, so the in-memory login survives.
     await page.goto(PAGE);
 
-    // sidenav label and page header must be translated, not raw i18n keys
+    // The page header must be translated, not raw i18n keys
     await expect(page.locator('body')).toContainText('Server settings');
     await expect(page.locator('body')).not.toContainText(
       /nav\.system-settings/

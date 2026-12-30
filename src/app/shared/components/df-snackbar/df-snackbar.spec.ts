@@ -82,14 +82,23 @@ describe('DfSnackbarComponent', () => {
     expect(component.alertType).toEqual(mockSnackBarData.alertType);
   });
 
-  it('sets the state light from alertType', () => {
-    expect(component.light).toEqual('idle');
+  it('marks only what went wrong', () => {
+    expect(component.tone).toBeUndefined();
     component.alertType = 'error';
-    expect(component.light).toEqual('open');
+    expect(component.tone).toEqual('no');
     component.alertType = 'warning';
-    expect(component.light).toEqual('warn');
+    expect(component.tone).toEqual('un');
     component.alertType = 'success';
-    expect(component.light).toEqual('ok');
+    expect(component.tone).toBeUndefined();
+  });
+
+  it('leads to where what it says can be put right', () => {
+    const at = () =>
+      fixture.nativeElement.querySelector('[data-testid="snackbar-link"]');
+    expect(at()).toBeNull();
+    component.link = { text: 'Enter it', path: '/system-settings' };
+    fixture.detectChanges();
+    expect(at().getAttribute('href')).toBe('/system-settings');
   });
 
   it('should call dismissWithAction onAction', () => {

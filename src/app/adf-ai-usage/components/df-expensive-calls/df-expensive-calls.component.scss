@@ -1,3 +1,4 @@
+@use '../../../../styles/screens' as *;
 @use '../usage-table';
 
 :host {
@@ -9,10 +10,6 @@
 .exp__table {
   @include usage-table.table;
 
-  th,
-  td {
-    padding: 0 12px;
-  }
   .exp__text {
     text-align: left;
   }
@@ -20,18 +17,35 @@
 .exp__provider {
   display: block;
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
-}
-.port {
-  margin-right: 4px;
-  vertical-align: 2px;
+  font: var(--df-type-small);
 }
 
-@media (max-width: 599px) {
+/* On a phone a call is a record: model and cost, then who, how and when. */
+@include phone {
   .exp__table {
+    thead {
+      display: none;
+    }
+    tbody {
+      display: block;
+      border-top: 1px solid var(--df-text);
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--df-gap-word) var(--df-gap-item);
+      height: auto;
+      padding: var(--df-gap-control) 0;
+      border-bottom: 1px solid var(--df-border);
+    }
     th,
     td {
-      padding: 6px 8px;
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+    .exp__model {
+      flex: 1 1 60%;
       white-space: normal;
       overflow-wrap: anywhere;
     }

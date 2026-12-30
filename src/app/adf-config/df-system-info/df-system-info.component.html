@@ -4,7 +4,6 @@
   type="button"
   data-testid="system-info-copy"
   (click)="copyAll()">
-  <mat-icon svgIcon="content_copy"></mat-icon>
   <span aria-live="polite">{{
     (copied ? 'systemInfo.copied' : 'systemInfo.copyAll') | transloco
   }}</span>
@@ -13,7 +12,7 @@
   *ngFor="let section of sections; trackBy: trackByHeading"
   class="df-section">
   <h2>{{ section.heading | transloco }}</h2>
-  <ul class="facts" [ngClass]="section.listClass">
+  <ul class="facts df-list" [ngClass]="section.listClass">
     <li
       *ngFor="let fact of section.facts; trackBy: trackByLabel"
       [attr.data-testid]="fact.testId">
@@ -28,6 +27,7 @@
         }}</ng-template>
         <a
           *ngIf="fact.changeLink && (canEditServerSettings$ | async)"
+          class="df-link"
           [routerLink]="fact.changeLink"
           data-testid="system-info-log-level-change"
           >{{ 'systemInfo.instance.logLevelChange' | transloco }}</a
@@ -38,7 +38,7 @@
 </section>
 <section *ngIf="packages.length" class="df-section system-info-packages">
   <h2>{{ 'systemInfo.packages' | transloco }}</h2>
-  <ul class="packages">
+  <ul class="packages df-name">
     <li *ngFor="let package of packages; trackBy: trackByName">
       <span>{{ package.name }}</span>
       <span>{{ package.version }}</span>

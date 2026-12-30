@@ -2,12 +2,52 @@
 <p class="paywall__feature" *ngIf="featureKey as key">
   {{ key | transloco: { name: serviceName } }}
 </p>
-<p class="paywall__contact">
-  <a href="tel:+14159935877">+1 415-993-5877</a>
-  <a href="mailto:info@dreamfactory.com">info&#64;dreamfactory.com</a>
+<div class="paywall__ways">
+  <ng-container *ngIf="offersTrial$ | async; else onlyTalk">
+    <a
+      mat-flat-button
+      color="primary"
+      data-testid="paywall-trial"
+      [href]="trialUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      [attr.aria-describedby]="noteId"
+      >{{ 'paywall.trial' | transloco }}</a
+    >
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="paywall-talk"
+      [attr.aria-expanded]="talking"
+      [attr.aria-controls]="contactId"
+      (click)="talk()">
+      {{ 'paywall.talk' | transloco }}
+    </button>
+  </ng-container>
+  <ng-template #onlyTalk>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="paywall-talk"
+      [attr.aria-expanded]="talking"
+      [attr.aria-controls]="contactId"
+      (click)="talk()">
+      {{ 'paywall.talk' | transloco }}
+    </button>
+  </ng-template>
+</div>
+<p class="paywall__note" [id]="noteId" *ngIf="offersTrial$ | async">
+  {{ 'paywall.trialNote' | transloco }}
 </p>
-<div
-  #calendlyWidget
-  class="calendly-inline-widget"
-  role="region"
-  [attr.aria-label]="'paywall.booking' | transloco"></div>
+<div [id]="contactId" [hidden]="!talking" data-testid="paywall-contact">
+  <p class="paywall__contact">
+    <a href="tel:+14159935877">+1 415-993-5877</a>
+    <a href="mailto:info@dreamfactory.com">info&#64;dreamfactory.com</a>
+  </p>
+  <div
+    #calendlyWidget
+    class="calendly-inline-widget"
+    role="region"
+    [attr.aria-label]="'paywall.booking' | transloco"></div>
+</div>

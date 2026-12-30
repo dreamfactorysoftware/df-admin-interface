@@ -7,20 +7,27 @@
 </a>
 
 <ng-template #toggles>
-  <mat-slide-toggle
-    *ngFor="let s of shown; trackBy: trackById"
-    color="primary"
-    data-testid="semantic-switch"
-    [checked]="s.semanticCatalog"
-    [aria-label]="
-      'semanticCatalog.switch.label' | transloco: { server: s.label }
-    "
-    (change)="flip(s, $event)"
-    >{{ s.label }}</mat-slide-toggle
-  >
+  <ng-container *ngFor="let s of shown; trackBy: trackById">
+    <mat-slide-toggle
+      color="primary"
+      data-testid="semantic-switch"
+      [checked]="s.semanticCatalog"
+      [aria-label]="
+        'semanticCatalog.switch.label' | transloco: { server: s.label }
+      "
+      (change)="flip(s, $event)"
+      >{{ s.label }}</mat-slide-toggle
+    >
+    <span
+      *ngIf="s.semanticCatalog && begun.includes(s.id)"
+      class="reconnect"
+      data-testid="semantic-reconnect"
+      >{{ 'semanticCatalog.switch.reconnect' | transloco }}</span
+    >
+  </ng-container>
   <button
     *ngIf="shown.length < servers.length"
-    mat-button
+    class="act"
     type="button"
     data-testid="semantic-switches-all"
     (click)="unfold()">

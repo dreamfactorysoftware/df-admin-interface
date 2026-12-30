@@ -1,7 +1,6 @@
+@use '../../../styles/screens' as *;
 @use '../aa-grid' as *;
-@use '../../adf-data-masking/dm-controls' as *;
 @include aa-grid;
-@include dm-select;
 
 :host {
   display: block;
@@ -17,26 +16,26 @@
 
 .row {
   grid-template-columns:
-    104px minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.75fr)
-    minmax(0, 1.8fr) 196px;
+    128px minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.75fr)
+    minmax(0, 1.8fr) 196px; /* design: the longest result */
   // Every row's main line sits in the same track; a reason adds a line.
   align-content: start;
-  grid-template-rows: var(--df-row-height);
+  grid-template-rows: var(--df-row);
   row-gap: 0;
 
   &.head {
-    grid-template-rows: 32px;
+    grid-template-rows: var(--df-head);
   }
 
   &.has-reason {
-    padding-bottom: var(--df-space-2);
+    padding-bottom: var(--df-gap-control);
   }
 }
 
 .result {
   align-items: center;
   display: flex;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
 }
 
 .status,
@@ -51,25 +50,24 @@
   -webkit-line-clamp: 2;
   color: var(--df-text-2);
   display: -webkit-box;
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
   grid-column: 2 / -1;
-  margin-top: -6px;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
 
 .reason-code {
-  margin-left: var(--df-space-2);
+  margin-left: var(--df-gap-control);
 }
 
 .more {
-  padding: var(--df-space-3) 0;
+  padding: var(--df-gap-control) 0;
 }
 
 // Phones: one filter select and Refresh share a line. Each row reads
 // request, result and when, then who (with the scope), the person, and the
 // reason; empty placeholders drop out.
-@media (max-width: 600px) {
+@include phone {
   .filters {
     display: none;
   }

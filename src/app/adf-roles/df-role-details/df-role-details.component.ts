@@ -1,6 +1,13 @@
 import { NgIf, NgTemplateOutlet } from '@angular/common';
 import { TextFieldModule } from '@angular/cdk/text-field';
-import { Component, ElementRef, Inject, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Inject,
+  OnDestroy,
+  OnInit,
+  inject,
+} from '@angular/core';
 import {
   FormArray,
   FormBuilder,
@@ -13,7 +20,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import {
   EMPTY,
@@ -57,11 +64,24 @@ import {
   isBlank,
   toRoleRow,
 } from '../df-roles-access/access-row';
+import { DfRehearsalSinceComponent } from 'src/app/shared/rehearsal/df-rehearsal-since.component';
+import { DfRehearsalService } from 'src/app/shared/rehearsal/df-rehearsal.service';
+import { watchedAfter } from 'src/app/shared/rehearsal/watched-after';
+import type {
+  Rehearsal,
+  Watched,
+} from 'src/app/shared/rehearsal/rehearsal.types';
 import { DfRoleKeysComponent } from '../df-role-keys/df-role-keys.component';
 import { DfRoleReachComponent } from '../df-role-reach/df-role-reach.component';
 import { ROLE_WITH_ACCESS } from '../resolvers/role.resolver';
 import { DfRolesAccessComponent } from '../df-roles-access/df-roles-access.component';
-import { fitsTicks } from '../role-rows';
+import { DfRoleCallsService } from '../df-role-effect/df-role-calls.service';
+import { DfRoleEffectComponent } from '../df-role-effect/df-role-effect.component';
+import { pressId } from 'src/app/shared/interceptors/change-id.interceptor';
+import { DfRoleUndoService, RoleSaved } from '../df-role-undo.service';
+import { Rights } from '../role-effect';
+import { RoleRow, fitsTicks } from '../role-rows';
+import { SavedRights } from '../role-undo';
 
 const PATHS_OPEN = 'dfRolePathsOpen';
 
@@ -70,6 +90,7 @@ const PATHS_OPEN = 'dfRolePathsOpen';
   templateUrl: './df-role-details.component.html',
   styleUrls: ['./df-role-details.component.scss'],
   standalone: true,
+  providers: [DfRoleCallsService],
   imports: [
     NgIf,
     NgTemplateOutlet,
@@ -79,17 +100,21 @@ const PATHS_OPEN = 'dfRolePathsOpen';
     TextFieldModule,
     MatInputModule,
     MatFormFieldModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     MatButtonModule,
     DfDisclosureComponent,
     DfLookupKeysComponent,
+    DfRoleEffectComponent,
+    DfRehearsalSinceComponent,
     DfRoleKeysComponent,
     DfRoleReachComponent,
     DfRolesAccessComponent,
     DfAlertComponent,
   ],
 })
-export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
+export class DfRoleDetailsComponent
+  implements OnInit, OnDestroy, HasUnsavedChanges
+{
   roleForm: FormGroup;
   type = '';
   alertMsg = '';
@@ -99,6 +124,8 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
   originalLookupKeyIds: number[] = [];
   /** The role as it was opened; saving replaces all of it. */
   private opened = '';
+  /** What it allowed then, to compare the form with. */
+  savedRights: Rights = { active: true, rows: [] };
   /** What the form said when it was opened or saved. */
   private untouched = '';
   services: ServiceResponseObj[] = [];
@@ -110,6 +137,15 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
   /** Arrived here from the create form: offer the next step. */
   created = false;
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly undo = inject(DfRoleUndoService);
+  /** What Undo beside those calls takes back. */
+  lastSaved: RoleSaved | null = null;
+  private rehearsal = inject(DfRehearsalService);
+  /** What saving would do to the programs with this role. */
+  rehearsed: Rehearsal | null = null;
+  /** Their calls since it was saved. */
+  watched: Watched | null = null;
+  private gone = false;
 
   constructor(
     @Inject(ROLE_SERVICE_TOKEN)
@@ -142,13 +178,16 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
       if (type === 'create') {
         this.preselectService(Number(query?.get('service')), services);
       }
+      const rows = this.serviceAccess.controls
+        .map(control => toRoleRow(control as FormGroup, String))
+        .filter((row): row is RoleRow => !!row);
       this.pathsOpen =
-        remembersPaths() ||
-        this.serviceAccess.controls.some(control => {
-          const row = toRoleRow(control as FormGroup, String);
-          return !!row && !fitsTicks(row);
-        });
+        remembersPaths() || rows.some(row => !fitsTicks(row, rows));
     });
+  }
+
+  ngOnDestroy(): void {
+    this.gone = true;
   }
 
   /** Shows a role as the server has it. */
@@ -187,7 +226,55 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
         })
       )
     );
+    this.savedRights = this.rights();
   }
+
+  /** What the role in the form allows. */
+  readonly rights = (): Rights => ({
+    active: !!this.roleForm.getRawValue().active,
+    rows: this.serviceAccess.controls
+      .filter((_, i) => this.visibilityArray[i])
+      .map(control => toRoleRow(control as FormGroup, this.nameOf))
+      .filter((row): row is RoleRow => !!row),
+  });
+
+  /** Every row as the server takes it; one that is to go has no role. */
+  private allRows({
+    id,
+    serviceAccess,
+  }: {
+    id: number;
+    serviceAccess: AccessForm[];
+  }) {
+    return serviceAccess.map((val, index) => ({
+      id: val.id,
+      roleId: this.visibilityArray[index] ? id : null,
+      serviceId: val.service === 0 ? null : val.service,
+      component: val.component,
+      verbMask: val.access.reduce((acc, cur) => acc + cur, 0), // add up all the values in the array
+      requestorMask: val.requester.reduce((acc, cur) => acc + cur, 0), // 1 = API, 2 = SCRIPT, 3 = API & SCRIPT
+      filters: val.advancedFilters.map((filter: any) => ({
+        name: filter.expandField,
+        operator: filter.expandOperator,
+        value: filter.expandValue,
+      })),
+      filterOp: val.advancedFilters[0]?.filterOp,
+    }));
+  }
+
+  /** What the role would allow, for the rehearsal. */
+  readonly accessRows = (): unknown[] =>
+    this.allRows(this.roleForm.getRawValue()).filter(
+      ({ roleId, serviceId, component }, index) =>
+        roleId !== null &&
+        component !== null &&
+        // Null is every API; a row where none is chosen is not one yet.
+        (serviceId !== null ||
+          this.serviceAccess.at(index)?.value.service === 0)
+    );
+
+  private nameOf = (id: number): string | undefined =>
+    this.services.find(service => service.id === id)?.name;
 
   /** All that a save would send, to tell whether anything was changed. */
   private state(): string {
@@ -266,34 +353,20 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
       return;
     }
     this.showAlert = false;
+    // Not a save, which would take the way back of the one before.
+    if (this.type === 'edit' && !overwrite && !this.hasUnsavedChanges()) {
+      this.triggerAlert('info', 'roles.nothingToSave');
+      return;
+    }
     const payload: RolePayload = {
       id: formValue.id,
       name: formValue.name,
       description: formValue.description,
-      isActive: formValue.active,
-      roleServiceAccessByRoleId: formValue.serviceAccess.map(
-        (val: AccessForm, index: number) => {
-          const filtersArray = val.advancedFilters.map((filter: any) => ({
-            name: filter.expandField,
-            operator: filter.expandOperator,
-            value: filter.expandValue,
-          }));
-          const filterOp = val.advancedFilters.map(
-            (filter: any) => filter.filterOp
-          );
-          const roleId = this.visibilityArray[index] ? formValue.id : null;
-          return {
-            id: val.id,
-            roleId: roleId,
-            serviceId: val.service === 0 ? null : val.service,
-            component: val.component,
-            verbMask: val.access.reduce((acc, cur) => acc + cur, 0), // add up all the values in the array
-            requestorMask: val.requester.reduce((acc, cur) => acc + cur, 0), // 1 = API, 2 = SCRIPT, 3 = API & SCRIPT
-            filters: filtersArray,
-            filterOp: filterOp[0],
-          };
-        }
-      ),
+      // A new one works; only a saved one can be switched off.
+      isActive: this.type === 'edit' ? formValue.active : true,
+      roleServiceAccessByRoleId: this.allRows(
+        formValue
+      ) as unknown as RolePayload['roleServiceAccessByRoleId'],
       lookupByRoleId: this.getLookupKeysWithDeletions(formValue),
     };
     const createPayload = {
@@ -301,15 +374,20 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
     };
     if (this.type === 'edit' && payload.id) {
       const id = payload.id;
-      const outdated$ = overwrite
-        ? of(false)
-        : this.roleService
-            .get(id, { ...ROLE_WITH_ACCESS, errorHandling: 'silent' })
-            .pipe(
-              map(now => JSON.stringify(now) !== this.opened),
-              // The save itself says what is wrong.
-              catchError(() => of(false))
-            );
+      let before: SavedRights | null = null;
+      const watched = watchedAfter(this.rehearsal, this.rehearsed);
+      // Fixed here: the write waits for an answer first.
+      const press = pressId();
+      const outdated$ = this.roleService
+        .get<SavedRights>(id, { ...ROLE_WITH_ACCESS, errorHandling: 'silent' })
+        .pipe(
+          map(now => {
+            before = now;
+            return !overwrite && JSON.stringify(now) !== this.opened;
+          }),
+          // The save itself says what is wrong.
+          catchError(() => of(false))
+        );
       this.saving = true;
       outdated$
         .pipe(
@@ -319,7 +397,6 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
               ? EMPTY
               : this.roleService.update(id, payload, {
                   errorHandling: 'toast-off',
-                  snackbarSuccess: 'roles.updateSuccess',
                 });
           }),
           catchError(err => {
@@ -332,6 +409,11 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
           }),
           // Saving stays closed until the new rows have their ids.
           switchMap(() => this.showSaved(id)),
+          tap(after => {
+            this.watched = watched;
+            this.rehearsed = null;
+            this.saySaved(id, before, after, press);
+          }),
           finalize(() => (this.saving = false))
         )
         .subscribe();
@@ -361,9 +443,9 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   /** New rows have an id now, which the next save has to name. */
-  private showSaved(id: number): Observable<unknown> {
+  private showSaved(id: number): Observable<SavedRights | null> {
     return this.roleService
-      .get(id, { ...ROLE_WITH_ACCESS, errorHandling: 'silent' })
+      .get<SavedRights>(id, { ...ROLE_WITH_ACCESS, errorHandling: 'silent' })
       .pipe(
         tap(role => {
           this.fill(role);
@@ -376,9 +458,38 @@ export class DfRoleDetailsComponent implements OnInit, HasUnsavedChanges {
         // Saving again without the ids would add the new rows twice.
         catchError(() => {
           this.goBack();
-          return EMPTY;
+          return of(null);
         })
       );
+  }
+
+  /** `before` and `after` are null where they could not be read. */
+  private saySaved(
+    id: number,
+    before: SavedRights | null,
+    after: SavedRights | null,
+    press: string
+  ): void {
+    if (!before || !after) {
+      this.snackbarService.openSnackBar('roles.updateSuccess', 'success');
+      return;
+    }
+    const here = () => !this.gone && this.roleForm.getRawValue().id === id;
+    this.lastSaved = {
+      id,
+      before,
+      after,
+      press,
+      roles: this.roleService,
+      nameOf: this.nameOf,
+      edited: () => here() && this.hasUnsavedChanges(),
+      restored: () => {
+        this.watched = null;
+        this.scopeService.refresh();
+        if (here()) this.showSaved(id).subscribe();
+      },
+    };
+    this.undo.saved(this.lastSaved);
   }
 
   /** Map server validation errors onto controls; banner shows whatever

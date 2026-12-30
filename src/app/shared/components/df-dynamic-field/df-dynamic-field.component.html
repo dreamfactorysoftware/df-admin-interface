@@ -28,23 +28,22 @@
   <button
     *ngIf="showSecretEye || typedPassword"
     matSuffix
-    mat-icon-button
+    class="act"
     type="button"
     data-testid="config-secret-eye"
     [attr.aria-label]="
-      schema.type === 'password' ? ('showPassword' | transloco) : 'Show value'
+      (secretRevealed ? 'hide' : 'show') +
+        (schema.type === 'password' ? 'Password' : 'Value') | transloco
     "
-    [attr.aria-pressed]="secretRevealed"
     (click)="toggleSecretReveal($event)">
-    <mat-icon
-      [svgIcon]="secretRevealed ? 'visibility_off' : 'visibility'"></mat-icon>
+    {{ (secretRevealed ? 'hide' : 'show') | transloco }}
   </button>
-  <df-field-info
-    *ngIf="schema.description"
-    matSuffix
-    [label]="schema.label"
-    [text]="schema.description"></df-field-info>
-  <mat-hint *ngIf="hint">{{ hint }}</mat-hint>
+  <mat-hint *ngIf="hint; else about">{{ hint }}</mat-hint>
+  <ng-template #about>
+    <mat-hint *ngIf="showLabel && schema.description as text">
+      <df-field-info [label]="schema.label" [text]="text"></df-field-info>
+    </mat-hint>
+  </ng-template>
   <mat-error *ngIf="control.hasError('required')">{{
     (isSelect ? 'validation.choose' : 'validation.enter')
       | transloco: { field: fieldName }
@@ -69,26 +68,26 @@
   <span class="file">{{
     control.value ? control.value.name : ('noFileSelected' | transloco)
   }}</span>
-  <df-field-info
-    *ngIf="schema.description"
-    [label]="schema.label"
-    [text]="schema.description"></df-field-info>
 </div>
+<df-field-info
+  *ngIf="showLabel && schema.type === 'file_certificate' && schema.description"
+  [label]="schema.label"
+  [text]="schema.description"></df-field-info>
 
 <div class="row" *ngIf="schema.type === 'boolean'">
-  <mat-slide-toggle
+  <mat-checkbox
     [formControl]="control"
     color="primary"
-    [attr.aria-label]="schema.label"
+    [aria-label]="showLabel ? '' : schema.label"
     ><ng-container *ngIf="showLabel">{{
       schema.label
-    }}</ng-container></mat-slide-toggle
+    }}</ng-container></mat-checkbox
   >
-  <df-field-info
-    *ngIf="schema.description"
-    [label]="schema.label"
-    [text]="schema.description"></df-field-info>
 </div>
+<df-field-info
+  *ngIf="showLabel && schema.type === 'boolean' && schema.description"
+  [label]="schema.label"
+  [text]="schema.description"></df-field-info>
 
 <mat-form-field
   *ngIf="schema.type === 'event_picklist'"
@@ -101,6 +100,7 @@
     [formControl]="control"
     [matAutocomplete]="auto"
     [attr.aria-label]="schema.label"
+    (input)="readEvents()"
     (blur)="onTouched()" />
   <mat-autocomplete #auto="matAutocomplete">
     <mat-option

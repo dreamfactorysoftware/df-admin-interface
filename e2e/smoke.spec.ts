@@ -49,6 +49,9 @@ test.describe('Admin UI smoke', () => {
       const url = `/dreamfactory/dist/#${p}`;
       const responses: number[] = [];
       page.on('response', r => {
+        // The page asks every API whether it answers; one that points nowhere
+        // does not, and that is said on the page.
+        if (/\/(_table\?as_list=true&refresh=true)?$/.test(r.url())) return;
         if (r.url().includes('/api/v2/')) responses.push(r.status());
       });
       await page.goto(url);

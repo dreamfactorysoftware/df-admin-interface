@@ -1,7 +1,6 @@
+@use '../../../styles/screens' as *;
 @use '../aa-grid' as *;
-@use '../../adf-data-masking/dm-controls' as *;
 @include aa-grid;
-@include dm-field('field');
 
 :host {
   display: block;
@@ -9,14 +8,15 @@
 
 .toolbar {
   flex-wrap: nowrap;
+  gap: var(--df-gap-control);
 }
 
 .issuer-field {
-  flex: 0 1 440px;
+  flex: 0 1 var(--df-field-l);
   min-width: 0;
 
   input {
-    font-family: var(--df-font-mono);
+    font: var(--df-type-code);
   }
 
   &.is-invalid {
@@ -27,13 +27,13 @@
 
 .bad {
   color: var(--df-danger);
-  margin: calc(-1 * var(--df-space-2)) 0 var(--df-space-4);
+  margin: 0 0 var(--df-gap-item);
 }
 
 .row {
   grid-template-columns:
     minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.5fr)
-    64px 40px;
+    64px 72px; /* design: a switch and one word */
 }
 
 .name,
@@ -56,8 +56,8 @@
   box-sizing: border-box;
   display: inline-flex;
   max-width: 100%;
-  min-height: 32px;
-  padding: 3px 6px 3px 4px;
+  min-height: var(--df-control);
+  padding: var(--df-gap-word) var(--df-inset);
   vertical-align: middle;
   width: auto;
 
@@ -67,9 +67,9 @@
   }
 
   ::ng-deep .mat-mdc-select-trigger {
-    gap: 6px;
+    gap: var(--df-gap-control);
     height: auto;
-    min-height: 24px;
+    min-height: var(--df-control-word);
     width: auto;
   }
 
@@ -78,25 +78,21 @@
     white-space: normal;
     width: auto;
   }
-
-  ::ng-deep .mat-mdc-select-placeholder {
-    padding: 0 var(--df-space-1);
-  }
 }
 
 // "All scopes" is words, not a scope name.
 .chip.all {
-  font-family: inherit;
+  font: inherit;
 }
 
 // The panel sizes to its options, never narrower than this.
 ::ng-deep .aa-scope-panel {
-  min-width: 200px;
+  min-width: var(--df-field-m);
 }
 
 // Phones: name and its switch lead, then the issuer, then the scopes
 // control; Remove sits beside the issuer.
-@media (max-width: 600px) {
+@include phone {
   .row:not(.head) {
     grid-template-areas:
       'name toggle'

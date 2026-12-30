@@ -1,3 +1,4 @@
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { Component, OnInit, inject } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -60,6 +61,7 @@ export class DfAaGrantsComponent implements OnInit {
   revoke(g: AauthGrant): void {
     this.dialog
       .open(DfAaConfirmDialogComponent, {
+        ...DF_DIALOG.small,
         autoFocus: 'dialog',
         data: {
           title: this.store.t('grants.confirmRevoke.title'),

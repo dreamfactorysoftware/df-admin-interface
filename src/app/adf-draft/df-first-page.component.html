@@ -1,0 +1,410 @@
+<ng-container *ngIf="connected() as api; else start">
+  <h1 class="df-title df-headline" tabindex="-1" data-testid="first-connected">
+    {{
+      (api.tables.length === 1
+        ? 'draft.connected.one'
+        : 'draft.connected.title'
+      ) | transloco: { api: api.label, n: api.tables.length }
+    }}<df-mark
+      tone="on"
+      [word]="'draft.connected.mark' | transloco"
+      [quiet]="true"></df-mark>
+  </h1>
+  <p class="sub">{{ 'draft.connected.text' | transloco }}</p>
+  <div class="two">
+    <div>
+      <span class="label">{{ 'draft.connected.with' | transloco }}</span>
+      <div class="box words">
+        <ng-container *ngIf="settings().length; else plainApi">
+          <span *ngIf="engineLabel()"
+            ><b>{{ engineLabel() }}</b
+            ><em>{{ 'draft.setting.engine' | transloco }}</em></span
+          >
+          <span *ngFor="let one of settings(); trackBy: byName"
+            ><b>{{ one.value ?? '••••••••' }}</b
+            ><em>{{ 'draft.setting.' + one.name | transloco }}</em></span
+          >
+        </ng-container>
+        <ng-template #plainApi
+          ><span
+            ><b>{{ api.label }}</b></span
+          ></ng-template
+        >
+      </div>
+    </div>
+    <label class="df-field">
+      {{ 'draft.first.who' | transloco }}
+      <input
+        #who
+        autocomplete="off"
+        data-testid="first-who"
+        [placeholder]="'draft.first.whoExample' | transloco"
+        [value]="wish()"
+        (input)="wish.set(who.value)"
+        (keydown.enter)="draft()" />
+      <span class="words" *ngIf="words().length">
+        <span *ngFor="let word of words(); trackBy: byIndex"
+          ><b [class.plain]="word.as === 'filler'">{{ word.text }}</b
+          ><em *ngIf="word.as !== 'filler'">{{
+            'draft.took.' + word.as | transloco
+          }}</em></span
+        >
+      </span>
+    </label>
+  </div>
+  <div class="actions">
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="first-draft"
+      (click)="draft()">
+      {{
+        (wish().trim() ? 'draft.first.draft' : 'draft.first.byHand') | transloco
+      }}
+    </button>
+    <button
+      type="button"
+      class="act"
+      [attr.aria-disabled]="leaving() || null"
+      (click)="disconnect()">
+      {{ 'draft.connected.disconnect' | transloco }}
+    </button>
+  </div>
+  <table class="now">
+    <thead>
+      <tr>
+        <th scope="col">
+          {{ 'draft.grid.data' | transloco }}<small>{{ api.label }}</small>
+        </th>
+        <th scope="col">
+          {{ 'draft.first.you' | transloco
+          }}<small>{{ 'draft.first.youAs' | transloco }}</small>
+        </th>
+        <th scope="col">{{ 'draft.connected.withKey' | transloco }}</th>
+        <th scope="col">{{ 'draft.first.keyless' | transloco }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <ng-container
+        *ngFor="let table of shownTables(); let first = first; trackBy: byText">
+        <tr>
+          <th scope="row">
+            <button
+              type="button"
+              class="df-fold df-name"
+              [attr.data-testid]="'first-rows-' + table"
+              [attr.aria-expanded]="opened() === table"
+              (click)="openRows(table)">
+              {{ table }}
+            </button>
+          </th>
+          <td class="df-name">{{ table }}</td>
+          <td>{{ first ? ('draft.connected.nothing' | transloco) : '' }}</td>
+          <td>{{ first ? ('draft.connected.nothing' | transloco) : '' }}</td>
+        </tr>
+        <tr *ngIf="opened() === table" class="rows">
+          <td [attr.colspan]="narrow() ? 3 : 4">
+            <df-table-rows
+              *ngIf="mayRead(); else asks"
+              [api]="api.name"
+              [table]="table"></df-table-rows>
+            <ng-template #asks>
+              <span class="note" role="status">{{
+                'draft.connected.reads' | transloco
+              }}</span>
+            </ng-template>
+          </td>
+        </tr>
+      </ng-container>
+      <tr *ngIf="api.tables.length > shownTables().length">
+        <th scope="row">
+          {{
+            'draft.grid.rest'
+              | transloco: { n: api.tables.length - shownTables().length }
+          }}
+        </th>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+</ng-container>
+
+<ng-template #start>
+  <h1 class="df-title df-headline" tabindex="-1" data-testid="first-page">
+    {{ (another ? 'draft.first.another' : 'draft.first.title') | transloco }}
+  </h1>
+  <table *ngIf="!another" class="example">
+    <thead>
+      <tr>
+        <th scope="col">
+          {{ 'draft.first.example' | transloco
+          }}<small>{{ 'draft.first.madeUp' | transloco }}</small>
+        </th>
+        <th scope="col">
+          {{ 'draft.first.you' | transloco
+          }}<small>{{ 'draft.first.youAs' | transloco }}</small>
+        </th>
+        <th scope="col">
+          {{ 'draft.first.agent' | transloco
+          }}<small>{{ 'draft.first.allowed' | transloco }}</small>
+        </th>
+        <th scope="col">
+          {{ 'draft.first.app' | transloco
+          }}<small>{{ 'draft.first.allowed' | transloco }}</small>
+        </th>
+        <th scope="col">
+          {{ 'draft.first.keyless' | transloco
+          }}<small>{{ 'draft.first.stranger' | transloco }}</small>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr
+        *ngFor="let one of person; let first = first; trackBy: byName"
+        [class.black]="one.name === 'ssn'">
+        <th scope="row">{{ 'draft.person.' + one.name | transloco }}</th>
+        <td>{{ one.you }}</td>
+        <ng-container *ngIf="one.name !== 'ssn'; else bar">
+          <td>
+            <ng-container *ngIf="one.agent; else covered">{{
+              one.agent
+            }}</ng-container>
+            <span *ngIf="first && !one.agent" class="note" aria-hidden="true">{{
+              'arrives.covered' | transloco
+            }}</span>
+          </td>
+          <td>
+            <ng-container *ngIf="one.app; else covered">{{
+              one.app
+            }}</ng-container>
+          </td>
+          <td>{{ first ? ('draft.connected.nothing' | transloco) : '' }}</td>
+        </ng-container>
+        <ng-template #bar>
+          <td class="bar">{{ 'arrives.covered' | transloco }}</td>
+          <td class="bar">
+            <span class="cdk-visually-hidden">{{
+              'arrives.covered' | transloco
+            }}</span>
+          </td>
+          <td class="bar">{{ 'draft.connected.nothing' | transloco }}</td>
+        </ng-template>
+        <ng-template #covered
+          ><df-covered
+            [chars]="first ? 11 : 8"
+            [word]="'arrives.covered' | transloco"></df-covered
+        ></ng-template>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="ways">
+    <section *ngIf="!another">
+      <h2>{{ 'draft.first.sample' | transloco }}</h2>
+      <p>{{ 'draft.first.sampleText' | transloco }}</p>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="use-sample-data"
+        [attr.aria-disabled]="!!sample.step() || null"
+        (click)="useSample()">
+        {{ 'draft.first.useSample' | transloco }}
+      </button>
+      <p *ngIf="sample.step() as step" class="small quiet" role="status">
+        {{ 'services.sample.step.' + step | transloco }}
+      </p>
+      <p *ngIf="sampleProblem() as text" class="wrong" role="alert">
+        {{ text | transloco }}
+      </p>
+    </section>
+
+    <section
+      class="own"
+      (dragover)="$event.preventDefault()"
+      (drop)="onDrop($event)">
+      <h2 *ngIf="!another">{{ 'draft.first.own' | transloco }}</h2>
+      <ng-container *ngIf="parts(); else paste">
+        <div class="box words" data-testid="first-read">
+          <span *ngIf="engineLabel()"
+            ><b>{{ engineLabel() }}</b
+            ><em>{{ 'draft.setting.engine' | transloco }}</em></span
+          >
+          <span *ngFor="let one of settings(); trackBy: byName"
+            ><b>{{ one.value ?? '••••••••' }}</b
+            ><em>{{ 'draft.setting.' + one.name | transloco }}</em></span
+          >
+        </div>
+        <div #fields *ngIf="gaps().length" class="df-form">
+          <p
+            data-testid="first-missing"
+            [class.wrong]="gapAsked()"
+            [attr.role]="gapAsked() ? 'alert' : 'status'">
+            {{ 'draft.first.missing' | transloco: { what: gapNames() } }}
+          </p>
+          <label *ngFor="let gap of gaps(); trackBy: byText" class="df-field">
+            <span>{{ 'draft.setting.' + gap | transloco }}</span>
+            <input
+              #one
+              spellcheck="false"
+              autocomplete="off"
+              [name]="gap"
+              [type]="gap === 'password' ? 'password' : 'text'"
+              [attr.data-testid]="'first-' + gap"
+              (input)="onFill(gap, one)"
+              (keydown.enter)="connect()" />
+          </label>
+          <p *ngIf="leftOut()" role="status" data-testid="first-left-out">
+            {{ 'draft.first.leftOut' | transloco }}
+          </p>
+        </div>
+        <div #which *ngIf="!engine()" class="which">
+          <p
+            [class.wrong]="engineAsked()"
+            [attr.role]="engineAsked() ? 'alert' : null">
+            {{ 'draft.first.which' | transloco }}
+          </p>
+          <div class="actions">
+            <button
+              *ngFor="let type of shownTypes(); trackBy: byName"
+              mat-stroked-button
+              type="button"
+              (click)="picked.set(type.name)">
+              {{ type.label }}
+            </button>
+          </div>
+        </div>
+        <p *ngIf="noDriver()" class="wrong" role="alert">
+          {{ 'draft.first.noDriver' | transloco: { type: engineLabel() } }}
+        </p>
+        <df-driver-missing
+          *ngIf="driverMissing()"
+          [type]="engine() ?? ''"
+          [label]="engineLabel() ?? ''"
+          (loaded)="onDriver()"></df-driver-missing>
+        <p
+          *ngIf="!driverMissing() && problem() as wrong"
+          class="wrong"
+          role="alert">
+          {{
+            wrong.id
+              ? ('services.connect.problem.' + wrong.id | transloco)
+              : wrong.text
+          }}
+          {{ 'services.connect.notCreated' | transloco }}
+        </p>
+        <ng-container *ngIf="problem() as wrong">
+          <df-call-log
+            *ngIf="!wrong.id && wrong.trace"
+            [number]="wrong.trace"
+            [said]="wrong.text"></df-call-log>
+          <df-certificate-trust
+            *ngIf="wrong.id === 'certificate'"
+            [possible]="!!wrong.trust"
+            [busy]="connecting()"
+            (trust)="
+              wrong.trust && trustCertificate(wrong.trust)
+            "></df-certificate-trust>
+        </ng-container>
+        <div class="actions">
+          <button
+            *ngIf="!driverMissing()"
+            mat-flat-button
+            color="primary"
+            type="button"
+            data-testid="first-connect"
+            [attr.aria-disabled]="
+              connecting() || !engine() || noDriver() || null
+            "
+            (click)="connect()">
+            {{
+              (connecting() ? 'draft.first.connecting' : 'draft.first.connect')
+                | transloco
+            }}
+          </button>
+          <button #other type="button" class="act" (click)="again()">
+            {{ 'draft.first.other' | transloco }}
+          </button>
+          <a
+            class="act"
+            data-testid="first-all-fields"
+            [routerLink]="create"
+            [queryParams]="{ type: engine() }"
+            (click)="handOver()"
+            >{{ 'draft.first.allFields' | transloco }}</a
+          >
+        </div>
+      </ng-container>
+      <ng-template #paste>
+        <label class="df-field">
+          <span class="cdk-visually-hidden">{{
+            'draft.first.paste' | transloco
+          }}</span>
+          <textarea
+            #box
+            rows="4"
+            autocomplete="off"
+            spellcheck="false"
+            data-testid="first-paste"
+            [placeholder]="'draft.first.paste' | transloco"
+            [attr.aria-invalid]="unknown() || null"
+            (input)="onInput(box)"></textarea>
+        </label>
+        <p
+          class="small"
+          [class.wrong]="unknown()"
+          [class.quiet]="!unknown()"
+          role="status">
+          {{
+            (unknown() ? 'draft.first.unknown' : 'draft.first.stays')
+              | transloco
+          }}
+        </p>
+        <div class="actions">
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="first-connect"
+            (click)="connect(box)">
+            {{ 'draft.first.connect' | transloco }}
+          </button>
+        </div>
+        <p class="types">
+          {{ 'draft.first.orFields' | transloco }}
+          <span *ngFor="let type of shownTypes(); trackBy: byName" class="type">
+            <a
+              class="df-link"
+              [routerLink]="create"
+              [queryParams]="{ type: type.name }"
+              (click)="handOver(type.name)"
+              >{{ type.label }}</a
+            ><small *ngIf="type.driver?.loaded === false" class="quiet">{{
+              'services.type.noDriver' | transloco
+            }}</small></span
+          >
+          <button
+            *ngIf="types().length > shownTypes().length"
+            type="button"
+            class="df-link"
+            data-testid="first-more-types"
+            (click)="all.set(true)">
+            {{
+              'draft.first.moreTypes'
+                | transloco: { n: types().length - shownTypes().length }
+            }}
+          </button>
+          <a
+            *ngIf="!types().length"
+            class="df-link"
+            [routerLink]="create"
+            (click)="handOver()"
+            >{{ 'draft.first.fields' | transloco }}</a
+          >
+        </p>
+      </ng-template>
+    </section>
+  </div>
+</ng-template>

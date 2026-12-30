@@ -1,3 +1,5 @@
+import { type AccessRow, canCall } from 'src/app/shared/access/access-rule';
+
 /** The access rows of a role, as far as a sample call needs them. */
 export interface SampleGrant {
   serviceId: number | null;
@@ -25,6 +27,45 @@ function sampleFor(component: string): { path: string; rank: number } | null {
   if (/^_table\/[^/]+$/.test(path)) return { path: `${path}?limit=5`, rank: 0 };
   if (path === '_table') return { path, rank: 1 };
   return { path, rank: path.startsWith('_') ? 3 : 2 };
+}
+
+const POST = 2;
+
+/** A table a key with these grants may add to, as a path below /api/v2. */
+export function writeCall(
+  grants: SampleGrant[],
+  services: SampleService[]
+): string | null {
+  for (const { serviceId, component, verbMask, requestorMask } of grants) {
+    const [, table] = /^_table\/([^/*{]+)/.exec(component ?? '') ?? [];
+    if (!table || !(verbMask & POST) || !(requestorMask & 1)) continue;
+    const service = services.find(
+      ({ id, isActive }) => id === serviceId && isActive !== false
+    );
+    if (service) return encodeURI(`${service.name}/_table/${table}`);
+  }
+  return null;
+}
+
+/** The first table that these rows let somebody read and change in no way. */
+export function onlyRead(
+  rows: AccessRow[],
+  api: string,
+  tables: readonly string[]
+): string | null {
+  const may = (
+    table: string,
+    verb: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  ) => canCall(rows, api, verb, `_table/${table}`);
+  return (
+    tables.find(
+      table =>
+        may(table, 'GET') &&
+        !(['POST', 'PUT', 'PATCH', 'DELETE'] as const).some(verb =>
+          may(table, verb)
+        )
+    ) ?? null
+  );
 }
 
 /** A GET a key with these grants can make, below /api/v2. Null when the role

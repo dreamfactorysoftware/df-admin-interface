@@ -13,28 +13,25 @@
 
 <ng-template #body>
   <section class="access" *ngIf="access as a" data-testid="dm-access">
-    <h2 class="title">
-      {{
-        'dataMasking.access.' + (store.mode === 'on' ? 'title' : 'titleLater')
-          | transloco
-      }}
-    </h2>
-
     <p class="lock" *ngIf="!canGrant" data-testid="dm-access-lock">
-      <mat-icon aria-hidden="true" svgIcon="lock"></mat-icon>
       {{ 'dataMasking.access.locked' | transloco }}
     </p>
 
     <!-- Admins -->
     <div class="principal">
       <h3 class="who" id="dm-who-admins">
-        {{ 'dataMasking.access.admins' | transloco }}
+        {{
+          (store.byCaller
+            ? 'dataMasking.callers.title'
+            : 'dataMasking.access.admins'
+          ) | transloco
+        }}
       </h3>
       <div class="how">
         <mat-button-toggle-group
           #adminGroup="matButtonToggleGroup"
           class="dm-seg"
-          [value]="a.admins.mode"
+          [value]="adminMode"
           (change)="setAdminMode($event.value)"
           aria-labelledby="dm-who-admins"
           data-testid="dm-admin-mode">
@@ -51,7 +48,25 @@
           }}</mat-button-toggle>
         </mat-button-toggle-group>
 
-        <ul class="admins" *ngIf="a.admins.mode === 'selected'">
+        <p *ngIf="taken" role="status" class="saved">
+          {{ 'giveAccess.values.changed' | transloco }}
+          <button
+            type="button"
+            class="act"
+            data-testid="dm-admins-undo"
+            (click)="undo()">
+            {{ 'giveAccess.columns.undo' | transloco }}
+          </button>
+          <df-rehearsal-since [watched]="watched"></df-rehearsal-since>
+        </p>
+
+        <p
+          *ngIf="choosing && !hasGrants(a)"
+          class="saved"
+          data-testid="dm-admins-choose">
+          {{ 'dataMasking.access.choose' | transloco }}
+        </p>
+        <ul class="df-list admins" *ngIf="adminMode === 'selected'">
           <li
             *ngFor="let ad of a.admins.available; trackBy: trackAdmin"
             class="admin"
@@ -68,25 +83,16 @@
             </mat-checkbox>
             <ng-container *ngIf="isGranted(ad)">
               <mat-select
-                class="dm-select"
+                class="df-select"
                 [value]="durationOf(ad)"
                 [panelWidth]="durationPanelWidth"
                 (valueChange)="setDuration(ad, $event)"
                 [aria-label]="
                   'dataMasking.access.expiryFor' | transloco: { name: ad.name }
                 ">
-                <mat-select-trigger
-                  >{{
-                    'dataMasking.access.durations.' + durationOf(ad)
-                      | transloco
-                  }}<mat-icon
-                    *ngIf="exceeds(durationOf(ad)) as b"
-                    class="exceeds-icon"
-                    [attr.aria-label]="
-                      'dataMasking.access.exceeds' | transloco: { name: b }
-                    "
-                    svgIcon="warning_amber"></mat-icon
-                ></mat-select-trigger>
+                <mat-select-trigger>{{
+                  'dataMasking.access.durations.' + durationOf(ad) | transloco
+                }}</mat-select-trigger>
                 <mat-option
                   *ngFor="let d of durations"
                   class="duration-option"
@@ -103,83 +109,113 @@
                   ></mat-option
                 >
               </mat-select>
-              <span class="until df-numeric" *ngIf="untilOf(ad) as u">{{
-                'dataMasking.access.until' | transloco: { when: u }
-              }}</span>
+              <span class="until">
+                <span *ngIf="untilOf(ad) as u">{{
+                  'dataMasking.access.until' | transloco: { when: u }
+                }}</span>
+                <span *ngIf="exceeds(durationOf(ad)) as b"
+                  >{{ 'dataMasking.access.exceeds' | transloco: { name: b }
+                  }}<i class="df-square un" aria-hidden="true"></i
+                ></span>
+              </span>
             </ng-container>
           </li>
         </ul>
       </div>
     </div>
 
-    <!-- AI and MCP sessions -->
-    <div class="principal">
-      <h3 class="who" id="dm-who-ai">
-        {{ 'dataMasking.access.ai' | transloco }}
-      </h3>
-      <div class="how">
-        <mat-button-toggle-group
-          #aiGroup="matButtonToggleGroup"
-          class="dm-seg"
-          [value]="a.ai"
-          (change)="setAi($event.value)"
-          aria-labelledby="dm-who-ai"
-          data-testid="dm-ai-mode">
-          <mat-button-toggle value="masked">{{
-            'dataMasking.access.aiMasked' | transloco
-          }}</mat-button-toggle>
-          <mat-button-toggle
-            value="same_as_admins"
-            [disabled]="aiLocked('same_as_admins')"
-            >{{ 'dataMasking.access.aiSame' | transloco }}</mat-button-toggle
-          >
-        </mat-button-toggle-group>
+    <!-- Where the server sets no caller by itself: agents and roles. -->
+    <ng-container *ngIf="!store.byCaller">
+      <!-- AI and MCP sessions -->
+      <div class="principal">
+        <h3 class="who" id="dm-who-ai">
+          {{ 'dataMasking.access.ai' | transloco }}
+        </h3>
+        <div class="how">
+          <mat-button-toggle-group
+            #aiGroup="matButtonToggleGroup"
+            class="dm-seg"
+            [value]="a.ai"
+            (change)="setAi($event.value)"
+            aria-labelledby="dm-who-ai"
+            data-testid="dm-ai-mode">
+            <mat-button-toggle value="masked">{{
+              'dataMasking.access.aiMasked' | transloco
+            }}</mat-button-toggle>
+            <mat-button-toggle
+              value="same_as_admins"
+              [disabled]="aiLocked('same_as_admins')"
+              >{{ 'dataMasking.access.aiSame' | transloco }}</mat-button-toggle
+            >
+          </mat-button-toggle-group>
+        </div>
       </div>
-    </div>
 
-    <!-- Roles -->
-    <div class="principal">
-      <h3 class="who">{{ 'dataMasking.access.roles' | transloco }}</h3>
-      <div class="how">
-        <ul class="roles" *ngIf="a.roles.length; else noRoles">
-          <li *ngFor="let r of a.roles; trackBy: trackRole" class="role">
-            <mat-slide-toggle
-              color="primary"
-              [checked]="r.enabled"
-              [disabled]="roleLocked(r)"
-              (change)="setRole(r, { enabled: $event.checked })"
-              [attr.data-testid]="'dm-role-' + r.roleId">
-              {{ r.name }}
-            </mat-slide-toggle>
-            <mat-select
-              *ngIf="r.enabled"
-              class="dm-select"
-              [value]="r.scope"
-              (valueChange)="setRole(r, { scope: $event })"
-              [aria-label]="
-                'dataMasking.access.scopeFor' | transloco: { name: r.name }
-              ">
-              <mat-select-trigger>{{
-                (r.scope === 'all'
-                  ? 'dataMasking.access.scopeAll'
-                  : 'dataMasking.access.scopeExceptRestricted'
-                ) | transloco
-              }}</mat-select-trigger>
-              <mat-option value="all" [disabled]="scopeLocked(r, 'all')">{{
-                'dataMasking.access.scopeAll' | transloco
-              }}</mat-option>
-              <mat-option value="except_restricted">{{
-                'dataMasking.access.scopeExceptRestricted' | transloco
-              }}</mat-option>
-            </mat-select>
-          </li>
-        </ul>
-        <ng-template #noRoles>
-          <span class="none">{{
-            'dataMasking.access.noRoles' | transloco
-          }}</span>
-        </ng-template>
+      <!-- Roles -->
+      <div class="principal">
+        <h3 class="who">{{ 'dataMasking.access.roles' | transloco }}</h3>
+        <div class="how">
+          <ul class="df-list roles" *ngIf="a.roles.length; else noRoles">
+            <li
+              *ngFor="let r of a.roles; trackBy: trackRole"
+              class="role"
+              [class.role--always]="r.enforce">
+              <ng-container *ngIf="r.enforce">
+                <span class="df-name">{{ r.name }}</span>
+                <span class="none">{{
+                  'dataMasking.access.always' | transloco
+                }}</span>
+                <button
+                  type="button"
+                  class="act"
+                  [disabled]="!canGrant"
+                  (click)="setRole(r, { enforce: false })"
+                  [attr.aria-label]="
+                    'dataMasking.access.followFor' | transloco: { name: r.name }
+                  "
+                  [attr.data-testid]="'dm-role-follow-' + r.roleId">
+                  {{ 'dataMasking.access.follow' | transloco }}
+                </button>
+              </ng-container>
+              <mat-slide-toggle
+                *ngIf="!r.enforce"
+                color="primary"
+                [checked]="r.enabled"
+                [disabled]="roleLocked(r)"
+                (change)="setRole(r, { enabled: $event.checked })"
+                [attr.data-testid]="'dm-role-' + r.roleId">
+                <span class="df-name">{{ r.name }}</span>
+              </mat-slide-toggle>
+              <mat-select
+                *ngIf="r.enabled"
+                class="df-select"
+                [value]="r.scope"
+                (valueChange)="setRole(r, { scope: $event })"
+                [aria-label]="
+                  'dataMasking.access.scopeFor' | transloco: { name: r.name }
+                ">
+                <mat-select-trigger>{{
+                  (r.scope === 'all'
+                    ? 'dataMasking.access.scopeAll'
+                    : 'dataMasking.access.scopeExceptRestricted'
+                  ) | transloco
+                }}</mat-select-trigger>
+                <mat-option value="all" [disabled]="scopeLocked(r, 'all')">{{
+                  'dataMasking.access.scopeAll' | transloco
+                }}</mat-option>
+                <mat-option value="except_restricted">{{
+                  'dataMasking.access.scopeExceptRestricted' | transloco
+                }}</mat-option>
+              </mat-select>
+            </li>
+          </ul>
+          <ng-template #noRoles>
+            <span class="none">{{
+              'dataMasking.access.noRoles' | transloco
+            }}</span>
+          </ng-template>
+        </div>
       </div>
-    </div>
+    </ng-container>
   </section>
 </ng-template>

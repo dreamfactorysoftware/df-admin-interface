@@ -1,0 +1,105 @@
+<ng-container *transloco="let t; scope: 'compare'; read: 'compare'">
+  <div class="note" *ngIf="failed()" role="alert">
+    <p>
+      {{ t('notRead', { table })
+      }}<i class="df-square no" aria-hidden="true"></i>
+    </p>
+    <button type="button" class="act" (click)="load()">
+      {{ t('again') }}
+    </button>
+  </div>
+  <p class="note" *ngIf="!failed() && subject()?.records?.length === 0">
+    {{ t('noRows', { table }) }}
+  </p>
+  <p class="note" *ngIf="!compared() && !failed()" role="status">
+    {{ t('reading') }}
+  </p>
+  <ng-container *ngIf="compared() as c">
+    <ng-container *ngIf="c.picture.lines.length > 1">
+      <df-compare-picture
+        [picture]="picture()!"
+        [table]="table"
+        [shown]="shown()"></df-compare-picture>
+      <p *ngIf="newKeysReal()" class="note" data-testid="compare-new-keys">
+        <df-new-keys-real
+          [values]="subject()?.values ?? null"
+          (changed)="load()"></df-new-keys-real>
+      </p>
+      <div class="tools">
+        <button
+          *ngIf="c.picture.personal && !sample()"
+          type="button"
+          class="act"
+          data-testid="compare-values"
+          [attr.aria-pressed]="shown()"
+          (click)="shown.set(!shown())">
+          {{ t(shown() ? 'cover' : 'show') }}
+        </button>
+        <ng-container *ngIf="subject() as s">
+          <button
+            *ngIf="s.records.length > 1"
+            type="button"
+            class="act"
+            data-testid="compare-next"
+            (click)="next()">
+            {{ t('next') }}
+          </button>
+          <ng-container *ngIf="s.keys.length > most">
+            <button
+              type="button"
+              class="act df-fold"
+              data-testid="compare-keys"
+              [matMenuTriggerFor]="keys">
+              {{ t('keys') }}
+            </button>
+            <mat-menu #keys="matMenu">
+              <p class="most">{{ t('keysMost', { count: most }) }}</p>
+              <button
+                *ngFor="let key of s.keys; trackBy: trackKey"
+                mat-menu-item
+                type="button"
+                role="menuitemcheckbox"
+                [attr.aria-checked]="keyIds().includes(key.id)"
+                [disabled]="
+                  keyIds().length >= most && !keyIds().includes(key.id)
+                "
+                (click)="toggleKey(key.id); $event.stopPropagation()">
+                <mat-icon
+                  svgIcon="check"
+                  [style.visibility]="
+                    keyIds().includes(key.id) ? 'visible' : 'hidden'
+                  "></mat-icon>
+                <span class="df-name">{{ key.name }}</span>
+              </button>
+            </mat-menu>
+          </ng-container>
+          <span class="quiet" role="status">
+            {{
+              t(s.records.length < read ? 'at' : 'atFirst', {
+                at: at() + 1,
+                of: s.records.length,
+              })
+            }}<ng-container *ngIf="c.picture.more.length as count"
+              >,
+              {{
+                t('more', { names: c.picture.more.join(', ') })
+              }}</ng-container
+            >
+          </span>
+          <span class="quiet" *ngIf="sample()">{{ t('sample') }}</span>
+          <span class="quiet" *ngIf="s.keysFailed" role="status">{{
+            t('keysNotRead')
+          }}</span>
+        </ng-container>
+        <button
+          mat-stroked-button
+          type="button"
+          class="page"
+          data-testid="compare-page"
+          (click)="openPage()">
+          {{ t('page') }}
+        </button>
+      </div>
+    </ng-container>
+  </ng-container>
+</ng-container>

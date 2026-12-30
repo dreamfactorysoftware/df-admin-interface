@@ -1,16 +1,15 @@
 .skip {
   position: fixed;
-  top: 8px;
-  left: 8px;
+  top: var(--df-gap-control);
+  left: var(--df-gap-control);
   z-index: 1002;
-  min-height: 36px;
-  padding: 0 16px;
+  min-height: var(--df-control);
+  padding: 0 var(--df-inset);
   border: 1px solid var(--df-border-strong);
   border-radius: var(--df-radius-sm);
-  background: var(--df-surface);
+  background: var(--df-field);
   color: var(--df-text);
-  font: 400 var(--df-font-size-sm) var(--df-font);
-  cursor: pointer;
+  font: var(--df-type-body);
 
   &:not(:focus) {
     transform: translateY(-200%);

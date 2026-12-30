@@ -38,6 +38,7 @@ testem.log
 /scripts/*
 !/scripts/publish.sh
 !/scripts/verify-dist.sh
+!/scripts/design/
 
 # System files
 .DS_Store

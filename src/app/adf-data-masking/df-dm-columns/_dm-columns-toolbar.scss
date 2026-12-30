@@ -1,25 +1,46 @@
+@use '../../../styles/screens' as *;
+
 // Columns tab toolbar: search, filters, Scan now (with its progress fill).
 @mixin dm-columns-toolbar {
   .toolbar {
+    // Clear of the bar at the top of the page.
+    scroll-margin-top: var(--df-gap-item);
     align-items: center;
     display: flex;
     flex-wrap: wrap;
-    gap: var(--df-space-3);
-    margin-bottom: var(--df-space-5);
+    gap: var(--df-gap-control);
+    margin-bottom: var(--df-gap-item);
+
+    @include phone {
+      > * {
+        width: 100%;
+      }
+    }
+  }
+
+  .search {
+    width: var(--df-field-m);
+
+    @include phone {
+      width: 100%;
+    }
   }
 
   .search-clear,
   .id-filter button {
+    align-items: center;
     background: none;
     border: 0;
-    border-radius: var(--df-radius-sm);
     color: inherit;
-    cursor: pointer;
     display: inline-flex;
-    padding: 4px;
+    justify-content: center;
+    min-height: var(--df-control-word);
+    min-width: var(--df-control-word);
+    padding: 0;
 
-    @media (pointer: coarse), (max-width: 599px) {
-      padding: 14px;
+    @include touch {
+      min-height: var(--df-control);
+      min-width: var(--df-control);
     }
   }
 
@@ -28,10 +49,10 @@
     align-items: center;
     background: var(--df-field);
     display: inline-flex;
-    gap: var(--df-space-2);
-    height: calc(var(--df-control-height) - 2px);
+    gap: var(--df-gap-control);
+    height: calc(var(--df-control) - 2px);
     max-width: 100%;
-    padding: 0 var(--df-space-1) 0 var(--df-space-3);
+    padding: 0 var(--df-gap-control) 0 var(--df-inset);
     white-space: nowrap;
 
     > span {
@@ -46,12 +67,22 @@
   }
 
   .filter-n {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
+    color: var(--df-text-2);
+    font: var(--df-type-small);
+  }
+
+  .tools {
+    align-items: center;
+    display: flex;
+    gap: var(--df-gap-item);
+    margin-left: auto;
+
+    @include phone {
+      justify-content: space-between;
+    }
   }
 
   .scan {
-    margin-left: auto;
     overflow: hidden;
     position: relative;
 

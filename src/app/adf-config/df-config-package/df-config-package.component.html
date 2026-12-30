@@ -8,7 +8,6 @@
     data-testid="config-export"
     [attr.aria-disabled]="loading || null"
     (click)="exportConfig()">
-    <mat-icon svgIcon="download"></mat-icon>
     {{ 'configPackage.download' | transloco }}
   </button>
   <df-alert
@@ -38,7 +37,6 @@
   <form class="df-form" (ngSubmit)="importConfig()">
     <div>
       <button mat-stroked-button type="button" (click)="file.click()">
-        <mat-icon svgIcon="upload_file"></mat-icon>
         {{ 'configPackage.chooseFile' | transloco }}
       </button>
       <input
@@ -70,8 +68,7 @@
     >
     <div>
       <button
-        mat-flat-button
-        color="primary"
+        mat-stroked-button
         data-testid="config-import"
         [attr.aria-disabled]="loading || null">
         {{ 'configPackage.import' | transloco }}
@@ -83,7 +80,7 @@
       <thead>
         <tr>
           <th></th>
-          <th *ngFor="let kind of kinds">
+          <th *ngFor="let kind of kinds" class="df-numeric">
             {{ 'configPackage.' + kind | transloco }}
           </th>
         </tr>
@@ -98,7 +95,7 @@
       </tbody>
     </table>
     <ng-container *ngIf="result.errors.length">
-      <h3>{{ 'configPackage.notImported' | transloco }}</h3>
+      <h3 class="df-lead">{{ 'configPackage.notImported' | transloco }}</h3>
       <ul>
         <li *ngFor="let line of result.errors">{{ line }}</li>
       </ul>

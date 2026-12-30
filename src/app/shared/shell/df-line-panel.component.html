@@ -1,0 +1,99 @@
+<div class="palette" (mousedown)="$event.preventDefault()">
+  <p *ngIf="line.secret()" class="palette-note">
+    {{ 'shell.line.covered' | transloco }}
+  </p>
+  <div *ngIf="next() as other" class="palette-reading" role="status">
+    <p>
+      {{ reading()?.as || 'commandPalette.asSearch' | transloco }}
+      <button type="button" (click)="readAsNext()">
+        {{ 'shell.line.instead' | transloco: { as: other | transloco } }}
+      </button>
+    </p>
+    <ng-container *ngIf="reading() as read">
+      <p class="words">
+        <span *ngFor="let word of read.words"
+          ><b>{{ word.text }}</b
+          ><em>{{ word.as }}</em></span
+        >
+      </p>
+      <p *ngIf="read.unknown.length">
+        {{
+          'shell.line.unknown' | transloco: { words: read.unknown.join(', ') }
+        }}
+        <a
+          *ngIf="read.form as form"
+          [routerLink]="form.path"
+          [queryParams]="form.query"
+          (click)="closed.emit()"
+          >{{ 'shell.line.byHand' | transloco }}</a
+        >
+      </p>
+    </ng-container>
+  </div>
+  <p *ngIf="entered() !== null" class="palette-note" role="status">
+    {{ 'shell.line.reading' | transloco }}
+  </p>
+  <p class="cdk-visually-hidden" role="status">{{ said() }}</p>
+  <div class="palette-list" #list>
+    <div class="palette-none" role="status">
+      <p *ngIf="nothing()">
+        {{ 'commandPalette.noResults' | transloco: { text: text() } }}
+      </p>
+    </div>
+    <div id="palette-list" role="listbox">
+      <div
+        *ngFor="let group of groups(); trackBy: trackByGroup"
+        class="palette-group"
+        role="group"
+        [attr.aria-label]="
+          'commandPalette.groups.' + (group.labelKey || 'results') | transloco
+        ">
+        <div
+          *ngIf="group.labelKey"
+          class="palette-group__label"
+          aria-hidden="true">
+          {{ 'commandPalette.groups.' + group.labelKey | transloco }}
+        </div>
+        <div
+          *ngFor="let item of group.items; trackBy: trackByItem"
+          class="palette-line"
+          role="presentation">
+          <ng-container
+            [ngTemplateOutlet]="option"
+            [ngTemplateOutletContext]="{ $implicit: item }"></ng-container>
+          <ng-container
+            *ngIf="item.beside as beside"
+            [ngTemplateOutlet]="option"
+            [ngTemplateOutletContext]="{ $implicit: beside }"></ng-container>
+        </div>
+      </div>
+    </div>
+    <a
+      *ngIf="nothing()"
+      class="palette-docs"
+      [href]="docsUrl"
+      target="_blank"
+      rel="noopener"
+      >{{ 'commandPalette.docs' | transloco }}</a
+    >
+  </div>
+</div>
+
+<ng-template #option let-item>
+  <button
+    type="button"
+    role="option"
+    tabindex="-1"
+    class="palette-option"
+    [id]="optionId(item)"
+    [class.active]="item === active()"
+    [class.answer]="item.kind === 'answer'"
+    [class.palette-option--beside]="item.short"
+    [attr.aria-label]="item.short ? item.label : null"
+    [attr.aria-selected]="item === active()"
+    (mousemove)="pick(item)"
+    (click)="run(item)">
+    <span class="palette-option__label">{{ item.short || item.label }}</span>
+    <span class="palette-option__sub" *ngIf="item.type">{{ item.type }}</span>
+  </button>
+</ng-template>

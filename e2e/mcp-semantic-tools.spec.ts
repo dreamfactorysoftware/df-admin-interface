@@ -1,16 +1,35 @@
 import { test, expect, Page } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
 import { DfApi } from './fixtures/df-api';
+import { createMcpFixtures, destroyMcpFixtures } from './fixtures/mcp-fixtures';
 
 /**
  * The opt-in semantic switches on the MCP Settings tab (Semantic catalog,
  * Semantic tools, Compact results): flipping one and saving writes its
- * stored flag. Runs against an existing MCP service named by
- * E2E_SEMANTIC_MCP (default eval_employees). Semantic tools need the catalog,
+ * stored flag. Runs against an MCP service of its own, or the one named by
+ * E2E_SEMANTIC_MCP. Semantic tools need the catalog,
  * so that test turns the catalog on first. Each test reads the flag first
  * and puts it back, so the service ends as it started.
  */
-const SERVICE = process.env['E2E_SEMANTIC_MCP'] || 'eval_employees';
+const PREFIX = 'e2e_fxsem_';
+const GIVEN = process.env['E2E_SEMANTIC_MCP'];
+let SERVICE = GIVEN ?? '';
+
+test.beforeAll(async ({ playwright }, testInfo) => {
+  if (GIVEN) return;
+  const { baseURL } = testInfo.project.use;
+  const http = await playwright.request.newContext({ baseURL });
+  SERVICE = (await createMcpFixtures(await DfApi.login(http), PREFIX)).mcp;
+  await http.dispose();
+});
+
+test.afterAll(async ({ playwright }, testInfo) => {
+  if (GIVEN) return;
+  const { baseURL } = testInfo.project.use;
+  const http = await playwright.request.newContext({ baseURL });
+  await destroyMcpFixtures(await DfApi.login(http), PREFIX);
+  await http.dispose();
+});
 
 const SWITCHES = [
   { column: 'semantic_catalog', testId: 'mcp-semantic-catalog-toggle' },
@@ -66,17 +85,17 @@ for (const sw of SWITCHES) {
       await openSettings(page, id);
 
       const toggle = page.getByTestId(sw.testId);
-      const switchBtn = toggle.locator('button[role="switch"]');
-      await expect(switchBtn).toHaveAttribute('aria-checked', String(initial));
+      const box = toggle.getByRole('checkbox');
+      await expect(box).toBeChecked({ checked: initial });
 
-      await toggle.click();
-      await expect(switchBtn).toHaveAttribute('aria-checked', String(!initial));
+      await box.click();
+      await expect(box).toBeChecked({ checked: !initial });
       await expect(page.getByTestId('mcp-dirty-bar')).toBeVisible();
       await saveAndWait(page, id);
       expect((await api.getService(id)).config[sw.column]).toBe(!initial);
 
-      await toggle.click();
-      await expect(switchBtn).toHaveAttribute('aria-checked', String(initial));
+      await box.click();
+      await expect(box).toBeChecked({ checked: initial });
       await saveAndWait(page, id);
       expect((await api.getService(id)).config[sw.column]).toBe(initial);
     } finally {

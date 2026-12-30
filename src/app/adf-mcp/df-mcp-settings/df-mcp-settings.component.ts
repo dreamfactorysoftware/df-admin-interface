@@ -3,6 +3,11 @@
  * the McpEditorStore and calls touch(), and the save bar picks it up. The one
  * direct write on this tab is the manual cache flush.
  */
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
+import {
+  MatCheckboxChange,
+  MatCheckboxModule,
+} from '@angular/material/checkbox';
 import { CommonModule } from '@angular/common';
 import {
   Component,
@@ -18,15 +23,11 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioChange, MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
-import {
-  MatSlideToggleChange,
-  MatSlideToggleModule,
-} from '@angular/material/slide-toggle';
 import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { forkJoin } from 'rxjs';
 import { SemanticCatalogApiService } from 'src/app/adf-semantic-catalog/semantic-catalog-api.service';
@@ -49,6 +50,7 @@ import {
   normalizeLazyMode,
   serializeMcpConfig,
 } from '../mcp-effective';
+import { adminText } from '../mcp-context.service';
 import { McpEditorStore } from '../mcp-store';
 import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
 import {
@@ -96,12 +98,12 @@ function randomHex64(): string {
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     MatRadioModule,
     MatSelectModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     RouterLink,
+    TranslocoPipe,
   ],
 })
 export class DfMcpSettingsComponent implements OnInit, OnChanges {
@@ -115,6 +117,14 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
       this.redirectError = '';
       this.allCatalogs = false;
     }
+  }
+
+  /** As at the top of the page and in the form that makes a server. */
+  get adminLine(): string {
+    const context = this.store.context();
+    return context && !this.store.isSystemMcp
+      ? adminText(this.store, context)
+      : '';
   }
 
   /** OAuth-group services on this instance, for the Auto OAuth picker. */
@@ -233,7 +243,7 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
       : 'Still stopped. It starts when you save.';
   }
 
-  setActive(event: MatSlideToggleChange): void {
+  setActive(event: MatCheckboxChange): void {
     this.store.draftIsActive = event.checked;
     this.store.touch();
   }
@@ -241,7 +251,12 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
   /* --------------------------- authentication --------------------------- */
   addRedirect(): void {
     const value = this.newRedirectUri.trim();
-    if (!value) return;
+    if (!isAddress(value)) {
+      this.redirectError = value
+        ? 'This is not an address. It starts with https:// or the name of the program, such as cursor://'
+        : 'Enter the callback address that the client shows';
+      return;
+    }
     if (this.store.cfg.redirectUris.includes(value)) {
       this.redirectError = 'This URI is already in the list';
       return;
@@ -274,12 +289,12 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     );
   }
 
-  setAllowApiKey(event: MatSlideToggleChange): void {
+  setAllowApiKey(event: MatCheckboxChange): void {
     this.store.cfg.allowApiKeyAuth = event.checked;
     this.store.touch();
   }
 
-  setRequireRoleAccess(event: MatSlideToggleChange): void {
+  setRequireRoleAccess(event: MatCheckboxChange): void {
     this.store.cfg.requireRoleAccess = event.checked;
     this.store.touch();
   }
@@ -289,17 +304,17 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     return this.store.backendLoaded && this.store.effective().readOnly;
   }
 
-  setAllowWrites(event: MatSlideToggleChange): void {
+  setAllowWrites(event: MatCheckboxChange): void {
     this.store.cfg.allowWrites = event.checked;
     this.store.touch();
   }
 
-  setSemanticTools(event: MatSlideToggleChange): void {
+  setSemanticTools(event: MatCheckboxChange): void {
     this.store.cfg.semanticTools = event.checked;
     this.store.touch();
   }
 
-  setSemanticCatalog(event: MatSlideToggleChange): void {
+  setSemanticCatalog(event: MatCheckboxChange): void {
     this.store.cfg.semanticCatalog = event.checked;
     this.store.touch();
   }
@@ -314,22 +329,22 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
 
   trackByCatalog = (_: number, c: CatalogRow) => c.service;
 
-  setCompactResults(event: MatSlideToggleChange): void {
+  setCompactResults(event: MatCheckboxChange): void {
     this.store.cfg.compactResults = event.checked;
     this.store.touch();
   }
 
   regenerateSecret(): void {
     mcpConfirm(this.dialog, {
-      title: 'Regenerate the client secret?',
+      title: 'Replace the client secret?',
       text: 'Clients using the old secret stop connecting once you save.',
-      action: 'Regenerate',
+      action: 'Replace secret',
     }).subscribe(yes => {
       if (!yes) return;
       this.store.cfg.oauthClientSecret = randomHex64();
       this.store.touch(); // dirty bar picks it up — the shell owns Save
       this.snackbarService.openSnackBar(
-        'New client secret generated. Save to apply.',
+        'New client secret made. Save to apply.',
         'success'
       );
     });
@@ -394,7 +409,10 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
         DfMcpHousekeepingDialogComponent,
         McpHousekeepingDialogData,
         string[]
-      >(DfMcpHousekeepingDialogComponent, { data: { keys }, width: '480px' })
+      >(DfMcpHousekeepingDialogComponent, {
+        data: { keys },
+        ...DF_DIALOG.small,
+      })
       .afterClosed()
       .subscribe(selected => {
         if (!selected || selected.length === 0) return;
@@ -430,5 +448,15 @@ export class DfMcpSettingsComponent implements OnInit, OnChanges {
     const out = serializeMcpConfig(this.store.cfg, this.store.service.type);
     if (out['oauthClientSecret']) out['oauthClientSecret'] = SECRET_MASK;
     return JSON.stringify(out, null, 2);
+  }
+}
+
+/** Programs on a computer have schemes of their own. */
+function isAddress(value: string): boolean {
+  if (!/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(value)) return false;
+  try {
+    return !!new URL(value);
+  } catch {
+    return false;
   }
 }

@@ -1,6 +1,5 @@
 import { Component, inject } from '@angular/core';
 import { AsyncPipe, NgFor } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { DfThemeService, ThemeMode } from '../../services/df-theme.service';
 
@@ -10,16 +9,12 @@ import { DfThemeService, ThemeMode } from '../../services/df-theme.service';
   templateUrl: './df-theme-toggle.component.html',
   styleUrls: ['./df-theme-toggle.component.scss'],
   standalone: true,
-  imports: [AsyncPipe, NgFor, MatIconModule, TranslocoPipe],
+  imports: [AsyncPipe, NgFor, TranslocoPipe],
 })
 export class DfThemeToggleComponent {
   readonly themeService = inject(DfThemeService);
   private readonly transloco = inject(TranslocoService);
-  readonly modes: Array<{ mode: ThemeMode; icon: string }> = [
-    { mode: 'light', icon: 'light_mode' },
-    { mode: 'dark', icon: 'dark_mode' },
-    { mode: 'system', icon: 'contrast' },
-  ];
+  readonly modes: ThemeMode[] = ['light', 'dark', 'system'];
 
   pick(mode: ThemeMode) {
     if (this.themeService.phosphor$.value) {

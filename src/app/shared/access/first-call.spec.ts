@@ -53,6 +53,12 @@ describe('first call', () => {
     expect(first.refusedAt).toEqual(at('14:07'));
   });
 
+  it('reports the first refusal of an app where the server knows tests', () => {
+    let first = afterOwnCall(NO_CALL, 401, true);
+    first = readCall(first, caller({ lastDeniedAt: at('14:01') }), NOW);
+    expect(first.refusedAt).toEqual(at('14:01'));
+  });
+
   it('goes by the date when calls are not counted', () => {
     const first = readCall(
       NO_CALL,

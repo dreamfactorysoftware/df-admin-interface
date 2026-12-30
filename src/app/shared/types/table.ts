@@ -1,5 +1,3 @@
-import { IconDefinition } from 'src/app/shared/icons';
-
 interface DefaultAction<T> {
   label: string;
   function: (row: T) => void;
@@ -12,9 +10,7 @@ export interface Column<T> {
   header?: string;
 }
 
-export interface AdditonalAction<T> extends DefaultAction<T> {
-  icon?: IconDefinition;
-}
+export type AdditonalAction<T> = DefaultAction<T>;
 
 export interface Actions<T> {
   default: DefaultAction<T> | null;

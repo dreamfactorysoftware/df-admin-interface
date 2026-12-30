@@ -1,11 +1,13 @@
 import type { AccessUsageRow } from '../types/access-usage';
+import { knowsTests } from '../calls/console-mark';
 import { URLS } from '../constants/urls';
 import { parseDfDate } from '../utilities/access-usage';
 import { systemWrites$ } from '../utilities/system-writes';
 
 /**
  * Calls these pages made with somebody's key, to show what it gets. The server
- * counts them like any other, so they are taken out where usage is read.
+ * counts them in the requests of the last 30 days like any other, and an older
+ * one as the last use, too, so they are taken out where usage is read.
  */
 export interface OwnCalls {
   /** How many the server counted as requests of the key. */
@@ -78,7 +80,8 @@ export function noteOwnCall(
     counted: (before?.counted ?? 0) + (refused ? 0 : 1),
     refusals: [
       ...(before?.refusals ?? []),
-      ...(refused ? [Date.now()] : []),
+      // A server that knows tests does not name this one as the last refusal.
+      ...(refused && !knowsTests() ? [Date.now()] : []),
     ].slice(-KEEP_REFUSALS),
     first: before?.first || neverUsed,
     at: Date.now(),

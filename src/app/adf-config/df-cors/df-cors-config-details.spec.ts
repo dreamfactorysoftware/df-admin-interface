@@ -1,7 +1,9 @@
+import { By } from '@angular/platform-browser';
+import { DfCorsTestComponent } from './df-cors-test.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from '../../../transloco-loader';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -119,6 +121,21 @@ describe('DfCorsConfigDetailsComponent - Create view', () => {
     expect(component.hasUnsavedChanges()).toBe(false);
   });
 
+  it('starts with the address it was opened for', () => {
+    Object.assign(TestBed.inject(ActivatedRoute), {
+      snapshot: {
+        queryParamMap: convertToParamMap({
+          origin: 'https://app.example.com/orders',
+        }),
+      },
+    });
+    const page = TestBed.createComponent(DfCorsConfigDetailsComponent);
+    page.detectChanges();
+    expect(page.componentInstance.corsForm.value.origins).toBe(
+      'https://app.example.com'
+    );
+  });
+
   it('asks for nothing but the address', () => {
     component.corsForm.patchValue({ origins: 'app.example.com/orders' });
     expect(component.corsForm.valid).toBe(true);
@@ -154,6 +171,32 @@ describe('DfCorsConfigDetailsComponent - Create view', () => {
       1,
       { origin: 'https://a.com,https://b.com', method: ['GET'] },
     ]);
+  });
+
+  it('opens the entry that allows the address already, and saves nothing', () => {
+    const update = jest.spyOn(DfBaseCrudService.prototype, 'update');
+    const go = jest.spyOn(router, 'navigate').mockResolvedValue(true);
+    const entry = { ...ROUTE_DATA, path: 'api/*', origin: 'https://a.com' };
+    component['entries'] = [entry as never];
+    component.corsForm.patchValue({ origins: 'https://a.com' });
+    component.onSubmit();
+    fixture.detectChanges();
+    const box = fixture.nativeElement.querySelector(
+      '[data-testid="cors-existing"]'
+    );
+    expect(component.allowed).toBe(true);
+    box.querySelector('button').click();
+    expect(update).not.toHaveBeenCalled();
+    expect(go.mock.lastCall?.[0]).toEqual(['../', 1]);
+  });
+
+  it('says that the path of a pasted page is left out', () => {
+    const { origins } = component.corsForm.controls;
+    origins.setValue('https://a.com/orders');
+    origins.markAsDirty();
+    component.tidyOrigins();
+    expect(origins.value).toBe('https://a.com');
+    expect(component.shortened).toBe(true);
   });
 
   it('should navigate to the expected route on cancel', () => {
@@ -208,5 +251,24 @@ describe('DfCorsConfigDetailsComponent - Edit view', () => {
   it('should populate form with data', () => {
     expect(component.corsForm.value).toEqual(FORM_DATA);
     expect(component.corsForm.valid).toBeTruthy();
+  });
+
+  it('stays with a saved entry, so that it can be tested', () => {
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate');
+    jest
+      .spyOn(DfBaseCrudService.prototype, 'update')
+      .mockReturnValueOnce(of({}));
+    const test = () =>
+      fixture.nativeElement.querySelector('[data-testid=cors-test]');
+    component.corsForm.patchValue({ origins: 'https://b.com' });
+    component.corsForm.markAsDirty();
+    fixture.detectChanges();
+    expect(test()).toBeNull();
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(test()).not.toBeNull();
+    const shown = fixture.debugElement.query(By.directive(DfCorsTestComponent));
+    expect(shown.componentInstance.test.origin).toBe('https://b.com');
   });
 });

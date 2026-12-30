@@ -15,11 +15,15 @@ import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { NgFor, NgIf } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TableField } from '../df-table-details/df-table-details.types';
 import { Service } from 'src/app/shared/types/service';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import {
+  DfSearchPipe,
+  DfSelectSearchComponent,
+} from 'src/app/shared/components/df-select-search/df-select-search.component';
 import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
 import { fieldError, showSaveErrors } from '../../adf-config/form-errors';
 
@@ -37,8 +41,8 @@ const TYPES = ['belongs_to', 'has_many', 'has_one', 'many_many'];
   styles: [
     `
       h2 {
-        margin: 12px 0 0;
-        font-size: var(--df-font-size-lg);
+        margin: var(--df-gap-control) 0 0;
+        font: var(--df-type-lead);
       }
       p {
         margin: 0;
@@ -53,12 +57,14 @@ const TYPES = ['belongs_to', 'has_many', 'has_one', 'many_many'];
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     TranslocoPipe,
     NgFor,
     NgIf,
     DfAlertComponent,
     DfDisclosureComponent,
+    DfSearchPipe,
+    DfSelectSearchComponent,
   ],
 })
 export class DfRelationshipDetailsComponent
@@ -247,6 +253,8 @@ export class DfRelationshipDetailsComponent
     this.crudService
       .get(`${this.getServiceName(serviceId)}/_schema`)
       .subscribe((data: any) => {
+        // Another database was chosen meanwhile.
+        if (this.chosen(source, 'ServiceId') !== serviceId) return;
         const options = this.toOptions(data.resource);
         if (source === 'reference') this.referenceTableOptions = options;
         else this.junctionTableOptions = options;
@@ -261,17 +269,31 @@ export class DfRelationshipDetailsComponent
     this.crudService
       .get(`${this.getServiceName(serviceId)}/_schema/${tableName}`)
       .subscribe((data: any) => {
+        if (
+          this.chosen(source, 'ServiceId') !== serviceId ||
+          this.chosen(source, 'Table') !== tableName
+        ) {
+          return;
+        }
         const options = this.toOptions(data.field);
         if (source === 'reference') this.referenceFieldOptions = options;
         else this.junctionFieldOptions = options;
       });
   }
 
+  private chosen(
+    source: 'reference' | 'junction',
+    what: 'ServiceId' | 'Table'
+  ): unknown {
+    const name = source === 'reference' ? 'ref' : 'junction';
+    return this.relationshipForm.get(`${name}${what}`)?.value;
+  }
+
   private getServiceName(serviceId: number) {
     return this.serviceOptions.find(item => item.value === serviceId)?.label;
   }
 
-  private toOptions(items: { name: string }[]): BasicOption[] {
+  private toOptions(items: { name: string }[] = []): BasicOption[] {
     return items.map(({ name }) => ({ label: name, value: name }));
   }
 

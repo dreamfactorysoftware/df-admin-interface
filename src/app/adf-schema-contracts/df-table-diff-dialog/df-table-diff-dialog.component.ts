@@ -60,7 +60,7 @@ const ORDER: DriftSeverity[] = [
         "></span>
     </h2>
     <mat-dialog-content>
-      <p *ngIf="error" role="alert">{{ error }}</p>
+      <p *ngIf="error" role="alert">{{ error | transloco }}</p>
       <ng-container *ngIf="report">
         <p>{{ headline | transloco: { version } }}</p>
         <table class="rows" *ngIf="changes.length">
@@ -93,10 +93,7 @@ const ORDER: DriftSeverity[] = [
         </df-disclosure>
       </ng-container>
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-stroked-button mat-dialog-close type="button">
-        {{ 'close' | transloco }}
-      </button>
+    <mat-dialog-actions>
       <button
         *ngIf="canLock"
         mat-flat-button
@@ -104,6 +101,9 @@ const ORDER: DriftSeverity[] = [
         type="button"
         [mat-dialog-close]="true">
         {{ 'schemaContracts.diff.lock' | transloco }}
+      </button>
+      <button mat-button mat-dialog-close type="button">
+        {{ 'close' | transloco }}
       </button>
     </mat-dialog-actions>
   `,

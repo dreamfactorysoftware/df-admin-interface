@@ -210,6 +210,14 @@ export class DfDmRuleDialogComponent implements OnInit, OnDestroy {
     return this.missingClass ? this.t('missingClass') : null;
   }
 
+  /** The field the problem stands below. */
+  get wrongAt(): 'match' | 'class' | null {
+    if (!this.problem) return null;
+    const other =
+      this.saveError || this.testError || this.invalid || this.missingTerm;
+    return other ? 'match' : 'class';
+  }
+
   get missingTerm(): boolean {
     return this.tried && !this.pattern.trim();
   }

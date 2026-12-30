@@ -123,6 +123,31 @@ describe('DfRelationshipDetailsComponent - Create View', () => {
     expect(crudServiceSpy).toHaveBeenCalled();
   });
 
+  it('finds a table among many by typing', () => {
+    component.referenceTableOptions = ['orders', 'visits', 'visit_notes'].map(
+      name => ({ label: name, value: name })
+    );
+    fixture.detectChanges();
+    fixture.nativeElement
+      .querySelector('[formcontrolname=refTable] .mat-mdc-select-trigger')
+      .click();
+    fixture.detectChanges();
+    const box = document.querySelector<HTMLInputElement>(
+      'df-select-search input'
+    );
+    if (!box) throw new Error('no search field');
+    box.value = 'VISIT';
+    box.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const found = Array.from(document.querySelectorAll('mat-option'));
+    expect(found.map(one => one.textContent?.trim())).toEqual([
+      'visits',
+      'visit_notes',
+    ]);
+    (found[1] as HTMLElement).click();
+    expect(component.relationshipForm.value.refTable).toBe('visit_notes');
+  });
+
   it('counts typed input as unsaved until it is saved', () => {
     jest
       .spyOn(DfBaseCrudService.prototype, 'create')

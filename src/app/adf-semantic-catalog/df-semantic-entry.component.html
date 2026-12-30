@@ -10,48 +10,41 @@
     <div class="entry__head">
       <button
         type="button"
-        class="entry__name"
+        class="df-link entry__name"
         data-testid="semantic-edit"
         [id]="'semantic-name-' + view.id"
         [disabled]="busy || locked"
         (click)="edit.emit()">
         {{ view.title }}
       </button>
-      <mat-icon
-        *ngIf="view.aiDraft"
-        class="entry__ai"
-        aria-hidden="false"
-        data-testid="semantic-ai"
-        [attr.aria-label]="'semanticCatalog.page.aiDraft' | transloco"
-        [matTooltip]="'semanticCatalog.page.aiDraft' | transloco"
-        svgIcon="auto_awesome"></mat-icon>
-      <mat-icon
-        *ngIf="view.warning"
-        class="entry__warning"
-        aria-hidden="false"
-        data-testid="semantic-warning"
-        [attr.aria-label]="'semanticCatalog.page.warning' | transloco"
-        [matTooltip]="'semanticCatalog.page.warning' | transloco"
-        svgIcon="warning_amber"></mat-icon>
+      <small *ngIf="view.warning" data-testid="semantic-warning"
+        >{{ 'semanticCatalog.page.warning' | transloco
+        }}<i class="df-square un" aria-hidden="true"></i
+      ></small>
+      <small *ngIf="view.aiDraft" data-testid="semantic-ai">{{
+        'semanticCatalog.page.aiDraft' | transloco
+      }}</small>
     </div>
     <p class="entry__says" *ngIf="view.says">{{ view.says }}</p>
     <p class="entry__says" *ngIf="view.description">
       {{ view.description }}
     </p>
-    <code class="entry__code" *ngIf="view.code">{{ view.code }}</code>
+    <p class="df-name entry__says" *ngIf="view.code">{{ view.code }}</p>
     <p
       class="entry__problem"
       data-testid="semantic-problem"
       *ngIf="problem; else outOfDate"
       [attr.role]="problem.quiet ? null : 'alert'">
-      {{ problem.text }}
+      {{ problem.text
+      }}<i *ngIf="!problem.quiet" class="df-square no" aria-hidden="true"></i>
     </p>
     <ng-template #outOfDate>
       <p
         class="entry__problem"
         data-testid="semantic-problem"
         *ngIf="view.entry.stale_reason">
-        {{ view.entry.stale_reason }}
+        {{ view.entry.stale_reason
+        }}<i class="df-square no" aria-hidden="true"></i>
       </p>
     </ng-template>
   </div>
@@ -69,9 +62,8 @@
   <div class="entry__actions">
     <button
       *ngIf="pending"
-      mat-stroked-button
       type="button"
-      class="entry__approve"
+      class="act entry__approve"
       data-testid="semantic-approve"
       [id]="'semantic-approve-' + view.id"
       [attr.aria-labelledby]="
@@ -90,9 +82,6 @@
       [matMenuTriggerData]="menuData"
       [disabled]="busy || locked"
       [attr.aria-label]="
-        'semanticCatalog.actions.moreFor' | transloco: { name: view.title }
-      "
-      [matTooltip]="
         'semanticCatalog.actions.moreFor' | transloco: { name: view.title }
       ">
       <mat-icon svgIcon="more_vert"></mat-icon>

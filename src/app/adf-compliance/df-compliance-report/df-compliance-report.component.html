@@ -1,74 +1,212 @@
+<button
+  type="button"
+  class="df-link back"
+  (click)="back.emit()"
+  data-testid="cp-report-back">
+  {{ 'compliance.report.back' | transloco }}
+</button>
 <div class="bar">
-  <button
-    mat-button
-    type="button"
-    (click)="back.emit()"
-    data-testid="cp-report-back">
-    {{ 'compliance.report.back' | transloco }}
-  </button>
   <button
     mat-flat-button
     color="primary"
     type="button"
-    [disabled]="!ready"
+    [disabled]="!finished"
     (click)="print()"
     data-testid="cp-report-print">
     {{ 'compliance.report.print' | transloco }}
   </button>
+  <button
+    mat-stroked-button
+    type="button"
+    [disabled]="!finished"
+    (click)="saveTable()"
+    data-testid="audit-table">
+    {{ 'compliance.audit.save' | transloco }}
+  </button>
+  <mat-form-field
+    *ngIf="store.reportServices as apis"
+    [hidden]="!apis.length"
+    class="api"
+    dfOpensToChoose
+    appearance="outline"
+    subscriptSizing="dynamic">
+    <mat-label>{{ 'compliance.report.api' | transloco }}</mat-label>
+    <mat-select
+      [value]="store.reportService ?? ''"
+      (valueChange)="service.emit($event || null)"
+      data-testid="cp-report-api">
+      <mat-option value="">{{
+        'compliance.report.allApis' | transloco
+      }}</mat-option>
+      <mat-option *ngFor="let api of apis" [value]="api.service">{{
+        api.label || api.service
+      }}</mat-option>
+    </mat-select>
+  </mat-form-field>
 </div>
 
-<df-skeleton
+<!-- What is missing stands above the report, also on paper. -->
+<ng-template #open>
+  <div class="missing" role="alert" data-testid="cp-report-missing">
+    <p>
+      {{ 'compliance.report.missing' | transloco: { parts: missing }
+      }}<i class="df-square no" aria-hidden="true"></i>
+    </p>
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="!store.reportRead"
+      (click)="again()"
+      data-testid="cp-report-again">
+      {{
+        'compliance.report.' + (store.reportRead ? 'again' : 'reading')
+          | transloco
+      }}
+    </button>
+  </div>
+</ng-template>
+
+<div
   *ngIf="!ready; else page"
-  variant="table-row"
-  [count]="8"></df-skeleton>
+  #waiting
+  class="waiting"
+  tabindex="-1"
+  role="status"
+  [attr.aria-label]="'compliance.report.reading' | transloco"
+  data-testid="cp-report-waiting">
+  <df-skeleton variant="table-row" [count]="8"></df-skeleton>
+</div>
 
 <ng-template #page>
+  <ng-container *ngIf="!detail && missing" [ngTemplateOutlet]="open">
+  </ng-container>
   <article class="page" *ngIf="detail as d" data-testid="cp-report">
-    <h2 class="title">
-      {{ 'compliance.report.title' | transloco: { name: d.name } }}
-    </h2>
-    <p class="scope">{{ 'compliance.report.scope' | transloco }}</p>
-
-    <dl class="facts">
-      <dt>{{ 'compliance.report.instance' | transloco }}</dt>
-      <dd>
-        {{ from.instance
-        }}<ng-container *ngIf="version"
-          >, DreamFactory {{ version }}</ng-container
-        >
-      </dd>
-      <dt>{{ 'compliance.report.date' | transloco }}</dt>
-      <dd>{{ from.at | date: 'MMMM d, y, HH:mm (z)' }}</dd>
-      <dt>{{ 'compliance.report.preparedBy' | transloco }}</dt>
-      <dd>{{ from.preparedBy }}</dd>
-      <dt>{{ 'compliance.baseline' | transloco }}</dt>
-      <dd>{{ d.name }} ({{ d.frameworks.join(', ') }})</dd>
-      <dt>{{ 'compliance.report.masking' | transloco }}</dt>
-      <dd data-testid="cp-report-mode">
-        {{ 'compliance.report.mode.' + store.maskingMode | transloco }}
-      </dd>
-      <dt>{{ 'compliance.checks' | transloco }}</dt>
-      <dd>
-        {{
-          'compliance.report.counts'
-            | transloco
-              : {
-                  pass: counts.pass,
-                  checked: counts.checked,
-                  fail: counts.fail,
-                  inactive: counts.inactive,
-                  empty: counts.empty,
-                  manual: counts.manual,
-                }
-        }}
-      </dd>
-    </dl>
-
-    <section>
-      <h3>{{ 'compliance.report.open' | transloco }}</h3>
-      <p *ngIf="!openItems(d).length">
-        {{ 'compliance.report.noOpen' | transloco }}
+    <ng-container *ngIf="missing" [ngTemplateOutlet]="open"></ng-container>
+    <df-audit-lead
+      class="sheet"
+      [baseline]="d.name"
+      [by]="preparedBy"
+      [changes]="store.changes"
+      [(forDay)]="store.auditDay"
+      [facts]="lead"></df-audit-lead>
+    <div class="first" data-testid="cp-report-first">
+      <h2 class="title">
+        {{ 'compliance.report.title' | transloco: { name: d.name, scope } }}
+      </h2>
+      <p class="scope">{{ 'compliance.report.scope' | transloco }}</p>
+      <p *ngIf="about as api" class="scope" data-testid="cp-report-about">
+        {{ 'compliance.report.about' | transloco: { api } }}
       </p>
+
+      <dl class="facts">
+        <dt>{{ 'compliance.report.instance' | transloco }}</dt>
+        <dd>
+          {{ from.instance
+          }}<ng-container *ngIf="version"
+            >, DreamFactory {{ version }}</ng-container
+          >
+        </dd>
+        <dt>{{ 'compliance.report.date' | transloco }}</dt>
+        <dd>{{ from.at | date: 'MMMM d, y, HH:mm (z)' }}</dd>
+        <dt>{{ 'compliance.report.preparedBy' | transloco }}</dt>
+        <dd>{{ from.preparedBy }}</dd>
+        <dt>{{ 'compliance.baseline' | transloco }}</dt>
+        <dd>{{ d.name }} ({{ d.frameworks.join(', ') }})</dd>
+        <dt>{{ 'compliance.report.masking' | transloco }}</dt>
+        <dd data-testid="cp-report-mode">{{ valuesWords }}</dd>
+      </dl>
+
+      <section>
+        <h3>{{ 'compliance.report.short.title' | transloco }}</h3>
+        <dl class="short">
+          <ng-container *ngFor="let l of short(d); trackBy: trackLine">
+            <dt>
+              {{ 'compliance.report.short.' + l.id + 'Title' | transloco }}
+            </dt>
+            <dd [attr.data-testid]="'cp-short-' + l.id">
+              {{ l.text }}
+              <ng-container *ngFor="let link of l.links"
+                ><a
+                  class="look"
+                  routerLink="/activity"
+                  [queryParams]="link.params"
+                  data-testid="cp-report-calls"
+                  >{{ link.words }}</a
+                >&ngsp;</ng-container
+              >
+              <a
+                *ngIf="
+                  l.id === 'record' &&
+                  !store.reads?.counted &&
+                  !about &&
+                  (store.reads?.real || store.requestLog?.real?.count)
+                "
+                class="look"
+                routerLink="/activity"
+                [queryParams]="{ personal: 'real' }"
+                data-testid="cp-report-reads"
+                >{{ 'compliance.report.reads.look' | transloco }}</a
+              >
+              <table
+                *ngIf="l.id === 'record' && readRows.length"
+                class="reads"
+                data-testid="cp-report-reads-table">
+                <caption>
+                  {{
+                    'compliance.report.reads.caption'
+                      | transloco: { period: readsPeriod }
+                  }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      {{ 'compliance.report.reads.returned' | transloco }}
+                    </th>
+                    <th scope="col">
+                      {{ 'compliance.report.reads.count' | transloco }}
+                    </th>
+                    <th scope="col" *ngIf="store.reads?.tests">
+                      {{ 'compliance.report.reads.testCount' | transloco }}
+                    </th>
+                    <th scope="col">
+                      {{ 'compliance.report.reads.note' | transloco }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    *ngFor="let row of readRows; trackBy: trackRow"
+                    [attr.data-testid]="'cp-reads-' + row.code">
+                    <th scope="row">
+                      {{ 'compliance.report.reads.' + row.code | transloco }}
+                    </th>
+                    <td>{{ row.apps }}</td>
+                    <td *ngIf="store.reads?.tests">{{ row.tests }}</td>
+                    <td>
+                      <ng-container *ngFor="let note of row.notes">
+                        {{ note.text }}
+                        <code class="df-name" *ngIf="note.tables">{{
+                          note.tables
+                        }}</code>
+                      </ng-container>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <span
+                class="muted"
+                *ngIf="l.limits"
+                data-testid="cp-short-limits"
+                >{{ l.limits }}</span
+              >
+            </dd>
+          </ng-container>
+        </dl>
+      </section>
+    </div>
+
+    <section *ngIf="openItems(d).length">
+      <h3>{{ 'compliance.report.open' | transloco }}</h3>
       <ng-container
         *ngTemplateOutlet="
           checkTable;
@@ -76,12 +214,12 @@
         "></ng-container>
     </section>
 
-    <section *ngIf="counts.pass">
+    <section *ngIf="passed(d).length">
       <h3>{{ 'compliance.report.passed' | transloco }}</h3>
       <ng-container
         *ngTemplateOutlet="
           checkTable;
-          context: { $implicit: byStatus(d, 'pass') }
+          context: { $implicit: passed(d) }
         "></ng-container>
     </section>
 
@@ -97,7 +235,7 @@
         <tbody>
           <tr *ngFor="let c of byStatus(d, 'manual'); trackBy: trackControl">
             <td>
-              {{ c.title }}
+              {{ titleOf(c) }}
               <span class="muted">{{ c.detail }}</span>
               <span class="refs">{{ c.refs.join(', ') }}</span>
             </td>
@@ -109,34 +247,45 @@
 
     <section>
       <h3>{{ 'compliance.report.columns' | transloco }}</h3>
-      <p *ngIf="!store.facts">{{ 'compliance.report.unread' | transloco }}</p>
-      <ng-container *ngIf="store.facts?.impact as i">
-        <p *ngIf="!i.columns.length">
+      <p *ngIf="!store.reportFacts">
+        {{ 'compliance.report.unread' | transloco }}
+      </p>
+      <ng-container *ngIf="store.reportFacts?.impact as i">
+        <p *ngIf="!personal.length">
           {{
             'compliance.report.' + (i.scanned ? 'noColumns' : 'nothingScanned')
               | transloco: { columns: store.plural('columns', i.scanned) }
           }}
         </p>
-        <table *ngIf="i.columns.length" data-testid="cp-report-columns">
+        <table *ngIf="personal.length" data-testid="cp-report-columns">
           <thead>
             <tr>
               <th scope="col">{{ 'compliance.report.column' | transloco }}</th>
               <th scope="col">{{ 'compliance.report.class' | transloco }}</th>
               <th scope="col">{{ 'compliance.report.returns' | transloco }}</th>
-              <th scope="col">{{ 'compliance.report.keys' | transloco }}</th>
+              <th scope="col">{{ 'compliance.report.who' | transloco }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let c of i.columns; trackBy: trackColumn">
+            <tr *ngFor="let c of personal; trackBy: trackColumn">
               <td>
-                <code>{{ c.table }}.{{ c.column }}</code>
-                <span class="muted">{{ c.serviceLabel }}</span>
+                <a
+                  routerLink="/api-connections/data-explorer"
+                  [queryParams]="{
+                    service: c.service,
+                    table: c.table,
+                    readers: 1,
+                  }"
+                  ><code class="df-name long"
+                    ><ng-container
+                      *ngFor="let piece of pieces(c.table + '.' + c.column)"
+                      >{{ piece }}<wbr /></ng-container></code
+                ></a>
+                <span class="muted">{{ apiWords(c.service) }}</span>
               </td>
               <td>
                 {{
-                  c.class
-                    ? ('dataMasking.classes.' + c.class | transloco)
-                    : ('dataMasking.verdict.review' | transloco)
+                  c.class ? ('dataMasking.classes.' + c.class | transloco) : ''
                 }}
               </td>
               <td>{{ returnedAs(c) }}</td>
@@ -147,54 +296,249 @@
       </ng-container>
     </section>
 
-    <section *ngIf="store.facts?.impact as i">
-      <h3>{{ 'compliance.report.who' | transloco }}</h3>
-      <p>
+    <section data-testid="cp-report-cleared">
+      <h3>{{ 'compliance.report.cleared.title' | transloco }}</h3>
+      <p *ngIf="!cleared">{{ 'compliance.report.unread' | transloco }}</p>
+      <p *ngIf="cleared && !cleared.length">
+        {{ 'compliance.report.cleared.none' | transloco }}
+      </p>
+      <ng-container *ngIf="cleared?.length">
+        <p>{{ 'compliance.report.cleared.why' | transloco }}</p>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'compliance.report.column' | transloco }}</th>
+              <th scope="col">
+                {{ 'compliance.report.cleared.by' | transloco }}
+              </th>
+              <th scope="col">
+                {{ 'compliance.report.cleared.at' | transloco }}
+              </th>
+              <th scope="col">
+                {{ 'compliance.report.cleared.reason' | transloco }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of cleared; trackBy: trackCleared">
+              <td>
+                <code class="df-name long"
+                  ><ng-container
+                    *ngFor="let piece of pieces(c.table + '.' + c.column)"
+                    >{{ piece }}<wbr /></ng-container
+                ></code>
+                <span class="muted">{{ apiWords(c.service) }}</span>
+              </td>
+              <td>
+                {{ c.by || ('compliance.report.notRecorded' | transloco) }}
+              </td>
+              <td>{{ when(c.at) }}</td>
+              <td>
+                {{
+                  c.reason ||
+                    ('compliance.report.cleared.' +
+                      (c.open ? 'open' : 'noReason') | transloco)
+                }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </ng-container>
+      <p *ngIf="clearedWithSample as n" data-testid="cp-report-cleared-sample">
         {{
-          'compliance.report.others.' +
-            (store.maskingMode === 'on' ? 'on' : 'now') | transloco
+          'compliance.report.cleared.sample'
+            | transloco: { columns: store.plural('columns', n) }
         }}
       </p>
-      <p *ngIf="!i.callers">{{ 'compliance.report.keysUnread' | transloco }}</p>
-      <p *ngIf="i.columns.length && i.callers && !i.callers.length">
-        {{ 'compliance.report.noKeys' | transloco }}
+    </section>
+
+    <section
+      *ngIf="store.reportFacts?.impact?.columns?.length"
+      data-testid="cp-report-readers">
+      <h3>{{ 'compliance.report.who' | transloco }}</h3>
+      <p *ngIf="!store.whoReads">
+        {{ 'compliance.report.readersUnread' | transloco }}
       </p>
-      <table *ngIf="i.callers?.length" data-testid="cp-report-keys">
+      <ng-container *ngIf="store.whoReads as w">
+        <p *ngFor="let u of unreadWords">{{ u }}</p>
+        <p *ngIf="!w.list.length && !w.unread.length">
+          {{ 'compliance.report.nobody' | transloco }}
+        </p>
+        <table *ngIf="w.list.length">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'compliance.report.name' | transloco }}</th>
+              <th scope="col">{{ 'compliance.report.people' | transloco }}</th>
+              <th scope="col">{{ 'compliance.report.gets' | transloco }}</th>
+              <th scope="col">{{ 'compliance.report.canRead' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of w.list; trackBy: trackReader">
+              <td>
+                <span class="df-name">{{ r.name }}</span>
+                <span class="muted">{{ kindWords(r) }}</span>
+              </td>
+              <td>{{ people(r) }}</td>
+              <td>
+                {{ 'compliance.report.sight.' + r.sight | transloco }}
+                <span class="muted" *ngIf="r.waiting.length">{{
+                  'compliance.report.undecidedReal'
+                    | transloco: { names: waitingWords(r) }
+                }}</span>
+                <span class="muted" *ngIf="r.apart as a">{{
+                  'compliance.report.apart.' + a.gets
+                    | transloco: { names: names(a.columns) }
+                }}</span>
+                <span class="muted" *ngIf="r.real.length">{{
+                  'compliance.report.realOnly'
+                    | transloco: { names: r.real.join(', ') }
+                }}</span>
+                <span class="muted" *ngIf="r.someRows">{{
+                  'compliance.report.someRows' | transloco
+                }}</span>
+              </td>
+              <td>
+                <span *ngFor="let k of byKind(r.columns)" class="kind">
+                  {{ kindName(k.kind) }}:
+                  <code class="df-name">{{ names(k.columns) }}</code>
+                </span>
+                <span
+                  class="muted"
+                  *ngIf="changesWords(r) as w"
+                  data-testid="cp-report-can-change"
+                  >{{ w }}</span
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="after" *ngIf="w.peopleWithoutRole.length">
+          {{
+            'compliance.report.withoutRole'
+              | transloco: { names: w.peopleWithoutRole.join(', ') }
+          }}
+        </p>
+        <p class="after" *ngIf="w.roleless.length">
+          {{
+            'compliance.report.roleless'
+              | transloco: { names: w.roleless.join(', ') }
+          }}
+        </p>
+      </ng-container>
+    </section>
+
+    <section *ngIf="callerLines.length" data-testid="cp-report-record">
+      <h3>{{ 'compliance.report.short.recordTitle' | transloco }}</h3>
+      <p>
+        {{ 'compliance.report.record.about' | transloco }} {{ startsWords }}
+      </p>
+      <table>
         <thead>
           <tr>
-            <th scope="col">{{ 'dataMasking.impact.key' | transloco }}</th>
-            <th scope="col">{{ 'compliance.report.role' | transloco }}</th>
-            <th scope="col">{{ 'compliance.report.canRead' | transloco }}</th>
+            <th scope="col">{{ 'compliance.report.name' | transloco }}</th>
+            <th scope="col">
+              {{ 'compliance.report.record.table' | transloco }}
+            </th>
+            <th scope="col" class="num">
+              {{ 'compliance.report.reads.count' | transloco }}
+            </th>
+            <th scope="col" class="num">
+              {{ 'compliance.report.reads.real' | transloco }}
+            </th>
+            <th scope="col" class="num">
+              {{ 'compliance.report.reads.masked' | transloco }}
+            </th>
+            <th scope="col" class="num">
+              {{ 'compliance.report.reads.unknown' | transloco }}
+            </th>
+            <th scope="col">
+              {{ 'compliance.report.record.last' | transloco }}
+            </th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let k of i.callers; trackBy: trackKey">
-            <td>{{ k.name }}</td>
-            <td>{{ k.roleName }}</td>
+          <tr *ngFor="let line of callerLines; trackBy: trackCaller">
             <td>
-              <code>{{ reads(k) }}</code>
+              <span class="df-name">{{ line.who }}</span>
+              <span class="muted">{{ line.kind }}</span>
             </td>
+            <td>
+              <code class="df-name long"
+                ><ng-container *ngFor="let piece of pieces(line.row.table)"
+                  >{{ piece }}<wbr /></ng-container
+              ></code>
+              <span class="muted">{{ apiWords(line.row.service) }}</span>
+              <span class="muted" *ngIf="line.row.gone">{{
+                'compliance.report.record.gone' | transloco
+              }}</span>
+            </td>
+            <td class="num">
+              <a
+                *ngIf="line.reads as params; else none"
+                routerLink="/activity"
+                [queryParams]="params"
+                >{{ number(line.row.reads) }}</a
+              ><ng-template #none>0</ng-template>
+            </td>
+            <td class="num">{{ number(line.row.real) }}</td>
+            <td class="num">{{ number(line.row.masked) }}</td>
+            <td class="num">
+              <a
+                *ngIf="line.notKnown as params; else none"
+                routerLink="/activity"
+                [queryParams]="params"
+                >{{ number(line.row.notKnown) }}</a
+              ><ng-template #none>0</ng-template>
+            </td>
+            <td>{{ when(line.row.lastAt) }}</td>
           </tr>
         </tbody>
       </table>
+      <p class="after" *ngIf="store.reads?.byCallerMore as count">
+        {{ 'compliance.report.record.more' | transloco: { count } }}
+      </p>
     </section>
 
-    <section *ngIf="unchecked.length">
-      <h3>{{ 'compliance.report.unchecked' | transloco }}</h3>
-      <p>{{ 'compliance.report.uncheckedWhy' | transloco }}</p>
-      <table class="unchecked">
-        <tbody>
-          <tr *ngFor="let u of unchecked">
-            <th scope="row">
-              <code>{{ u.table }}</code>
-            </th>
-            <td>
-              <code>{{ u.columns }}</code>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <section *ngIf="store.changes as changes" data-testid="cp-report-changes">
+      <h3>{{ 'compliance.report.changes.title' | transloco }}</h3>
+      <p *ngIf="!changes.length">
+        {{ 'compliance.report.changes.none' | transloco }}
+      </p>
+      <ng-container
+        *ngTemplateOutlet="
+          changeTable;
+          context: { $implicit: changes }
+        "></ng-container>
     </section>
+
+    <section *ngIf="store.tried.length" data-testid="cp-report-tried">
+      <h3>{{ 'compliance.report.changes.tried' | transloco }}</h3>
+      <ng-container
+        *ngTemplateOutlet="
+          changeTable;
+          context: { $implicit: store.tried }
+        "></ng-container>
+    </section>
+
+    <ng-container *ngFor="let s of states">
+      <section *ngIf="undecided(s) as list" [hidden]="!list.length">
+        <h3>{{ 'compliance.report.undecided.' + s | transloco }}</h3>
+        <p>{{ 'compliance.report.undecided.' + s + 'Why' | transloco }}</p>
+        <table class="unchecked">
+          <tbody>
+            <tr *ngFor="let u of list">
+              <th scope="row">
+                <code class="df-name">{{ u.table }}</code>
+              </th>
+              <td>
+                <code class="df-name">{{ u.columns }}</code>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </ng-container>
   </article>
 </ng-template>
 
@@ -210,17 +554,55 @@
     <tbody>
       <tr *ngFor="let c of list; trackBy: trackControl">
         <td class="state">
-          <span class="port" [attr.data-st]="light(c)" aria-hidden="true"
-            ><i class="lk"></i><i class="ac"></i
-          ></span>
-          {{ 'compliance.status.' + c.status | transloco }}
+          {{ 'compliance.status.' + c.status | transloco
+          }}<i
+            class="df-square"
+            [attr.data-st]="light(c)"
+            aria-hidden="true"></i>
         </td>
         <td>
-          {{ c.title }}
-          <span class="muted" *ngIf="finding(c) as f">{{ f }}</span>
+          {{ titleOf(c) }}
+          <span class="muted" *ngIf="words(c) as w">{{ w }}</span>
+          <span class="muted" *ngIf="c.status === 'fail'">{{
+            store.stake(c)
+          }}</span>
+          <span class="muted" *ngIf="exact(c) as e">
+            {{ 'compliance.exact' | transloco }}: {{ e }}
+          </span>
+          <span class="muted" *ngIf="noteBeside(c) as note">{{ note }}</span>
+          <span class="muted" *ngIf="asked(c) as a">{{ a }}</span>
         </td>
         <td class="refs">
           <span *ngFor="let r of c.refs">{{ r }}</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</ng-template>
+
+<ng-template #changeTable let-list>
+  <table *ngIf="list.length">
+    <thead>
+      <tr>
+        <th scope="col">
+          {{ 'compliance.report.cleared.at' | transloco }}
+        </th>
+        <th scope="col">
+          {{ 'compliance.report.cleared.by' | transloco }}
+        </th>
+        <th scope="col">
+          {{ 'compliance.report.changes.what' | transloco }}
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let e of list; trackBy: trackChange">
+        <td>{{ when(e.at) }}</td>
+        <td>{{ e.actor }}</td>
+        <td>
+          <df-dm-change-text
+            [change]="e"
+            [tellsUndone]="true"></df-dm-change-text>
         </td>
       </tr>
     </tbody>

@@ -5,8 +5,12 @@ import {
   tick,
 } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { TranslocoTestingModule, Translation } from '@ngneat/transloco';
 import { of } from 'rxjs';
 import { DfPickerListComponent, PickerItem } from './df-picker-list.component';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const EN: Translation = require('src/assets/i18n/en.json');
 
 function items(n: number, prefix = 'role'): PickerItem[] {
   return Array.from({ length: n }, (_, i) => ({
@@ -21,7 +25,14 @@ describe('DfPickerListComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [DfPickerListComponent],
+      imports: [
+        DfPickerListComponent,
+        TranslocoTestingModule.forRoot({
+          langs: { en: EN },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+          preloadLangs: true,
+        }),
+      ],
       providers: [provideRouter([])],
     });
     fixture = TestBed.createComponent(DfPickerListComponent);

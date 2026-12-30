@@ -1,26 +1,21 @@
+@use '../../../styles/screens' as *;
+
 :host {
   display: block;
 }
-
 [mat-dialog-title] {
   overflow-wrap: anywhere;
-}
-
-/* Room for the label on the edge of the first field, and for focus rings. */
-mat-dialog-content {
-  padding-top: 8px !important;
 }
 
 .fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--df-gap-block);
 
   &[inert] {
     opacity: 0.6;
   }
 }
-
 mat-button-toggle-group {
   display: flex;
 }
@@ -29,120 +24,136 @@ mat-button-toggle {
   box-sizing: border-box;
   min-width: 50%;
 }
-
-.level {
-  display: grid;
-  gap: 4px;
-}
-
-.tables {
+.level,
+.tables,
+.values {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-
-  &.missing .df-list {
-    border-color: var(--df-danger);
-  }
+  gap: var(--df-gap-control);
 }
-
-ul {
+.tables.missing .df-list {
+  border-top-color: var(--df-danger);
+}
+.values {
+  outline: none;
+}
+.values-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+p {
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-/* Ten rows and a half, so that it shows there are more. */
+/* About ten rows and a half, so that it shows there are more. */
 .scroll {
-  max-height: 388px;
+  max-height: calc(var(--df-head) + 10.5 * var(--df-row));
   overflow-y: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  font: inherit;
+  text-align: left;
+}
+tr {
+  height: var(--df-row);
+}
+tbody tr {
+  border-top: 1px solid var(--df-border);
+}
+th,
+td {
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
+}
+thead tr {
+  height: var(--df-head);
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--df-field);
+}
+tbody th {
+  overflow-wrap: anywhere;
 
-  li + li {
-    border-top: 1px solid var(--df-border-2);
+  label {
+    margin-right: var(--df-inset);
+    cursor: pointer;
   }
 }
+.nested {
+  height: auto;
+  border-top: 0;
 
-.row {
+  &[hidden] {
+    display: none;
+  }
+  td {
+    padding: 0 0 var(--df-gap-item);
+  }
+}
+.tick {
+  width: 1%;
+  padding-right: 0;
+  padding-left: var(--df-gap-item);
+  text-align: right;
+  white-space: nowrap;
+}
+.part {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px 16px;
-  min-height: 36px;
-  padding: 0 14px 0 4px;
+  gap: var(--df-gap-item);
+  min-height: var(--df-row);
+  padding-block: var(--df-gap-word);
 
-  mat-checkbox {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  &.note {
-    padding-left: 14px;
-  }
-  &.part {
-    padding: 8px 8px 8px 14px;
-
-    mat-form-field {
-      flex: none;
-      width: min(220px, 56%);
-    }
+  mat-form-field {
+    flex: 0 1 var(--df-field-m);
   }
 }
-
 .note {
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
-}
-.row .note {
-  flex: 1;
-  text-align: right;
-}
-.may-change {
-  flex: none;
+  font: var(--df-type-note);
 }
 .exposed .note {
   color: var(--df-danger);
 }
-
-p {
-  margin: 0;
-}
 .limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--df-gap-item);
   color: var(--df-text-2);
 }
-
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--df-text);
-  font: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--df-border-strong);
-  text-underline-offset: 3px;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration-color: currentColor;
-  }
-}
-
 .limit-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 16px;
-}
+  gap: var(--df-gap-control) var(--df-gap-item);
 
+  .shared {
+    grid-column: 1 / -1;
+    color: var(--df-text-2);
+  }
+}
+.to-check df-decide-columns {
+  margin-top: var(--df-gap-control);
+}
 df-alert {
   display: block;
   max-height: 40vh;
-  margin: 12px 24px 4px;
+  margin: 0 var(--df-gap-block);
   overflow-y: auto;
 }
 
-@media (pointer: coarse), (max-width: 599px) {
-  .row {
-    min-height: 48px;
-  }
-  .link {
-    min-height: 44px;
-    padding: 0 4px;
+@include phone {
+  th .note {
+    display: block;
   }
 }

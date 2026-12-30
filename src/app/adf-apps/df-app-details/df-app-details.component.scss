@@ -1,17 +1,42 @@
 @use '../../shared/components/df-rows' as *;
 
-df-key-state {
-  margin-bottom: 32px;
+/* The fold and the save bar belong to the form above them. */
+.settings {
+  max-width: var(--df-measure);
+}
+df-key-owner:not(:has(*)) {
+  display: none;
+}
+.values {
+  margin: var(--df-gap-item) 0;
+}
+.shared {
+  max-width: var(--df-measure);
+  margin: var(--df-gap-item) 0;
+  color: var(--df-text-2);
+}
+.waits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0;
+}
+.change {
+  margin-top: var(--df-gap-item);
+}
+.values + .change,
+.shared + .change {
+  margin-top: 0;
 }
 .paths {
-  display: block;
-  margin: 24px 0 16px;
+  margin-top: var(--df-gap-block);
 }
 
 @include df-rows;
 
 .rows {
-  margin-bottom: 16px;
+  margin-bottom: var(--df-gap-item);
 }
 .meter {
   width: 120px;
@@ -33,18 +58,20 @@ df-key-state {
 .usage {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 48px;
+  gap: var(--df-gap-item) var(--df-gap-section);
   margin: 0;
 
   dt {
     color: var(--df-text-2);
+    font: var(--df-type-small);
   }
   dd {
-    margin: 4px 0 0;
-    font-size: var(--df-font-size-xl);
+    margin: var(--df-gap-word) 0 0;
+    font: var(--df-type-section);
   }
 }
 
 .hosting {
   display: grid;
+  gap: var(--df-gap-control);
 }

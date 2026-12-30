@@ -287,9 +287,11 @@ describe('effectiveTools', () => {
     expect(e.effectiveStyle).toBe('prefixed');
     expect(e.dbTools).toBe(15 + 16);
     expect(e.fileTools).toBe(5);
-    expect(e.globalTools).toBe(GLOBAL_TOOLS.length);
+    // request_access is for agents with a key of their own
+    expect(e.globalTools).toBe(GLOBAL_TOOLS.length - 1);
+    expect(e.names).not.toContain('request_access');
     expect(e.aggregators).toBe(AGGREGATOR_TOOLS.length - 1); // 2 dbs, 1 file: no all_list_files
-    expect(e.total).toBe(31 + 5 + 5 + 5);
+    expect(e.total).toBe(31 + 5 + 4 + 5);
   });
 
   it('counts get_semantics while the semantic catalog is on', () => {
@@ -398,7 +400,7 @@ describe('effectiveTools', () => {
       disabledTools: new Set(['search', 'all_get_tables']),
     });
     const e = effectiveTools(cfg, services);
-    expect(e.globalTools).toBe(GLOBAL_TOOLS.length - 1);
+    expect(e.globalTools).toBe(GLOBAL_TOOLS.length - 2);
     expect(e.aggregators).toBe(AGGREGATOR_TOOLS.length - 2);
   });
 
@@ -443,11 +445,11 @@ describe('effectiveTools', () => {
         services
       ).lazyEngaged
     ).toBe(true);
-    // 7 dbs × 16 + 5 globals + 5 db aggregators = 122 tools × 540 B > 32 KiB.
+    // 7 dbs × 16 + 4 globals + 5 db aggregators = 121 tools × 540 B > 32 KiB.
     const many = Array.from({ length: 7 }, (_, i) => svc(`db${i}`));
     const big = cfgWith({ exposedServices: many.map(m => m.name) });
     const e = effectiveTools(big, many);
-    expect(e.total).toBe(7 * 16 + 5 + 5);
+    expect(e.total).toBe(7 * 16 + 4 + 5);
     // Lazy: the client carries the facade, not the catalog.
     expect(e.tokenEstimate).toBe(
       Math.round((LAZY_FACADE_TOOLS.length * DEFAULT_BYTES_PER_TOOL) / 4)

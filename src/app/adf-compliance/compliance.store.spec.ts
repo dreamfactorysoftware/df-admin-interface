@@ -1,3 +1,10 @@
+import { NO_HISTORY } from 'src/app/shared/calls/calls-testing';
+import {
+  provideRealValues,
+  reads,
+  realValues,
+  valuesCaller,
+} from 'src/app/shared/access/real-values.fixture';
 import {
   TestBed,
   discardPeriodicTasks,
@@ -20,8 +27,15 @@ import { errorInterceptor } from 'src/app/shared/interceptors/error.interceptor'
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { DfTrialService } from 'src/app/shared/services/df-trial.service';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
-import { Subject, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import {
+  DfMaskingImpactService,
+  MaskingFacts,
+} from 'src/app/adf-data-masking/masking-impact.service';
+import { column } from 'src/app/adf-data-masking/dm-testing';
+import type { MaskedColumn } from 'src/app/adf-data-masking/data-masking.types';
+import { DfUndoToastService } from 'src/app/shared/components/df-undo-toast/df-undo-toast.component';
 import { DfDataMaskingApiService } from 'src/app/adf-data-masking/data-masking-api.service';
 import * as fileUtils from 'src/app/shared/utilities/file';
 import { DfComplianceApiService } from './compliance-api.service';
@@ -49,6 +63,7 @@ describe('ComplianceStore', () => {
   let api: Record<string, jest.Mock>;
   let masking: Record<string, jest.Mock>;
   let snack: { openSnackBar: jest.Mock; openError: jest.Mock };
+  let undoToast: { open: jest.Mock };
 
   const list = () => [
     summary({ id: 'soc2', name: 'SOC 2', vertical: 'general' }),
@@ -77,14 +92,22 @@ describe('ComplianceStore', () => {
       setMask: jest.fn(() => of([])),
     };
     snack = { openSnackBar: jest.fn(), openError: jest.fn() };
+    undoToast = { open: jest.fn() };
     (fileUtils.saveRawAsFile as jest.Mock).mockClear();
     TestBed.configureTestingModule({
       imports: [cpTransloco()],
       providers: [
+        NO_HISTORY,
+        provideRealValues(),
         ComplianceStore,
         { provide: DfComplianceApiService, useValue: api },
         { provide: DfDataMaskingApiService, useValue: masking },
         { provide: DfSnackbarService, useValue: snack },
+        { provide: DfUndoToastService, useValue: undoToast },
+        {
+          provide: DfMaskingImpactService,
+          useValue: { load: () => of({ all: [], services: [], values: null }) },
+        },
         {
           provide: DfUserDataService,
           useValue: { userData: { name: 'Ada', email: 'ada@example.com' } },
@@ -100,16 +123,92 @@ describe('ComplianceStore', () => {
       expect(store.selectedId).toBe('soc2');
       expect(api['get']).toHaveBeenCalledWith('soc2');
       expect(store.maskingMode).toBe('preview');
-      // Only a peek for the turn-on option: never toasts on failure.
+      // Never toasts on failure.
       expect(masking['overview']).toHaveBeenCalledWith(true);
     });
 
-    it('otherwise the first tracked one, else the first', () => {
+    it('then the chosen one, whatever was opened here last', () => {
+      api['list'].mockReturnValue(
+        of([...list(), summary({ id: 'gdpr', chosen: true })])
+      );
+      store.load();
+      store.open('hipaa');
+      store.load();
+      expect(store.selectedId).toBe('gdpr');
+      localStorage.clear();
+    });
+
+    it('the one opened here last where none is followed', () => {
+      api['list'].mockReturnValue(
+        of([summary({ id: 'gdpr' }), summary({ id: 'hipaa' })])
+      );
+      store.load();
+      store.open('hipaa');
+      store.load();
+      expect(store.selectedId).toBe('hipaa');
+      localStorage.clear();
+    });
+
+    it('otherwise the chosen one', () => {
+      api['list'].mockReturnValue(
+        of([...list(), summary({ id: 'gdpr', chosen: true })])
+      );
+      store.load();
+      expect(store.selectedId).toBe('gdpr');
+    });
+
+    it('chooses one for all, and only one', () => {
+      store.load('hipaa');
+      api['choose'] = jest.fn(() => of(detail({ id: 'hipaa', chosen: true })));
+      api['list'].mockReturnValue(
+        of(list().map(b => ({ ...b, chosen: b.id === 'hipaa' })))
+      );
+      store.choose('hipaa', true);
+      expect(api['choose']).toHaveBeenCalledWith('hipaa', true);
+      expect(store.baselines?.filter(b => b.chosen).map(b => b.id)).toEqual([
+        'hipaa',
+      ]);
+      expect(store.detail?.chosen).toBe(true);
+    });
+
+    it('otherwise the first tracked one, else it asks', () => {
       store.load('nope');
       expect(store.selectedId).toBe('pci_dss');
+      expect(store.asksKind).toBe(false);
       api['list'].mockReturnValue(of([summary({ id: 'gdpr' })]));
       store.load(null);
-      expect(store.selectedId).toBe('gdpr');
+      expect(store.selectedId).toBeNull();
+      expect(store.asksKind).toBe(true);
+      store.open('gdpr');
+      expect(store.asksKind).toBe(false);
+      localStorage.clear();
+    });
+
+    it('lets no check pass that names an exception', () => {
+      const passing = control({ id: 'masking.classes', status: 'pass' });
+      api['get'].mockReturnValue(of(detail({ controls: [passing] })));
+      store.load('hipaa');
+      expect(store.detail?.controls[0].status).toBe('pass');
+      store.facts = {
+        all: [
+          column({
+            verdict: 'clear',
+            source: 'admin',
+            suggestions: [
+              {
+                code: 'same_name',
+                text: 'people.ssn is personal.',
+                class: 'national_id',
+                columns: [{ service: 'crm', table: 'people', column: 'ssn' }],
+              },
+            ],
+          } as unknown as MaskedColumn),
+        ],
+        services: [],
+      } as unknown as MaskingFacts;
+      const [open] = store.detail!.controls;
+      expect(open.status).toBe('fail');
+      expect(open.detail).toContain('users.ssn');
     });
 
     it('groups by vertical in catalog order', () => {
@@ -180,29 +279,28 @@ describe('ComplianceStore', () => {
     beforeEach(() => store.load('hipaa'));
 
     it('adopts, refreshes every score, and says so', () => {
-      store.details.set('soc2', detail({ id: 'soc2' }));
+      const stale = detail({ id: 'soc2' });
+      store.details.set('soc2', stale);
       api['apply'].mockReturnValue(of(detail({ adopted: true, changes: [] })));
-      store.apply('hipaa', false).subscribe();
-      expect(api['apply']).toHaveBeenCalledWith('hipaa', false);
+      store.apply('hipaa').subscribe();
+      expect(api['apply']).toHaveBeenCalledWith('hipaa');
       // Settings are instance-wide: other cached checks are stale.
-      expect(store.details.has('soc2')).toBe(false);
+      expect(store.details.get('soc2')).not.toBe(stale);
       expect(store.detail?.adopted).toBe(true);
       expect(api['list']).toHaveBeenCalledTimes(2);
       expect(masking['overview']).toHaveBeenCalledTimes(2);
       expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'HIPAA baseline applied',
+        'HIPAA applied',
         'success'
       );
       expect(store.busy).toBeNull();
     });
 
-    it('says masking is on when it was turned on too', () => {
-      api['apply'].mockReturnValue(of(detail({ adopted: true })));
-      store.apply('hipaa', true).subscribe();
-      expect(api['apply']).toHaveBeenCalledWith('hipaa', true);
-      expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'HIPAA baseline applied. Masking is on.',
-        'success'
+    it('reads the scores of the other baselines again', () => {
+      api['apply'].mockReturnValue(of(detail({ adopted: true, changes: [] })));
+      store.apply('hipaa').subscribe();
+      expect([...store.details.keys()]).toEqual(
+        expect.arrayContaining(store.baselines!.map(({ id }) => id))
       );
     });
 
@@ -212,7 +310,6 @@ describe('ComplianceStore', () => {
       );
       store.load('hipaa');
       expect(store.neverScanned).toBe(true);
-      expect(store.offerTurnOn).toBe(false);
       store.details.set('soc2', detail({ id: 'soc2' }));
       api['apply'].mockReturnValue(
         of({ ...detail({ adopted: true, changes: [] }), scanStarted: true })
@@ -227,14 +324,13 @@ describe('ComplianceStore', () => {
           })
         )
       );
-      store.apply('hipaa', false).subscribe();
+      store.apply('hipaa').subscribe();
       expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'HIPAA baseline applied. Scanning…',
+        'HIPAA applied. Scanning…',
         'success'
       );
       expect(store.scanning).toBe(true);
       expect(store.scanProgress).toBe(40);
-      expect(store.offerTurnOn).toBe(false);
       api['get'].mockClear();
       api['list'].mockClear();
       tick(SCAN_POLL_MS);
@@ -245,7 +341,6 @@ describe('ComplianceStore', () => {
       tick(SCAN_POLL_MS);
       expect(store.scanning).toBe(false);
       expect(store.neverScanned).toBe(false);
-      expect(store.offerTurnOn).toBe(true);
       expect(api['get']).toHaveBeenCalledWith('hipaa');
       expect(api['list']).toHaveBeenCalledTimes(1);
       const calls = masking['overview'].mock.calls.length;
@@ -262,7 +357,7 @@ describe('ComplianceStore', () => {
       api['apply'].mockReturnValue(
         of({ ...detail({ adopted: true, changes: [] }), scanStarted: true })
       );
-      store.apply('hipaa', false).subscribe();
+      store.apply('hipaa').subscribe();
       // The overview still says idle and never scanned: the scan is queued.
       expect(store.scanning).toBe(true);
       api['get'].mockClear();
@@ -276,23 +371,15 @@ describe('ComplianceStore', () => {
     it('keeps what it had and toasts once on failure', () => {
       const before = store.detail;
       api['apply'].mockReturnValue(throwError(() => ({ status: 403 })));
-      store.apply('hipaa', false).subscribe({ error: () => undefined });
+      store.apply('hipaa').subscribe({ error: () => undefined });
       expect(store.detail).toBe(before);
       expect(snack.openError).toHaveBeenCalledTimes(1);
       expect(store.busy).toBeNull();
     });
   });
 
-  describe('turning masking on', () => {
-    it('is offered once a scan has finished and masking is not on', () => {
-      store.load('hipaa');
-      expect(store.offerTurnOn).toBe(true);
-      masking['overview'].mockReturnValue(of(overview('on')));
-      store.load('hipaa');
-      expect(store.offerTurnOn).toBe(false);
-    });
-
-    it('is not offered after a scan that found no columns (the server refuses On)', () => {
+  describe('the scan', () => {
+    it('a scan that found no columns counts as none', () => {
       masking['overview'].mockReturnValue(
         of({
           ...overview('off', { columns: 0 }),
@@ -301,19 +388,16 @@ describe('ComplianceStore', () => {
       );
       store.load('hipaa');
       expect(store.neverScanned).toBe(true);
-      expect(store.offerTurnOn).toBe(false);
     });
 
-    it('is never offered before the first scan, or when masking is unknown', () => {
+    it('knows that nothing was scanned yet, and copes with not knowing', () => {
       masking['overview'].mockReturnValue(
         of(overview('off', { finishedAt: null, columns: 0 }))
       );
       store.load('hipaa');
       expect(store.neverScanned).toBe(true);
-      expect(store.offerTurnOn).toBe(false);
       masking['overview'].mockReturnValue(throwError(() => ({ status: 503 })));
       store.load('hipaa');
-      expect(store.offerTurnOn).toBe(false);
     });
 
     it('shows a scan already running when the page opens, and stops polling on destroy', fakeAsync(() => {
@@ -343,7 +427,7 @@ describe('ComplianceStore', () => {
     expect(store.baselines!.find(b => b.id === 'pci_dss')!.adopted).toBe(false);
     expect(api['get']).toHaveBeenCalledWith('pci_dss');
     expect(snack.openSnackBar).toHaveBeenCalledWith(
-      'Stopped tracking PCI DSS',
+      'Stopped tracking PCI DSS. Its settings and rules stay.',
       'success'
     );
   });
@@ -377,23 +461,12 @@ describe('ComplianceStore', () => {
       expect(store.countsOf(store.baselines![0])?.checked).toBe(12);
     });
 
-    it('turning masking on reads every check again', () => {
-      api['get'].mockImplementation((id: string) => of({ ...settings(), id }));
-      store.load('hipaa');
-      api['get'].mockClear();
-      store.turnOn();
-      expect(masking['setMode']).toHaveBeenCalledWith('on');
-      expect(api['get']).toHaveBeenCalledWith('hipaa');
-      expect(store.detail?.controls[1].status).toBe('pass');
-      expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'Masking turned on',
-        'success'
-      );
-    });
-
     it('a fix sends its one setting and says what the check reads then', () => {
       api['get'].mockImplementation((id: string) => of({ ...settings(), id }));
       store.load('hipaa');
+      store.facts = {
+        access: { ai: 'same_as_admins', admins: { mode: 'all' }, roles: [] },
+      } as never;
       store.runFix('access.ai', {
         change: 'ai',
         params: {},
@@ -402,11 +475,60 @@ describe('ComplianceStore', () => {
       });
       expect(masking['updateAccess'].mock.calls[0][0].ai).toBe('masked');
       expect(api['apply']).not.toHaveBeenCalled();
-      expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'Saved. It takes effect when masking is on.',
-        'success'
+      // Says that it does not count yet, and offers the way back.
+      expect(undoToast.open).toHaveBeenCalledWith(
+        expect.stringContaining('Saved.'),
+        expect.any(String),
+        expect.any(Function),
+        false
+      );
+      undoToast.open.mock.calls[0][2]();
+      expect(masking['updateAccess'].mock.calls[1][0].ai).toBe(
+        'same_as_admins'
       );
     });
+  });
+
+  it('speaks of new keys and names where values are set reader by reader', () => {
+    masking['overview'].mockReturnValue(
+      of({ ...overview('on'), features: ['callers'] })
+    );
+    api['get'].mockReturnValue(
+      of(
+        detail({
+          controls: [
+            control({ code: 'ok', detail: 'Masking is on.' }),
+            control({
+              id: 'access.ai',
+              status: 'fail',
+              code: 'waits_for_masking',
+              detail: 'Set, but masking is off.',
+            }),
+          ],
+        })
+      )
+    );
+    store.load('hipaa');
+    const [mode, ai] = store.detail!.controls;
+    expect(mode.detail).toBe('New keys get covered values.');
+    expect(ai.detail).toBe(
+      'First mask new keys. Until then this setting changes nothing for anybody.'
+    );
+    expect(store.plain(mode)).toBeNull();
+    expect(store.exportFacts.mode).toBe('new keys covered');
+    expect(mode.title).toBe(control().title);
+    // Somebody still gets real values: then only new keys pass the check.
+    const values = realValues(
+      [
+        valuesCaller('key', '4', {
+          name: 'Front desk',
+          reads: [reads('crm', 'users', { ssn: 'real' })],
+        }),
+      ],
+      { byCaller: true }
+    );
+    Object.assign(store, { facts: { all: [], values } });
+    expect(store.detail!.controls[0].title).toBe('New keys get covered values');
   });
 
   describe('export', () => {
@@ -555,6 +677,62 @@ describe('ComplianceStore', () => {
 // --------------------------------------------------------------------------
 // Report download errors through the app's real interceptor chain (RU-10).
 // --------------------------------------------------------------------------
+describe('What the checks say after a change', () => {
+  const change = { changes: [], newKeys: 'masked' as const };
+  const open = (id: string, over = {}) =>
+    control({ id, title: id, status: 'fail', ...over });
+  const d = detail({
+    controls: [
+      open('masking.mode'),
+      open('access.ai'),
+      open('access.admins_all'),
+      open('masking.format', { code: 'waits_for_masking', status: 'inactive' }),
+      open('platform.https'),
+      control({ id: 'access.grant_expiry' }),
+    ],
+  });
+  const ask = (answers: Record<string, string | null>, request = change) => {
+    const openAfter = jest.fn((_: string, id: string) =>
+      id in answers ? of(answers[id]) : throwError(() => new Error('no'))
+    );
+    const store = Object.create(ComplianceStore.prototype);
+    store.api = { openAfter };
+    let said: unknown;
+    ComplianceStore.prototype.checksAfter
+      .call(store, d, 'masking.mode', request)
+      .subscribe(one => (said = one));
+    return { said, asked: openAfter.mock.calls.map(call => call[1]) };
+  };
+  const answers = {
+    'masking.mode': null,
+    'access.ai': 'One role.',
+    'access.admins_all': null,
+  };
+
+  it('asks for the open ones about real values, and names what passes', () => {
+    const { said, asked } = ask(answers);
+    expect(asked).toEqual(['masking.mode', 'access.ai', 'access.admins_all']);
+    expect(said).toEqual({
+      open: null,
+      passes: ['masking.mode', 'access.admins_all', 'masking.format'],
+    });
+  });
+
+  it('counts none that waits for masking while new keys stay real', () => {
+    const { said } = ask(answers, { changes: [] } as never);
+    expect(said).toMatchObject({
+      passes: ['masking.mode', 'access.admins_all'],
+    });
+  });
+
+  it('names none as long as one answer is missing', () => {
+    expect(ask({ 'masking.mode': 'One role.' }).said).toEqual({
+      open: 'One role.',
+      passes: null,
+    });
+  });
+});
+
 describe('ComplianceStore export errors (real interceptors)', () => {
   it("shows the server's message when the evidence report fails", () => {
     const snack = { openSnackBar: jest.fn(), openError: jest.fn() };
@@ -562,6 +740,8 @@ describe('ComplianceStore export errors (real interceptors)', () => {
     TestBed.configureTestingModule({
       imports: [cpTransloco()],
       providers: [
+        NO_HISTORY,
+        provideRealValues(),
         provideRouter([]),
         provideHttpClient(
           withInterceptors([caseInterceptor, errorInterceptor])
@@ -572,7 +752,11 @@ describe('ComplianceStore export errors (real interceptors)', () => {
         { provide: DfSnackbarService, useValue: snack },
         {
           provide: DfUserDataService,
-          useValue: { clearToken: jest.fn(), userData: null },
+          useValue: {
+            clearToken: jest.fn(),
+            userData: null,
+            userData$: NEVER,
+          },
         },
         { provide: DfTrialService, useValue: { markLocked: jest.fn() } },
         {
@@ -614,15 +798,21 @@ describe('ComplianceStore writes refused with 403 (real interceptors)', () => {
   let store: ComplianceStore;
   let http: HttpTestingController;
   let snack: { openSnackBar: jest.Mock; openError: jest.Mock };
-  let user: { clearToken: jest.Mock; userData: null };
+  let user: {
+    clearToken: jest.Mock;
+    userData: null;
+    userData$: Observable<never>;
+  };
 
   beforeEach(() => {
     snack = { openSnackBar: jest.fn(), openError: jest.fn() };
-    user = { clearToken: jest.fn(), userData: null };
+    user = { clearToken: jest.fn(), userData: null, userData$: NEVER };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [cpTransloco()],
       providers: [
+        NO_HISTORY,
+        provideRealValues(),
         provideRouter([]),
         provideHttpClient(
           withInterceptors([caseInterceptor, errorInterceptor])
@@ -670,7 +860,7 @@ describe('ComplianceStore writes refused with 403 (real interceptors)', () => {
 
   it('apply: the checks and tracking stay as the server has them', () => {
     const before = store.detail;
-    store.apply('hipaa', true).subscribe({ error: () => undefined });
+    store.apply('hipaa').subscribe({ error: () => undefined });
     forbid('POST');
     expect(store.detail).toBe(before);
     expect(store.busy).toBeNull();

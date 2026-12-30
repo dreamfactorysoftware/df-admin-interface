@@ -14,6 +14,7 @@ import {
   serverMessage,
   stableStringify,
   validateDefinition,
+  explainedColumns,
 } from './semantic-catalog';
 import { enT } from './semantic-i18n.testing';
 
@@ -342,5 +343,22 @@ describe('semantic catalog helpers', () => {
       'validation.paramName:{"name":"9x"}',
       'validation.paramType:{"name":"9x"}',
     ]);
+  });
+});
+
+describe('explainedColumns', () => {
+  const of = (kind: string, definition: object, status = 'approved') =>
+    ({ kind, definition, status }) as never;
+
+  it('takes terms and notes about a column, and nothing out of date', () => {
+    expect([
+      ...explainedColumns([
+        of('term', { maps_to: { table: 'Loan', field: 'status', value: 'L' } }),
+        of('term', { maps_to: { table: 'loan' } }),
+        of('note', { applies_to: [{ table: 'loan', field: 'rate' }] }, 'draft'),
+        of('term', { maps_to: { table: 'loan', field: 'fee' } }, 'stale'),
+        of('metric', { table: 'loan', aggregates: [{ field: 'amount' }] }),
+      ]),
+    ]).toEqual(['loan.status', 'loan.rate']);
   });
 });

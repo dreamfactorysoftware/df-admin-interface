@@ -34,10 +34,7 @@ export interface McpHousekeepingDialogData {
           <code>{{ key }}</code>
         </mat-checkbox>
       </div>
-      <div mat-dialog-actions align="end">
-        <button mat-button type="button" (click)="dialogRef.close()">
-          Cancel
-        </button>
+      <div mat-dialog-actions>
         <button
           mat-flat-button
           color="warn"
@@ -47,6 +44,9 @@ export interface McpHousekeepingDialogData {
           (click)="deleteSelected()">
           Delete {{ selected.length }}
           {{ selected.length === 1 ? 'setting' : 'settings' }}
+        </button>
+        <button mat-button type="button" (click)="dialogRef.close()">
+          Cancel
         </button>
       </div>
     </div>

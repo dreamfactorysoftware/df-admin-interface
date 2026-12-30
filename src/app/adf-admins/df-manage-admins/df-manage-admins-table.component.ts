@@ -1,10 +1,12 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, Inject, Input } from '@angular/core';
+import { Component, Inject, Input, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   DfManageTableComponent,
   DfManageTableModules,
 } from 'src/app/shared/components/df-manage-table/df-manage-table.component';
+import { Actions } from 'src/app/shared/types/table';
+import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { UserProfile, UserRow } from 'src/app/shared/types/user';
 import { saveRawAsFile } from 'src/app/shared/utilities/file';
 import { USER_COLUMNS } from 'src/app/shared/constants/table-columns';
@@ -72,7 +74,18 @@ export class DfManageAdminsTableComponent extends DfManageTableComponent<AdminLi
 
   protected override compactColumns = ['lastUsed'];
 
-  private readonly manageActions = this.actions;
+  private readonly me = inject(DfUserDataService);
+
+  /** The server keeps the account that is signed in, so nothing offers to
+   *  delete it. */
+  private readonly manageActions: Actions<AdminListRow> = {
+    ...this.actions,
+    additional: (this.actions.additional ?? []).map(action => ({
+      ...action,
+      disabled: ({ id }) => id === this.me.userData?.id,
+    })),
+  };
+  override actions = this.manageActions;
 
   /**
    * Read only for an admin who may view but not manage admins: no create,

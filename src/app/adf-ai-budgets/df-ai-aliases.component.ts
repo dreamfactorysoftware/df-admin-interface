@@ -1,5 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  inject,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -65,7 +71,7 @@ export const ALIAS_PAGE_SIZE = 50;
         </p>
 
         <div *ngIf="aliases.length" class="aliases__table">
-          <table data-testid="alias-table">
+          <table class="df-table" data-testid="alias-table">
             <thead>
               <tr>
                 <th scope="col">{{ t('name') }}</th>
@@ -78,9 +84,9 @@ export const ALIAS_PAGE_SIZE = 50;
               <tr
                 *ngFor="let a of visible; trackBy: trackById"
                 data-testid="alias-row">
-                <td>{{ a.name }}</td>
-                <td>{{ connectionName(a.service_id) }}</td>
-                <td>{{ a.physical_model }}</td>
+                <td class="df-name">{{ a.name }}</td>
+                <td class="df-name">{{ connectionName(a.service_id) }}</td>
+                <td class="df-name">{{ a.physical_model }}</td>
                 <td>
                   <mat-slide-toggle
                     [checked]="a.is_active"
@@ -165,13 +171,19 @@ export const ALIAS_PAGE_SIZE = 50;
               </p>
             </div>
 
+            <p
+              *ngIf="missing && !canCreate"
+              class="aliases__error"
+              role="alert"
+              data-testid="alias-missing">
+              {{ t('missing') }}
+            </p>
             <div>
               <button
                 type="submit"
-                mat-flat-button
-                color="primary"
+                mat-stroked-button
                 data-testid="alias-add"
-                [disabled]="!canCreate">
+                [attr.aria-disabled]="!canCreate || null">
                 {{ creating ? t('adding') : t('add') }}
               </button>
             </div>
@@ -188,53 +200,28 @@ export const ALIAS_PAGE_SIZE = 50;
       .aliases__hint {
         color: var(--df-text-2);
       }
+      .aliases > h2 {
+        margin-bottom: var(--df-gap-word);
+      }
       .aliases > .aliases__hint {
-        margin: -8px 0 16px;
+        margin-bottom: var(--df-gap-item);
       }
       .aliases__error {
-        margin-top: 16px;
+        margin-top: var(--df-gap-item);
         color: var(--df-danger);
       }
       .aliases__table {
         overflow-x: auto;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius);
-        background: var(--df-surface);
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      th,
-      td {
-        padding: 0 16px;
-        text-align: left;
-        font-weight: 400;
-      }
-      thead th {
-        height: 36px;
-        border-bottom: 1px solid var(--df-border);
-        color: var(--df-text-2);
-        font-family: var(--df-font-mono);
-        font-size: var(--df-font-size-2xs);
-        letter-spacing: var(--df-tracking-eyebrow);
-        text-transform: uppercase;
-      }
-      tbody tr {
-        height: 48px;
-      }
-      tbody tr:not(:first-child) {
-        box-shadow: inset 0 1px 0 var(--df-border-2);
       }
       .aliases__more {
-        margin-top: 12px;
+        margin-top: var(--df-gap-item);
       }
       df-disclosure {
-        margin-top: 24px;
+        margin-top: var(--df-gap-block);
       }
       .aliases__connection {
         display: grid;
-        gap: 8px;
+        gap: var(--df-gap-control);
       }
     `,
   ],
@@ -362,6 +349,10 @@ export class DfAiAliasesComponent implements OnInit, OnDestroy {
       this.draft.service_id === null ? [] : [this.draft.service_id];
   }
 
+  /** Pressed too early: the line below the form says what is missing. */
+  missing = false;
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   get canCreate(): boolean {
     return (
       !this.creating &&
@@ -373,7 +364,22 @@ export class DfAiAliasesComponent implements OnInit, OnDestroy {
 
   create(): void {
     // `creating` is set before the request leaves, so a double submit sends one.
-    if (!this.canCreate) return;
+    if (!this.canCreate) {
+      this.missing = !this.creating;
+      const { name, physical_model } = this.draft;
+      if (this.missing)
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            !name.trim()
+              ? '[data-testid="alias-name"]'
+              : !physical_model.trim()
+                ? '[data-testid="alias-model"]'
+                : '[data-testid="alias-connection"] :is(input, button)'
+          )
+          ?.focus();
+      return;
+    }
+    this.missing = false;
     this.creating = true;
     this.errorMessage = null;
     this.api

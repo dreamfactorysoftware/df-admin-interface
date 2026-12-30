@@ -1,51 +1,112 @@
 <div class="key">
-  <df-secret [value]="apiKey"></df-secret>
+  <code data-testid="api-key-value" [class.covered]="!shown">{{ value }}</code>
   <button
-    mat-stroked-button
+    mat-button
+    type="button"
+    data-testid="api-key-show"
+    (click)="shown = !shown">
+    {{ (shown ? 'hide' : 'show') | transloco }}
+  </button>
+  <button
+    *ngIf="fresh; else copy"
+    mat-flat-button
+    color="primary"
     type="button"
     class="copy-btn"
     data-testid="api-key-copy"
-    (click)="copy(apiKey, 'apps.key.copied')">
-    {{ 'apps.key.copy' | transloco }}
+    (click)="copyKey()">
+    {{ 'giveAccess.copyKey' | transloco }}
   </button>
-  <button
-    mat-stroked-button
-    type="button"
-    data-testid="api-key-developer"
-    (click)="copyForDeveloper()">
-    {{ 'apps.key.developer' | transloco }}
-  </button>
-  <button
-    *ngIf="replaceable"
-    mat-button
-    type="button"
-    class="refresh-btn"
-    data-testid="api-key-replace"
-    (click)="replace.emit()">
-    {{ 'apps.key.replace' | transloco }}
-  </button>
+  <ng-template #copy>
+    <button
+      mat-stroked-button
+      type="button"
+      class="copy-btn"
+      data-testid="api-key-copy"
+      (click)="copyKey()">
+      {{ 'giveAccess.copyKey' | transloco }}
+    </button>
+  </ng-template>
+  <ng-container *ngIf="replaceable">
+    <!-- What is done with the key itself, not with its letters. -->
+    <ng-container *ngIf="!askedAbove; else single">
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="api-key-more"
+        [matMenuTriggerFor]="more"
+        [attr.aria-label]="'actionsFor' | transloco: { name }">
+        <mat-icon svgIcon="more_vert"></mat-icon>
+      </button>
+      <mat-menu #more="matMenu">
+        <button
+          mat-menu-item
+          type="button"
+          class="refresh-btn"
+          data-testid="api-key-replace"
+          (click)="replace.emit()">
+          {{ 'apps.key.replace' | transloco }}
+        </button>
+        <button
+          mat-menu-item
+          type="button"
+          data-testid="api-key-duplicate"
+          (click)="duplicate.emit()">
+          {{ 'duplicate' | transloco }}
+        </button>
+      </mat-menu>
+    </ng-container>
+    <ng-template #single>
+      <button
+        mat-button
+        type="button"
+        data-testid="api-key-duplicate"
+        (click)="duplicate.emit()">
+        {{ 'duplicate' | transloco }}
+      </button>
+    </ng-template>
+  </ng-container>
 </div>
 
-<div class="sample" *ngIf="command">
-  <pre class="df-code" data-testid="api-key-sample">{{
-    (presentation.on$ | async) ? maskedCommand : command
-  }}</pre>
-  <button
-    mat-icon-button
-    type="button"
-    data-testid="api-key-sample-copy"
-    [attr.aria-label]="'apps.key.copyCommand' | transloco"
-    (click)="copy(command, 'apps.key.commandCopied')">
-    <mat-icon svgIcon="content_copy"></mat-icon>
-  </button>
-</div>
-<button
-  *ngIf="call as path"
-  mat-button
-  class="test"
-  type="button"
-  data-testid="api-key-test"
-  (click)="test.emit(path)">
-  {{ 'apps.key.test' | transloco }}
-</button>
-<p *ngIf="noCommand">{{ 'apps.key.noRead' | transloco }}</p>
+<ng-content></ng-content>
+
+<df-disclosure
+  class="how"
+  [title]="'apps.key.how' | transloco"
+  [summary]="summary"
+  [(open)]="open">
+  <p *ngIf="noCommand">{{ 'apps.key.noRead' | transloco }}</p>
+  <df-copy-texts
+    testId="api-key-sample"
+    [texts]="texts()"
+    [files]="files"
+    [secret]="apiKey"
+    [keyId]="keyId"
+    [covered]="!shown"
+    [keyButton]="false"
+    [limited]="!!limits?.length"
+    [lacks]="lacks"
+    (again)="again.emit()"
+    (keyLeft)="copied.emit()">
+    <button
+      *ngIf="call as path"
+      mat-button
+      type="button"
+      data-testid="api-key-test"
+      (click)="test.emit(path)">
+      {{ 'apps.key.test' | transloco }}
+    </button>
+    <span role="status" class="result" data-testid="key-test-result"
+      ><ng-container *ngIf="result as line"
+        >{{ 'apps.check.' + line.key | transloco: line.params
+        }}<i
+          class="df-square"
+          aria-hidden="true"
+          [attr.data-st]="line.light"></i></ng-container
+    ></span>
+    <df-status-meaning
+      *ngIf="result?.why as why"
+      [status]="why.status"
+      [sent]="why.sent"></df-status-meaning>
+  </df-copy-texts>
+</df-disclosure>

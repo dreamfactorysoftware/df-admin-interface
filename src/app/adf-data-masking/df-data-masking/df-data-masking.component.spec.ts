@@ -1,3 +1,4 @@
+import { provideRealValues } from 'src/app/shared/access/real-values.fixture';
 import { Component, Input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -10,13 +11,17 @@ import {
 } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { TranslocoService } from '@ngneat/transloco';
 import { DfDataMaskingComponent } from './df-data-masking.component';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
+import { DfMayOpenService } from 'src/app/shared/shell/may-open.service';
 import { DataMaskingStore } from '../data-masking.store';
+import { DfDmColumnsComponent } from '../df-dm-columns/df-dm-columns.component';
 import { dmTransloco } from '../dm-testing';
 import { MaskingMode } from '../data-masking.types';
+
+let mayOpen = true;
 
 function fakeStore(mode: MaskingMode = 'preview') {
   return {
@@ -60,16 +65,25 @@ function fakeStore(mode: MaskingMode = 'preview') {
       tables: [],
       scannedAt: '2026-10-28T00:00:00Z',
     })),
-    maskedDatabases: 3,
     loading: true,
     loadFailed: false,
     load: jest.fn(),
     loadPeople: jest.fn(),
+    loadRuleChanges: jest.fn(),
+    unchecked: 0,
+    scope: null as string | null,
+    allColumns: () => [],
+    watchValues: jest.fn(),
+    changed$: EMPTY,
+    byCaller: false,
+    values: null,
     impact: null,
     startWatching: jest.fn(),
     stopWatching: jest.fn(),
+    madeByTurnOn: [] as string[],
     setMode: jest.fn(),
     showColumns: jest.fn(),
+    showExactly: jest.fn(),
     plural: (k: string, n: number) => `${n} ${k}`,
     t: (k: string, p?: Record<string, unknown>) =>
       p ? `${k}:${JSON.stringify(p)}` : k,
@@ -80,7 +94,7 @@ describe('DfDataMaskingComponent (mode)', () => {
   let fixture: ComponentFixture<DfDataMaskingComponent>;
   let store: ReturnType<typeof fakeStore>;
   let dialog: { open: jest.Mock };
-  let closeWith: boolean;
+  let closeWith: boolean | string;
 
   beforeEach(() => {
     store = fakeStore();
@@ -96,6 +110,8 @@ describe('DfDataMaskingComponent (mode)', () => {
         dmTransloco(),
       ],
       providers: [
+        { provide: DfMayOpenService, useValue: { mayOpen: () => mayOpen } },
+        provideRealValues(),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -114,27 +130,23 @@ describe('DfDataMaskingComponent (mode)', () => {
     fixture.detectChanges();
   });
 
-  it('turning on asks first, with the total, what is left to review and the way back', () => {
+  it('turning on asks first, with the total', () => {
     fixture.componentInstance.requestMode('on');
     expect(dialog.open).toHaveBeenCalledTimes(1);
     const data = dialog.open.mock.calls[0][1].data;
-    // When On, review columns are masked too: the total, once.
-    expect(data.columns).toBe('187 columns');
-    expect(data.databases).toBe('3 databases');
-    expect(data.review).toBe(20);
-    expect(data.seesReal).toBe(false);
-    expect(data.canLower).toBe(true);
+    // When On, review columns are covered too: the total, once.
+    expect(data.message).toContain('187 columns');
+    expect(data.danger).toBe(false);
     expect(store.setMode).toHaveBeenCalledWith('on');
   });
 
   it('the real copy is short and says admins are masked too', () => {
     const real = TestBed.inject(TranslocoService);
     const msg = real.translate('dataMasking.mode.confirmOn.message', {
-      columns: '187 columns',
-      databases: '3 databases',
+      what: '187 columns in 3 databases',
     });
     expect(msg).toBe(
-      '187 columns in 3 databases will be masked for apps, AI tools and admins, you included.'
+      '187 columns in 3 databases will be covered for apps, AI agents and admins, you included.'
     );
   });
 
@@ -201,27 +213,29 @@ describe('DfDataMaskingComponent (mode)', () => {
     expect(store.setMode).toHaveBeenCalledWith('preview');
   });
 
-  it('says that real values are returned now, on every tab, with the next step', () => {
+  it('says where it stands on the first page, with the next step', () => {
     const el: HTMLElement = fixture.nativeElement;
     const status = el.querySelector('[data-testid="dm-status"]')!;
-    expect(status.textContent).toContain('187 columns hold personal data.');
-    expect(status.textContent).toContain('get real values now');
+    expect(status.textContent).toContain('Check 20 columns');
     (
       status.querySelector('[data-testid="dm-next-review"]') as HTMLElement
     ).click();
     expect(store.showColumns).toHaveBeenCalledWith('review');
-    fixture.componentInstance.tab = 'access';
     store.loadFailed = true;
     fixture.detectChanges();
-    expect(el.querySelector('[data-testid="dm-status-mode"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="dm-status"]')).toBeTruthy();
+    // A part of the settings has a next step of its own.
+    fixture.componentInstance.tab = 'access';
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="dm-status"]')).toBeNull();
   });
 
-  it('while the overview loads, no mode is shown as selected', () => {
-    store.overview = null;
+  it('has no mode where every caller has its own switch', () => {
+    store.byCaller = true;
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-testid="dm-mode"]')).toBeNull();
-    expect(el.querySelector('[data-testid="dm-mode-loading"]')).toBeTruthy();
+    expect(el.querySelector('[data-testid="dm-status"]')).toBeTruthy();
   });
 
   const button = (m: string) =>
@@ -299,7 +313,7 @@ describe('DfDataMaskingComponent (mode)', () => {
 describe('DfDataMaskingComponent (?filter= deep link)', () => {
   function create(
     loading: boolean,
-    params: Record<string, string> = { filter: 'review' }
+    params: Record<string, string | string[]> = { filter: 'review' }
   ) {
     // loadFailed keeps the tab body out: this is about the shell only.
     const store = {
@@ -317,6 +331,8 @@ describe('DfDataMaskingComponent (?filter= deep link)', () => {
         dmTransloco(),
       ],
       providers: [
+        { provide: DfMayOpenService, useValue: { mayOpen: () => mayOpen } },
+        provideRealValues(),
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -342,7 +358,15 @@ describe('DfDataMaskingComponent (?filter= deep link)', () => {
     expect(store.showColumns).toHaveBeenCalledWith('review', null, null);
     expect(nav).toHaveBeenCalledWith(
       [],
-      expect.objectContaining({ queryParams: { filter: null, service: null } })
+      expect.objectContaining({
+        queryParams: {
+          filter: null,
+          caller: null,
+          table: null,
+          service: null,
+          column: null,
+        },
+      })
     );
   });
 
@@ -350,6 +374,12 @@ describe('DfDataMaskingComponent (?filter= deep link)', () => {
     expect(
       create(false, { service: 'crm' }).store.showColumns
     ).toHaveBeenCalledWith(null, null, 'crm');
+  });
+
+  it('opens exactly the columns named in ?column=', () => {
+    const column = ['crm.a.ssn', 'crm.b.mail'];
+    const { store } = create(false, { column });
+    expect(store.showExactly).toHaveBeenCalledWith(column);
   });
 
   it('hands the database to the first Columns view while loading', () => {
@@ -362,6 +392,57 @@ describe('DfDataMaskingComponent (?filter= deep link)', () => {
     const { store } = create(true);
     expect(store.filter).toBe('review');
     expect(store.showColumns).not.toHaveBeenCalled();
+  });
+});
+
+@Component({ selector: 'df-dm-columns', standalone: true, template: '' })
+class StubColumnsComponent {}
+
+describe('DfDataMaskingComponent (more)', () => {
+  afterEach(() => (mayOpen = true));
+
+  it.each([true, false])('leads to an audit where it may: %s', allowed => {
+    mayOpen = allowed;
+    // Neither who gets real values nor the columns: this is about the links.
+    const store = { ...fakeStore(), loading: false, values: undefined };
+    TestBed.configureTestingModule({
+      imports: [
+        DfDataMaskingComponent,
+        NoopAnimationsModule,
+        HttpClientTestingModule,
+        dmTransloco(),
+      ],
+      providers: [
+        { provide: DfMayOpenService, useValue: { mayOpen: () => mayOpen } },
+        provideRealValues(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({ data: 'ok' }),
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+      ],
+    });
+    TestBed.overrideComponent(DfDataMaskingComponent, {
+      remove: {
+        imports: [DfDmColumnsComponent],
+        providers: [DataMaskingStore],
+      },
+      add: {
+        imports: [StubColumnsComponent],
+        providers: [{ provide: DataMaskingStore, useValue: store }],
+      },
+    });
+    const fixture = TestBed.createComponent(DfDataMaskingComponent);
+    fixture.detectChanges();
+    const q = (id: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+    expect(q('dm-tab-access')).not.toBeNull();
+    expect(q('dm-audit')?.getAttribute('href')).toBe(
+      allowed ? '/api-security/compliance' : undefined
+    );
   });
 });
 
@@ -382,6 +463,8 @@ describe('DfDataMaskingComponent (paywall)', () => {
         dmTransloco(),
       ],
       providers: [
+        { provide: DfMayOpenService, useValue: { mayOpen: () => mayOpen } },
+        provideRealValues(),
         provideRouter([]),
         {
           provide: ActivatedRoute,

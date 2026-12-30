@@ -19,7 +19,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import {
+  TranslocoPipe,
+  TranslocoService,
+  provideTranslocoScope,
+} from '@ngneat/transloco';
 import { DfBadgeComponent } from '../shared/components/df-badge/df-badge.component';
 import { DfConfirmDialogComponent } from '../shared/components/df-confirm-dialog/df-confirm-dialog.component';
 import { DfDisclosureComponent } from '../shared/components/df-disclosure/df-disclosure.component';
@@ -38,11 +42,25 @@ import {
   normalizeError,
   rawErrorBody,
 } from '../shared/utilities/app-error';
-import { silent, toastOff } from '../shared/utilities/http-contexts';
+import {
+  VERBATIM_KEYS,
+  silent,
+  toastOff,
+} from '../shared/utilities/http-contexts';
+import { EndpointDraft, draftIn } from '../shared/shell/endpoint-draft';
 import { focusFirstInvalid } from '../shared/utilities/invalid-fields';
 import { ApiBuilderMapperService } from './api-builder-mapper.service';
+import {
+  FilterOperator,
+  FilterRule,
+  buildFilter,
+  isNumeric,
+  needsValue,
+  parseFilter,
+} from './endpoint-filter';
 import { DfApiBuilderPreviewComponent } from './df-api-builder-preview.component';
 import { DfApiBuilderWorkspaceComponent } from './df-api-builder-workspace.component';
+import { DfPaidReadsService } from 'src/app/shared/live/paid-reads.service';
 
 type ApiDefinition = {
   id: number;
@@ -125,15 +143,12 @@ type SourceRelationship = {
   ref_table?: string;
   refField?: string;
   ref_field?: string;
+  refServiceId?: number | null;
 };
 
-type FilterOperator = '=' | '!=' | '>' | '>=' | '<' | '<=' | 'like';
-
-type FilterRule = {
-  field: string;
-  operator: FilterOperator;
-  value: string;
-};
+/** The body goes out as it is: the names of columns and relationships in it
+ *  must arrive as the database has them. */
+const AS_IS = { 'Content-Type': 'application/json' };
 
 type OutputShape = 'resource' | 'data' | 'table';
 
@@ -153,6 +168,7 @@ type OpenApiDocument = {
   standalone: true,
   templateUrl: './df-api-builder.component.html',
   styleUrls: ['./df-api-builder.component.scss'],
+  providers: [provideTranslocoScope('apiBuilder')],
   imports: [
     RouterLink,
     LowerCasePipe,
@@ -190,7 +206,11 @@ export class DfApiBuilderComponent implements OnInit, HasUnsavedChanges {
   private router = inject(Router);
   private mapper = inject(ApiBuilderMapperService);
   private destroyRef = inject(DestroyRef);
+  private paid = inject(DfPaidReadsService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** What came with the navigation; after a reload the browser has it. */
+  private handed = (this.router.getCurrentNavigation()?.extras.state ??
+    history.state) as { opened?: number } | null;
 
   apis: ApiDefinition[] = [];
   endpoints: EndpointDefinition[] = [];
@@ -249,16 +269,28 @@ export class DfApiBuilderComponent implements OnInit, HasUnsavedChanges {
   recentSourceNames: string[] = [];
   selectedFields = new Set<string>();
   selectedRelationships = new Set<string>();
+  /** The columns that a related table has, once they are read. */
+  relatedColumns: Record<string, SourceField[] | undefined> = {};
+  /** Those that come along; nothing here means all of them. */
+  relatedFields: Record<string, string[] | undefined> = {};
   // Output rename map: source field/relationship name -> alias to emit in the
   // response. Applied as a cheap key-remap pass on the fetched rows server-side.
   fieldAliases: Record<string, string> = {};
   private pendingSelectedFieldNames: string[] | null = null;
   filterRules: FilterRule[] = [];
   fieldSearch = '';
+  private readonly nullOperators: FilterOperatorOption[] = [
+    { value: 'null', label: 'is null' },
+    { value: 'notNull', label: 'is not null' },
+  ];
+  readonly needsValue = needsValue;
   private readonly textOperators: FilterOperatorOption[] = [
     { value: '=', label: 'equals' },
     { value: '!=', label: 'does not equal' },
     { value: 'like', label: 'contains' },
+    { value: 'starts', label: 'starts with' },
+    { value: 'ends', label: 'ends with' },
+    ...this.nullOperators,
   ];
   private readonly comparableOperators: FilterOperatorOption[] = [
     { value: '=', label: 'equals' },
@@ -267,6 +299,7 @@ export class DfApiBuilderComponent implements OnInit, HasUnsavedChanges {
     { value: '>=', label: 'greater than or equal' },
     { value: '<', label: 'less than' },
     { value: '<=', label: 'less than or equal' },
+    ...this.nullOperators,
   ];
   loading = false;
   saving = false;
@@ -276,6 +309,12 @@ export class DfApiBuilderComponent implements OnInit, HasUnsavedChanges {
   editorOpen = false;
   creating = false;
   private openId: number | null = null;
+  /** What another page wants to have saved as an endpoint. */
+  draft: EndpointDraft | null = null;
+  /** The APIs it can be added to; `null` as the choice makes a new one. */
+  draftApis: ApiDefinition[] = [];
+  /** An endpoint to open with the page. */
+  private openEndpoint = 0;
   apiDetailsOpen = false;
   selectedApiId: number | null = null;
   selectedEndpointId: number | null = null;
@@ -626,10 +665,13 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         this.validateJsonEditors();
         this.markPreviewStale();
       });
-    this.loadSourceServices();
     this.creating = this.route.snapshot.routeConfig?.path === ROUTES.CREATE;
     this.openId = Number(this.route.snapshot.paramMap.get('id')) || null;
     this.editorOpen = this.creating || !!this.openId;
+    const state = this.handed;
+    if (this.creating) this.draft = draftIn(state);
+    else this.openEndpoint = Number(state?.opened) || 0;
+    this.loadSourceServices();
     this.loadAll();
   }
 
@@ -761,11 +803,12 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     this.http
       .get<
         GenericListResponse<EndpointDefinition>
-      >(`${BASE_URL}/api_builder/endpoints`, { params: { limit: 500 }, context: toastOff() })
+      >(`${BASE_URL}/api_builder/endpoints`, { params: { limit: 500 }, context: toastOff().set(VERBATIM_KEYS, true) })
       .subscribe({
         next: response => {
           this.endpoints = response.resource ?? [];
           this.rebuildEndpointCounts();
+          this.openAsked();
         },
         error: () => this.toast('Could not load endpoint definitions.'),
       });
@@ -812,10 +855,100 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
           // exist in metadata but are not configured/running, which can
           // trigger hard API errors and route-level error redirects.
           this.sourceForm.patchValue({ service: '', table: '' });
+          this.startDraft();
+          this.openAsked();
         },
         error: () => this.toast('Could not load source APIs.'),
       });
   }
+
+  /** Opens the endpoint that was just saved, once its source is known too. */
+  private openAsked(): void {
+    const id = this.openEndpoint;
+    if (!this.allServices.length || !this.endpoints.some(e => e.id === id)) {
+      return;
+    }
+    this.openEndpoint = 0;
+    this.selectEndpoint(id);
+    this.focus('.endpoint-open[aria-expanded="true"]');
+  }
+
+  /** Fills the editor with what another page has on its screen. */
+  private startDraft(): void {
+    const { draft } = this;
+    if (!draft) return;
+    const source = this.allServices.find(({ name }) => name === draft.service);
+    if (!source) {
+      this.draft = null;
+      this.toast(this.transloco.translate('apiBuilder.draft.gone'));
+      return;
+    }
+    const taken = new Set(this.allServices.map(({ name }) => name));
+    let path = `${source.name}-api`;
+    for (let n = 2; taken.has(path); n++) path = `${source.name}-api-${n}`;
+    this.apiForm.patchValue({
+      label: `${source.label || source.name} API`,
+      basePath: path,
+    });
+    this.addingEndpoint = true;
+    this.useDraft(draft);
+    this.endpointForm.markAsDirty();
+    this.http
+      .get<GenericListResponse<{ apiId: number; serviceId: number }>>(
+        `${BASE_URL}/api_builder/services`,
+        {
+          params: { limit: 5000 },
+          context: silent(),
+        }
+      )
+      .pipe(
+        map(({ resource }) => resource ?? []),
+        catchError(() => of(null))
+      )
+      .subscribe(links => {
+        // An API with sources of its own takes only those. Where they are not
+        // known, none is offered that might refuse it.
+        this.draftApis = !links
+          ? []
+          : this.apis.filter(({ id }) => {
+              const own = links.filter(({ apiId }) => apiId === id);
+              return (
+                !own.length ||
+                own.some(({ serviceId }) => serviceId === source.id)
+              );
+            });
+      });
+  }
+
+  private useDraft(draft: EndpointDraft): void {
+    const [sortField = '', direction] = (draft.order ?? '').split(/\s+/);
+    this.pendingSelectedFieldNames = draft.fields;
+    this.selectedRelationships = new Set(draft.related.map(one => one.name));
+    this.relatedFields = Object.fromEntries(
+      draft.related.map(one => [one.name, one.fields])
+    );
+    this.sourceForm.patchValue({
+      service: draft.service,
+      table: draft.table,
+      sortField,
+      sortDirection: direction === 'DESC' ? 'DESC' : 'ASC',
+      limit: draft.limit,
+    });
+    this.endpointForm.patchValue({ path: draft.path });
+    this.sourceServiceSearch = this.serviceDisplay(draft.service);
+    this.sourceTableSearch = this.tableDisplay(draft.table);
+    this.filterRules = parseFilter(draft.filter ?? '');
+    this.mayRead(draft.service, () => {
+      this.loadFields(draft.table);
+      this.populateSourceTablesQuietly(draft.service);
+    });
+  }
+
+  chooseDraftApi(id: number): void {
+    this.selectedDraftApi = id;
+  }
+  /** 0 is a new one: a choice with no value shows an empty field. */
+  selectedDraftApi = 0;
 
   loadTables(serviceName?: string | null): void {
     if (!serviceName) {
@@ -831,9 +964,26 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     this.sourceProblem = '';
     this.sourceTableSearch = '';
     this.selectedFields.clear();
-    this.selectedRelationships.clear();
+    this.clearRelated();
     this.sourceForm.patchValue({ table: '' });
 
+    this.mayRead(serviceName, () => this.readTables(serviceName));
+  }
+
+  /** Once for all reads that follow: they are quiet, and the page would not
+   *  say why nothing came. */
+  private mayRead(serviceName: string, read: () => void): void {
+    this.paid.ask([serviceName]).subscribe(may => {
+      // Another source was chosen while the question was open.
+      if (this.sourceForm.value.service !== serviceName) return;
+      if (may) return read();
+      this.sourceProblem = this.transloco.translate('charged.held', {
+        api: this.serviceDisplay(serviceName),
+      });
+    });
+  }
+
+  private readTables(serviceName: string): void {
     this.http
       .get<GenericListResponse<SourceTable>>(
         `${BASE_URL}/${serviceName}/_schema`,
@@ -1015,6 +1165,9 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
             this.sourceRelationships = this.mapRelatedToRelationships(
               Array.isArray(response?.related) ? response.related : []
             );
+            this.selectedRelationships.forEach(name =>
+              this.loadRelatedColumns(name)
+            );
             if (this.pendingSelectedFieldNames?.length) {
               const allowed = new Set(this.pendingSelectedFieldNames);
               this.sourceFields.forEach(field => {
@@ -1068,10 +1221,76 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
   toggleRelationship(relationshipName: string, checked: boolean): void {
     if (checked) {
       this.selectedRelationships.add(relationshipName);
+      this.loadRelatedColumns(relationshipName);
     } else {
       this.selectedRelationships.delete(relationshipName);
+      delete this.relatedFields[relationshipName];
     }
     this.generateEndpointFromSource();
+  }
+
+  isRelatedSelected(relationshipName: string, column: string): boolean {
+    const chosen = this.relatedFields[relationshipName];
+    return !chosen || chosen.includes(column);
+  }
+
+  /** Without any column left the related table is not asked for. */
+  toggleRelatedField(
+    relationshipName: string,
+    column: string,
+    checked: boolean
+  ): void {
+    const names = (this.relatedColumns[relationshipName] ?? [])
+      .map(({ name }) => name)
+      .filter(name =>
+        name === column
+          ? checked
+          : this.isRelatedSelected(relationshipName, name)
+      );
+    if (!names.length) {
+      this.toggleRelationship(relationshipName, false);
+      return;
+    }
+    this.relatedFields[relationshipName] = names;
+    this.generateEndpointFromSource();
+  }
+
+  private clearRelated(): void {
+    this.selectedRelationships.clear();
+    this.relatedColumns = {};
+    this.relatedFields = {};
+  }
+
+  private loadRelatedColumns(relationshipName: string): void {
+    if (this.relatedColumns[relationshipName]) return;
+    const relationship = this.sourceRelationships.find(
+      ({ name }) => name === relationshipName
+    );
+    const table = relationship?.refTable;
+    const service =
+      this.allServices.find(({ id }) => id === relationship?.refServiceId)
+        ?.name ?? this.sourceForm.value.service;
+    if (!table || !service) return;
+    const { sourceRelationships } = this;
+    this.http
+      .get<{ field?: SourceField[] }>(
+        `${BASE_URL}/${service}/_schema/${encodeURIComponent(table)}`,
+        // Without them all columns come along, as the line says.
+        { context: silent() }
+      )
+      .pipe(catchError(() => of(null)))
+      .subscribe(schema => {
+        if (
+          !schema?.field ||
+          sourceRelationships !== this.sourceRelationships
+        ) {
+          return;
+        }
+        this.relatedColumns = {
+          ...this.relatedColumns,
+          [relationshipName]: schema.field,
+        };
+      });
   }
 
   toggleField(fieldName: string, checked: boolean): void {
@@ -1173,6 +1392,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     const type = this.fieldType(field);
     if (
       this.isNumericField(field) ||
+      isNumeric(this.typeText(fieldName)) ||
       ['date', 'datetime', 'timestamp'].some(item => type.includes(item))
     ) {
       return this.comparableOperators;
@@ -1199,10 +1419,15 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     const resource = includeId
       ? `_table/${table}/{path.id}`
       : `_table/${table}`;
-    const filter = this.buildFilterString();
+    const filter = buildFilter(this.filterRules, name => this.typeText(name));
     const params: Record<string, string> = { fields: fields.join(',') };
     if (this.selectedRelationships.size) {
       params['related'] = Array.from(this.selectedRelationships).join(',');
+      for (const name of this.selectedRelationships) {
+        const chosen = this.relatedFields[name];
+        // The server reads it under this name; in an address it is a dot.
+        if (chosen) params[relatedKey(name)] = chosen.join(',');
+      }
     }
     if (filter) {
       params['filter'] = filter;
@@ -1251,7 +1476,8 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     // auto-generated value).
     const current = this.endpointForm.value;
     const patch: Record<string, unknown> = {
-      apiId: this.selectedApiId,
+      // Of an API that is made with it, the number comes later.
+      apiId: this.selectedApiId ?? (this.draft ? 0 : null),
       method: 'GET',
       executionPlan: JSON.stringify(
         {
@@ -1313,8 +1539,8 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     this.http
       .post(
         `${BASE_URL}/api_builder/test`,
-        {
-          endpoint: {
+        JSON.stringify({
+          endpoint: this.mapper.toEndpointPayload({
             apiId: this.selectedApiId ?? 0,
             method: this.endpointForm.value.method ?? 'GET',
             path: this.endpointForm.value.path ?? '',
@@ -1329,15 +1555,15 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
             ),
             executionPlan,
             responseMapping,
-          },
+          }),
           // Backend reads snake_case and defaults dry_run=true (which only echoes
           // the plan); send dry_run:false so the preview actually runs the query.
           path_params: this.sourceForm.value.includeId ? { id: 1 } : {},
           query: {},
           dry_run: false,
           trace: true,
-        },
-        { context: toastOff() }
+        }),
+        { context: toastOff(), headers: AS_IS }
       )
       .pipe(finalize(() => (this.previewing = false)))
       .subscribe({
@@ -1420,22 +1646,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       return;
     }
 
-    const payload = this.withoutEmptyOptionalFields(
-      this.mapper.toApiPayload({
-        name:
-          this.apiForm.value.name ||
-          this.safeStepId(
-            this.apiForm.value.basePath ||
-              this.apiForm.value.label ||
-              'custom_api'
-          ),
-        basePath: this.apiForm.value.basePath ?? '',
-        // The server needs a label; the path is what the form insists on.
-        label: this.apiForm.value.label || this.apiForm.value.basePath || '',
-        description: this.apiForm.value.description ?? '',
-        status: this.apiForm.value.status ?? 'draft',
-      })
-    );
+    const payload = this.apiPayload();
     const request: any = this.selectedApiId
       ? this.http.put<ApiDefinition>(
           `${BASE_URL}/api_builder/apis/${this.selectedApiId}`,
@@ -1484,6 +1695,25 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     });
   }
 
+  private apiPayload() {
+    return this.withoutEmptyOptionalFields(
+      this.mapper.toApiPayload({
+        name:
+          this.apiForm.value.name ||
+          this.safeStepId(
+            this.apiForm.value.basePath ||
+              this.apiForm.value.label ||
+              'custom_api'
+          ),
+        basePath: this.apiForm.value.basePath ?? '',
+        // The server needs a label; the path is what the form insists on.
+        label: this.apiForm.value.label || this.apiForm.value.basePath || '',
+        description: this.apiForm.value.description ?? '',
+        status: this.apiForm.value.status ?? 'draft',
+      })
+    );
+  }
+
   updateApiStatus(status: 'draft' | 'published'): void {
     if (!this.selectedApiId || this.saving) {
       return;
@@ -1499,8 +1729,17 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
 
   saveEndpoint(createAnother = false): void {
     if (this.saving) return;
-    if (!this.selectedApiId) {
+    if (!this.selectedApiId && !this.draft) {
       this.toast('Save the API first, then create endpoints inside it.');
+      return;
+    }
+    const newApi = !!this.draft && !this.selectedDraftApi;
+    if (newApi && this.apiForm.invalid) {
+      this.apiForm.markAllAsTouched();
+      setTimeout(() => focusFirstInvalid(this.host.nativeElement));
+      return;
+    }
+    if (this.draft && !this.canGenerateFromSource && !this.endpointForm.dirty) {
       return;
     }
 
@@ -1526,6 +1765,14 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       );
     } catch {
       this.toast('Execution plan and response mapping must be valid JSON.');
+      return;
+    }
+    if (this.draft && !this.selectedApiId) {
+      this.withApi(id => {
+        this.selectedApiId = id;
+        this.endpointForm.patchValue({ apiId: id });
+        this.saveEndpoint(createAnother);
+      });
       return;
     }
 
@@ -1581,13 +1828,13 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     const request: any = targetEndpointId
       ? this.http.put<EndpointDefinition>(
           `${BASE_URL}/api_builder/endpoints/${targetEndpointId}`,
-          payload,
-          { context: toastOff() }
+          JSON.stringify(payload),
+          { context: toastOff().set(VERBATIM_KEYS, true), headers: AS_IS }
         )
       : this.http.post<GenericListResponse<EndpointDefinition>>(
           `${BASE_URL}/api_builder/endpoints`,
-          { resource: [payload] },
-          { context: toastOff() }
+          JSON.stringify({ resource: [payload] }),
+          { context: toastOff().set(VERBATIM_KEYS, true), headers: AS_IS }
         );
 
     this.saving = true;
@@ -1604,6 +1851,10 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
 
         const endpoint = { ...payload, ...saved } as EndpointDefinition;
         this.toast('Endpoint saved', 'success');
+        if (this.draft) {
+          this.leaveDraft(endpoint.id);
+          return;
+        }
         this.endpoints = [
           endpoint,
           ...this.endpoints.filter(existing => existing.id !== endpoint.id),
@@ -1618,7 +1869,54 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         this.selectEndpoint(endpoint.id);
         this.focus('.endpoint-open[aria-expanded="true"]');
       },
-      error: (error: any) => this.fail('Could not save the endpoint.', error),
+      error: (error: any) => {
+        // The API is there; the next try adds to it, or to another one.
+        if (this.draft) this.selectedApiId = null;
+        this.fail('Could not save the endpoint.', error);
+      },
+    });
+  }
+
+  /** The API that the endpoint goes into: the chosen one, or a new one. */
+  private withApi(then: (id: number) => void): void {
+    if (this.selectedDraftApi) {
+      then(this.selectedDraftApi);
+      return;
+    }
+    const payload = this.apiPayload();
+    this.saving = true;
+    this.http
+      .post<GenericListResponse<ApiDefinition>>(
+        `${BASE_URL}/api_builder/apis`,
+        { resource: [payload] },
+        { context: toastOff() }
+      )
+      .pipe(finalize(() => (this.saving = false)))
+      .subscribe({
+        next: ({ resource }) => {
+          const saved = resource?.[0];
+          if (!saved) {
+            this.toast('API save did not return a definition.');
+            return;
+          }
+          const api = { ...payload, ...saved } as ApiDefinition;
+          this.apis = [api, ...this.apis];
+          this.draftApis = [api, ...this.draftApis];
+          this.selectedDraftApi = api.id;
+          // After this request has ended, so that the next one may begin.
+          setTimeout(() => then(api.id));
+        },
+        error: error => this.fail('Could not save the API.', error),
+      });
+  }
+
+  /** On the page of the API, with the new endpoint open. */
+  private leaveDraft(opened: number): void {
+    this.apiForm.markAsPristine();
+    this.endpointSaved();
+    void this.router.navigate([this.builderPath, this.selectedApiId], {
+      replaceUrl: true,
+      state: { opened },
     });
   }
 
@@ -1774,7 +2072,12 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
 
         if (service && table) {
           this.pendingSelectedFieldNames = fields.length ? fields : null;
+          this.clearRelated();
           this.selectedRelationships = new Set(related);
+          for (const name of related) {
+            const chosen = String(params[relatedKey(name)] ?? '');
+            if (chosen) this.relatedFields[name] = chosen.split(',');
+          }
           this.fieldAliases = Object.fromEntries(
             Object.entries(aliases)
               .filter(([, v]) => typeof v === 'string' && v)
@@ -1791,13 +2094,15 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
           });
           this.sourceServiceSearch = this.serviceDisplay(service);
           this.sourceTableSearch = this.tableDisplay(table);
-          this.filterRules = this.parseFilters(String(params['filter'] ?? ''));
+          this.filterRules = parseFilter(String(params['filter'] ?? ''));
           this.sourceProblem = '';
           // Re-introspect the saved endpoint's source so the Fields and
           // Relationships sections render with the saved selections checked.
           // (pendingSelectedFieldNames + selectedRelationships were set above.)
-          this.loadFields(table);
-          this.populateSourceTablesQuietly(service);
+          this.mayRead(service, () => {
+            this.loadFields(table);
+            this.populateSourceTablesQuietly(service);
+          });
         }
       } catch (error: any) {
         console.error('Failed to load endpoint into builder', {
@@ -1886,7 +2191,7 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     this.previewStale = false;
 
     this.selectedFields.clear();
-    this.selectedRelationships.clear();
+    this.clearRelated();
     this.fieldAliases = {};
     this.filterRules = [];
     this.sourceTables = [];
@@ -2247,72 +2552,14 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
             item?.id_field ??
             ''
         ),
+        refServiceId: item?.refServiceId ?? item?.ref_service_id ?? null,
       }))
       .filter(item => !!item.name);
   }
 
-  private buildFilterString(): string {
-    return this.filterRules
-      .filter(filter => filter.field && filter.value !== '')
-      .map(filter => {
-        const value = this.formatFilterValue(filter);
-        return filter.operator === 'like'
-          ? `${filter.field} like ${value}`
-          : `${filter.field}${filter.operator}${value}`;
-      })
-      .join(' AND ');
-  }
-
-  private parseFilters(filterString: string): FilterRule[] {
-    if (!filterString.trim()) {
-      return [];
-    }
-
-    return filterString
-      .split(/\s+AND\s+/i)
-      .map(part => part.trim())
-      .filter(Boolean)
-      .map(part => {
-        const likeMatch = part.match(/^([A-Za-z0-9_]+)\s+like\s+'?(.*?)'?$/i);
-        if (likeMatch) {
-          const [, field, value] = likeMatch;
-          return {
-            field,
-            operator: 'like' as FilterOperator,
-            value: value.replace(/^%|%$/g, ''),
-          };
-        }
-
-        const opMatch = part.match(
-          /^([A-Za-z0-9_]+)\s*(=|!=|>=|<=|>|<)\s*'?(.+?)'?$/
-        );
-        if (opMatch) {
-          const [, field, operator, value] = opMatch;
-          return {
-            field,
-            operator: operator as FilterOperator,
-            value,
-          };
-        }
-
-        return null;
-      })
-      .filter((rule): rule is FilterRule => !!rule);
-  }
-
-  private formatFilterValue(filter: FilterRule): string {
-    const value =
-      filter.operator === 'like' ? `%${filter.value}%` : filter.value;
-    const field = this.sourceFields.find(item => item.name === filter.field);
-    if (field && this.isNumericField(field)) {
-      return value;
-    }
-
-    if (/^-?\d+(\.\d+)?$/.test(value)) {
-      return value;
-    }
-
-    return `'${value.replace(/'/g, "''")}'`;
+  private typeText(name: string): string {
+    const field = this.sourceFields.find(item => item.name === name);
+    return `${field?.type ?? ''} ${field?.dbType ?? field?.db_type ?? ''}`;
   }
 
   private buildRequestSchema(includeId: boolean): Record<string, unknown> {
@@ -2347,6 +2594,9 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
         return [fieldName, this.openApiSchemaForField(field)];
       })
     );
+    for (const name of this.selectedRelationships) {
+      properties[name] = this.relatedSchema(name);
+    }
     const required = this.sourceFields
       .filter(
         field =>
@@ -2376,6 +2626,23 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
       },
       additionalProperties: false,
     };
+  }
+
+  private relatedSchema(name: string): Record<string, unknown> {
+    const columns = (this.relatedColumns[name] ?? []).filter(column =>
+      this.isRelatedSelected(name, column.name)
+    );
+    const type = this.sourceRelationships.find(one => one.name === name)?.type;
+    const record = {
+      type: 'object',
+      properties: Object.fromEntries(
+        columns.map(column => [column.name, this.openApiSchemaForField(column)])
+      ),
+      additionalProperties: !columns.length,
+    };
+    return this.relationshipContractLabel(type) === 'one'
+      ? { ...record, nullable: true }
+      : { type: 'array', items: record };
   }
 
   private openApiSchemaForField(field?: SourceField): Record<string, unknown> {
@@ -2506,6 +2773,10 @@ Response Mapping  ->  { "items": "{steps.shaped}" }`;
     this.snackbar.openSnackBar(message, type);
   }
 }
+
+/** Where a step keeps the columns of a related table. */
+const relatedKey = (relationship: string): string =>
+  `${relationship.replace(/\./g, '_')}_fields`;
 
 /** Element-wise equality; used to keep stable array refs across CD cycles. */
 function sameStringArray(a: string[], b: string[]): boolean {

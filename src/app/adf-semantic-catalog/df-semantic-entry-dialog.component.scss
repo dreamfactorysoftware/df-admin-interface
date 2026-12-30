@@ -1,3 +1,5 @@
+@use '../../styles/screens' as *;
+
 @use './semantic-dialog' as *;
 @include semantic-dialog;
 
@@ -10,17 +12,12 @@
 
 // Every field here, those of the pickers and conditions included.
 :host ::ng-deep {
-  // One line of text is as tall as an input.
-  .mat-mdc-form-field textarea.mat-mdc-input-element {
-    line-height: 24px;
-  }
-
   // Chips in a field keep it as tall as the others.
   .chips {
-    --mdc-chip-container-height: 24px;
+    --mdc-chip-container-height: var(--df-control-word);
 
     .mdc-evolution-chip-set__chips {
-      gap: 4px;
+      gap: var(--df-gap-word);
       margin: 0;
     }
 
@@ -42,32 +39,24 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-
-  .mat-mdc-form-field-error-wrapper {
-    padding: var(--df-space-1) 0 0;
-  }
-
-  .mat-mdc-form-field-error::before {
-    content: none;
-  }
 }
 
 mat-dialog-content.editor__body {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
-  padding: var(--df-space-2) var(--df-space-5) var(--df-space-5);
+  padding-block: 0 var(--df-gap-item);
 }
 
 // A definition sheet: what each thing is called, then the thing.
 .sheet {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
+  grid-template-columns: 128px minmax(0, 1fr);
   align-items: start;
-  gap: var(--df-space-3) var(--df-space-4);
+  gap: var(--df-gap-item);
 
   + .sheet {
-    margin-top: var(--df-space-3);
+    margin-top: var(--df-gap-item);
   }
 
   &[hidden] {
@@ -80,8 +69,8 @@ mat-dialog-content.editor__body {
 }
 
 .sheet__label {
-  padding: 10px 0;
-  line-height: 20px;
+  // On the line of the field beside it.
+  padding: var(--df-gap-control) 0;
   overflow-wrap: anywhere;
 }
 
@@ -98,7 +87,7 @@ mat-dialog-content.editor__body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   min-width: 0;
 
   > df-semantic-conditions {
@@ -109,12 +98,12 @@ mat-dialog-content.editor__body {
 .sheet__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   width: 100%;
 }
 
 .sheet__pair--removable {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) 4rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) var(--df-control);
 }
 
 .sheet__pair .sheet__remove {
@@ -122,35 +111,27 @@ mat-dialog-content.editor__body {
 }
 
 .sheet .sheet__half {
-  width: calc(50% - var(--df-space-1));
+  width: calc((100% - var(--df-gap-control)) / 2);
 }
 
 .sheet .sheet__number {
-  width: 12rem;
-}
-
-// Its text starts where the fields do.
-.sheet__add {
-  margin-left: -10px;
-}
-
-// Centred on the line of the fields.
-.sheet__remove {
-  margin: 3px 0;
+  width: var(--df-field-s);
 }
 
 // Reads as a sentence: Count of rows in members.
 .calc {
   display: grid;
-  grid-template-columns: 12rem auto minmax(0, 1fr) auto minmax(0, 1.2fr);
+  grid-template-columns: var(--df-field-s) auto minmax(0, 1fr) auto minmax(
+      0,
+      1.2fr
+    );
   align-items: start;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   width: 100%;
 }
 
 .calc__word {
-  width: 1.4rem;
-  line-height: var(--df-field-height);
+  line-height: var(--df-control);
   text-align: center;
 }
 
@@ -162,27 +143,21 @@ mat-dialog-content.editor__body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   width: 100%;
 }
 
 .sort__column {
-  flex: 1 1 18rem;
-}
-
-mat-option.editor__code,
-.editor__code ::ng-deep .mat-mdc-select-value-text,
-input.editor__code {
-  font-family: var(--df-font-mono);
+  flex: 1 1 var(--df-field-m);
 }
 
 // Always in reach, next to the buttons. The form keeps most of the height.
 .editor__run {
   flex: none;
-  max-height: 40vh;
-  padding: var(--df-space-3) var(--df-space-5);
+  max-height: var(--df-scroll);
+  padding: var(--df-inset) var(--df-gap-block) 0;
   overflow-y: auto;
-  border-top: 1px solid var(--df-border-2);
+  border-top: 1px solid var(--df-border);
 
   + .editor__foot mat-dialog-actions {
     border-top: 0;
@@ -196,10 +171,10 @@ input.editor__code {
 
 // Too small to hold the form and a result apart: all of it scrolls as one,
 // under buttons that stay.
-@media (max-width: 640px), (max-height: 700px) {
+@include small-window {
   :host {
     overflow-y: auto;
-    scroll-padding: 8rem 0 12rem;
+    scroll-padding: 8rem 0 var(--df-field-s);
   }
 
   mat-dialog-content.editor__body {
@@ -219,31 +194,22 @@ input.editor__code {
   }
 
   .editor__run + .editor__foot {
-    margin-top: var(--df-space-3);
+    margin-top: var(--df-gap-item);
 
     mat-dialog-actions {
-      border-top: 1px solid var(--df-border-2);
+      border-top: 1px solid var(--df-border);
     }
   }
 }
 
-@media (max-width: 640px) {
-  h2[mat-dialog-title],
-  mat-dialog-content.editor__body,
-  .editor__run,
-  .problem,
-  mat-dialog-actions {
-    padding-right: var(--df-space-4);
-    padding-left: var(--df-space-4);
-  }
-
+@include phone {
   .sheet {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--df-space-1);
+    gap: var(--df-gap-word);
   }
 
   .sheet__label {
-    padding: var(--df-space-2) 0 0;
+    padding: var(--df-gap-control) 0 0;
   }
 
   .sheet__check {
@@ -255,7 +221,7 @@ input.editor__code {
   }
 
   .sheet__pair--removable {
-    grid-template-columns: minmax(0, 1fr) 4.4rem;
+    grid-template-columns: minmax(0, 1fr) var(--df-control);
 
     .sheet__remove {
       grid-row: 1;
@@ -268,7 +234,7 @@ input.editor__code {
   }
 
   .calc {
-    grid-template-columns: auto minmax(0, 1fr) 4.4rem;
+    grid-template-columns: auto minmax(0, 1fr) var(--df-control);
   }
 
   .calc__fn {
@@ -287,5 +253,41 @@ input.editor__code {
   .calc__remove {
     grid-row: 1;
     grid-column: 3;
+  }
+}
+
+// What the column holds, to pick from.
+.found {
+  color: var(--df-text-2);
+  display: flex;
+  flex-wrap: wrap;
+  font: var(--df-type-note);
+  gap: var(--df-gap-control);
+}
+
+.found .found__value {
+  align-items: baseline;
+  background: none;
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  color: var(--df-text);
+  display: inline-flex;
+  font: inherit;
+  gap: var(--df-gap-control);
+  min-height: var(--df-control);
+  overflow-wrap: anywhere;
+  padding: var(--df-gap-control) var(--df-inset);
+
+  &:hover {
+    background: var(--df-hover);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--df-text);
+    box-shadow: inset 0 -2px var(--df-text);
+  }
+
+  span {
+    color: var(--df-text-2);
   }
 }

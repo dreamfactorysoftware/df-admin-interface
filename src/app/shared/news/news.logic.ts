@@ -1,4 +1,6 @@
 import { parseDfDate } from '../utilities/access-usage';
+import { changeLines, coveredLater, linkState } from '../calls/change-words';
+import type { LoggedChange } from '../calls/calls.types';
 import {
   Change,
   ChangeAction,
@@ -6,52 +8,10 @@ import {
   Person,
   RecordType,
 } from './news.types';
-
-/** What each kind of record is called and where it opens. */
-export const RECORDS: Record<
-  RecordType,
-  { one: string; many: string; path?: string }
-> = {
-  api: { one: 'API', many: 'APIs' },
-  role: {
-    one: 'role',
-    many: 'roles',
-    path: '/api-connections/role-based-access',
-  },
-  key: { one: 'key', many: 'keys', path: '/api-connections/api-keys' },
-  limit: {
-    one: 'rate limit',
-    many: 'rate limits',
-    path: '/api-security/rate-limiting',
-  },
-  user: { one: 'user', many: 'users', path: '/admin-settings/users' },
-  admin: { one: 'admin', many: 'admins', path: '/admin-settings/admins' },
-  script: {
-    one: 'event script',
-    many: 'event scripts',
-    path: '/api-connections/event-scripts',
-  },
-  task: {
-    one: 'scheduled task',
-    many: 'scheduled tasks',
-    path: '/system-settings/scheduler',
-  },
-  cors: {
-    one: 'CORS entry',
-    many: 'CORS entries',
-    path: '/system-settings/config/cors',
-  },
-  lookup: { one: 'lookup key', many: 'lookup keys' },
-  template: {
-    one: 'email template',
-    many: 'email templates',
-    path: '/system-settings/config/email-templates',
-  },
-  agent: { one: 'agent', many: 'agents' },
-  masking: { one: 'masking setting', many: 'masking settings' },
-};
+import { RECORDS } from './records';
 
 const LOOKUPS = '/system-settings/config/global-lookup-keys';
+const SETTINGS = '/system-settings/server-settings';
 const SECOND = 1000;
 /** Two sources that saw the same change differ by this much at most. */
 const SAME_MOMENT = 5 * SECOND;
@@ -92,10 +52,14 @@ export interface Names {
   /** By id and by e-mail address. */
   person: (ref: number | string) => Person | null;
   service: (name: string) => { label: string; link: string | null };
+  /** As in the words for changes. */
+  byCaller?: boolean;
 }
 
 function linkTo(type: RecordType, id: number | string | undefined) {
   if (type === 'lookup') return LOOKUPS;
+  if (type === 'setting') return SETTINGS;
+  if (type === 'alert_channel' || type === 'alert_rule') return '/alerts';
   const { path } = RECORDS[type];
   return path && id != null ? `${path}/${encodeURIComponent(id)}` : null;
 }
@@ -288,9 +252,14 @@ export function changesFromRecords(
 export function mergeChanges(lists: Change[][]): Change[] {
   const seen = new Map<string, Change[]>();
   for (const change of lists.flat()) {
-    // The alert rules call an admin a user.
-    const type = change.type === 'admin' ? 'user' : change.type;
-    const same = `${type}|${change.key}|${change.action}`;
+    // The alert rules call an admin a user, and a server is an API as well.
+    const type =
+      change.type === 'admin'
+        ? 'user'
+        : change.type === 'mcp'
+          ? 'api'
+          : change.type;
+    const same = `${type}|${change.key}|${change.action}|${change.linkState ?? ''}`;
     const known = seen.get(same) ?? [];
     const twin = known.find(
       k => Math.abs(k.at.getTime() - change.at.getTime()) <= SAME_MOMENT
@@ -298,6 +267,7 @@ export function mergeChanges(lists: Change[][]): Change[] {
     if (twin) {
       twin.by ??= change.by;
       twin.link ??= change.link;
+      if (change.replaced) twin.replaced = true;
       if (change.type === 'admin') twin.type = 'admin';
       if (!twin.details.length) twin.details = change.details;
       continue;
@@ -305,9 +275,12 @@ export function mergeChanges(lists: Change[][]): Change[] {
     known.push({ ...change });
     seen.set(same, known);
   }
-  const all = [...seen.values()]
-    .flat()
-    .sort((a, b) => b.at.getTime() - a.at.getTime());
+  return withoutDeadLinks([...seen.values()].flat());
+}
+
+/** Newest first, none leading to a record that is gone. */
+export function withoutDeadLinks(changes: Change[]): Change[] {
+  const all = [...changes].sort((a, b) => b.at.getTime() - a.at.getTime());
   // A record that is gone cannot be opened from its earlier changes either.
   const gone = new Set<string>();
   for (const change of all) {
@@ -353,6 +326,7 @@ export function joinRepeats(changes: Change[]): Change[] {
       change.action === 'changed' &&
       last.type === change.type &&
       last.key === change.key &&
+      last.linkState === change.linkState &&
       last.by?.ref === change.by?.ref &&
       last.at.toDateString() === change.at.toDateString()
     ) {
@@ -365,43 +339,89 @@ export function joinRepeats(changes: Change[]): Change[] {
   return out;
 }
 
-/** "Priya Shah changed 4 roles", or the one role she changed. */
-export function newsFromChanges(changes: Change[]): NewsItem[] {
+/**
+ * One line for each person and kind of change: "Paula Reed changed 4 roles", or
+ * the one role she changed and how. `me` is the reference of whoever reads it:
+ * their own changes are one line, with as many as the list of changes shows.
+ */
+export function newsFromChanges(changes: Change[], me?: string): NewsItem[] {
+  const isOwn = (c: Change) => !!me && c.by?.ref === me;
+  const own = changes.filter(isOwn);
+  const presses = (of: Change[]) =>
+    new Set(of.map(({ press, id }) => press ?? id)).size;
+  const n = presses(own);
+  const outside = own.filter(({ elsewhere }) => elsewhere);
+  const ways = [...new Set(outside.map(c => c.elsewhere))].join(' and ');
+  const said = `${n} ${n === 1 ? 'change' : 'changes'}`;
+  return [
+    ...linesOf(changes.filter(c => !isOwn(c))),
+    ...(own.length
+      ? [
+          {
+            id: 'change-own',
+            kind: 'changed' as const,
+            tone: 'plain' as const,
+            text:
+              outside.length === own.length
+                ? `${said} with your account ${ways}`
+                : `${said} by you${ways && `, ${presses(outside)} ${ways}`}`,
+            // An API, its role and its key often have one name.
+            detail: listed(own.map(c => `${RECORDS[c.type].one} ${c.name}`)),
+            at: newestOf(own),
+            by: own[0].by?.name,
+            own: true,
+            link: '/activity',
+            query: { view: 'changes', by: me },
+          },
+        ]
+      : []),
+  ];
+}
+
+const newestOf = (changes: Change[]) =>
+  new Date(Math.max(...changes.map(c => c.at.getTime())));
+
+function linesOf(changes: Change[]): NewsItem[] {
   // Per record only what matters most: gone, new, then edited.
   const weight = { deleted: 2, created: 1, changed: 0 };
   const records = new Map<string, Change>();
   for (const c of changes) {
-    const id = `${c.by?.ref}|${c.type}|${c.key}`;
+    // Every app with the old key has to change, so that is a line of its own.
+    const id = `${c.by?.ref}|${c.type}|${c.key}|${c.replaced ?? ''}|${c.linkState ?? ''}`;
     const known = records.get(id);
     if (!known || weight[c.action] > weight[known.action]) records.set(id, c);
   }
   const groups = new Map<string, Change[]>();
   for (const c of records.values()) {
-    const id = `${c.by?.ref ?? ''}|${c.type}|${c.action}`;
+    const id = `${c.by?.ref ?? ''}|${c.type}|${doneTo(c)}|${!!c.linkState}`;
     groups.set(id, [...(groups.get(id) ?? []), c]);
   }
   return [...groups].map(([id, group]) => {
     const [first] = group;
     const { one, many } = RECORDS[first.type];
+    const alone = group.length === 1;
+    const link = !first.linkState ? '' : `the link${alone ? '' : 's'} to `;
     const what =
-      group.length === 1
-        ? `the ${one} ${first.name}`
-        : `${group.length} ${many}`;
-    const said = group.length === 1 && first.said;
+      link + (alone ? `the ${one} ${first.name}` : `${group.length} ${many}`);
+    const who = first.by?.name;
+    const said = alone && first.said;
     const text = said
-      ? `${first.by ? `${first.by.name}: ` : ''}${said}`
-      : first.by
-        ? `${first.by.name} ${first.action} ${what}`
+      ? `${who ? `${who}: ` : ''}${said}`
+      : who
+        ? `${who} ${doneTo(first)} ${what}`
         : `${what[0].toUpperCase()}${what.slice(1)} ${
-            group.length === 1 ? 'was' : 'were'
-          } ${first.action}`;
-    const single = group.length === 1 && first.link;
+            alone ? 'was' : 'were'
+          } ${doneTo(first)}`;
+    const single = alone && first.link;
+    const detail = alone
+      ? !said && !first.replaced && !link && first.details[0]
+      : listed(group.map(c => c.name));
     return {
       id: `change-${id}`,
       kind: first.action === 'deleted' ? 'deleted' : 'changed',
       tone: 'plain',
       text,
-      at: new Date(Math.max(...group.map(c => c.at.getTime()))),
+      at: newestOf(group),
       by: first.by?.name,
       link: single || '/activity',
       ...(!single && {
@@ -411,12 +431,19 @@ export function newsFromChanges(changes: Change[]): NewsItem[] {
           ...(first.by && { by: first.by.ref }),
         },
       }),
-      ...(group.length > 1 && {
-        detail: listed(group.map(c => c.name)),
-      }),
+      ...(detail && { detail }),
     } satisfies NewsItem;
   });
 }
+
+const doneTo = ({ action, replaced, linkState }: Change): string =>
+  linkState
+    ? linkState === 'open'
+      ? 'made'
+      : linkState
+    : replaced
+      ? 'replaced'
+      : action;
 
 /** "A, B and 3 more" */
 export function listed(names: string[], show = 3): string {
@@ -428,11 +455,111 @@ export function listed(names: string[], show = 3): string {
     : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
 }
 
-const TONES = { needs: 0, good: 1, plain: 2 };
-export function newestFirst(items: NewsItem[]): NewsItem[] {
-  return items.sort(
+/** What needs somebody, then everything else, each newest first. The reader's
+ *  own changes come last: they know of them. */
+export function inOrder(items: NewsItem[]): NewsItem[] {
+  return [...items].sort(
     (a, b) =>
-      TONES[a.tone] - TONES[b.tone] ||
+      Number(!a.first) - Number(!b.first) ||
+      Number(a.tone !== 'needs') - Number(b.tone !== 'needs') ||
+      Number(!!a.own) - Number(!!b.own) ||
       (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0)
   );
+}
+
+// ─── The change log ─────────────────────────────────────────────────────
+
+/** What the server wrote down itself, with old and new values. */
+export function changesFromChangeLog(
+  rows: LoggedChange[],
+  names: Names
+): Change[] {
+  return rows.flatMap(row => {
+    if (!(row.type in RECORDS)) return [];
+    const type = row.type as RecordType;
+    const service =
+      type === 'api' || type === 'mcp' ? names.service(row.name) : null;
+    return [
+      {
+        id: `change-${row.id}`,
+        type,
+        action: row.action,
+        name: service?.label ?? row.name,
+        key: row.name,
+        at: row.at,
+        by: authorOf(row, names),
+        link:
+          row.action === 'deleted'
+            ? null
+            : (service?.link ??
+              (type === 'masking'
+                ? '/api-security/data-masking'
+                : linkTo(type, row.recordId ?? undefined))),
+        details: changeLines(row, {
+          role: roleOf(rows),
+          byCaller: names.byCaller,
+          hasTools: api =>
+            !!names.service(api).link?.startsWith('/ai/mcp') ||
+            rows.some(other => other.type === 'mcp' && other.name === api),
+        }),
+        ...scanned(row),
+        ...(row.actionId && { press: row.actionId }),
+        ...(ELSEWHERE[row.origin ?? ''] && {
+          elsewhere: ELSEWHERE[row.origin ?? ''],
+        }),
+        ...(type === 'key' &&
+          row.action === 'changed' &&
+          row.changes.some(({ field }) => field === 'api_key') && {
+            replaced: true,
+          }),
+        ...(type === 'key' &&
+          linkState(row.changes) && { linkState: linkState(row.changes) }),
+        count: 1,
+      },
+    ];
+  });
+}
+
+const ELSEWHERE: Record<string, string> = {
+  api: 'over the API',
+  ai_client: 'with an AI client',
+  command_line: 'from the command line',
+};
+
+/** Without what was taken back since. That somebody else took it back is
+ *  news, though. */
+export function stillThere(rows: LoggedChange[]): LoggedChange[] {
+  const known = new Map(rows.map(row => [row.id, row]));
+  return rows.filter(({ undone, undoes, actorId }) => {
+    const first = undoes ? known.get(undoes) : undefined;
+    return !undone && !(first && first.actorId === actorId);
+  });
+}
+
+/** Nobody pressed the switch, so the sentence must not say so. */
+function scanned({ via, origin, changes }: LoggedChange): { said?: string } {
+  const [covered] = coveredLater({ origin, changes });
+  if (covered) return { said: covered };
+  const mode = changes.find(({ field }) => field === 'mode')?.new;
+  return via === 'scan' && mode
+    ? { said: `a scan set masking to ${mode}` }
+    : {};
+}
+
+/** A role has its name in its own changes, also when it is gone. */
+const roleOf = (rows: LoggedChange[]) => (id: number) =>
+  rows.find(r => r.type === 'role' && Number(r.recordId) === id)?.name ?? null;
+
+export function authorOf(row: LoggedChange, names: Names): Person | null {
+  const known = row.actorId === null ? null : names.person(row.actorId);
+  // The name of that time, where this admin may not look people up.
+  if (known && (!known.ref.startsWith('#') || !row.actor)) return known;
+  if (row.actor) return { ref: row.actor, name: row.actor };
+  // Nobody did: the sentence says why.
+  if (row.origin === 'others_covered') return null;
+  if (row.via === 'scan') return { ref: 'scan', name: 'Scan' };
+  if (row.via === 'link') return null;
+  if (row.via === 'console') return { ref: 'console', name: 'Command line' };
+  if (row.via) return { ref: row.via, name: `Key ${row.via}` };
+  return row.type === 'masking' ? { ref: 'scan', name: 'Scan' } : null;
 }

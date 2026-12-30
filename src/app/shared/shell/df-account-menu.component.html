@@ -1,0 +1,41 @@
+<div class="account-menu" data-testid="account-menu">
+  <p *ngIf="user$ | async as user" class="account-name">
+    <span class="df-name">{{ user.name }}</span>
+    <span class="mail" *ngIf="user.email !== user.name"
+      ><df-mail [text]="user.email"></df-mail
+    ></span>
+  </p>
+  <a routerLink="/profile" (click)="closed.emit()">{{
+    'nav.profile.header' | transloco
+  }}</a>
+  <ng-container *ngIf="languages.length > 1">
+    <button *ngFor="let lang of languages" type="button" (click)="speak(lang)">
+      {{ 'languages.' + lang | transloco }}
+    </button>
+  </ng-container>
+  <button
+    type="button"
+    data-testid="presentation-toggle"
+    [attr.aria-pressed]="presentation.on$ | async"
+    (click)="presentation.toggle()">
+    <span>{{ 'presentation.toggle' | transloco }}</span>
+    <span class="state">{{
+      ((presentation.on$ | async) ? 'shell.letters.on' : 'shell.letters.off')
+        | transloco
+    }}</span>
+  </button>
+  <button
+    type="button"
+    data-testid="letters-toggle"
+    [attr.aria-pressed]="letters()"
+    (click)="toggleLetters()">
+    <span>{{ 'shell.letters.label' | transloco }}</span>
+    <span class="state">{{
+      (letters() ? 'shell.letters.on' : 'shell.letters.off') | transloco
+    }}</span>
+  </button>
+  <df-theme-toggle></df-theme-toggle>
+  <button type="button" class="last" data-testid="logout" (click)="logout()">
+    {{ 'nav.logout.header' | transloco }}
+  </button>
+</div>

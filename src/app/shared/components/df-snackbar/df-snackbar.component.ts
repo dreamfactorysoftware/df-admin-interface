@@ -5,10 +5,12 @@ import {
   MatSnackBarRef,
 } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
-import { ALERT_LIGHT, AlertType } from '../df-alert/df-alert.component';
+import { ALERT_TONE, AlertType } from '../df-alert/df-alert.component';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { NgIf } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { DF_DIALOG } from '../../constants/dialog';
 import { AppError } from '../../utilities/app-error';
 import { DfErrorDetailDialogComponent } from '../df-error-detail/df-error-detail-dialog.component';
 
@@ -25,12 +27,14 @@ import { DfErrorDetailDialogComponent } from '../df-error-detail/df-error-detail
     TranslocoPipe,
     NgIf,
     MatDialogModule,
+    RouterLink,
   ],
 })
 export class DfSnackbarComponent {
   message: string;
   alertType: AlertType = 'success';
   error: AppError | null = null;
+  link: { text: string; path: string } | null = null;
   constructor(
     public snackBarRef: MatSnackBarRef<DfSnackbarComponent>,
     private dialog: MatDialog,
@@ -39,18 +43,19 @@ export class DfSnackbarComponent {
     this.message = data.message;
     this.alertType = data.alertType;
     this.error = data.error ?? null;
+    this.link = data.link ?? null;
   }
 
   openDetails(): void {
     this.dialog.open(DfErrorDetailDialogComponent, {
       data: { error: this.error },
-      maxWidth: 'min(640px, 90vw)',
+      ...DF_DIALOG.middle,
     });
     this.snackBarRef.dismiss();
   }
 
-  get light(): string {
-    return ALERT_LIGHT[this.alertType] ?? 'idle';
+  get tone(): string | undefined {
+    return ALERT_TONE[this.alertType];
   }
 
   onAction(): void {

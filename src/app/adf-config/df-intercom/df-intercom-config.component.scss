@@ -1,5 +1,5 @@
 p {
-  max-width: 720px;
-  margin: 12px 0 0;
+  max-width: var(--df-measure);
+  margin: var(--df-gap-control) 0 0;
   color: var(--df-text-2);
 }

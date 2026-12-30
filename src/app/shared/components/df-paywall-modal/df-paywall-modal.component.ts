@@ -18,6 +18,6 @@ import { DfPaywallComponent } from '../df-paywall/df-paywall.component';
     TranslocoPipe,
   ],
 })
-export class DfPaywallModal {
+export class DfPaywallModalComponent {
   constructor(@Inject(MAT_DIALOG_DATA) public data: { serviceName: string }) {}
 }

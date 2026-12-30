@@ -1,9 +1,9 @@
 import { Page, expect } from '@playwright/test';
 
 export const ADMIN_EMAIL =
-  process.env.DF_ADMIN_EMAIL ?? 'admin@dreamfactory.com';
+  process.env['DF_ADMIN_EMAIL'] ?? 'admin@dreamfactory.com';
 export const ADMIN_PASSWORD =
-  process.env.DF_ADMIN_PASSWORD ?? 'passwordpassword';
+  process.env['DF_ADMIN_PASSWORD'] ?? 'passwordpassword';
 
 /**
  * Log in via the actual UI. The admin UI keeps the session in a cookie
@@ -45,7 +45,5 @@ export async function loginAsAdmin(
 
 /** Wait for the admin UI shell to be fully painted. */
 export async function waitForAppReady(page: Page) {
-  await page.waitForSelector('mat-toolbar, mat-sidenav', {
-    timeout: 15_000,
-  });
+  await page.getByTestId('shell-top').waitFor({ timeout: 15_000 });
 }

@@ -4,6 +4,10 @@ import {
   canCall,
   reachableTables,
   reaches,
+  readersFirst,
+  rowsByService,
+  tableVerbs,
+  verbsFor,
 } from './access-rule';
 
 const row = (
@@ -242,5 +246,68 @@ describe('reaches', () => {
     ['only from scripts', [row('*', 31, 'claims', 2)], false],
   ])('%s', (_, rows, expected) => {
     expect(reaches(rows, 'claims')).toBe(expected);
+  });
+});
+
+describe('readersFirst', () => {
+  const key = (keyId: number, ...rows: AccessRow[]) => ({ keyId, rows });
+  const ids = (keys: Array<ReturnType<typeof key>>) =>
+    readersFirst(keys, 'claims').map(({ keyId }) => keyId);
+
+  it('starts with the key that reads the least', () => {
+    expect(
+      ids([
+        key(1, row('_table/*')),
+        key(4, row('_table/claims/*'), row('_table/notes/*')),
+        key(3, row('_table/claims/'), row('_table/claims/*')),
+        key(2, row('_table/claims/*')),
+      ])
+    ).toEqual([2, 3, 4, 1]);
+  });
+
+  it('leaves out a key that writes, here or everywhere', () => {
+    expect(ids([key(1, row('_table/claims/*', 3))])).toEqual([]);
+    expect(ids([key(1, row('*', 31, null))])).toEqual([]);
+    // Another API does not count.
+    expect(
+      ids([key(1, row('_table/claims/*'), row('*', 31, 'other'))])
+    ).toEqual([1]);
+  });
+});
+
+describe('rowsByService', () => {
+  const services = ['claims', 'Claims', 'orders', null];
+  const parts = [
+    null,
+    '*',
+    '_table/*',
+    '_table/claim',
+    '_table/claim/*',
+    '_schema',
+    '_proc/sum/*',
+  ];
+  const rows = services.flatMap((service, s) =>
+    parts.map((part, p) =>
+      row(part, (s * 7 + p * 5) % 32, service, ((s + p) % 3) + 1)
+    )
+  );
+
+  it('answers the same as all rows, for every service and path', () => {
+    // Different roles: every run of three neighbours is one.
+    for (let from = 0; from < rows.length; from++) {
+      const role = [0, 5, 11].map(step => rows[(from + step) % rows.length]);
+      const own = rowsByService(role);
+      for (const service of ['claims', 'CLAIMS', 'orders', 'other']) {
+        for (const path of ['', '_table/claim', '_table/claim/7', '_schema']) {
+          expect(verbsFor(own(service), service, path)).toBe(
+            verbsFor(role, service, path)
+          );
+        }
+        expect(tableVerbs(own(service), service, 'claim')).toBe(
+          tableVerbs(role, service, 'claim')
+        );
+        expect(reaches(own(service), service)).toBe(reaches(role, service));
+      }
+    }
   });
 });

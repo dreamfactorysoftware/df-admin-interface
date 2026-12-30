@@ -1,4 +1,4 @@
-import { DatePipe, NgFor } from '@angular/common';
+import { DatePipe, NgFor, NgIf } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -45,10 +45,10 @@ const STATUS: Record<string, string> = {
   selector: 'df-expensive-calls',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, NgFor],
+  imports: [DatePipe, NgFor, NgIf],
   template: `
     <div class="exp">
-      <table class="exp__table">
+      <table class="exp__table df-table">
         <thead>
           <tr>
             <th scope="col">Model</th>
@@ -59,31 +59,29 @@ const STATUS: Record<string, string> = {
             <th scope="col" class="exp__text">User</th>
             <th scope="col" class="exp__text wide">App</th>
             <th scope="col" class="exp__text wide">Connection</th>
-            <th scope="col" class="exp__text">Status</th>
+            <th scope="col" class="exp__text">State</th>
             <th scope="col" class="exp__text">Time</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let v of rows; trackBy: trackRow">
-            <th scope="row">
-              {{ v.call.model }}
+            <th scope="row" class="exp__model">
+              <span class="df-name">{{ v.call.model }}</span>
               <span class="exp__provider">{{ v.call.provider }}</span>
             </th>
-            <td>{{ v.cost }}</td>
+            <td class="exp__cost">{{ v.cost }}</td>
             <td class="wide">{{ v.input }}</td>
             <td class="wide">{{ v.output }}</td>
             <td class="wide">{{ v.latency }}</td>
             <td class="exp__text">{{ v.call.userLabel }}</td>
-            <td class="exp__text wide">{{ v.call.appLabel }}</td>
-            <td class="exp__text wide">{{ v.call.serviceLabel }}</td>
+            <td class="exp__text wide df-name">{{ v.call.appLabel }}</td>
+            <td class="exp__text wide df-name">{{ v.call.serviceLabel }}</td>
             <td class="exp__text">
-              <span
-                class="port"
-                aria-hidden="true"
-                [attr.data-st]="v.ok ? 'ok' : 'open'"
-                ><i class="lk"></i><i class="ac"></i
-              ></span>
-              {{ v.status }}
+              {{ v.status
+              }}<span
+                *ngIf="!v.ok"
+                class="df-square no"
+                aria-hidden="true"></span>
             </td>
             <td class="exp__text">
               {{ v.call.createdAt | date: 'MMM d, y, HH:mm' }}

@@ -1,48 +1,39 @@
 :host {
   display: block;
 }
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--df-gap-control);
 
-.health-panel {
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
-
-  &--danger {
-    border-color: var(--df-danger-border);
+  & + & {
+    margin-top: var(--df-gap-item);
   }
-
-  &__rules {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  &__rule {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 8px 12px;
-    padding: 12px 24px;
-
-    & + & {
-      border-top: 1px solid var(--df-border-2);
-    }
-  }
-
-  &__reason {
-    flex: 1 1 280px;
-  }
-
-  &__ok {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0;
-    color: var(--df-text-2);
+  > a,
+  > ::ng-deep [fix] {
+    margin-left: var(--df-gap-control);
   }
 }
-
+/* As long as its words, so that what helps stands beside them. */
+.reason {
+  flex: 0 1 var(--df-measure);
+  width: fit-content;
+  min-width: 0;
+}
+.ok {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-control);
+  margin: 0;
+  color: var(--df-text-2);
+}
 df-error-detail {
   display: block;
-  margin-top: 8px;
+  margin-top: var(--df-gap-control);
 }

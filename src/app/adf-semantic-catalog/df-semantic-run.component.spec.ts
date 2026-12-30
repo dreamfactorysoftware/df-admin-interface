@@ -1,3 +1,4 @@
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -5,6 +6,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { Subject, of, throwError } from 'rxjs';
+import { McpPaidService } from 'src/app/adf-mcp/mcp-paid.service';
 import { DfSemanticRunComponent } from './df-semantic-run.component';
 import {
   SemanticParam,
@@ -33,14 +35,19 @@ describe('DfSemanticRunComponent', () => {
   let announce: jest.Mock;
   let copy: jest.Mock;
   let page: object;
+  let asks: boolean;
+  const agree = jest.fn(() => (asks = false));
 
   beforeEach(() => {
     api = { request: jest.fn(), run: jest.fn() };
     announce = jest.fn(() => Promise.resolve());
     copy = jest.fn(() => true);
     page = {};
+    asks = false;
+    agree.mockClear();
     TestBed.configureTestingModule({
       imports: [
+        HttpClientTestingModule,
         DfSemanticRunComponent,
         NoopAnimationsModule,
         TranslocoTestingModule.forRoot(translocoEn),
@@ -49,6 +56,10 @@ describe('DfSemanticRunComponent', () => {
         { provide: SemanticCatalogApiService, useValue: api },
         { provide: LiveAnnouncer, useValue: { announce } },
         { provide: Clipboard, useValue: { copy } },
+        {
+          provide: McpPaidService,
+          useValue: { asksFirstBy: () => of(asks), agree },
+        },
         { provide: ActivatedRoute, useFactory: () => page },
       ],
     });
@@ -74,8 +85,6 @@ describe('DfSemanticRunComponent', () => {
     fixture.nativeElement.querySelector(`[data-testid="semantic-run${id}"]`);
   const text = (el: Element | null) =>
     el?.textContent?.replace(/\s+/g, ' ').trim();
-  const icon = (el: Element | null) =>
-    el?.querySelector('mat-icon')?.getAttribute('data-mat-icon-name');
   const inputs = () =>
     Array.from(
       fixture.nativeElement.querySelectorAll(
@@ -107,6 +116,24 @@ describe('DfSemanticRunComponent', () => {
     Array.from(fixture.nativeElement.querySelectorAll('tr')).map(tr =>
       Array.from((tr as HTMLElement).children).map(td => text(td))
     );
+
+  it('asks before it reads a database that can cost money', () => {
+    asks = true;
+    api.request.mockReturnValue(of(request()));
+    api.run.mockReturnValue(of(result([])));
+    create();
+    press();
+    expect(text(q('-costs'))).toContain('can cost money');
+    press();
+    expect(api.request).not.toHaveBeenCalled();
+    expect(api.run).not.toHaveBeenCalled();
+    q('-know')!.querySelector('input')!.click();
+    fixture.detectChanges();
+    press();
+    expect(agree).toHaveBeenCalledWith([{ name: 'claims' }]);
+    expect(api.run).toHaveBeenCalledTimes(1);
+    expect(q('-costs')).toBeNull();
+  });
 
   /** Runs once and shows what the server answered. */
   function show(
@@ -141,8 +168,7 @@ describe('DfSemanticRunComponent', () => {
     expect(api.request).toHaveBeenCalledWith('claims', { id: 1 }, {});
     expect(api.run).toHaveBeenCalledWith(req);
     expect(text(q('-single'))).toBe('139,199,400 US cents');
-    expect(text(button())).toBe('');
-    expect(icon(button())).toBe('refresh');
+    expect(text(button())).toBe('Run');
     expect(button().getAttribute('aria-label')).toBe('Run');
     expect(q('-table')).toBeNull();
     expect(announce).toHaveBeenCalledWith('139,199,400 US cents');
@@ -180,7 +206,7 @@ describe('DfSemanticRunComponent', () => {
       for (const rows of [ids, ids.slice(0, 1)]) {
         show(req, result(rows));
         expect(notes()).toEqual([
-          'm was not calculated. The column may be masked.',
+          'm was not calculated. The column may be covered.',
         ]);
         expect(q('-single')).toBeNull();
         expect(q('-table')).toBeNull();
@@ -212,7 +238,7 @@ describe('DfSemanticRunComponent', () => {
         ['6,000', '1000'],
       ]);
       expect(notes()).toEqual([
-        'Largest ssn was not calculated. The column may be masked.',
+        'Largest ssn was not calculated. The column may be covered.',
       ]);
     });
 
@@ -222,7 +248,7 @@ describe('DfSemanticRunComponent', () => {
       show(req, { ...result([{ n: 0 }]), masking });
       expect(text(q('-value'))).toBe('0');
       expect(notes()).toEqual([
-        'Conditions on masked columns match no rows: full_name, ssn',
+        'Conditions on covered columns match no rows: full_name, ssn',
       ]);
       expect(announce).toHaveBeenCalledWith(`0. ${notes()[0]}`);
       fixture.nativeElement.remove();
@@ -231,7 +257,7 @@ describe('DfSemanticRunComponent', () => {
         masking: { filter: [], sort: ['ssn'], more: 2 },
       });
       expect(notes()).toEqual([
-        'A filter data masking could not check matched no rows · Not sorted or grouped by masked columns: ssn · +2 more',
+        'A filter data masking could not check matched no rows · Not sorted or grouped by covered columns: ssn · +2 more',
       ]);
     });
   });
@@ -461,6 +487,7 @@ describe('DfSemanticRunComponent', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [
+          HttpClientTestingModule,
           DfSemanticRunComponent,
           NoopAnimationsModule,
           TranslocoTestingModule.forRoot(translocoEn),
@@ -578,7 +605,7 @@ describe('DfSemanticRunComponent', () => {
         '?filter=outcome%20%3D%20%27won%27%20and%20%28a%20%3C%201%29&limit=10'
     );
     expect(announce).toHaveBeenLastCalledWith('Copied');
-    expect(icon(q('-copy'))).toBe('check');
+    expect(text(q('-copy'))).toBe('Copied');
     expect(q('-copy')!.getAttribute('aria-label')).toBe('Copy request');
   });
 });

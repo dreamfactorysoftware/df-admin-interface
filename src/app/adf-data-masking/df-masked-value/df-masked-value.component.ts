@@ -7,11 +7,13 @@ import {
 } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { TranslocoService } from '@ngneat/transloco';
+import { arrivedAs } from 'src/app/shared/access/what-arrives';
 import { MaskFormat } from '../data-masking.catalog';
 import {
   MASK_GLYPH,
   MaskSegment,
   TOKEN_RE,
+  isMaskedText,
   segmentMasked,
 } from '../mask-format';
 
@@ -31,14 +33,12 @@ export function safeMasked(
   value: string,
   format: MaskFormat | null | undefined
 ): string {
-  if (value.includes(MASK_GLYPH)) {
-    return format === 'span' ? capSpan(value) : value;
-  }
-  if (TOKEN_RE.test(value)) return value;
-  // Year only legitimately keeps every character it shows: a bare year.
-  if (format === 'year' && /^\d{2,4}$/.test(value.trim())) return value;
-  // Anything else without a mask in it is a raw value: draw a bar.
-  return FULL_BAR;
+  // Anything without a mask in it is a raw value, and a number in the place
+  // of the stored one reads like a real one: draw a bar.
+  if (/^-?\d+$/.test(value) && arrivedAs(value, true).as === 'covered')
+    return FULL_BAR;
+  if (!isMaskedText(value, format)) return FULL_BAR;
+  return format === 'span' ? capSpan(value) : value;
 }
 
 function capSpan(value: string): string {
@@ -141,8 +141,9 @@ export class DfMaskedValueComponent implements OnChanges {
     if (this.isNull) return t(this.nullValue ? 'nullValue' : 'null');
     if (this.token) return t('token', { token: this.shown });
     const bars = this.segments.filter(s => s.kind === 'bar').length;
-    // Never speak a value that is not visibly masked.
-    if (!bars) return t('masked');
+    if (!bars) {
+      return this.shown ? t('as', { value: this.shown }) : t('masked');
+    }
     const last = this.segments[this.segments.length - 1];
     if (last.kind === 'text') {
       const tail = last.text.replace(/[^A-Za-z0-9]/g, '');

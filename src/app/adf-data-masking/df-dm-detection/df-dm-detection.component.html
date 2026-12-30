@@ -12,20 +12,19 @@
 
 <ng-template #body>
   <div class="detection" data-testid="dm-detection">
-    <header class="head">
-      <h2 class="title">{{ 'dataMasking.detection.title' | transloco }}</h2>
-      <button
-        mat-flat-button
-        color="primary"
-        type="button"
-        (click)="addRule()"
-        data-testid="dm-add-rule">
-        <mat-icon svgIcon="add"></mat-icon>
-        {{ 'dataMasking.detection.addRule' | transloco }}
-      </button>
-    </header>
+    <p class="df-lead none" *ngIf="!store.rules?.length">
+      {{ 'dataMasking.detection.empty' | transloco }}
+    </p>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      (click)="addRule()"
+      data-testid="dm-add-rule">
+      {{ 'dataMasking.detection.addRule' | transloco }}
+    </button>
 
-    <div class="rules" role="table" *ngIf="store.rules?.length; else noRules">
+    <div class="rules" role="table" *ngIf="store.rules?.length">
       <div class="row head-row" role="row">
         <span role="columnheader">{{
           'dataMasking.detection.rule' | transloco
@@ -57,8 +56,7 @@
             }}</span
           >
         </span>
-        <span role="cell" class="cls" [ngClass]="'dm-tier-' + tierOf(r.class)">
-          <span class="dm-mark" aria-hidden="true"></span>
+        <span role="cell">
           {{ 'dataMasking.classes.' + r.class | transloco }}
         </span>
         <span role="cell" class="num">
@@ -70,7 +68,7 @@
           <ng-template #count>
             <button
               type="button"
-              class="count df-numeric"
+              class="df-link df-numeric"
               [disabled]="!r.matches"
               (click)="openMatches(r)"
               [attr.aria-label]="
@@ -84,40 +82,34 @@
         </span>
         <span role="cell" class="del">
           <button
-            mat-icon-button
             type="button"
-            [attr.aria-label]="'dataMasking.detection.delete' | transloco"
-            [matTooltip]="'dataMasking.detection.delete' | transloco"
+            class="act"
+            [attr.aria-label]="
+              ('dataMasking.detection.delete' | transloco) +
+              ': ' +
+              sentenceOf(r)
+            "
             (click)="deleteRule(r)"
             data-testid="dm-rule-delete">
-            <mat-icon svgIcon="delete_outline"></mat-icon>
+            {{ 'delete' | transloco }}
           </button>
         </span>
       </div>
     </div>
 
-    <ng-template #noRules>
-      <p class="none">{{ 'dataMasking.detection.empty' | transloco }}</p>
-    </ng-template>
-
     <section class="builtin" *ngIf="store.builtin as b">
       <button
         type="button"
-        class="builtin-toggle"
+        class="df-fold builtin-toggle"
         [attr.aria-expanded]="builtInOpen"
         (click)="builtInOpen = !builtInOpen"
         data-testid="dm-builtin">
-        <mat-icon aria-hidden="true" svgIcon="chevron_right"></mat-icon>
         {{ 'dataMasking.detection.builtIn' | transloco }}
-        <span class="ruleset">{{ b.ruleset }} {{ b.version }}</span>
       </button>
+      <span class="ruleset df-name">{{ b.ruleset }} {{ b.version }}</span>
       <div class="builtin-body" *ngIf="builtInOpen">
-        <div
-          class="bi-tier"
-          *ngFor="let g of groups"
-          [ngClass]="'dm-tier-' + g.tier">
+        <div class="bi-tier" *ngFor="let g of groups">
           <h3 class="bi-head">
-            <span class="dm-mark" aria-hidden="true"></span>
             {{ 'dataMasking.tiers.' + g.tier | transloco }}
           </h3>
           <div class="bi-row" *ngFor="let c of g.classes">

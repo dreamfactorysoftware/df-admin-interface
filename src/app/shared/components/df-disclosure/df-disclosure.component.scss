@@ -1,58 +1,55 @@
-:host {
-  display: block;
-  width: 100%;
-}
-
-.disclosure {
-  border-top: 1px solid var(--df-border);
-}
-
+/* Its lines are in styles/_base.scss, because folds below each other share them. */
 .disclosure__header {
-  align-items: center;
-  background: none;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
   display: flex;
-  font: inherit;
-  gap: var(--df-space-3);
-  min-height: 56px;
-  padding: 0;
-  text-align: left;
+  align-items: center;
+  gap: var(--df-gap-control);
   width: 100%;
+  min-height: calc(var(--df-row) - 1px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 
-  &:hover .disclosure__chevron {
-    color: var(--df-text);
+  &:hover {
+    background: var(--df-hover);
+
+    .disclosure__chevron {
+      color: var(--df-text);
+    }
+  }
+  &:focus-visible {
+    outline-offset: -2px;
   }
 }
 
-.disclosure__chevron {
-  color: var(--df-text-2);
+/* The name stays whole; what is cut on a narrow page is the summary. */
+.disclosure__title {
   flex: none;
-  height: 16px;
-  transition: transform var(--df-duration-fast) var(--df-ease-standard);
+  max-width: 70%;
+}
+.disclosure__chevron {
+  flex: none;
   width: 16px;
+  height: 16px;
+  color: var(--df-text-2);
+  transition: transform var(--df-duration-fast) var(--df-ease-standard);
 
   .disclosure--open & {
     transform: rotate(90deg);
   }
 }
 
-.disclosure__title {
-  flex: none;
-  font-size: var(--df-font-size-lg);
-  line-height: 1.3;
-}
-
 .disclosure__summary {
-  color: var(--df-text-2);
-  margin-left: auto;
   min-width: 0;
+  margin-left: auto;
   overflow: hidden;
+  color: var(--df-text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .disclosure__body {
-  padding: var(--df-space-2) 0 var(--df-space-6);
+  padding: var(--df-gap-control) 0 var(--df-gap-block);
 }

@@ -1,4 +1,9 @@
-<details [class.error-detail--bare]="expanded" [open]="expanded">
+<!-- What was never asked for has no details. -->
+<details
+  *ngIf="error.code !== notAsked"
+  [class.error-detail--bare]="expanded"
+  [open]="expanded"
+  (toggle)="intoView($event)">
   <summary>{{ 'errors.details' | transloco }}</summary>
   <dl class="error-detail-grid">
     <dt>{{ 'errors.timestamp' | transloco }}</dt>
@@ -22,7 +27,6 @@
   </ul>
   <pre class="df-code error-detail-raw">{{ rawBody }}</pre>
   <button mat-stroked-button type="button" (click)="copyForSupport()">
-    <mat-icon [svgIcon]="copied ? 'check' : 'content_copy'"></mat-icon>
     {{ (copied ? 'errors.copied' : 'errors.copyForSupport') | transloco }}
   </button>
 </details>

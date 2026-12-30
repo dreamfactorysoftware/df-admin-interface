@@ -37,3 +37,7 @@ export function shortWhen(iso: string, now = Date.now()): string {
   const soon = Math.abs(d.getTime() - now) < 86_400_000;
   return soon ? formatDate(d, 'HH:mm', 'en') : formatDate(d, 'MMM d', 'en');
 }
+
+/** "Dec 28, 2026, 17:01", for what is read on another day. */
+export const fixedTime = (iso: string): string =>
+  formatDate(iso, 'MMM d, y, HH:mm', 'en');

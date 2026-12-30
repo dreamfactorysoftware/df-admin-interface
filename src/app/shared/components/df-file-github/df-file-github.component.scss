@@ -4,6 +4,6 @@
 .sources {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2);
-  margin-bottom: var(--df-space-3);
+  gap: var(--df-gap-control);
+  margin-bottom: var(--df-inset);
 }

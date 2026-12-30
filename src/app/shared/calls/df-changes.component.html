@@ -1,0 +1,225 @@
+<df-skeleton
+  *ngIf="state === 'loading'"
+  variant="table-row"
+  [count]="6"></df-skeleton>
+
+<p *ngIf="state === 'failed'" class="problem" role="alert">
+  <span
+    >The changes could not be read<i class="df-square no" aria-hidden="true"></i
+  ></span>
+  <button type="button" class="act" (click)="load()">Try again</button>
+</p>
+
+<ng-container *ngIf="state === 'ready'">
+  <p *ngIf="note" class="since" data-testid="changes-since">{{ note }}</p>
+  <div *ngIf="lines.length" class="head" aria-hidden="true">
+    <span>When</span>
+    <span>Who</span>
+    <span>What became true</span>
+    <span>If you undo it</span>
+  </div>
+  <ul *ngIf="lines.length; else noLines" class="lines" data-testid="changes">
+    <li
+      *ngFor="let line of lines; trackBy: trackLine"
+      class="line"
+      [class.opens]="line.opens"
+      data-testid="change">
+      <p *ngIf="line.before as text" class="before" data-testid="changes-older">
+        {{ text }}
+      </p>
+      <span class="when df-numeric">
+        <button
+          *ngIf="line.opens; else plainWhen"
+          type="button"
+          class="toggle df-fold"
+          data-testid="change-toggle"
+          [attr.aria-label]="'Details: ' + line.title + ' ' + line.name"
+          [attr.aria-expanded]="opened?.id === line.press.id"
+          (click)="toggle(line)">
+          {{ line.when }}</button
+        ><ng-template #plainWhen>{{ line.when }}</ng-template>
+      </span>
+      <div class="who">
+        <p [class.quiet]="!line.who">
+          <df-mail
+            [text]="
+              line.who ??
+              (line.press.source ? 'Person not recorded' : 'Not recorded')
+            "></df-mail>
+        </p>
+        <p *ngIf="line.from" class="quiet" data-testid="change-from">
+          {{ line.from }}
+        </p>
+      </div>
+      <div class="what">
+        <p class="became">
+          {{ line.title }}
+          <a
+            *ngIf="line.link; else plain"
+            class="df-link df-name"
+            [routerLink]="line.link"
+            >{{ line.name }}</a
+          >
+          <ng-template #plain
+            ><span class="df-name">{{ line.name }}</span></ng-template
+          >
+          <span *ngIf="line.address" class="quiet" data-testid="change-address"
+            >&ngsp;({{ line.address }})</span
+          >
+          {{ line.after }}
+        </p>
+        <ng-container *ngIf="opened?.id !== line.press.id">
+          <p
+            *ngFor="
+              let text of line.details | slice: 0 : shownOf(line);
+              trackBy: trackIndex
+            "
+            class="quiet">
+            {{ text }}
+          </p>
+          <p *ngIf="line.details.length > shownOf(line)" class="quiet">
+            {{ line.details.length - shownOf(line) }} more
+          </p>
+        </ng-container>
+        <div
+          *ngIf="opened?.id === line.press.id && opened as o"
+          class="open"
+          data-testid="change-open">
+          <p *ngIf="line.press.note" class="quiet">{{ line.press.note }}</p>
+          <ng-container *ngFor="let part of o.parts; trackBy: trackIndex">
+            <p *ngIf="!part.rows.length; else table">{{ part.name }}</p>
+            <ng-template #table>
+              <table>
+                <caption *ngIf="part.name">
+                  {{
+                    part.name
+                  }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">
+                      <span class="cdk-visually-hidden">What</span>
+                    </th>
+                    <th *ngIf="part.action !== 'created'" scope="col">
+                      Before
+                    </th>
+                    <th *ngIf="part.action !== 'deleted'" scope="col">
+                      {{ part.action === 'created' ? 'Set to' : 'After' }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let row of part.rows; trackBy: trackIndex">
+                    <th scope="row">{{ row.what }}</th>
+                    <td *ngIf="part.action !== 'created'">{{ row.before }}</td>
+                    <td *ngIf="part.action !== 'deleted'">{{ row.after }}</td>
+                  </tr>
+                </tbody>
+              </table></ng-template
+            ></ng-container
+          >
+          <p *ngIf="o.concerns" data-testid="change-concerns">
+            {{ o.concerns }}
+          </p>
+          <p *ngIf="o.whyNot" class="quiet" data-testid="change-why-not">
+            {{ o.whyNot }}
+          </p>
+        </div>
+      </div>
+      <div class="undone">
+        <p *ngIf="line.undone" class="quiet" data-testid="change-undone">
+          {{ line.undone }}
+        </p>
+        <p
+          *ngIf="line.ifUndone && asking?.id !== line.press.id"
+          [class.quiet]="!line.canUndo"
+          data-testid="change-if-undone">
+          <span *ngIf="line.canUndo" class="label quiet">If you undo it: </span
+          >{{
+            opened?.id === line.press.id && line.undoesAll
+              ? line.undoesAll
+              : line.ifUndone
+          }}
+        </p>
+        <a
+          *ngIf="line.atPage"
+          class="df-link"
+          data-testid="change-at-page"
+          [routerLink]="line.page"
+          [attr.aria-label]="line.atPage + ': ' + line.name"
+          >{{ line.atPage }}</a
+        >
+        <p
+          *ngIf="asking?.id === line.press.id && asking?.text"
+          role="status"
+          data-testid="change-undo-asks">
+          {{ asking?.text }}
+        </p>
+        <label *ngIf="asking?.id === line.press.id" class="df-field">
+          {{ 'undoWhy.label' | transloco }}
+          <input
+            #why
+            type="text"
+            autocomplete="off"
+            data-testid="change-undo-why"
+            [maxLength]="mostReason"
+            (input)="reason = why.value"
+            (keydown.enter)="undo(line, reason)"
+            (keydown.escape)="asking = null" />
+        </label>
+        <p *ngIf="line.press.id === wrong?.id" role="alert" class="wrong">
+          {{ wrong?.text ?? '' | transloco }}
+        </p>
+      </div>
+      <div class="acts">
+        <button
+          *ngIf="line.canUndo"
+          type="button"
+          class="act"
+          data-testid="change-undo"
+          [attr.aria-label]="'Undo: ' + line.title + ' ' + line.name"
+          [attr.aria-disabled]="undoing !== null || null"
+          (click)="undo(line, reason)">
+          Undo
+        </button>
+        <button
+          *ngIf="asking?.id === line.press.id"
+          type="button"
+          class="act"
+          (click)="asking = null">
+          Cancel
+        </button>
+      </div>
+    </li>
+  </ul>
+  <ng-template #noLines>
+    <div class="none" data-testid="changes-none">
+      <p>{{ none }}</p>
+      <p *ngFor="let near of nearest; trackBy: trackIndex">
+        <a
+          routerLink="."
+          [queryParams]="near.params"
+          queryParamsHandling="merge"
+          data-testid="changes-nearest"
+          >{{ near.text }}</a
+        >
+      </p>
+    </div>
+  </ng-template>
+
+  <p *ngIf="olderFailed" class="problem" role="alert">
+    Older changes could not be read<i
+      class="df-square no"
+      aria-hidden="true"></i>
+  </p>
+  <button
+    *ngIf="older"
+    mat-stroked-button
+    type="button"
+    class="older"
+    data-testid="changes-older"
+    [attr.aria-disabled]="reading"
+    (click)="readOlder()">
+    Older
+  </button>
+</ng-container>

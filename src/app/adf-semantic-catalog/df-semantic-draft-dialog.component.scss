@@ -5,7 +5,7 @@
   align-items: flex-start;
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-4);
+  gap: var(--df-gap-item);
 
   p {
     margin: 0;
@@ -14,10 +14,8 @@
 
 .draft__form {
   display: grid;
-  gap: var(--df-space-5);
+  gap: var(--df-gap-item);
   justify-items: stretch;
-  // Room for the first field's floating label, which the content would clip.
-  padding-top: var(--df-space-2);
 }
 
 .draft__form--busy {
@@ -28,12 +26,8 @@
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2);
-  margin-bottom: var(--df-space-2);
-}
-
-.draft__count--over {
-  color: var(--df-danger);
+  gap: var(--df-gap-control);
+  margin-bottom: var(--df-gap-control);
 }
 
 .draft__more {
@@ -43,7 +37,7 @@
 .draft__options {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-4) var(--df-space-3);
+  gap: var(--df-gap-item);
 
   &:empty {
     display: none;
@@ -51,27 +45,25 @@
 }
 
 .draft__model {
-  flex: 1 1 24rem;
+  flex: 1 1 var(--df-field-l);
 }
 
 .draft__max {
-  flex: 0 1 16rem;
+  flex: 0 1 var(--df-field-m);
 }
 
 .draft__running {
   color: var(--df-text-2);
-  margin-inline-end: auto;
 }
 
 .draft__clock {
-  font-family: var(--df-font-mono);
-  margin-inline-start: var(--df-space-1);
+  margin-inline-start: var(--df-gap-word);
 }
 
 .draft__detail {
   display: block;
-  margin-top: 4px;
+  margin-top: var(--df-gap-word);
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-note);
   overflow-wrap: anywhere;
 }

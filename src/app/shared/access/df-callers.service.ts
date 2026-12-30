@@ -4,7 +4,6 @@ import {
   EMPTY,
   Observable,
   catchError,
-  defer,
   distinctUntilChanged,
   exhaustMap,
   filter,
@@ -12,45 +11,66 @@ import {
   map,
   merge,
   of,
-  shareReplay,
   switchMap,
   takeWhile,
   tap,
   throwError,
   timer,
 } from 'rxjs';
-import { URLS } from '../constants/urls';
+import { BASE_URL, URLS } from '../constants/urls';
 import { DfAccessUsageService } from '../services/df-access-usage.service';
 import { AccessUsageResult } from '../types/access-usage';
 import { parseDfDate } from '../utilities/access-usage';
 import { normalizeError } from '../utilities/app-error';
+import { Kept } from '../state/kept';
 import { silent } from '../utilities/http-contexts';
 import { AccessRow, reaches } from './access-rule';
 import { Caller } from './access.types';
+import { ofThisKey } from './first-call';
 
 const FRESH_MS = 5_000;
+const AGENTS_URL = `${BASE_URL}/agents/agents`;
 const POLL_MS = 2_000;
 /** Reads that may fail in a row before `watch` gives up. */
 const MISSES = 5;
 
+/** The server names the key of an agent by the number of the agent. */
+const agentIdOf = (name: string): number | undefined => {
+  const id = /^agent:(\d+)$/.exec(name)?.[1];
+  return id === undefined ? undefined : +id;
+};
+
 interface AppRecord {
   id: number;
   name: string;
+  description?: string | null;
   apiKey: string | null;
   isActive: boolean;
   roleId: number | null;
+  createdDate?: string;
+  lastModifiedDate?: string;
 }
 
 interface RoleRecord {
   id: number;
   name: string;
+  description?: string | null;
   isActive: boolean;
+  lastModifiedDate?: string;
   roleServiceAccessByRoleId?: Array<{
     serviceId: number | null;
     component: string | null;
     verbMask: number;
     requestorMask: number;
   }>;
+}
+
+interface LimitRecord {
+  type: string;
+  roleId: number | null;
+  rate: number;
+  period: string;
+  isActive: boolean;
 }
 
 /** What the usage report adds to a key. */
@@ -99,26 +119,23 @@ function callState(caller: Caller): string {
 export class DfCallersService {
   private http = inject(HttpClient);
   private usage = inject(DfAccessUsageService);
-  private cache?: { at: number; callers$: Observable<Caller[]> };
+  private kept = new Kept(
+    () => this.read(),
+    FRESH_MS,
+    'keys',
+    'limits',
+    'agents'
+  );
+
+  /** Now, and again after every change made in this window. */
+  readonly live$: Observable<Caller[] | null> = this.kept.live$;
 
   /**
-   * Every key. Cached for a few seconds; `fresh` reads again. Fails with an
+   * Every key. Kept for a few seconds or until one changes; `fresh` reads again. Fails with an
    * AppError when the keys cannot be read.
    */
   all(fresh = false): Observable<Caller[]> {
-    return defer(() => {
-      if (fresh || !this.cache || Date.now() - this.cache.at > FRESH_MS) {
-        const callers$ = this.read().pipe(
-          catchError(error => {
-            this.cache = undefined;
-            return throwError(() => normalizeError(error));
-          }),
-          shareReplay(1)
-        );
-        this.cache = { at: Date.now(), callers$ };
-      }
-      return this.cache.callers$;
-    });
+    return this.kept.get(fresh);
   }
 
   /** Keys whose role reaches the service at all, stopped ones included. Fails
@@ -160,7 +177,12 @@ export class DfCallersService {
     return timer(caller.usageKnown ? POLL_MS : 0, POLL_MS).pipe(
       filter(() => !document.hidden),
       exhaustMap(() => this.usage.load('app')),
-      map(usage => ({ ...caller, ...usageOf(caller.keyId, usage) })),
+      map(usage =>
+        ofThisKey(
+          { ...caller, ...usageOf(caller.keyId, usage) },
+          caller.createdAt
+        )
+      ),
       tap(({ usageKnown }) => (misses = usageKnown ? 0 : misses + 1)),
       takeWhile(() => misses < MISSES, true),
       // One failed read says nothing yet.
@@ -176,39 +198,78 @@ export class DfCallersService {
           context: silent(),
         })
         .pipe(map(res => res?.resource ?? []));
+    /** Asked only where a key belongs to one. Without an answer the key keeps
+     *  the name that the server gave it. */
+    const agents = (apps: AppRecord[]) =>
+      apps.some(({ name }) => agentIdOf(name) !== undefined)
+        ? list<{ id: number; name: string }>(AGENTS_URL, {
+            fields: 'id,name',
+          }).pipe(
+            catchError(() => of([])),
+            map(found => new Map(found.map(({ id, name }) => [id, name])))
+          )
+        : of(new Map<number, string>());
     return forkJoin({
-      apps: list<AppRecord>(URLS.APP, {
-        fields: 'id,name,api_key,is_active,role_id',
+      keys: list<AppRecord>(URLS.APP, {
+        fields:
+          'id,name,description,api_key,is_active,role_id,created_date,last_modified_date',
         sort: 'name',
-      }),
+      }).pipe(
+        switchMap(apps =>
+          agents(apps).pipe(map(agentNames => ({ apps, agentNames })))
+        )
+      ),
       roles: list<RoleRecord>(URLS.ROLES, {
-        fields: 'id,name,is_active',
+        fields: 'id,name,description,is_active,last_modified_date',
         related: 'role_service_access_by_role_id',
       }).pipe(catchError(() => of(null))),
       services: list<{ id: number; name: string }>(URLS.SYSTEM_SERVICE, {
         fields: 'id,name',
       }).pipe(catchError(() => of(null))),
       usage: this.usage.load('app'),
+      limits: list<LimitRecord>(URLS.LIMITS, {
+        fields: 'type,role_id,rate,period,is_active',
+      }).pipe(catchError(() => of(null))),
     }).pipe(
-      map(({ apps, roles, services, usage }) => {
+      map(({ keys, roles, services, usage, limits }) => {
+        const { apps, agentNames } = keys;
         const names = new Map(services?.map(({ id, name }) => [id, name]));
         const byId = new Map(roles?.map(role => [role.id, role]));
         return apps.map(app => {
           const role = app.roleId ? byId.get(app.roleId) : undefined;
-          return {
+          const createdAt = parseDfDate(app.createdDate);
+          const agentId = agentIdOf(app.name);
+          const caller: Caller = {
             keyId: app.id,
-            name: app.name,
+            name: agentNames.get(agentId ?? 0) ?? app.name,
+            ...(agentId !== undefined && { agentId }),
             apiKey: app.apiKey ?? '',
             active: app.isActive,
             roleId: app.roleId,
             roleName: role?.name ?? null,
             roleActive: !!role?.isActive,
+            description: app.description,
+            roleDescription: role?.description,
+            createdAt,
+            changedAt: parseDfDate(app.lastModifiedDate),
+            roleChangedAt: parseDfDate(role?.lastModifiedDate),
             accessKnown: !!services && !!roles,
             rows: services ? rowsOf(role, names) : [],
+            limits: limits
+              ?.filter(
+                limit =>
+                  limit.isActive &&
+                  limit.type === 'instance.role' &&
+                  !!app.roleId &&
+                  limit.roleId === app.roleId
+              )
+              .map(({ rate, period }) => ({ rate, period })),
             ...usageOf(app.id, usage),
           };
+          return ofThisKey(caller, createdAt);
         });
-      })
+      }),
+      catchError(error => throwError(() => normalizeError(error)))
     );
   }
 }

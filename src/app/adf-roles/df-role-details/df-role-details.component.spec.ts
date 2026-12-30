@@ -97,12 +97,20 @@ describe('DfRoleDetailsComponent - create', () => {
       id: null,
       name: 'test',
       description: 'description',
-      active: false,
     });
 
     component.onSubmit();
 
     expect(crudServiceSpy).toHaveBeenCalled();
+    expect(crudServiceSpy.mock.calls[0][0]).toMatchObject({
+      resource: [{ name: 'test', isActive: true }],
+    });
+  });
+
+  it('does not ask whether a new role is active', () => {
+    expect(
+      fixture.nativeElement.querySelector('[formcontrolname=active]')
+    ).toBeNull();
   });
 
   it('Role is not created when the create button is clicked given the role based access form has invalid input', () => {
@@ -215,6 +223,13 @@ describe('DfRoleDetailsComponent - edit', () => {
     component.onSubmit();
 
     expect(crudServiceSpy).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing while nothing differs', () => {
+    const update = jest.spyOn(DfBaseCrudService.prototype, 'update');
+    component.onSubmit();
+    expect(update).not.toHaveBeenCalled();
+    expect(component.alertMsg).toBe('roles.nothingToSave');
   });
 
   it('counts as changed only while something differs', () => {

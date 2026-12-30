@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { createTestBedConfig } from 'src/app/shared/utilities/testbed-config';
 import { DfAuthService } from '../services/df-auth.service';
-import { DfLoginComponent } from './df-login.component';
-import { of, throwError } from 'rxjs';
+import { DfLoginComponent, LONG_MS } from './df-login.component';
+import { NEVER, finalize, of, throwError } from 'rxjs';
 import { DfSessionService } from 'src/app/shared/services/df-session.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { UserSession } from 'src/app/shared/types/user';
@@ -100,6 +100,42 @@ describe('DfLoginComponent - email login', () => {
     expect(alert().className).toContain('error');
     expect(component.alertMsg).toBe('Not this one.');
     history.replaceState(null, '');
+  });
+
+  it('says that the server takes long, and asks it again', () => {
+    jest.useFakeTimers();
+    const find = (id: string) => {
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `[data-testid="${id}"]`
+      );
+    };
+    const gone = jest.fn();
+    const login = jest
+      .spyOn(DfAuthService.prototype, 'login')
+      .mockReturnValue(NEVER.pipe(finalize(gone)));
+    component.loginForm.patchValue({ email: 'a@b.co', password: 'test' });
+    find('login-submit')?.click();
+    expect(find('login-submit')?.getAttribute('aria-disabled')).toBe('true');
+    expect(find('login-again')).toBeNull();
+    // Pressed twice is asked once.
+    find('login-submit')?.click();
+    expect(login).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(LONG_MS);
+    find('login-again')?.click();
+    expect(gone).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledTimes(2);
+    // What was typed is still there, and the wait begins again.
+    expect(component.loginForm.value.email).toBe('a@b.co');
+    expect(find('login-again')).toBeNull();
+
+    jest.advanceTimersByTime(LONG_MS);
+    login.mockReturnValue(throwError(() => new Error('Not this one.')));
+    find('login-again')?.click();
+    expect(find('login-again')).toBeNull();
+    expect(find('login-submit')?.getAttribute('aria-disabled')).toBeNull();
+    jest.useRealTimers();
   });
 
   it('starts over when someone else logs in in this tab', () => {

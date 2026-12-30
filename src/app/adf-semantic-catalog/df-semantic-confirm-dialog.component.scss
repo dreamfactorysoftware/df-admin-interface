@@ -1,2 +1,12 @@
 @use './semantic-dialog' as *;
 @include semantic-dialog;
+
+.also {
+  display: block;
+  margin-top: var(--df-gap-control);
+}
+
+.note {
+  display: block;
+  color: var(--df-text-2);
+}

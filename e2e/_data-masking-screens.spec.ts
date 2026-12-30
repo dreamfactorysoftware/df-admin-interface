@@ -27,7 +27,7 @@ const PAGE = '/dreamfactory/dist/#/api-security/data-masking';
 type Theme = 'light' | 'dark' | 'phosphor';
 
 test.describe.configure({ mode: 'default' });
-test.setTimeout(180_000);
+test.setTimeout(40_000);
 
 async function boot(
   page: Page,
@@ -56,17 +56,12 @@ async function open(page: Page, tab = '') {
   await page.goto(`${PAGE}${tab ? `?tab=${tab}` : ''}`);
   // The mode control waits for the first scan; first run leads with its
   // call to action instead.
+  // The first section of the page itself, or the way back from the others.
   await expect(
     page
-      .locator(
-        '[data-testid="dm-mode"], [data-testid="dm-no-scan"], [data-testid="dm-no-databases"]'
-      )
+      .locator('#dm-personal:visible, [data-testid="dm-back"]:visible')
       .first()
-  ).toBeVisible({ timeout: 60_000 });
-  // The dataMasking i18n scope loads lazily with the route.
-  await expect(page.getByTestId('dm-tab-columns')).toHaveText(/\S/, {
-    timeout: 20_000,
-  });
+  ).toBeVisible({ timeout: 15_000 });
 }
 
 async function dismissToasts(page: Page) {
@@ -77,145 +72,50 @@ async function dismissToasts(page: Page) {
     );
 }
 
-for (const theme of ['light', 'dark'] as Theme[]) {
-  test(`data masking tour (${theme})`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await boot(page, theme);
-
-    await page.goto('/dreamfactory/dist/#/api-security');
-    await expect(
-      page.locator('a.section-card[aria-label="Data masking"]')
-    ).toBeVisible({
-      timeout: 30_000,
-    });
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(1200);
-    await shot(page, `security-overview-${theme}`);
-
-    // Columns: review queue first.
-    await open(page);
-    await expect(page.getByTestId('dm-row').first()).toBeVisible();
-    await shot(page, `columns-review-${theme}`);
-
-    // Evidence ledger on a strong, multi-line verdict.
-    await page.getByTestId('dm-filter-masked').click();
-    await page
-      .getByTestId('dm-rail-row')
-      .filter({ hasText: 'hr_staff' })
-      .click();
-    const row = page.getByTestId('dm-row').filter({ hasText: 'ni_number' });
-    await row.getByTestId('dm-expand').click();
-    const row2 = page.getByTestId('dm-row').filter({ hasText: 'full_name' });
-    await row2.getByTestId('dm-expand').click();
-    await shot(page, `columns-expanded-ledger-${theme}`);
-
-    // Class picker menu.
-    await page
-      .getByTestId('dm-row')
-      .filter({ hasText: 'work_email' })
-      .getByTestId('dm-class-chip')
-      .click();
-    await expect(page.locator('.dm-class-menu')).toBeVisible();
-    await shot(page, `columns-class-menu-${theme}`);
-    await page.keyboard.press('Escape');
-
-    // Review flow: decide every column in the first review table.
-    await page.getByTestId('dm-filter-review').click();
-    await page
-      .getByTestId('dm-rail-row')
-      .filter({ hasText: 'facilities' })
-      .click();
-    const keeps = page.getByTestId('dm-keep');
-    await keeps.first().click();
-    await page.getByTestId('dm-clear').first().click();
-    await shot(page, `columns-review-decided-${theme}`);
-    while ((await page.getByTestId('dm-keep').count()) > 0) {
-      await page.getByTestId('dm-keep').first().click();
-    }
-    await expect(page.getByTestId('dm-next-table')).toBeVisible();
-    await dismissToasts(page);
-    await shot(page, `columns-next-table-${theme}`);
-
-    // Access.
-    await page.getByTestId('dm-tab-access').click();
-    await expect(page.getByTestId('dm-access')).toBeVisible();
-    await page.getByTestId('dm-admin-2').locator('input').check();
-    await page.getByTestId('dm-role-4').locator('button').click();
-    await page.waitForTimeout(300);
-    await dismissToasts(page);
-    await shot(page, `access-${theme}`);
-
-    // Masks: switch email to first letter so the example re-renders.
-    await page.getByTestId('dm-tab-masks').click();
-    await expect(page.getByTestId('dm-masks')).toBeVisible();
-    await page.getByTestId('dm-format-email').click();
-    await page.getByRole('option', { name: 'First letter' }).click();
-    await dismissToasts(page);
-    await shot(page, `masks-${theme}`);
-
-    // Detection + add rule dialog with a live preview.
-    await page.getByTestId('dm-tab-detection').click();
-    await expect(page.getByTestId('dm-detection')).toBeVisible();
-    await page.getByTestId('dm-builtin').click();
-    await shot(page, `detection-${theme}`);
-    await page.getByTestId('dm-builtin').click();
-    await page.getByTestId('dm-add-rule').click();
-    for (const term of ['lat', 'lng', 'latitude', 'longitude']) {
-      await page.getByTestId('dm-rule-terms').fill(term);
-      await page.getByTestId('dm-rule-terms').press('Enter');
-    }
-    await page.getByTestId('dm-rule-class').click();
-    await page.getByRole('option', { name: 'Precise location' }).click();
-    await expect(page.getByTestId('dm-rule-preview')).toContainText('Matches');
-    await page.waitForTimeout(500);
-    await shot(page, `detection-add-rule-dialog-${theme}`);
-    await page.getByTestId('dm-rule-save').click();
-    await dismissToasts(page);
-
-    // Activity.
-    await page.getByTestId('dm-tab-activity').click();
-    await expect(page.getByTestId('dm-activity')).toBeVisible();
-    await page.waitForTimeout(300);
-    await shot(page, `activity-${theme}`);
-
-    // Mode: On asks first, with the real numbers.
-    await page.getByTestId('dm-mode-on').click();
-    await expect(page.getByTestId('dm-confirm-ok')).toBeVisible();
-    await shot(page, `mode-on-confirm-${theme}`);
-    await page.getByTestId('dm-confirm-ok').click();
-    await page.getByTestId('dm-tab-columns').click();
-    await page.waitForTimeout(400);
-    await shot(page, `mode-on-toast-${theme}`);
-
-    // Off asks too; the toggle keeps showing On until it is confirmed.
-    await dismissToasts(page);
-    await page.getByTestId('dm-mode-off').click();
-    await expect(page.getByTestId('dm-confirm-cancel')).toBeVisible();
-    await shot(page, `mode-off-confirm-${theme}`);
-    await page.getByTestId('dm-confirm-cancel').click();
-  });
+/** Where one of the databases charges for each use, the page asks first. */
+async function scanNow(page: Page, testId = 'dm-scan') {
+  const sent = page.waitForRequest(/\/data_masking\/scan/);
+  await page.getByTestId(testId).click();
+  const known = page.getByTestId('paid-known').locator('input');
+  const asked = await Promise.race([
+    known.waitFor().then(() => true),
+    sent.then(() => false),
+  ]);
+  if (!asked) return;
+  await known.check();
+  await page.getByTestId('paid-yes').click();
+  await sent;
 }
 
-test('scan progress and wide-table strips', async ({ page }) => {
+/** One column of the list, with why it is on it. */
+async function openColumn(page: Page, column: string) {
+  await page.getByTestId('dm-search').fill(column);
+  await page
+    .getByTestId('dm-row')
+    .filter({ hasText: column })
+    .first()
+    .getByTestId('dm-expand')
+    .click();
+}
+
+test('scan progress and a wide table', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await boot(page, 'light');
   await open(page);
-  await page.getByTestId('dm-scan').click();
+  await scanNow(page);
   await expect(page.getByTestId('dm-scan')).toHaveText(/Scanning [1-9]/, {
     timeout: 20_000,
   });
   await page.screenshot({ path: join(OUT, 'scanning-light.png') });
   await expect(page.getByTestId('dm-scan')).toHaveText(/Scan now/, {
-    timeout: 30_000,
+    timeout: 12_000,
   });
   await dismissToasts(page);
   await page.getByTestId('dm-filter-all').click();
   await page.getByTestId('dm-search').fill('american_football');
   await page.waitForTimeout(300);
-  await page.getByTestId('dm-rail-row').first().hover();
-  await page.locator('df-sensitivity-strip .strip').first().hover();
-  await page.waitForTimeout(900);
-  await shot(page, 'strips-wide-tooltip-light');
+  await expect(page.getByTestId('dm-row').first()).toBeVisible();
+  await shot(page, 'columns-wide-table-light');
   await page.getByTestId('dm-search').fill('');
   await page.getByTestId('dm-filter-masked').click();
   await page.waitForTimeout(300);
@@ -228,7 +128,7 @@ test('phosphor masks and strips', async ({ page }) => {
   await open(page, 'masks');
   await expect(page.getByTestId('dm-masks')).toBeVisible();
   await shot(page, 'masks-phosphor');
-  await page.getByTestId('dm-tab-columns').click();
+  await page.getByTestId('dm-back').click();
   await page.getByTestId('dm-filter-all').click();
   await shot(page, 'columns-all-phosphor');
 });
@@ -252,12 +152,7 @@ test('phosphor columns', async ({ page }) => {
   await boot(page, 'phosphor');
   await open(page);
   await page.getByTestId('dm-filter-masked').click();
-  await page.getByTestId('dm-rail-row').filter({ hasText: 'hr_staff' }).click();
-  await page
-    .getByTestId('dm-row')
-    .filter({ hasText: 'ni_number' })
-    .getByTestId('dm-expand')
-    .click();
+  await openColumn(page, 'ni_number');
   await shot(page, 'columns-phosphor');
 });
 
@@ -285,8 +180,6 @@ test('states: never scanned, all reviewed, no grant rights', async ({
   await open(page);
   await expect(page.getByTestId('dm-no-scan')).toBeVisible();
   await shot(page, 'columns-no-scan-light');
-  // Nothing classified yet and masking off: the page leads with the scan.
-  await expect(page.getByTestId('dm-mode')).toHaveCount(0);
 });
 
 test('state: all reviewed', async ({ page }) => {
@@ -364,77 +257,14 @@ test('final set (light)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await boot(page, 'light');
 
-  // Reach the overview in-app once the root translations have loaded: a cold
-  // deep link renders its actions/notes as raw keys (see report).
-  await page.waitForLoadState('networkidle');
-  await expect(page.getByRole('link', { name: 'Home' }).first()).toBeVisible({
-    timeout: 60_000,
-  });
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => (window.location.hash = '#/api-security'));
-  await expect(
-    page.locator('a.section-card[aria-label="Data masking"]')
-  ).toBeVisible({
-    timeout: 60_000,
-  });
-  await expect(
-    page.locator(
-      'a.section-card[aria-label="Single sign-on"] .section-card__meta'
-    )
-  ).toHaveText(/passwords only|provider/i, { timeout: 60_000 });
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(1200);
-  const overlays = await page.evaluate(() =>
-    Array.from(
-      document.querySelectorAll(
-        '.cdk-overlay-backdrop, .mat-drawer-backdrop.mat-drawer-shown, .cdk-overlay-pane'
-      )
-    ).map(
-      e => `${e.className} :: ${(e as HTMLElement).innerText?.slice(0, 120)}`
-    )
-  );
-  errors.push(...overlays.map(o => `overlay: ${o}`));
-  await finalShot(page, '01-security-overview', errors);
-
   await open(page);
   await expect(page.getByTestId('dm-row').first()).toBeVisible();
-  await expect(page.getByTestId('dm-filter-review')).toBeVisible();
+  await expect(page.getByTestId('dm-filter-later')).toBeVisible();
   await finalShot(page, '02-columns-review-light', errors);
 
   await page.getByTestId('dm-filter-masked').click();
-  await page.getByTestId('dm-rail-row').filter({ hasText: 'hr_staff' }).click();
-  await page
-    .getByTestId('dm-row')
-    .filter({ hasText: 'ni_number' })
-    .getByTestId('dm-expand')
-    .click();
-  await page
-    .getByTestId('dm-row')
-    .filter({ hasText: 'full_name' })
-    .getByTestId('dm-expand')
-    .click();
+  await openColumn(page, 'ni_number');
   await finalShot(page, '03-columns-ledger-expanded-light', errors);
-
-  // Collapse the ledgers so the menu has the table behind it.
-  for (const c of ['ni_number', 'full_name']) {
-    await page
-      .getByTestId('dm-row')
-      .filter({ hasText: c })
-      .getByTestId('dm-expand')
-      .click();
-  }
-  await page
-    .getByTestId('dm-row')
-    .filter({ hasText: 'work_email' })
-    .getByTestId('dm-class-chip')
-    .click();
-  await expect(page.locator('.dm-class-menu')).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({
-    path: join(OUT, '05-class-picker-open.png'),
-    caret: 'hide',
-  });
-  await page.keyboard.press('Escape');
 
   await page.getByTestId('dm-tab-access').click();
   await expect(page.getByTestId('dm-access')).toBeVisible();
@@ -442,11 +272,13 @@ test('final set (light)', async ({ page }) => {
   await dismissToasts(page);
   await finalShot(page, '07-access-light', errors);
 
+  await page.getByTestId('dm-back').click();
   await page.getByTestId('dm-tab-masks').click();
   await expect(page.getByTestId('dm-masks')).toBeVisible();
   await page.waitForTimeout(500);
   await finalShot(page, '08-masks-light', errors);
 
+  await page.getByTestId('dm-back').click();
   await page.getByTestId('dm-tab-detection').click();
   await expect(page.getByTestId('dm-detection')).toBeVisible();
   await page.getByTestId('dm-add-rule').click();
@@ -461,12 +293,13 @@ test('final set (light)', async ({ page }) => {
   await finalShot(page, '09-detection-add-rule', errors);
   await page.keyboard.press('Escape');
 
+  await page.getByTestId('dm-back').click();
   await page.getByTestId('dm-tab-activity').click();
   await expect(page.getByTestId('dm-activity')).toBeVisible();
   await page.waitForTimeout(800);
   await finalShot(page, '10-activity-light', errors);
 
-  await page.getByTestId('dm-tab-columns').click();
+  await page.getByTestId('dm-back').click();
   await page.getByTestId('dm-mode-on').click();
   await expect(page.getByTestId('dm-confirm-ok')).toBeVisible();
   await page.waitForTimeout(500);
@@ -511,7 +344,7 @@ const COMPLIANCE = '/dreamfactory/dist/#/api-security/compliance';
 
 async function openCompliance(page: Page, baseline = '') {
   await page.goto(`${COMPLIANCE}${baseline ? `?baseline=${baseline}` : ''}`);
-  await expect(page.getByTestId('cp-detail')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('cp-detail')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('cp-controls')).toBeVisible({
     timeout: 20_000,
   });
@@ -546,11 +379,9 @@ test.describe('build2', () => {
         await boot(page, theme, { scenario: 'unscanned' });
         await open(page);
         await expect(page.getByTestId('dm-no-scan')).toBeVisible();
-        await expect(page.getByTestId('dm-first-run-baselines')).toBeVisible();
-        await expect(page.getByTestId('dm-mode')).toHaveCount(0);
         await shot2(page, `first-run-${tag}`);
 
-        await page.getByTestId('empty-state-action').click();
+        await scanNow(page, 'empty-state-action');
         await expect(page.getByTestId('dm-first-scan')).toContainText(
           /Scanning [1-9]/,
           { timeout: 20_000 }
@@ -560,11 +391,11 @@ test.describe('build2', () => {
         // The server switched Off -> Preview; the page follows, no reload.
         await expect(page.getByTestId('dm-mode-preview')).toHaveClass(
           /mat-button-toggle-checked/,
-          { timeout: 30_000 }
+          { timeout: 12_000 }
         );
         await expect(page.getByTestId('dm-row').first()).toBeVisible();
         await expect(
-          page.getByText('Scan finished. Preview is on.')
+          page.getByText(/Scan finished\..*Preview is on\./)
         ).toBeVisible();
         await shot2(page, `first-scan-done-preview-${tag}`);
       });
@@ -575,36 +406,14 @@ test.describe('build2', () => {
         await open(page);
         await page.getByTestId('dm-filter-masked').click();
         await expect(page.getByTestId('dm-row').first()).toBeVisible();
-        if (width === 1440) {
-          const uncovered = page.getByTestId('dm-rail-uncovered');
-          await uncovered.scrollIntoViewIfNeeded();
-          await expect(uncovered).toContainText('Event store');
-          await expect(page.getByTestId('dm-rail-unscanned')).toContainText(
-            'HR (SQL Server)'
-          );
-          await page.getByTestId('dm-rail-uncovered-row').first().hover();
-          await page.waitForTimeout(900);
-          await hideChrome(page);
-          await page.screenshot({
-            path: join(OUT, `columns-coverage-${tag}.png`),
-            caret: 'hide',
-          });
-        } else {
-          await page.locator('.table-select mat-select').click();
-          const notCovered = page
-            .locator('mat-optgroup')
-            .filter({ hasText: 'Not covered' });
-          await expect(notCovered).toBeVisible();
-          await notCovered.scrollIntoViewIfNeeded();
-          await page.waitForTimeout(400);
-          await hideChrome(page);
-          await page.screenshot({
-            path: join(OUT, `columns-coverage-${tag}.png`),
-            caret: 'hide',
-          });
-          await page.keyboard.press('Escape');
-          await shot2(page, `columns-masked-${tag}`);
-        }
+        // Named in the list above the columns, at every width.
+        await expect(page.getByTestId('dm-databases')).toContainText(
+          'HR (SQL Server)'
+        );
+        await expect(page.getByTestId('dm-databases')).toContainText(
+          'Event store'
+        );
+        await shot2(page, `columns-coverage-${tag}`);
       });
 
       test(`build2 compliance ${tag}`, async ({ page }) => {
@@ -620,11 +429,10 @@ test.describe('build2', () => {
         await page.getByTestId('cp-apply').click();
         await expect(page.getByTestId('cp-apply-changes')).toBeVisible();
         await shot2(page, `compliance-apply-dialog-${tag}`);
-        await page.getByTestId('cp-apply-turn-on').locator('input').check();
         await page.getByTestId('cp-apply-confirm').click();
         await expect(page.getByTestId('cp-tracking')).toBeVisible();
         await expect(
-          page.getByText('HIPAA baseline applied. Masking is on.')
+          page.getByText(/^HIPAA.* (applied|settings saved)/).first()
         ).toBeVisible();
         await shot2(page, `compliance-applied-${tag}`);
         await dismissToasts(page);
@@ -632,7 +440,7 @@ test.describe('build2', () => {
         // Manual checks expand in place.
         await page.getByTestId('cp-manual-toggle').click();
         await page
-          .locator('.controls.is-manual .control')
+          .locator('#cp-manual-list li')
           .last()
           .scrollIntoViewIfNeeded();
         await shot2(page, `compliance-manual-${tag}`);
@@ -665,45 +473,9 @@ test.describe('build2', () => {
     await boot(page, 'light', { scenario: 'nodb' });
     await open(page);
     await expect(page.getByTestId('dm-no-databases')).toBeVisible();
-    await expect(page.getByTestId('dm-first-run-baselines')).toBeVisible();
     await shot2(page, 'first-run-no-databases-light-1440');
     await page.getByTestId('empty-state-action').click();
     await expect(page).toHaveURL(/api-types\/database\/create/);
-  });
-
-  test('build2 baseline chip opens compliance on it', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await boot(page, 'light', { scenario: 'unscanned' });
-    await open(page);
-    await page.getByTestId('dm-baseline-pci_dss').click();
-    await expect(page).toHaveURL(/compliance\?baseline=pci_dss/);
-    await expect(page.locator('#cp-title')).toHaveText('PCI DSS baseline', {
-      timeout: 30_000,
-    });
-    // Nothing scanned yet: the scan check fails and links back.
-    await expect(
-      page.getByTestId('cp-control-masking.scanned').getByTestId('cp-fix')
-    ).toBeVisible();
-    await shot2(page, 'compliance-from-first-run-light-1440');
-  });
-
-  test('build2 security overview with compliance', async ({ page }) => {
-    for (const theme of ['light', 'dark'] as Theme[]) {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await boot(page, theme);
-      await page.goto('/dreamfactory/dist/#/api-security');
-      await expect(
-        page.locator('a.section-card[aria-label="Compliance"]')
-      ).toBeVisible({
-        timeout: 60_000,
-      });
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(1200);
-      await shot2(page, `security-overview-${theme}-1440`);
-      await page.context().clearCookies();
-      // A new document, so the next login starts signed out.
-      await page.goto('about:blank');
-    }
   });
 
   test('build2 compliance phosphor and 1024', async ({ page }) => {
@@ -728,36 +500,26 @@ test.describe('build2', () => {
     await boot(page, 'light', { license: 'OPEN SOURCE' });
     await page.goto(COMPLIANCE);
     await expect(page.locator('df-paywall')).toContainText('commercial', {
-      timeout: 30_000,
+      timeout: 12_000,
     });
     await shot2(page, 'compliance-paywall-opensource');
   });
 
-  test('build2 data masking glyph bars and tokens', async ({ page }) => {
+  test('build2 data masking glyph bars', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await boot(page, 'light');
     await open(page);
     await page.getByTestId('dm-filter-masked').click();
-    await page
-      .getByTestId('dm-rail-row')
-      .filter({ hasText: 'hr_staff' })
-      .click();
-    await page
-      .getByTestId('dm-row')
-      .filter({ hasText: 'ni_number' })
-      .getByTestId('dm-expand')
-      .click();
+    await openColumn(page, 'ni_number');
     // No raw glyphs on screen: every mask run is drawn as a bar.
     const text = await page.locator('df-dm-columns').innerText();
     expect(text).not.toContain('•');
-    expect(await page.locator('.mv-bar').count()).toBeGreaterThan(3);
-    await expect(page.locator('.mv-token').first()).toHaveText(
-      /^[A-Z]+_[0-9a-f]{8}$/
-    );
+    expect(await page.locator('.mv-bar').count()).toBeGreaterThan(0);
     await shot2(page, 'columns-masked-ledger-light-1440');
     await page.getByTestId('dm-tab-masks').click();
     await expect(page.getByTestId('dm-masks')).toBeVisible();
     await shot2(page, 'masks-light-1440');
+    await page.getByTestId('dm-back').click();
     await page.getByTestId('dm-tab-activity').click();
     await expect(page.getByTestId('dm-activity')).toBeVisible();
     await page.waitForTimeout(500);

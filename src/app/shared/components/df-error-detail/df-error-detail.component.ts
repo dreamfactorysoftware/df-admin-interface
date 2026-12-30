@@ -2,8 +2,8 @@ import { NgFor, NgIf } from '@angular/common';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, Input, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { NOT_ASKED } from '../../interceptors/paid-reads.interceptor';
 import {
   AppError,
   formatForSupport,
@@ -20,9 +20,10 @@ import {
   templateUrl: './df-error-detail.component.html',
   styleUrls: ['./df-error-detail.component.scss'],
   standalone: true,
-  imports: [NgIf, NgFor, MatButtonModule, MatIconModule, TranslocoPipe],
+  imports: [NgIf, NgFor, MatButtonModule, TranslocoPipe],
 })
 export class DfErrorDetailComponent {
+  readonly notAsked = NOT_ASKED;
   @Input({ required: true }) error: AppError;
   @Input() expanded = false;
 
@@ -31,6 +32,13 @@ export class DfErrorDetailComponent {
 
   get rawBody(): string {
     return rawErrorBody(this.error);
+  }
+
+  /** What was opened by a press is seen, also near the foot of the page. */
+  intoView({ target }: Event): void {
+    const details = target as HTMLDetailsElement;
+    if (this.expanded || !details.open) return;
+    details.scrollIntoView?.({ block: 'nearest' });
   }
 
   copyForSupport(): void {

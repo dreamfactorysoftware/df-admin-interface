@@ -1,21 +1,21 @@
+@use '../../../styles/screens' as *;
+
 :host {
   display: block;
 }
 
-.back {
-  margin: 0 0 16px -8px;
-}
 .health {
   display: block;
-}
-.spaced {
-  margin-top: 32px;
+
+  &:not(:empty) {
+    margin-bottom: var(--df-gap-block);
+  }
 }
 .tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--df-gap-control) var(--df-gap-item);
 
   > .open,
   > p {
@@ -37,8 +37,8 @@
 .chosen {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: var(--df-font-size-xl);
+  gap: var(--df-gap-item);
+  font: var(--df-type-section);
 }
 
 /* ---- config fields ----
@@ -46,9 +46,9 @@
 .fields {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 20px 16px;
-  max-width: 720px;
-  margin-top: 20px;
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-item);
 
   > * {
     grid-column: span 3;
@@ -71,69 +71,72 @@
 
 .wide {
   display: grid;
-  margin-top: 24px;
+  margin-top: var(--df-gap-block);
 }
 .pickers {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 40px;
-  max-width: 720px;
-  margin-top: 40px;
+  gap: var(--df-gap-section);
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-section);
 }
 .curl {
-  margin-top: 20px;
+  margin-top: var(--df-gap-item);
 }
 .advanced > .fields:first-child {
   margin-top: 0;
 }
+/* A new API: folds and bar end where the fields do. Of an existing one the
+   folds open tables that are wider. */
+form:not(.spaced) > :is(.more, .df-actions) {
+  max-width: var(--df-measure);
+}
 .more {
-  margin-top: 40px;
+  margin-top: var(--df-gap-block);
+}
+/* One line for the last fold and the bar behind it. */
+.more:has(+ .df-actions) > df-disclosure:last-child {
+  border-bottom: 0;
+}
+.more + .df-actions {
+  margin-top: 0;
 }
 .definition {
   display: grid;
-  gap: 12px;
+  gap: var(--df-gap-item);
   justify-items: start;
-  margin: 32px 0;
+  margin: var(--df-gap-block) 0;
 
-  h3 {
-    margin: 0;
-    font-size: var(--df-font-size-lg);
-  }
   > df-file-github,
   > df-ace-editor {
     width: 100%;
   }
 }
 .note {
-  max-width: 720px;
+  max-width: var(--df-measure);
   margin: 0;
   color: var(--df-text-2);
 }
 
 /* ---- a save that did not work ---- */
 .failed {
-  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px 16px;
-  max-width: 720px;
-  margin-top: 32px;
-  padding: 16px 20px;
-  border: 1px solid var(--df-danger-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-block);
 
   > div {
-    flex: 1 1 320px;
+    flex: 1 1 var(--df-field-l);
     min-width: 0;
   }
   p {
-    margin: 0 0 8px;
+    margin: 0 0 var(--df-gap-control);
   }
 }
 
-@media (max-width: 720px) {
+@include phone {
   .fields > *,
   .fields > [data-field] {
     grid-column: 1 / -1;

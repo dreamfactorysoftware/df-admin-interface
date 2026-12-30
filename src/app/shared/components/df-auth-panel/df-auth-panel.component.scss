@@ -1,29 +1,32 @@
+@use '../../../../styles/screens' as *;
+
 /* The same on every theme: white type on ink, white bars where a value stays
    out of the answer. */
 :host {
   display: grid;
   grid-template-rows: auto 1fr;
-  padding: 32px 40px;
+  padding: var(--df-gap-section);
   background: #141414;
   color: #fff;
   overflow: hidden;
 }
 df-logo {
-  height: 24px;
+  height: 24px; /* design: height of the logo */
   color: #fff;
 }
 .scene {
   align-self: center;
   display: grid;
-  gap: clamp(32px, 6vh, 64px);
+  gap: clamp(32px, 6vh, 64px); /* design: poster beside the form */
   width: min(100%, 560px);
   justify-self: center;
 }
 .record {
   display: grid;
   gap: 0.22em;
+  /* design: poster beside the form */
   font-size: clamp(34px, min(4.4vw, 7.6vh), 72px);
-  line-height: 1.1;
+  line-height: 1.1; /* design: poster beside the form */
   letter-spacing: -0.03em;
 }
 .value {
@@ -55,17 +58,17 @@ ul {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid #34342f;
+  border-top: 1px solid #34342f; /* design: ink on every theme */
 }
 li {
   display: grid;
   grid-template-columns: 20px 1fr auto;
   align-items: center;
-  gap: 14px;
-  height: 52px;
-  border-bottom: 1px solid #34342f;
+  gap: var(--df-gap-item);
+  height: var(--df-row);
+  border-bottom: 1px solid #34342f; /* design: ink on every theme */
   color: #8f8f8a;
-  font-size: 16px;
+  font: var(--df-type-body);
   transition: color 180ms;
   cursor: default;
 
@@ -94,9 +97,9 @@ li {
     transition: none;
   }
 }
-@media (max-width: 959px) {
+@include narrow {
   :host {
-    padding: 20px 24px;
+    padding: var(--df-gap-item) var(--df-gap-block);
   }
   .scene {
     display: none;

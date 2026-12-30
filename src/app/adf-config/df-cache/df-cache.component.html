@@ -1,7 +1,7 @@
 <ul class="df-list">
   <li>
     <div>
-      <h2>{{ 'cache.server' | transloco }}</h2>
+      <h2 class="df-lead">{{ 'cache.server' | transloco }}</h2>
       <p>{{ 'cache.serverDesc' | transloco }}</p>
     </div>
     <span role="status" *ngIf="clearedAt">{{
@@ -18,7 +18,7 @@
   </li>
   <li>
     <div>
-      <h2>{{ 'cache.browser' | transloco }}</h2>
+      <h2 class="df-lead">{{ 'cache.browser' | transloco }}</h2>
       <p>{{ 'cache.browserDesc' | transloco }}</p>
     </div>
     <button
@@ -31,6 +31,6 @@
     </button>
   </li>
 </ul>
-<df-cache-table>
+<df-cache-table class="df-section">
   <h2 topActions>{{ 'cache.oneService' | transloco }}</h2>
 </df-cache-table>

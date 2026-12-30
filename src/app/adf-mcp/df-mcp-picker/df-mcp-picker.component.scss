@@ -2,17 +2,14 @@
 @use '../mcp';
 @include df-dialog-surface;
 
-.mcp-picker-group {
-  background: var(--df-surface-2);
-}
 .mcp-picker-row {
-  padding-left: 30px;
   cursor: pointer;
+
+  mat-checkbox {
+    margin-left: var(--df-gap-block);
+  }
 
   &:hover {
     background: var(--df-hover);
   }
-}
-.mcp-warn {
-  color: var(--df-warning);
 }

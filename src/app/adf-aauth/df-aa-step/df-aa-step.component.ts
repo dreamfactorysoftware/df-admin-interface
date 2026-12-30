@@ -1,3 +1,4 @@
+import { DfCopyComponent } from 'src/app/shared/components/df-copy/df-copy.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,7 +16,6 @@ import {
 } from 'src/app/shared/components/df-badge/df-badge.component';
 import { relTime } from 'src/app/adf-data-masking/dm-time';
 import { HeaderPair, PlaygroundStep } from '../aauth.types';
-import { DfAaCopyComponent } from '../df-aa-copy/df-aa-copy.component';
 import { DfAaJsonComponent } from '../df-aa-json/df-aa-json.component';
 import {
   DecodedJwt,
@@ -66,7 +66,7 @@ export function headerRows(
     MatIconModule,
     TranslocoPipe,
     DfBadgeComponent,
-    DfAaCopyComponent,
+    DfCopyComponent,
     DfAaJsonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

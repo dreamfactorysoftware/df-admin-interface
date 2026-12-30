@@ -1,7 +1,10 @@
-import { AccessSettings } from '../adf-data-masking/data-masking.types';
+import { NOTHING_MASKS, RealValues } from 'src/app/shared/access/real-values';
+import {
+  realValues,
+  valuesCaller,
+} from 'src/app/shared/access/real-values.fixture';
 import {
   KeyRecord,
-  Masking,
   PersonalColumn,
   ReaderSources,
   RoleAccess,
@@ -52,8 +55,8 @@ const sources = (over: Partial<ReaderSources> = {}): ReaderSources => ({
     role(2, 'Lending', [row('*', 31, 'lending')]),
     role(3, 'Writer', [row('_table/*', 3)]),
   ],
-  people: [person(1, 'Priya', [3]), person(2, 'Tom')],
-  admins: [person(1, 'Dana'), person(2, 'Eve')],
+  people: [person(1, 'Paula', [3]), person(2, 'Tom')],
+  admins: [person(1, 'Dora'), person(2, 'Eve')],
   agents: [],
   servers: [
     {
@@ -65,7 +68,7 @@ const sources = (over: Partial<ReaderSources> = {}): ReaderSources => ({
       takesKeys: true,
     },
   ],
-  masking: { on: false, access: null },
+  values: NOTHING_MASKS,
   ...over,
 });
 
@@ -74,25 +77,15 @@ const PERSONAL: PersonalColumn[] = [
   { name: 'ssn', tier: 'restricted' },
 ];
 
-const masked = (over: Partial<AccessSettings>): Masking => ({
-  on: true,
-  access: {
-    admins: { mode: 'none', grants: [], available: [] },
-    ai: 'masked',
-    roles: [],
-    ...over,
-  } as unknown as AccessSettings,
-});
-
 const read = (s: ReaderSources, table = 'members', personal = PERSONAL) =>
-  tableReaders(s, 'claims', table, personal, Date.parse('2026-01-01'));
+  tableReaders(s, 'claims', table, personal);
 
 describe('tableReaders', () => {
   it('lists keys, people, AI servers and admins that get the rows', () => {
     const all = read(sources());
     expect(all.keys?.map(k => k.name)).toEqual(['Dashboard']);
     expect(all.people?.map(p => [p.name, p.changes])).toEqual([
-      ['Priya', true],
+      ['Paula', true],
     ]);
     expect(all.agents?.map(a => [a.name, a.through])).toEqual([
       ['Data agent', ['Dashboard']],
@@ -100,7 +93,42 @@ describe('tableReaders', () => {
     expect(all.admins).toHaveLength(2);
     expect(all.roleless).toEqual(['admin']);
     expect(all.unusedRoles).toEqual([{ id: 3, name: 'Writer' }]);
-    expect(all.peopleWithoutRole).toBe(1);
+    expect(all.peopleWithoutRole).toEqual(['Tom']);
+  });
+
+  it('says every way into an AI server, and what each may do', () => {
+    const ways = (s: ReaderSources, table = 'members') =>
+      read(s, table).agents?.[0]?.ways.map(w => [w.by, w.name, w.changes]);
+    expect(ways(sources())).toEqual([
+      ['key', 'Dashboard', false],
+      ['admin', '', true],
+    ]);
+    expect(ways(sources(), 'ssn_vault')).toEqual([['admin', '', true]]);
+    const [server] = sources().servers ?? [];
+    const open = { ...server, asksRole: false };
+    expect(
+      ways(sources({ servers: [{ ...open, verbs: { claims: 1 } }] }))
+    ).toEqual([
+      ['key', 'Dashboard', false],
+      ['person', 'Paula', false],
+      ['admin', '', false],
+    ]);
+    expect(
+      read(sources({ servers: [{ ...open, verbs: { claims: 0 } }] })).agents
+    ).toEqual([]);
+  });
+
+  it('says of each way into an AI server what the server says of it', () => {
+    const agent = valuesCaller('agent', 'mcp:15:key:1', { values: 'masked' });
+    const admin = valuesCaller('agent_as_admin', 'admins');
+    const ways = (values: RealValues) =>
+      read(sources({ values })).agents?.[0]?.ways.map(w => [w.by, w.sight]);
+    expect(ways(realValues([agent, admin]))).toEqual([
+      ['key', 'masked'],
+      ['admin', 'clear'],
+    ]);
+    // A way the server does not list lets nobody in.
+    expect(ways(realValues([admin]))).toEqual([['admin', 'clear']]);
   });
 
   it('knows a table no key can read', () => {
@@ -126,47 +154,93 @@ describe('tableReaders', () => {
     ).toBeNull();
   });
 
-  it('says how personal data arrives', () => {
-    const sight = (masking: Masking | null, personal = PERSONAL) =>
-      read(sources({ masking }), 'members', personal).keys?.[0].sight;
-    expect(sight({ on: false, access: null })).toBe('clear');
-    expect(sight({ on: false, access: null }, [])).toBe('none');
-    expect(sight(null)).toBe('unknown');
-    expect(sight({ on: true, access: null })).toBe('unknown');
-    expect(sight(masked({}))).toBe('masked');
-    const analyst = (scope: string) =>
-      masked({
-        roles: [{ roleId: 1, enabled: true, scope }],
-      } as unknown as Partial<AccessSettings>);
-    expect(sight(analyst('all'))).toBe('clear');
-    expect(sight(analyst('except_restricted'))).toBe('partly');
-    expect(read(sources({ masking: analyst('all') })).agents?.[0].sight).toBe(
-      'masked'
+  it('says with which keys somebody reads it, and when they were here', () => {
+    const [paula] =
+      read(
+        sources({
+          people: [{ ...person(1, 'Paula', [3]), lastSignIn: null }],
+        })
+      ).people ?? [];
+    expect(paula.keys).toEqual(
+      sources()
+        .keys?.filter(k => k.active && k.roleId === 3)
+        .map(k => k.name)
     );
+    expect(paula.lastSignIn).toBeNull();
+  });
+
+  it('says how personal data arrives', () => {
+    const sight = (values: RealValues | null, personal = PERSONAL) =>
+      read(sources({ values }), 'members', personal).keys?.[0].sight;
+    const key = (over: object) => realValues([valuesCaller('key', 1, over)]);
+    expect(sight(NOTHING_MASKS)).toBe('clear');
+    expect(sight(NOTHING_MASKS, [])).toBe('none');
+    expect(sight(null)).toBe('unknown');
+    expect(sight(key({ values: 'masked' }))).toBe('masked');
+    expect(sight(key({}))).toBe('clear');
+    const strict = key({ exceptRestricted: true });
+    expect(sight(strict)).toBe('partly');
+    // Without a class a column counts as restricted.
+    const note = { name: 'note', tier: null };
+    expect(sight(strict, [note])).toBe('masked');
+    expect(sight(strict, [{ ...note, byName: true }])).toBe('unknown');
   });
 
   it('holds an admin with a role to that role', () => {
-    const admins = [person(1, 'Dana'), person(2, 'Eve', [2])];
+    const admins = [person(1, 'Dora'), person(2, 'Eve', [2])];
     expect(read(sources({ admins })).admins?.map(a => a.name)).toEqual([
-      'Dana',
+      'Dora',
     ]);
   });
 
-  it('goes by the grants of admins, until they end', () => {
-    const masking = masked({
-      admins: {
-        mode: 'selected',
-        available: [],
-        grants: [
-          { adminId: 1, expiresAt: '2026-02-01T00:00:00Z' },
-          { adminId: 2, expiresAt: '2025-12-01T00:00:00Z' },
-        ],
-      },
-    } as unknown as Partial<AccessSettings>);
-    expect(read(sources({ masking })).admins?.map(a => a.sight)).toEqual([
+  it('tells admins who get real values from the others', () => {
+    const values = realValues([
+      valuesCaller('admins', 'admins', {
+        values: 'masked',
+        peopleReal: [{ name: 'Dora', until: null }],
+      }),
+    ]);
+    expect(read(sources({ values })).admins?.map(a => a.sight)).toEqual([
       'clear',
       'masked',
     ]);
+  });
+});
+
+describe('the last call of a key', () => {
+  const at = new Date('2026-12-27T09:00:00Z');
+  const tested = (lastTestAt: string | null) =>
+    read(
+      sources({
+        keys: [{ ...key(1, 'Dashboard', 1), lastUsedAt: at }],
+        values: realValues([valuesCaller('key', 1, { lastTestAt })]),
+      })
+    ).keys?.[0].tested;
+
+  it('is no use when it was a test', () => {
+    expect(tested('2026-12-27T09:00:01Z')).toBe(true);
+    expect(tested('2026-12-27T08:00:00Z')).toBe(false);
+    expect(tested(null)).toBe(false);
+  });
+});
+
+describe('the last call of a key by the log', () => {
+  const [real, test] = ['2026-12-20', '2026-12-27'].map(d => new Date(d));
+  const last = (realAt: Date | null, lastTestAt: string | null) => {
+    const [reader] =
+      read(
+        sources({
+          keys: [{ ...key(1, 'Dashboard', 1), lastUsedAt: test, realAt }],
+          values: realValues([valuesCaller('key', 1, { lastTestAt })]),
+        })
+      ).keys ?? [];
+    return [reader.lastUsedAt, reader.tested];
+  };
+
+  it('is the real one, whatever was tested after it', () => {
+    expect(last(real, test.toISOString())).toEqual([real, false]);
+    expect(last(null, test.toISOString())).toEqual([test, true]);
+    expect(last(null, null)).toEqual([test, true]);
   });
 });
 
@@ -184,7 +258,7 @@ describe('personalColumns', () => {
     const scan = new Map([['members', []]]);
     expect(personalColumns(scan, 'members', ['email'])).toEqual([]);
     expect(personalColumns(null, 'members', ['id', 'email'])).toEqual([
-      { name: 'email', tier: null },
+      { name: 'email', tier: null, byName: true },
     ]);
   });
 });
@@ -195,7 +269,7 @@ describe('readersCsv', () => {
     service: 'claims',
     table: 'members',
     checkedAt: new Date('2026-01-01T10:00:00.123Z'),
-    checkedBy: 'Dana',
+    checkedBy: 'Dora',
   };
   const csv = (s: ReaderSources) =>
     readersCsv(read(s), PERSONAL, file, k => k.split('readers.')[1]).split(
@@ -206,16 +280,21 @@ describe('readersCsv', () => {
     const [head, first] = csv(sources());
     expect(head.split(',')).toHaveLength(13);
     expect(first).toBe(
-      'df.example.org,claims,members,kind.key,Dashboard,Analyst,reads,full_name; ssn,sight.clear,never,0,2026-01-01T10:00:00Z,Dana'
+      'df.example.org,claims,members,kind.key,Dashboard,Analyst,reads,full_name; ssn,sight.clear,never,0,2026-01-01T10:00:00Z,Dora'
     );
+  });
+
+  it('has a line per way into an AI server, and people by name', () => {
+    const lines = csv(sources());
+    expect(lines.filter(l => l.includes('Data agent')).length).toBe(2);
+    expect(lines.some(l => l.includes('Data agent,way.admin'))).toBe(true);
+    expect(lines.some(l => l.includes('kind.person,Tom,noRole'))).toBe(true);
+    expect(new Set(lines.map(l => l.split(',').length))).toEqual(new Set([13]));
   });
 
   it('says in the file when a group is empty or could not be read', () => {
     const lines = csv(sources({ people: null, agents: [], servers: [] }));
     expect(lines.some(l => l.includes('kind.person,notKnown'))).toBe(true);
-    expect(
-      csv(sources()).some(l => l.includes('kind.person,peopleWithoutRole'))
-    ).toBe(true);
     expect(lines.some(l => l.includes('kind.agent,nobody'))).toBe(true);
   });
 

@@ -9,6 +9,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { toastOff } from 'src/app/shared/utilities/http-contexts';
 
 import {
@@ -44,10 +45,11 @@ interface NormalizedModel {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    TranslocoPipe,
   ],
   template: `
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Default model</mat-label>
+      <mat-label>{{ 'aiModels.label' | transloco }}</mat-label>
       <input
         matInput
         [value]="currentValue"
@@ -58,51 +60,56 @@ interface NormalizedModel {
           *ngFor="let m of matches; trackBy: trackModel"
           [value]="m.id">
           {{ m.label }}
-          <small *ngIf="m.context">{{ m.context | number }} tokens</small>
+          <small *ngIf="m.context">{{
+            'aiModels.tokens' | transloco: { n: (m.context | number) }
+          }}</small>
         </mat-option>
       </mat-autocomplete>
       <mat-hint *ngIf="!error">{{ hint }}</mat-hint>
     </mat-form-field>
     <button
+      class="load"
       type="button"
       mat-stroked-button
       [disabled]="loading"
       (click)="fetch()">
-      {{ loading ? 'Loading…' : 'Load models' }}
+      {{ (loading ? 'aiModels.loading' : 'aiModels.load') | transloco }}
     </button>
     <div class="ai-note bad" role="alert" *ngIf="error as e">
       {{ e.text }}
       <details *ngIf="e.detail">
-        <summary>Details</summary>
+        <summary>{{ 'errors.details' | transloco }}</summary>
         <code>{{ e.detail }}</code>
       </details>
     </div>
   `,
   styles: [
     `
+      @use '../../../../styles/screens' as *;
       @use '../df-ai-section';
 
       :host {
         display: flex;
         flex-wrap: wrap;
         align-items: flex-start;
-        gap: 8px 12px;
-        max-width: 720px;
+        gap: var(--df-gap-control) var(--df-inset);
+        max-width: var(--df-measure);
       }
       mat-form-field {
         flex: 1 1 260px;
         width: auto;
       }
-      button {
-        margin-top: 3px;
+      :host .load {
+        /* design: beside the field, below its label */
+        margin-top: var(--df-label);
+
+        @include phone {
+          margin-top: 0;
+        }
       }
       .ai-note {
         flex: 1 0 100%;
         overflow-wrap: anywhere;
-      }
-      summary {
-        width: fit-content;
-        cursor: pointer;
       }
       small {
         color: var(--df-text-2);
@@ -120,6 +127,9 @@ export class DfAiModelPickerComponent {
   @Input() serviceId: number | null = null;
 
   private http = inject(HttpClient);
+  private transloco = inject(TranslocoService);
+  private say = (key: string, params = {}): string =>
+    this.transloco.translate(key, params);
 
   @ViewChild(MatAutocompleteTrigger) private trigger?: MatAutocompleteTrigger;
 
@@ -136,10 +146,9 @@ export class DfAiModelPickerComponent {
 
   get hint(): string {
     if (this.models.length) {
-      return `${this.models.length} available. Any other model id works too.`;
+      return this.say('aiModels.available', { n: this.models.length });
     }
-    if (this.lastFetched) return 'The provider lists no models. Type the id.';
-    return 'Type the id, or load the list.';
+    return this.say(this.lastFetched ? 'aiModels.none' : 'aiModels.type');
   }
 
   select(id: string): void {
@@ -162,7 +171,10 @@ export class DfAiModelPickerComponent {
     const config = this.form.get('config')?.value ?? {};
     const provider = config.provider;
     if (!provider) {
-      this.error = explainProviderFailure('Pick a provider first.');
+      this.error = explainProviderFailure(
+        this.say('aiProvider.pick'),
+        this.say
+      );
       return;
     }
 
@@ -196,7 +208,7 @@ export class DfAiModelPickerComponent {
           this.loading = false;
           this.lastFetched = true;
           if (!res.success) {
-            this.error = explainProviderFailure(res.error?.message);
+            this.error = explainProviderFailure(res.error?.message, this.say);
             return;
           }
           // The model already in the form stays, listed or not.
@@ -211,7 +223,8 @@ export class DfAiModelPickerComponent {
             err?.error?.error?.message ??
               err?.error?.message ??
               err?.message ??
-              'The server did not answer.'
+              this.say('aiProvider.noServer'),
+            this.say
           );
         },
       });

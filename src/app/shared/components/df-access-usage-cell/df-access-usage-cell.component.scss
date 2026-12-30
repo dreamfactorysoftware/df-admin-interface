@@ -2,12 +2,11 @@
 .df-usage {
   display: inline-flex;
   align-items: center;
-  gap: var(--df-space-2);
   white-space: nowrap;
 }
 .df-usage--muted {
   color: var(--df-text-2);
 }
-.port .lk {
-  background: var(--df-led-busy);
+:host {
+  gap: var(--df-gap-item);
 }

@@ -231,11 +231,10 @@
                     <div class="mcp-svc-left">
                       <button
                         type="button"
-                        class="mcp-row-main"
+                        class="df-fold mcp-row-main"
                         [attr.aria-expanded]="isExpanded(row.svc)"
                         (click)="toggleExpand(row.name)">
-                        <mat-icon svgIcon="chevron_right"></mat-icon>
-                        <span>{{ row.svc.label }}</span>
+                        <span class="df-name">{{ row.svc.label }}</span>
                         <code>{{ row.name }}</code>
                       </button>
                       <div class="mcp-svc-state">
@@ -293,7 +292,6 @@
                             type="button"
                             class="mcp-cell"
                             *ngFor="let c of g.cells; trackBy: trackByVerb"
-                            [class.write]="c.write"
                             [attr.data-state]="c.state"
                             [attr.data-testid]="
                               'mcp-cell-' + row.name + '-' + c.verb
@@ -382,8 +380,7 @@
                           g.warn
                         }}</span>
                         <span class="mcp-row-end">
-                          {{ groupOnCount(row.svc, g) }} of
-                          {{ g.verbs.length }} on
+                          {{ groupText(row.svc, g) }}
                         </span>
                       </div>
                       <div class="mcp-tool-row" *ngFor="let v of g.verbs">
@@ -415,11 +412,7 @@
               </p>
             </div>
             <div class="mcp-legend" *ngIf="anyGrid()">
-              <span><i class="mcp-dot" data-state="on"></i>reads</span>
-              <span
-                ><i class="mcp-dot write" data-state="on"></i>writes or
-                executes</span
-              >
+              <span><i class="mcp-dot" data-state="on"></i>on</span>
               <span><i class="mcp-dot" data-state="off"></i>off</span>
               <span *ngIf="store.cfg.allowWrites === false"
                 ><i class="mcp-dot" data-state="writes-off"></i>blocked: writes
@@ -472,30 +465,40 @@
             </div>
             <div class="df-list" *ngIf="customTools().length > 0">
               <div class="mcp-row" *ngFor="let tool of customTools()">
-                <mat-slide-toggle
+                <mat-checkbox
                   [checked]="customEnabled(tool)"
                   (change)="setCustomEnabled(tool, $event.checked)"
-                  [aria-label]="'Serve ' + tool.name"></mat-slide-toggle>
-                <code>{{ tool.name }}</code>
+                  ><code>{{ tool.name }}</code></mat-checkbox
+                >
                 <span class="mcp-hint">{{ customSummary(tool) }}</span>
-                <span class="mcp-row-end">
+                <span class="mcp-row-end mcp-row-do">
                   <ng-container
                     *ngTemplateOutlet="
                       tryTool;
                       context: { $implicit: tool.name, on: customEnabled(tool) }
                     "></ng-container>
                   <button
-                    mat-button
+                    mat-icon-button
                     type="button"
-                    (click)="editCustomTool(tool)">
-                    Edit
+                    [attr.aria-label]="'Actions for ' + tool.name"
+                    [matMenuTriggerFor]="customMenu">
+                    <mat-icon svgIcon="more_vert"></mat-icon>
                   </button>
-                  <button
-                    mat-button
-                    type="button"
-                    (click)="deleteCustomTool(tool)">
-                    Delete
-                  </button>
+                  <mat-menu #customMenu="matMenu">
+                    <button
+                      mat-menu-item
+                      type="button"
+                      (click)="editCustomTool(tool)">
+                      Edit
+                    </button>
+                    <button
+                      mat-menu-item
+                      class="df-menu-last"
+                      type="button"
+                      (click)="deleteCustomTool(tool)">
+                      Delete
+                    </button>
+                  </mat-menu>
                 </span>
               </div>
             </div>
@@ -512,16 +515,10 @@
         <h2>What an agent gets</h2>
         <p class="mcp-rail-total" data-testid="mcp-rail-total">
           <b>{{ railTotal() }}</b> callable tools
-          <span
-            class="mcp-count"
-            *ngIf="serverCountNote()"
-            data-testid="mcp-server-count">
-            · {{ serverCountNote() }}
-          </span>
         </p>
         <p data-testid="mcp-rail-size">
           {{ sizeLine() }}
-          <ng-container *ngIf="stats().source === 'estimate'"
+          <ng-container *ngIf="!sizing && stats().source === 'estimate'"
             >(estimate)</ng-container
           >
         </p>
@@ -536,9 +533,6 @@
           <span
             class="mcp-state"
             *ngIf="writesOff() || railReadOnly(); else writesActive">
-            <span class="port" data-st="ok" aria-hidden="true"
-              ><i class="lk"></i><i class="ac"></i
-            ></span>
             <span
               >Read-only<span *ngIf="writesOff()" data-testid="mcp-writes-off"
                 >, writes are off in Settings</span
@@ -547,9 +541,6 @@
           </span>
           <ng-template #writesActive>
             <span class="mcp-state">
-              <span class="port" data-st="warn" aria-hidden="true"
-                ><i class="lk"></i><i class="ac"></i
-              ></span>
               {{ railWriteActive() }} write
               {{ railWriteActive() === 1 ? 'tool' : 'tools' }} active
             </span>
@@ -561,30 +552,44 @@
               Make read-only
             </button>
           </ng-template>
+          <button
+            *ngIf="!store.isSystemMcp && serviceRows().length && !isSmallest()"
+            mat-button
+            type="button"
+            data-testid="mcp-smallest"
+            (click)="useSmallest()">
+            Smallest set
+          </button>
+          <span *ngIf="keepsAsking" class="mcp-hint" data-testid="mcp-why-asks"
+            >request_access stays for agents with a key of their own: refused,
+            they ask you instead of trying again.</span
+          >
         </div>
 
-        <button
-          mat-stroked-button
-          type="button"
-          data-testid="mcp-preview-btn"
-          (click)="openPreview()">
-          Preview
-        </button>
-        <button
-          mat-button
-          type="button"
-          data-testid="mcp-copy-toollist"
-          (click)="copyToolList()">
-          Copy tool list
-        </button>
+        <div class="mcp-rail-do">
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="mcp-preview-btn"
+            (click)="openPreview()">
+            Preview
+          </button>
+          <button
+            mat-button
+            type="button"
+            data-testid="mcp-copy-toollist"
+            (click)="copyToolList()">
+            Copy tool list
+          </button>
+        </div>
 
         <ng-container *ngIf="showReach()">
           <button
-            class="mcp-link mcp-rail-reach"
+            class="df-fold mcp-rail-reach"
             type="button"
             [attr.aria-expanded]="railReachOpen"
             (click)="railReachOpen = !railReachOpen">
-            {{ railReachOpen ? 'Hide' : 'Show' }} reach per tool
+            Reach per tool
           </button>
           <ul *ngIf="railReachOpen">
             <li *ngFor="let r of reachList(); trackBy: trackByVerb">
@@ -599,8 +604,7 @@
 
 <ng-template #tryTool let-name let-api="api" let-on="on">
   <button
-    mat-button
-    class="mcp-tool-try"
+    class="act mcp-tool-try"
     type="button"
     *ngIf="on"
     [attr.aria-label]="'Try ' + name"

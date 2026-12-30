@@ -4,24 +4,26 @@ import {
   DestroyRef,
   ElementRef,
   EventEmitter,
+  Injector,
   Input,
   OnInit,
   Output,
   ViewChild,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AsyncPipe, NgFor, NgIf } from '@angular/common';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpClient } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { TranslocoPipe } from '@ngneat/transloco';
 import {
   EMPTY,
   Observable,
@@ -33,39 +35,76 @@ import {
   takeWhile,
   timer,
 } from 'rxjs';
+import { DfApiHealthService } from 'src/app/adf-home/df-home-health/df-api-health.service';
+import { DfApiProblemComponent } from 'src/app/adf-home/df-home-health/df-api-problem.component';
 import { SemanticAvailabilityService } from 'src/app/adf-semantic-catalog/semantic-availability.service';
+import { costsPerUse } from 'src/app/shared/rules/charged';
 import { Caller } from 'src/app/shared/access/access.types';
+import { ServerConfig, offeredBy } from 'src/app/shared/access/ai-agents';
 import { DfCallersService } from 'src/app/shared/access/df-callers.service';
-import { DfGiveAccessDialog } from 'src/app/shared/access/df-give-access.component';
-import { handoverText } from 'src/app/shared/components/df-artifact-card/handover';
+import {
+  DfPersonalColumnsService,
+  maskedOf,
+  placesOf,
+} from 'src/app/shared/access/df-personal-columns.service';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
+import { DfGiveAccessDialog } from 'src/app/shared/access/df-give-access-dialog';
+import { activityParams } from 'src/app/shared/calls/activity-params';
+import {
+  Counted,
+  countBy,
+  countOf,
+  countText,
+} from 'src/app/shared/calls/call-counts';
+import type { CallFilter } from 'src/app/shared/calls/calls.types';
+import {
+  DfCallCountsService,
+  daysAgo,
+} from 'src/app/shared/calls/df-call-counts.service';
+import {
+  DfCallsComponent,
+  Named,
+} from 'src/app/shared/calls/df-calls.component';
 import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
 import { BASE_URL, URLS } from 'src/app/shared/constants/urls';
 import { DfLiveDataComponent } from 'src/app/shared/live/df-live-data.component';
+import { ListedTable, tablesPath } from 'src/app/shared/live/live-data';
+import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfCurrentServiceService } from 'src/app/shared/services/df-current-service.service';
-import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfSetupService } from 'src/app/shared/setup/df-setup.service';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { Service } from 'src/app/shared/types/service';
+import { parseDfDate } from 'src/app/shared/utilities/access-usage';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
-import { silent } from 'src/app/shared/utilities/http-contexts';
-import { ProbeState } from '../df-manage-services/df-service-probe.service';
+import { SHARED_READ, silent } from 'src/app/shared/utilities/http-contexts';
+import {
+  DfServiceProbeService,
+  ProbeState,
+} from '../df-manage-services/df-service-probe.service';
 import { DfServiceHealthPanelComponent } from '../df-service-health-panel/df-service-health-panel.component';
 import { AgentServer, DfApiCallersComponent } from './df-api-callers.component';
 import { DfApiProtectionComponent } from './df-api-protection.component';
 import {
-  DfSampleCallDialogComponent,
-  SampleCallData,
-} from './df-sample-call-dialog.component';
+  ChargedRows,
+  DfChargedRowsComponent,
+  UNKNOWN,
+  hasSwitch,
+} from './df-charged-rows.component';
+import {
+  DfHandoverDialogComponent,
+  HandoverData,
+  PersonalValues,
+} from './df-handover-dialog.component';
 import { LimitRecord, describeUse } from './hub.logic';
+import { DfPaidReadsService } from 'src/app/shared/live/paid-reads.service';
 
 /** How long the page waits for a first call without being asked. */
 const WAIT_MS = 10 * 60_000;
-/** Keys offered by name in "Copy for developer". */
-const MAX_KEYS = 10;
+const CALL_DAYS = 7;
 
 interface McpRecord extends AgentServer {
   isActive?: boolean;
-  config?: { exposedServices?: string[] | null };
+  config?: ServerConfig;
 }
 
 /**
@@ -82,12 +121,13 @@ interface McpRecord extends AgentServer {
     NgIf,
     MatButtonModule,
     MatDialogModule,
-    MatIconModule,
-    MatMenuModule,
     RouterLink,
     TranslocoPipe,
     DfApiCallersComponent,
+    DfApiProblemComponent,
     DfApiProtectionComponent,
+    DfChargedRowsComponent,
+    DfCallsComponent,
     DfErrorDetailComponent,
     DfLiveDataComponent,
     DfServiceHealthPanelComponent,
@@ -105,21 +145,44 @@ export class DfApiHubComponent implements OnInit {
   @Output() openSettings = new EventEmitter<void>();
 
   private http = inject(HttpClient);
+  private personal = inject(DfPersonalColumnsService);
   private callersService = inject(DfCallersService);
+  private callCounts = inject(DfCallCountsService);
+  private server = inject(DfServerAddressService);
   private accessDialog = inject(DfGiveAccessDialog);
   private dialog = inject(MatDialog);
   private clipboard = inject(Clipboard);
-  private snackbar = inject(DfSnackbarService);
-  private transloco = inject(TranslocoService);
+  private probes = inject(DfServiceProbeService);
   private setup = inject(DfSetupService);
+  private home = inject(DfApiHealthService);
   private currentService = inject(DfCurrentServiceService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private injector = inject(Injector);
 
   readonly semanticAvailable$ = inject(SemanticAvailabilityService).available$;
   readonly semanticPath = `/${ROUTES.AI}/${ROUTES.AI_SEMANTIC_CATALOG}`;
 
+  /** Null: its rows cost nothing. Undefined until that is known; no row is
+   *  read before. */
+  readonly charged = signal<ChargedRows | null | undefined>(undefined);
+  private config = inject(DfSystemConfigDataService);
+  /** Where the server does not say it, the kind of database does. */
+  readonly unsaid = (): ChargedRows | null =>
+    costsPerUse({ type: this.service.type }) ? UNKNOWN : null;
+  private paid = inject(DfPaidReadsService);
+  readonly holdsRows = computed(
+    () =>
+      !!this.charged() &&
+      !this.charged()?.showRows &&
+      !this.paid.isAgreed(this.service.name)
+  );
+  /** Nothing is asked of its database yet: not the rows, not the names of its
+   *  tables and not whether it answers. */
+  readonly quiet = computed(
+    () => this.charged() === undefined || this.holdsRows()
+  );
   readonly copied = signal(false);
   readonly probe = signal<ProbeState | 'idle'>('idle');
   /** null while they are read. */
@@ -130,6 +193,38 @@ export class DfApiHubComponent implements OnInit {
   /** Live rows are read again when this moves. */
   readonly version = signal(0);
   readonly showAs = signal<number | null>(null);
+  /** The live rows open on the comparison of this table. */
+  readonly compare = signal<string | null>(null);
+  callFilter: CallFilter = {};
+  /** The calls of 7 days; null without a log. */
+  private counted = signal<Counted | null>(null);
+  private counts = computed(() => {
+    const counted = this.counted();
+    return counted && countBy(counted.rows, 'key');
+  });
+  /** Calls sent from these pages to try something, which are in no number
+   *  above. */
+  readonly tests = computed(() => {
+    const counted = this.counted();
+    if (!counted?.tests) return null;
+    const { calls, tests: n } = countOf(counted.rows);
+    // Without a call the list itself names them.
+    return calls && n
+      ? { n, count: countText(n, counted.tests === 'atLeast') }
+      : null;
+  });
+  readonly testsQuery = () =>
+    activityParams({ ...this.callFilter, console: true });
+  readonly callsNamed: Named[] = ['api'];
+  readonly callsVersion = signal(0);
+  /** null until the server has said whether it keeps a list of calls. */
+  readonly callsListed = signal<boolean | null>(null);
+  readonly useContext = computed(() => ({
+    down: !this.service.isActive || this.failing(),
+    listed: !!this.callsListed(),
+    counts: this.counts(),
+    atLeast: !!this.counted()?.atLeast,
+  }));
 
   private allLimits = signal<LimitRecord[] | null>(null);
   readonly limits = computed(() =>
@@ -139,19 +234,99 @@ export class DfApiHubComponent implements OnInit {
   );
   /** Keys that can be handed to a developer. */
   readonly keys = computed(() =>
-    (this.callers() ?? [])
-      .filter(
-        ({ active, roleActive, apiKey }) => active && roleActive && apiKey
-      )
-      .slice(0, MAX_KEYS)
+    (this.callers() ?? []).filter(
+      ({ active, roleActive, apiKey }) => active && roleActive && apiKey
+    )
   );
 
   private waiting?: Subscription;
+  private unlike = signal(false);
+  private asked = false;
+  readonly saidByHome = computed(() => !!this.home.of(this.service.id)?.error);
+  readonly failing = computed(
+    () =>
+      this.probe() === 'failed' ||
+      // What this page heard itself is newer.
+      (this.probe() !== 'ok' && this.saidByHome())
+  );
+  readonly light = computed(() =>
+    !this.service.isActive
+      ? { is: 'idle', says: 'inactive' }
+      : this.failing()
+        ? { is: 'open', says: 'services.health.short.cannotConnect' }
+        : this.probe() === 'ok' || this.home.of(this.service.id)?.at
+          ? { is: 'ok', says: 'services.health.probe.ok' }
+          : { is: 'idle', says: 'active' }
+  );
+  @ViewChild(DfServiceHealthPanelComponent)
+  private connection?: DfServiceHealthPanelComponent;
   @ViewChild('live') private live?: ElementRef<HTMLElement>;
   @ViewChild(DfLiveDataComponent) private rows?: DfLiveDataComponent;
 
+  /** "Check again" brought an answer: the page is what it is without a
+   *  problem. */
+  private followHome(): void {
+    let failed = false;
+    effect(
+      () => {
+        const last = this.home.of(this.service.id);
+        if (last?.error) failed = true;
+        else if (failed && last?.at) {
+          failed = false;
+          this.connection?.recheck();
+        }
+      },
+      { allowSignalWrites: true, injector: this.injector }
+    );
+    // This page called it later than Home and heard something else, so Home
+    // learns of it, once its list is there.
+    effect(
+      () => {
+        const api = this.setup
+          .state()
+          ?.rows.find(({ id }) => id === this.service.id);
+        if (!api) return;
+        // An API without a check of its own is called as Home does, for
+        // everybody who comes here by a link.
+        const unknown =
+          !this.isDatabase &&
+          this.service.isActive &&
+          !untracked(() => this.home.of(api.id));
+        if (!this.unlike() && (!unknown || this.asked)) return;
+        this.asked = true;
+        this.unlike.set(false);
+        untracked(() => this.home.again(api));
+      },
+      { allowSignalWrites: true, injector: this.injector }
+    );
+  }
+
+  probed(state: ProbeState | 'idle'): void {
+    this.probe.set(state);
+    this.unlike.set(
+      ['failed', 'ok'].includes(state) &&
+        (state === 'failed') !== this.saidByHome()
+    );
+  }
+
+  /** An older API can have had the same name. */
+  private callsSince(): Date {
+    const since = daysAgo(CALL_DAYS);
+    const madeAt = parseDfDate(this.service.createdDate);
+    return madeAt && madeAt > since ? madeAt : since;
+  }
+
   ngOnInit(): void {
-    this.followAccess();
+    if (!hasSwitch(this.config)) this.charged.set(this.unsaid());
+    this.followHome();
+    // The calls that are counted; what this page reads itself is no call.
+    this.callFilter = {
+      service: this.service.name,
+      since: this.callsSince(),
+      console: false,
+    };
+    this.askWhenFree();
+    this.followLinks();
     this.readCallers();
     this.list<LimitRecord>(URLS.LIMITS).subscribe(limits =>
       this.allLimits.set(limits)
@@ -160,50 +335,117 @@ export class DfApiHubComponent implements OnInit {
       servers =>
         this.agents.set(
           (servers ?? []).filter(({ isActive, config }) => {
-            // Without a list of its own a server offers every API.
-            const names = config?.exposedServices;
+            const names = offeredBy(config);
             return (
               isActive !== false &&
-              (!names?.length || names.includes(this.service.name))
+              (!names || names.includes(this.service.name))
             );
           })
         )
     );
-    if (this.isDatabase && this.service.isActive) {
-      this.list<string>(
-        `${BASE_URL}/${encodeURIComponent(this.service.name)}/_table?as_list=true`
-      ).subscribe(tables => this.tables.set(tables ?? []));
+  }
+
+  /** What the database itself is asked, once that costs nothing or somebody
+   *  has said yes to it. */
+  private askWhenFree(): void {
+    const asking = effect(
+      () => {
+        if (this.quiet()) return;
+        untracked(() => this.askDatabase());
+        asking.destroy();
+      },
+      {
+        allowSignalWrites: true,
+        injector: this.injector,
+        manualCleanup: true,
+      }
+    );
+    this.destroyRef.onDestroy(() => asking.destroy());
+    // Not one round later where there is nothing to wait for.
+    if (!this.quiet()) {
+      asking.destroy();
+      this.askDatabase();
     }
   }
 
-  /** Home links here with `?access=1`; Back must not open the dialog again. */
-  private followAccess(): void {
+  readRows(): void {
+    this.paid
+      .ask([this.service.name])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
+  }
+
+  private askDatabase(): void {
+    // Whoever switched its rows on has said that the cost is known.
+    if (this.charged()) this.paid.agree(this.service.name);
+    // Its light is about now, not about the last visit.
+    this.probes.refresh(this.service.name);
+    if (this.isDatabase && this.service.isActive) {
+      this.list<ListedTable>(
+        `${BASE_URL}/${tablesPath(this.service.name)}`,
+        silent().set(SHARED_READ, true)
+      ).subscribe(tables =>
+        this.tables.set(
+          (tables ?? []).flatMap(t =>
+            typeof t === 'string' ? t : (t.name ?? [])
+          )
+        )
+      );
+    }
+  }
+
+  /** Other pages link here with `?access=1` or `?compare=members`; Back must
+   *  not do the same again. */
+  private followLinks(): void {
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(query => {
         const who = query.get('access');
-        if (!who) return;
+        const table = query.get('compare');
+        if (!who && table === null) return;
         this.router.navigate([], {
           relativeTo: this.route,
-          queryParams: { access: null },
+          queryParams: { access: null, compare: null },
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });
-        this.giveAccess(who === 'agent' ? 'agent' : undefined);
+        if (table !== null) this.showComparison(table);
+        if (who) this.giveAccess(who === 'agent' ? 'agent' : undefined);
       });
   }
 
+  private showComparison(table: string): void {
+    // Asked for again after another tab was opened there: it has to change.
+    this.compare.set(null);
+    setTimeout(() => {
+      this.compare.set(table);
+      this.goToRows();
+    });
+  }
+
   get baseUrl(): string {
-    return `${window.location.origin}${BASE_URL}/${this.service.name}`;
+    return `${this.server.origin()}${BASE_URL}/${this.service.name}`;
   }
 
   get label(): string {
     return this.service.label || this.service.name;
   }
 
-  trackKey = (_: number, caller: Caller) => caller.keyId;
+  private countCalls(): void {
+    this.callCounts
+      .read(
+        { service: this.service.name, since: this.callsSince() },
+        { tests: true }
+      )
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(counted => this.counted.set(counted));
+  }
 
   readCallers(fresh = false): void {
+    this.countCalls();
     this.callersService
       .forService(this.service.name, fresh)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -217,7 +459,7 @@ export class DfApiHubComponent implements OnInit {
       });
   }
 
-  giveAccess(who?: 'app' | 'agent', table = this.rows?.picked): void {
+  giveAccess(who?: 'app' | 'agent', table = this.rows?.shownTable): void {
     const { id, name, type } = this.service;
     this.accessDialog
       .open({
@@ -228,6 +470,8 @@ export class DfApiHubComponent implements OnInit {
         ...(who && { who }),
         ...(table && { table }),
       })
+      // A link in the dialog may have led to another page.
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(made => {
         if (!made) return;
         this.readCallers(true);
@@ -235,13 +479,21 @@ export class DfApiHubComponent implements OnInit {
         this.list<LimitRecord>(URLS.LIMITS).subscribe(limits =>
           this.allLimits.set(limits)
         );
-        // Not shown as the new key: that call would count as its first.
         this.version.update(version => version + 1);
+        // What the new key gets; a call from here is not its first one.
+        if (this.isDatabase) this.showRowsAs(made.keyId);
+        this.callsVersion.update(version => version + 1);
       });
   }
 
   /** A key was stopped or started: every part of the page depends on it. */
   callersChanged(): void {
+    this.accessChanged();
+    this.callsVersion.update(version => version + 1);
+  }
+
+  /** Something was allowed in the list of calls, which knows already. */
+  accessChanged(): void {
     this.readCallers(true);
     this.version.update(version => version + 1);
   }
@@ -251,8 +503,17 @@ export class DfApiHubComponent implements OnInit {
     this.showAs.set(null);
     setTimeout(() => {
       this.showAs.set(keyId);
-      this.live?.nativeElement.scrollIntoView?.({ block: 'start' });
+      this.goToRows();
     });
+  }
+
+  /** Stays where it is while the rows are in the upper half of the screen. */
+  private goToRows(): void {
+    const box = this.live?.nativeElement;
+    const top = box?.getBoundingClientRect().top ?? 0;
+    if (top < 0 || top > window.innerHeight / 2) {
+      box?.scrollIntoView?.({ block: 'start' });
+    }
   }
 
   copyUrl(): void {
@@ -261,44 +522,31 @@ export class DfApiHubComponent implements OnInit {
     setTimeout(() => this.copied.set(false), 2000);
   }
 
-  copyForDeveloper(caller?: Caller): void {
-    const text = handoverText(
+  copyForDeveloper(): void {
+    this.dialog.open<DfHandoverDialogComponent, HandoverData>(
+      DfHandoverDialogComponent,
       {
-        serviceName: this.service.name,
-        serviceLabel: this.label,
-        tables: this.tables(),
-        caller,
-      },
-      this.transloco
-    );
-    const copied = this.clipboard.copy(text);
-    this.snackbar.openSnackBar(
-      this.transloco.translate(
-        copied
-          ? caller
-            ? 'services.hub.copy.done'
-            : 'services.hub.copy.doneNoKey'
-          : 'services.hub.copy.failed',
-        { name: caller?.name }
-      ),
-      copied ? 'success' : 'error'
+        ...DF_DIALOG.middle,
+        data: {
+          serviceName: this.service.name,
+          serviceLabel: this.label,
+          tables: this.tables(),
+          callers: this.keys(),
+          isDatabase: this.isDatabase,
+          valuesFor: (caller, fresh) => this.valuesFor(caller, fresh),
+        },
+      }
     );
   }
 
-  openCode(): void {
-    this.dialog.open<DfSampleCallDialogComponent, SampleCallData>(
-      DfSampleCallDialogComponent,
-      {
-        width: '720px',
-        maxWidth: '92vw',
-        data: {
-          name: this.service.name,
-          label: this.label,
-          baseUrl: this.baseUrl,
-          tables: this.tables(),
-          callers: this.keys(),
-        },
-      }
+  /** What this key gets masked and what not. */
+  private valuesFor(caller: Caller, fresh = false): Observable<PersonalValues> {
+    if (!this.isDatabase) return of({ masked: [], real: [] });
+    return this.personal.given({ key: caller.keyId }, caller.rows, fresh).pipe(
+      map(given => {
+        const own = given.get(this.service.name);
+        return { masked: maskedOf(own?.masked), real: placesOf(own?.real) };
+      })
     );
   }
 
@@ -326,19 +574,23 @@ export class DfApiHubComponent implements OnInit {
         catchError(() => EMPTY),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(now =>
+      .subscribe(now => {
+        if (!isNew(now)) {
+          this.countCalls();
+          this.callsVersion.update(version => version + 1);
+        }
         this.callers.update(
           callers =>
             callers?.map(caller =>
               caller.keyId === now.keyId ? now : caller
             ) ?? null
-        )
-      );
+        );
+      });
   }
 
   /** null when it cannot be read: this instance or license lacks it. */
-  private list<T>(url: string): Observable<T[] | null> {
-    return this.http.get<{ resource?: T[] }>(url, { context: silent() }).pipe(
+  private list<T>(url: string, context = silent()): Observable<T[] | null> {
+    return this.http.get<{ resource?: T[] }>(url, { context }).pipe(
       map(res => res?.resource ?? []),
       catchError(() => of(null)),
       takeUntilDestroyed(this.destroyRef)

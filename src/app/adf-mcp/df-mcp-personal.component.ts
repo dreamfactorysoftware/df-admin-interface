@@ -1,4 +1,4 @@
-/** Says that an agent can read personal data, where, and what to do about it. */
+/** Says which personal data a client gets, how, and what to do about it. */
 import { NgIf } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -17,15 +17,16 @@ import { PersonalTable } from './mcp-context.service';
   imports: [NgIf, RouterLink],
   template: `
     <p class="mcp-state" *ngIf="text" data-testid="mcp-personal">
-      <span
-        class="port"
-        [attr.data-st]="maskingOn ? 'ok' : 'warn'"
-        aria-hidden="true"
-        ><i class="lk"></i><i class="ac"></i
-      ></span>
       <span>
-        {{ text }}
-        <a *ngIf="!maskingOn" [routerLink]="masking">Mask personal data</a>
+        {{ masked === false ? text.slice(0, -1) : text
+        }}<span
+          *ngIf="masked === false"
+          class="df-square un"
+          aria-hidden="true"></span
+        >&ngsp;
+        <a *ngIf="link && !masked" [routerLink]="masking"
+          >Cover personal data</a
+        >
       </span>
     </p>
   `,
@@ -34,7 +35,7 @@ import { PersonalTable } from './mcp-context.service';
       p {
         display: flex;
         align-items: baseline;
-        gap: 8px;
+        gap: var(--df-gap-control);
         margin: 0;
       }
     `,
@@ -44,7 +45,13 @@ export class DfMcpPersonalComponent implements OnChanges {
   /** Tables with personal data that are open for reading. */
   @Input() tables: PersonalTable[] = [];
   /** Null when it is not known; then nothing is claimed about it. */
-  @Input() maskingOn: boolean | null = null;
+  @Input() masked: boolean | null = null;
+  /** Beside it stands which columns come as stored until somebody decides. */
+  @Input() undecided = false;
+  /** The client, as the sentence above calls it. */
+  @Input() client = 'The client';
+  /** Off where a switch stands beside it. */
+  @Input() link = true;
   /** More than one API: the table alone does not say where. */
   @Input() withApi = false;
 
@@ -52,14 +59,20 @@ export class DfMcpPersonalComponent implements OnChanges {
   text = '';
 
   ngOnChanges(): void {
-    this.text = personalText(this.tables, this.maskingOn, this.withApi);
+    this.text = personalText(
+      this.tables,
+      this.masked,
+      this.withApi,
+      this.client
+    );
   }
 }
 
 export function personalText(
   tables: PersonalTable[],
-  maskingOn: boolean | null,
-  withApi: boolean
+  masked: boolean | null,
+  withApi: boolean,
+  client = 'The client'
 ): string {
   if (!tables.length) return '';
   const names = tables.map(t => (withApi ? `${t.api}.${t.table}` : t.table));
@@ -68,12 +81,12 @@ export function personalText(
       ? names.join(', ').replace(/, ([^,]*)$/, ' and $1')
       : `${names.length} tables`;
   const has = names.length === 1 ? 'holds' : 'hold';
-  if (maskingOn) return `Personal data in ${where} is masked for agents.`;
-  if (maskingOn === null) return `${where} ${has} personal data.`;
+  if (masked) return `${client} gets the personal data in ${where} covered.`;
+  if (masked === null) return `${where} ${has} personal data.`;
   const [only] = tables;
   const columns =
     tables.length === 1 && only.columns.length && only.columns.length <= 3
       ? ` (${only.columns.join(', ')})`
       : '';
-  return `${where} ${has} personal data${columns}, readable in full.`;
+  return `${where} ${has} personal data${columns}. ${client} gets the real values.`;
 }

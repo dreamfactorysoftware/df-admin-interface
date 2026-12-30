@@ -6,7 +6,11 @@ import {
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
+import { TranslocoTestingModule, Translation } from '@ngneat/transloco';
 import { DfAiChatPrereqsComponent } from './df-ai-chat-prereqs.component';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const EN: Translation = require('src/assets/i18n/en.json');
 
 describe('DfAiChatPrereqsComponent', () => {
   let fixture: ComponentFixture<DfAiChatPrereqsComponent>;
@@ -20,6 +24,11 @@ describe('DfAiChatPrereqsComponent', () => {
         DfAiChatPrereqsComponent,
         HttpClientTestingModule,
         NoopAnimationsModule,
+        TranslocoTestingModule.forRoot({
+          langs: { en: EN },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+          preloadLangs: true,
+        }),
       ],
       providers: [
         provideRouter([]),

@@ -1,51 +1,85 @@
-@use '../dm-controls' as *;
-@include dm-lock;
+@use '../../../styles/screens' as *;
 
 :host {
   display: block;
 }
 
-// Mode on the left, what it means for the data beside it.
 .dm-bar {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2) var(--df-space-4);
-  margin-bottom: var(--df-space-4);
-}
-
-// Same footprint as the toggle, so nothing shifts when the overview lands.
-.dm-mode-skeleton {
-  background: var(--df-skeleton-bg);
-  border-radius: var(--df-radius-sm);
-  height: var(--df-control-height);
-  width: 180px;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
 }
 
 .lock {
-  margin-bottom: var(--df-space-4);
+  color: var(--df-text-2);
+  margin: 0 0 var(--df-gap-item);
 }
 
 .why {
   color: var(--df-text-2);
 }
 
-.dm-tabs {
-  margin-bottom: var(--df-space-5);
-}
+.note {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0 0 var(--df-gap-item);
 
-// Phones: the tab bar gives way to one select (five labels do not fit).
-.dm-tab-select {
-  display: none;
-  margin-bottom: var(--df-space-4);
-}
-
-@media (max-width: 600px) {
-  .dm-tabs {
-    display: none;
+  // The close button stays beside the words.
+  span:has(+ [mat-icon-button]) {
+    flex: 0 1 auto;
+    min-width: 0;
   }
 
-  .dm-tab-select {
-    display: block;
+  code {
+    overflow-wrap: anywhere;
   }
+
+  &.last-change {
+    color: var(--df-text-2);
+    margin-bottom: var(--df-gap-block);
+
+    span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.back {
+  display: inline-block;
+}
+
+// The whole list again, where a link asked for one API.
+.whole {
+  margin-bottom: var(--df-gap-item);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+
+  h2 {
+    flex-basis: 100%;
+    margin-bottom: var(--df-gap-control);
+  }
+
+  // Each is one line high and pressed over 44.
+  @include touch {
+    row-gap: var(--df-gap-block);
+  }
+}
+
+// One part of the settings: its heading follows the way back.
+.back + .dm-panel > .df-section {
+  margin-top: var(--df-gap-block);
+}
+
+// A name is read as text; only its letters are the clear ones.
+code.df-name {
+  font: inherit;
 }

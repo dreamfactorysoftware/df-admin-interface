@@ -1,12 +1,11 @@
 .row {
-  align-items: center;
   display: flex;
-  gap: var(--df-space-2);
-  min-height: var(--df-field-height);
+  align-items: center;
+  gap: var(--df-gap-control);
+  min-height: var(--df-control);
 }
-
 .file {
-  color: var(--df-text-2);
   min-width: 0;
+  color: var(--df-text-2);
   overflow-wrap: anywhere;
 }

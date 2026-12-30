@@ -3,7 +3,7 @@
     <!-- Which call runs the script. -->
     <ng-container *ngIf="type !== 'edit'">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'service' | transloco }}</mat-label>
+        <mat-label>{{ 'scripts.api' | transloco }}</mat-label>
         <mat-select
           [(ngModel)]="selectedServiceItem"
           [ngModelOptions]="{ standalone: true }"
@@ -160,14 +160,12 @@
         </mat-option>
       </mat-select>
     </mat-form-field>
-    <mat-slide-toggle color="primary" formControlName="isActive">{{
+    <mat-checkbox formControlName="isActive">{{
       'active' | transloco
-    }}</mat-slide-toggle>
-    <mat-slide-toggle
-      color="primary"
-      formControlName="allowEventModification"
-      >{{ 'eventModification' | transloco }}</mat-slide-toggle
-    >
+    }}</mat-checkbox>
+    <mat-checkbox formControlName="allowEventModification">{{
+      'eventModification' | transloco
+    }}</mat-checkbox>
   </div>
 
   <df-script-editor

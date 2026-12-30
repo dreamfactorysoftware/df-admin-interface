@@ -1,8 +1,8 @@
 /**
  * What df-masking (commercial Data Masking) said about a data response, read
  * from its response headers. Both are absent unless the package is installed,
- * mode is On, and masking touched this response, so OSS, Preview and
- * unmasked use never produce a notice. DreamFactory reads neither from
+ * the caller is masked (mode On, or a role masked by itself), and masking
+ * touched this response, so everybody else never gets a notice. DreamFactory reads neither from
  * requests.
  *
  * - `X-DreamFactory-Masked-Fields: email, orders.card_number` - masked fields
@@ -38,6 +38,8 @@ export interface MaskingNotice {
   masked: boolean;
   /** Masked field names, decoded, in header order (no `*` or `+N more`). */
   fields: string[];
+  /** More fields are masked than `fields` names (`*`, `+N more`). */
+  partial?: true;
   /** Rewritten request parts, one group per kind, in header order. */
   dropped: DroppedGroup[];
   /** Further rewritten parts the header left out (`+N more`). */
@@ -64,7 +66,7 @@ function decode(name: string): string {
 
 /** The notice for a response, or null when it carries no masking headers. */
 export function readMaskingNotice(
-  headers: HttpHeaders | null | undefined
+  headers: Pick<HttpHeaders, 'get'> | null | undefined
 ): MaskingNotice | null {
   if (!headers) return null;
   const rawFields = headers.get(MASKED_FIELDS_HEADER)?.trim() ?? '';
@@ -72,8 +74,10 @@ export function readMaskingNotice(
   if (!rawFields && !raw) return null;
 
   const fields: string[] = [];
+  let partial = false;
   for (const part of rawFields.split(',')) {
     const item = part.trim();
+    if (item === '*' || MORE.test(item)) partial = true;
     if (!item || item === '*' || MORE.test(item)) continue;
     const name = decode(item);
     if (name && !fields.includes(name)) fields.push(name);
@@ -105,6 +109,7 @@ export function readMaskingNotice(
   return {
     masked: rawFields !== '',
     fields,
+    ...(partial && { partial }),
     dropped: [...groups.values()],
     more,
   };

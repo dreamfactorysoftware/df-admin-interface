@@ -32,3 +32,10 @@ export function saveShareOrigin(text: string): boolean {
     return false;
   }
 }
+
+/** 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, this computer, and the same in
+ *  IPv6. */
+export const isPrivate = (address: string): boolean =>
+  /^(::ffff:)?(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|^(::1$|f[cd])/i.test(
+    address
+  );

@@ -70,7 +70,7 @@ export function detail(over: Partial<BaselineDetail> = {}): BaselineDetail {
       }),
       control({
         id: 'access.ai',
-        title: 'AI sessions always see masked values',
+        title: 'AI sessions always see covered values',
         status: 'fail',
         refs: ['45 CFR 164.312(a)(1)'],
         fix: { kind: 'apply', route: null },

@@ -21,14 +21,15 @@ import {
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
-import { SYSTEM_MCP_TOOLS } from 'src/app/adf-services/df-service-details/system-mcp-tools';
+import { systemMcpTools } from 'src/app/adf-services/df-service-details/system-mcp-tools';
 import {
   aggregatorsFor,
   GLOBAL_TOOLS,
   LAZY_FACADE_TOOLS,
+  McpToolDef,
   SEMANTICS_TOOL,
   WRITE_VERBS,
-  verbGroupsFor,
+  groupsOf,
   verbsFor,
 } from '../mcp-catalog';
 import {
@@ -46,6 +47,7 @@ import {
   verbReach,
 } from '../mcp-effective';
 import { McpEditorStore } from '../mcp-store';
+import { McpServerApiService, McpToolDetails } from '../mcp-server-api.service';
 import { openTry } from '../df-mcp-try/df-mcp-try.component';
 
 export interface McpPreviewData {
@@ -59,6 +61,46 @@ interface PreviewItem {
   meta?: string;
 }
 
+interface Argument {
+  name: string;
+  type: string;
+  required: boolean;
+  description: string;
+}
+
+/** What the server says about a tool, ready to show. */
+interface Served {
+  /** The first sentence; the rest opens. */
+  first: string;
+  description: string;
+  args: Argument[];
+  tokens: number | null;
+}
+
+function servedOf({
+  description,
+  inputSchema,
+  tokens,
+}: McpToolDetails): Served {
+  const all = inputSchema?.properties;
+  const required = new Set(inputSchema?.required ?? []);
+  return {
+    first:
+      /^.*?[.;](?=\s|$)/s.exec(description)?.[0].replace(/;$/, '') ??
+      description,
+    description,
+    args: Object.entries(all && !Array.isArray(all) ? all : {}).map(
+      ([name, arg]) => ({
+        name,
+        type: arg.enum?.join(', ') ?? [arg.type ?? ''].flat().join(' or '),
+        required: required.has(name),
+        description: arg.description ?? '',
+      })
+    ),
+    tokens: tokens ?? null,
+  };
+}
+
 interface PreviewGroup {
   label: string;
   items: PreviewItem[];
@@ -67,7 +109,15 @@ interface PreviewGroup {
 interface ExcludedItem {
   name: string;
   reason: string;
+  /** Switched on in Settings. */
+  settings?: boolean;
 }
+
+/** With one API there is nothing to tell apart. */
+const whereOf = (on: string[], total: number): string | undefined =>
+  total > 1
+    ? `service: ${on.join(', ')} (${on.length} of ${total})`
+    : undefined;
 
 @Component({
   selector: 'df-mcp-preview',
@@ -96,15 +146,24 @@ export class DfMcpPreviewComponent implements OnInit {
   view: 'first' | 'full' = 'full';
 
   constructor(
-    public dialogRef: MatDialogRef<DfMcpPreviewComponent>,
+    public dialogRef: MatDialogRef<DfMcpPreviewComponent, 'settings'>,
     @Inject(MAT_DIALOG_DATA) public data: McpPreviewData,
     private snackbar: DfSnackbarService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private server: McpServerApiService
   ) {}
+
+  /** By tool; empty until the server has answered, or where it cannot. */
+  served = new Map<string, Served>();
+  private details = new Map<string, McpToolDetails>();
 
   /** Opens on top, so closing it leads back to this list. */
   tryIt(tool: string): void {
-    openTry(this.dialog, { store: this.store, tool });
+    openTry(this.dialog, {
+      store: this.store,
+      tool,
+      as: this.store.who()?.id,
+    });
   }
 
   get store(): McpEditorStore {
@@ -118,6 +177,20 @@ export class DfMcpPreviewComponent implements OnInit {
     // lazy_mode contract is 'auto'|'on'|'off' (parseMcpConfig normalizes).
     this.lazyAuto = this.store.cfg.lazyMode === 'auto';
     if (this.lazyEngaged) this.view = 'first';
+    if (this.store.isSystemMcp) return;
+    this.server.toolDetails(this.store).subscribe(tools => {
+      this.details = new Map(tools.map(tool => [tool.name, tool]));
+      this.served = new Map(tools.map(tool => [tool.name, servedOf(tool)]));
+      const named = tools.filter(({ name }) =>
+        /(^|_)(metric|query)_/.test(name)
+      );
+      if (!named.length) return;
+      this.namedTools = false;
+      this.groups.push({
+        label: `From the semantic catalog (${named.length})`,
+        items: named,
+      });
+    });
   }
 
   /* ------------------------------ mcp ------------------------------ */
@@ -140,9 +213,12 @@ export class DfMcpPreviewComponent implements OnInit {
 
     // Global group: always-served globals + the aggregators the daemon registers.
     const aggregators = aggregatorsFor(activeDbs.length, activeFiles.length);
-    const globalItems: PreviewItem[] = GLOBAL_TOOLS.filter(
-      t => !disabled.has(t.verb)
-    ).map(t => ({ name: t.verb, description: t.description }));
+    const served = GLOBAL_TOOLS.filter(t => !disabled.has(t.verb));
+    const itemOf = ({ verb, description }: McpToolDef): PreviewItem => ({
+      name: verb,
+      description,
+    });
+    const globalItems = served.filter(t => !t.agentsOnly).map(itemOf);
     for (const t of aggregators) {
       if (!disabled.has(t.verb)) {
         globalItems.push({ name: t.verb, description: t.description });
@@ -152,6 +228,13 @@ export class DfMcpPreviewComponent implements OnInit {
       label: `Global (${globalItems.length})`,
       items: globalItems,
     });
+    const agentItems = served.filter(t => t.agentsOnly).map(itemOf);
+    if (agentItems.length) {
+      this.groups.push({
+        label: `In addition for agents with a key of their own (${agentItems.length})`,
+        items: agentItems,
+      });
+    }
 
     // Database group.
     const dbItems: PreviewItem[] = [];
@@ -163,7 +246,7 @@ export class DfMcpPreviewComponent implements OnInit {
           dbItems.push({
             name: v.verb,
             description: v.description,
-            meta: `service: ${reach.on.join(', ')} (${reach.on.length} of ${reach.total})`,
+            meta: whereOf(reach.on, reach.total),
           });
         }
         this.groups.push({
@@ -201,7 +284,7 @@ export class DfMcpPreviewComponent implements OnInit {
           fileItems.push({
             name: v.verb,
             description: v.description,
-            meta: `service: ${on.join(', ')} (${on.length} of ${activeFiles.length})`,
+            meta: whereOf(on, activeFiles.length),
           });
         }
         this.groups.push({
@@ -282,12 +365,12 @@ export class DfMcpPreviewComponent implements OnInit {
     // 4. Curation: whole groups off per service; loose per-tool offs (prefixed).
     for (const r of liveRows) {
       if (!r.svc.active) continue;
-      for (const g of verbGroupsFor(r.svc.kind)) {
+      for (const g of groupsOf(cfg, r.svc.kind)) {
         const st = groupState(r.svc, g, disabled);
         if (st === 'off') {
           this.excluded.push({
             name: `${r.name} · ${g.label.toLowerCase()}`,
-            reason: 'turned off by you',
+            reason: 'turned off',
           });
         } else if (
           st === 'part' &&
@@ -297,7 +380,7 @@ export class DfMcpPreviewComponent implements OnInit {
             if (disabled.has(toolKey(r.name, v.verb))) {
               this.excluded.push({
                 name: toolKey(r.name, v.verb),
-                reason: 'turned off by you',
+                reason: 'turned off',
               });
             }
           }
@@ -306,7 +389,7 @@ export class DfMcpPreviewComponent implements OnInit {
     }
     // 5. Merged: verbs off in every exposed database.
     if (style === 'merged' && activeDbs.length > 0) {
-      for (const v of verbsFor('db')) {
+      for (const v of dbVerbs(cfg)) {
         // Already covered by the server-wide "writes are off" entry.
         if (cfg.allowWrites === false && WRITE_VERBS.has(v.verb)) continue;
         const reach = verbReach(v.verb, cfg, s.backendServices);
@@ -329,18 +412,19 @@ export class DfMcpPreviewComponent implements OnInit {
     if (activeDbs.length > 0 && !cfg.semanticCatalog) {
       this.excluded.push({
         name: SEMANTICS_TOOL.verb,
-        reason: 'the semantic catalog is off in Settings',
+        reason: 'the semantic catalog is off',
+        settings: true,
       });
     }
     // 7. Disabled globals / aggregators (bare names).
     for (const t of GLOBAL_TOOLS) {
       if (disabled.has(t.verb)) {
-        this.excluded.push({ name: t.verb, reason: 'turned off by you' });
+        this.excluded.push({ name: t.verb, reason: 'turned off' });
       }
     }
     for (const t of aggregators) {
       if (disabled.has(t.verb)) {
-        this.excluded.push({ name: t.verb, reason: 'turned off by you' });
+        this.excluded.push({ name: t.verb, reason: 'turned off' });
       }
     }
     // 8. Disabled custom tools.
@@ -348,27 +432,28 @@ export class DfMcpPreviewComponent implements OnInit {
       if (t?.enabled === false || t?.enabled === 0) {
         this.excluded.push({
           name: t.name ?? '',
-          reason: 'turned off by you',
+          reason: 'turned off',
         });
       }
     }
 
     this.namedTools = cfg.semanticTools && activeDbs.length > 0;
-    this.total = eff.total;
+    this.total = s.totalTools();
   }
 
   /* --------------------------- system_mcp --------------------------- */
   private buildSystem(): void {
     const s = this.store;
     const disabled = s.cfg.disabledTools;
-    const served = SYSTEM_MCP_TOOLS.filter(t => !disabled.has(t.name));
+    const all = systemMcpTools(s.draftsOnly);
+    const served = all.filter(t => !disabled.has(t.name));
     this.groups.push({
       label: `System API (${served.length})`,
       items: served.map(t => ({ name: t.name, description: t.description })),
     });
-    for (const t of SYSTEM_MCP_TOOLS) {
+    for (const t of all) {
       if (disabled.has(t.name)) {
-        this.excluded.push({ name: t.name, reason: 'turned off by you' });
+        this.excluded.push({ name: t.name, reason: 'turned off' });
       }
     }
     this.total = served.length;
@@ -400,6 +485,7 @@ export class DfMcpPreviewComponent implements OnInit {
   /* trackBy on stable keys, so open tooltips/DOM survive CD passes. */
   readonly trackByLabel = (_: number, g: PreviewGroup): string => g.label;
   readonly trackByItemName = (_: number, i: PreviewItem): string => i.name;
+  readonly trackByArgument = (_: number, a: Argument): string => a.name;
   readonly trackByExcluded = (_: number, i: ExcludedItem): string =>
     `${i.name}|${i.reason}`;
 
@@ -425,7 +511,16 @@ export class DfMcpPreviewComponent implements OnInit {
   copyJson(): void {
     const list = this.visibleGroups()
       .flatMap(g => g.items)
-      .map(i => ({ name: i.name, description: i.description }));
+      .map(({ name, description }) => {
+        const { inputSchema, ...tool } = this.details.get(name) ?? {
+          description,
+        };
+        return {
+          name,
+          description: tool.description,
+          ...(inputSchema ? { inputSchema } : {}),
+        };
+      });
     const json = JSON.stringify(list, null, 2);
     navigator.clipboard?.writeText(json).catch(() => undefined);
     this.snackbar.openSnackBar('tools/list JSON copied.', 'success');

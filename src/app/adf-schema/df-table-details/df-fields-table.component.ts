@@ -27,6 +27,7 @@ import { GenericListResponse } from 'src/app/shared/types/generic-http';
   imports: DfManageTableModules,
 })
 export class DfFieldsTableComponent extends DfManageTableComponent<FieldsRow> {
+  protected override quietCreate = true;
   dbName: string;
   tableName: string;
 

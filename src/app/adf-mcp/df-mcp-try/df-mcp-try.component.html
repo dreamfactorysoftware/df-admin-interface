@@ -27,10 +27,7 @@
       </mat-form-field>
 
       <p class="mcp-state" *ngIf="blocked()" data-testid="mcp-try-blocked">
-        <span class="port" data-st="open" aria-hidden="true"
-          ><i class="lk"></i><i class="ac"></i
-        ></span>
-        {{ blocked() }}
+        {{ blocked() }}<span class="df-square un" aria-hidden="true"></span>
       </p>
 
       <ng-container *ngIf="!blocked()">
@@ -55,6 +52,18 @@
             *ngIf="cannotRunAs()"
             data-testid="mcp-try-roles">
             {{ cannotRunAs() }}
+            <button
+              *ngIf="!keysAllowed() && context()?.identities?.length"
+              type="button"
+              class="mcp-link"
+              [attr.aria-disabled]="allowing() || null"
+              (click)="allowKeys()"
+              data-testid="mcp-try-allow-keys">
+              {{ allowing() ? 'Allowing…' : 'Allow API keys' }}
+            </button>
+          </p>
+          <p class="mcp-try-problem" role="alert" *ngIf="allowProblem()">
+            {{ allowProblem() | transloco }}
           </p>
         </div>
 
@@ -78,13 +87,18 @@
                 <mat-option value="true">true</mat-option>
                 <mat-option value="false">false</mat-option>
               </ng-container>
-              <mat-option
-                *ngFor="
-                  let c of f.name === 'table_name' ? tableChoices() : f.choices
-                "
-                [value]="c"
-                >{{ c }}</mat-option
-              >
+              <ng-container *ngIf="f.name === 'table_name'; else plain">
+                <mat-option
+                  *ngFor="let c of tableChoices(); trackBy: trackByName"
+                  [value]="c.name"
+                  >{{ c.name }}{{ c.closed ? ', not allowed' : '' }}</mat-option
+                >
+              </ng-container>
+              <ng-template #plain>
+                <mat-option *ngFor="let c of f.choices" [value]="c">{{
+                  c
+                }}</mat-option>
+              </ng-template>
             </mat-select>
             <ng-template #typed>
               <input
@@ -97,9 +111,10 @@
                 (ngModelChange)="setValue(f.name, $event)"
                 [attr.data-testid]="'mcp-try-' + f.name" />
             </ng-template>
-            <mat-hint *ngIf="showAll() && !problems()[f.name]">{{
-              f.hint
-            }}</mat-hint>
+            <mat-hint
+              *ngIf="(f.required || showAll()) && !problems()[f.name]"
+              >{{ f.hint }}</mat-hint
+            >
           </mat-form-field>
           <p
             class="mcp-try-problem"
@@ -119,16 +134,31 @@
           {{ moreFields().length === 1 ? 'argument' : 'arguments' }}
         </button>
 
-        <p class="mcp-state warn" *ngIf="personalHere()">
-          This table holds personal data.
+        <p *ngIf="personalHere()">
+          This table holds personal data<span
+            class="df-square un"
+            aria-hidden="true"></span>
         </p>
+
+        <div *ngIf="costs() as names" data-testid="mcp-try-costs">
+          <p>Asking {{ names }} can cost money.</p>
+          <mat-checkbox
+            name="cost"
+            data-testid="mcp-try-know"
+            [ngModel]="knowsCost()"
+            (ngModelChange)="knowsCost.set($event)"
+            >I know this can incur costs</mat-checkbox
+          >
+        </div>
 
         <div class="mcp-try-run">
           <button
             mat-flat-button
             color="primary"
             type="submit"
-            [attr.aria-disabled]="running() || null"
+            [attr.aria-disabled]="
+              running() || (costs() && !knowsCost()) || null
+            "
             data-testid="mcp-try-run">
             {{
               running()
@@ -150,16 +180,77 @@
       *ngIf="answer() as a"
       aria-live="polite"
       data-testid="mcp-try-answer">
+      <div class="mcp-try-answer-head">
+        <h3>{{ receives }}</h3>
+        <div
+          *ngIf="rows()"
+          class="df-segments"
+          role="group"
+          aria-label="Show as">
+          <button
+            type="button"
+            [attr.aria-pressed]="!asJson()"
+            (click)="asJson.set(false)"
+            data-testid="mcp-try-as-table">
+            Table
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="asJson()"
+            (click)="asJson.set(true)"
+            data-testid="mcp-try-as-json">
+            JSON
+          </button>
+        </div>
+      </div>
       <p class="mcp-state" *ngIf="outcome() as o">
-        <span class="port" [attr.data-st]="o.light" aria-hidden="true"
-          ><i class="lk"></i><i class="ac"></i
+        <span
+          ><span data-testid="mcp-try-outcome">{{ o.text }}</span
+          ><span
+            class="df-square"
+            [attr.data-st]="o.light"
+            aria-hidden="true"></span
         ></span>
-        <span data-testid="mcp-try-outcome">{{ o.text }}</span>
       </p>
-      <pre
-        class="df-code"
+      <p *ngIf="a.fact" class="mcp-try-fact" data-testid="mcp-try-fact">
+        {{ a.fact }}
+      </p>
+      <p *ngIf="code() as why" data-testid="mcp-try-code">{{ why }}</p>
+      <df-mcp-codes
+        *ngIf="codes() as c"
+        [api]="c.api"
+        [server]="store.service.id"
+        [table]="c.table"
+        [columns]="c.columns"
+        [passesOn]="store.savedCfg.semanticCatalog"></df-mcp-codes>
+      <p *ngIf="maskedWords() as masked" data-testid="mcp-try-masked">
+        {{ masked }}
+      </p>
+      <div
+        *ngIf="shownRows() as r; else asText"
+        class="mcp-try-table"
         tabindex="0"
-        aria-label="Answer"><code>{{ a.text }}</code></pre>
+        role="region"
+        [attr.aria-label]="receives">
+        <table class="df-table" data-testid="mcp-try-table">
+          <thead>
+            <tr>
+              <th scope="col" *ngFor="let c of r.columns">{{ c }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of r.rows">
+              <td *ngFor="let value of row">{{ value }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ng-template #asText>
+        <pre
+          class="df-code"
+          tabindex="0"
+          aria-label="Answer"><code>{{ a.text }}</code></pre>
+      </ng-template>
     </section>
   </div>
 </form>

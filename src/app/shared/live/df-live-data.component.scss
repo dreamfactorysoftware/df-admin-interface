@@ -1,6 +1,6 @@
-@use '../components/df-try-it/native-field' as *;
+@use '../../../styles/screens' as *;
 
-/* The box adapts to the room it gets, not to the window. */
+/* It adapts to the room it gets, not to the window. */
 :host {
   display: block;
   container-type: inline-size;
@@ -8,35 +8,33 @@
 
 .live {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
-  overflow: hidden;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--df-gap-item) var(--df-gap-section);
 }
 p {
   margin: 0;
 }
 
-/* tables */
+/* tables; the rows decide the height, a long list scrolls beside them */
+.live__tables {
+  position: relative;
+}
 .live__side {
-  display: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
 }
 .live__select {
-  display: block;
-  padding: var(--df-space-3) var(--df-space-3) 0;
+  display: none;
 
   select {
-    @include native-field(var(--df-field-height));
-    width: 100%;
-    font: inherit;
+    max-width: var(--df-field-l);
   }
 }
 .live__filter {
-  @include native-field;
   flex: none;
-  margin: 0 var(--df-space-1) var(--df-space-2);
-  font: inherit;
+  margin-bottom: var(--df-gap-control);
 }
 .live__list {
   flex: 1;
@@ -46,35 +44,37 @@ p {
 .live__table {
   display: block;
   width: 100%;
-  padding: 7px var(--df-space-3);
+  min-height: var(--df-row-dense);
+  padding: 0;
   border: 0;
-  border-radius: var(--df-radius-sm);
+  border-bottom: 1px solid var(--df-border);
   background: none;
-  color: inherit;
+  color: var(--df-text-2);
   font: inherit;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: pointer;
 
   &:hover {
     background: var(--df-hover);
+    color: var(--df-text);
   }
   &[aria-pressed='true'] {
-    background: var(--df-shell-active-bg);
+    border-bottom-color: transparent;
+    box-shadow: inset 0 -2px var(--df-text);
+    color: var(--df-text);
   }
   &:focus-visible {
     outline-offset: -2px;
   }
   &.is-blocked {
-    color: var(--df-text-faint);
     text-decoration: line-through;
     text-decoration-color: var(--df-border-strong);
   }
 }
 .live__none {
-  padding: var(--df-space-2) var(--df-space-3);
+  padding: var(--df-gap-control) 0;
   color: var(--df-text-2);
 }
 
@@ -88,9 +88,8 @@ p {
   position: relative;
   display: flex;
   align-items: stretch;
-  min-height: 48px;
-  padding: 0 var(--df-space-2);
-  border-bottom: 1px solid var(--df-border);
+  gap: var(--df-gap-block);
+  min-height: var(--df-row);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -99,36 +98,52 @@ p {
   display: flex;
   flex: none;
   align-items: center;
-  padding: 0 var(--df-space-3);
   color: var(--df-text-2);
+  font: var(--df-type-small);
 }
 .live__viewer {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: var(--df-space-2);
-  padding: 2px var(--df-space-3) 0;
+  gap: var(--df-gap-word);
+  padding: 0;
   border: 0;
-  border-bottom: 2px solid transparent;
   background: none;
   color: var(--df-text-2);
   font: inherit;
   white-space: nowrap;
-  cursor: pointer;
 
   &:hover {
     color: var(--df-text);
   }
   &[aria-pressed='true'] {
-    border-color: var(--df-text);
+    /* design: the open tab, drawn inside so that no word moves */
+    box-shadow: inset 0 -2px var(--df-text);
     color: var(--df-text);
   }
   &:focus-visible {
-    outline-offset: -3px;
+    outline-offset: -2px;
   }
-  mat-icon {
-    width: 16px;
-    height: 16px;
+  small {
+    font: var(--df-type-small);
+  }
+}
+/* apart from those who look: it shows them all */
+.live__compare {
+  position: sticky;
+  right: 0;
+  margin-left: auto;
+  background: var(--df-bg);
+
+  /* A key that runs under it is cut before the word, not at it. */
+  &::before {
+    position: absolute;
+    top: 0;
+    right: 100%;
+    bottom: 0;
+    width: var(--df-gap-item);
+    background: inherit;
+    content: '';
   }
 }
 .live__name {
@@ -139,7 +154,7 @@ p {
 .live__menu-key {
   display: flex;
   align-items: center;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-word);
 }
 
 /* the call */
@@ -147,51 +162,37 @@ p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--df-space-1);
-  min-height: 40px;
-  padding: 0 var(--df-space-2) 0 20px;
+  gap: 0 var(--df-gap-item);
+  min-height: var(--df-control);
+  padding: 0 var(--df-inset);
   background: var(--df-code-bg);
   color: var(--df-code-text);
-  font-size: var(--df-font-size-xs);
 
   code {
+    font: var(--df-type-code);
     white-space: nowrap;
   }
 }
 .live__call {
-  flex: 1 0 100%;
+  flex: 1;
   min-width: 0;
-  padding-top: var(--df-space-3);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .live__method {
-  margin-right: var(--df-space-3);
+  margin-right: var(--df-gap-control);
 }
 .live__result {
-  display: flex;
   flex: none;
-  align-items: center;
-  gap: var(--df-space-2);
-  margin-right: auto;
 
   code span {
-    margin-left: var(--df-space-2);
+    margin-left: var(--df-gap-control);
   }
 }
-.live__tool {
+.live__acts {
+  display: flex;
   flex: none;
-  color: inherit;
-  --mdc-icon-button-icon-color: currentColor;
-  --mdc-icon-button-disabled-icon-color: currentColor;
-
-  &:disabled {
-    opacity: 0.4;
-  }
-  &:focus-visible {
-    outline-color: var(--df-code-text);
-    outline-offset: -4px;
-  }
+  gap: var(--df-gap-item);
 }
 
 /* the answer */
@@ -199,7 +200,10 @@ p {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 280px;
+}
+/* Ten rows: the page below stays where it is from table to table. */
+.live__body.asked {
+  min-height: 400px;
 }
 .live__scroll {
   overflow-x: auto;
@@ -211,30 +215,24 @@ p {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
 }
 th,
 td {
-  height: 36px;
   box-sizing: border-box;
+  height: var(--df-row-dense);
   max-width: 260px;
-  padding: 0 var(--df-space-4);
+  padding: 0 var(--df-gap-item) 0 0;
+  border-bottom: 1px solid var(--df-border);
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-
-  &:first-child {
-    padding-left: 20px;
-  }
 }
 th {
-  border-bottom: 1px solid var(--df-border);
+  height: var(--df-head);
+  border-bottom-color: var(--df-text);
   color: var(--df-text-2);
-  font: 400 var(--df-font-size-2xs) var(--df-font-mono);
-}
-tr + tr td {
-  border-top: 1px solid var(--df-border-2);
+  font: var(--df-type-small);
 }
 df-masked-value {
   vertical-align: middle;
@@ -242,35 +240,54 @@ df-masked-value {
 .live__null {
   color: var(--df-text-faint);
 }
+.live__json {
+  max-height: var(--df-scroll);
+  margin: 0;
+  padding: var(--df-gap-item) 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: var(--df-type-code);
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
 .live__note {
-  padding: var(--df-space-3) 20px;
-  border-bottom: 1px solid var(--df-border);
+  padding: var(--df-gap-control) 0;
 }
 .live__note--personal {
   display: flex;
   align-items: center;
-  gap: var(--df-space-2);
-  padding-block: 0;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
 }
 .live__state {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-3);
-  padding: var(--df-space-5) 20px;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  padding: var(--df-gap-block) 0;
 
   p {
-    margin-right: var(--df-space-2);
+    flex: 1 0 100%;
   }
   df-error-detail {
     flex: 1 0 100%;
     min-width: 0;
   }
 }
+.live__state--whole {
+  grid-column: 1 / -1;
+}
+.live__why {
+  max-width: var(--df-measure);
+  color: var(--df-text-2);
+}
 
 /* waiting: nothing for a quick answer, then bars, then words */
 .live__slow {
-  padding: var(--df-space-3) 20px 0;
+  padding: var(--df-gap-item) 0 0;
   color: var(--df-text-2);
 }
 .live__bars {
@@ -279,13 +296,8 @@ df-masked-value {
 .live__bar {
   display: block;
   height: 12px;
-  margin: 12px 20px 24px;
-  border-radius: var(--df-radius-sm);
+  margin: var(--df-gap-item) 0 var(--df-gap-block);
   background: var(--df-skeleton-bg);
-
-  &--table {
-    margin: 12px var(--df-space-3) 24px;
-  }
 }
 @keyframes live-in {
   from {
@@ -293,40 +305,27 @@ df-masked-value {
   }
 }
 
-@container (min-width: 640px) {
+/* The names of the tables become a select. */
+@include narrow-part {
   .live {
-    grid-template-columns: 230px minmax(0, 1fr);
-  }
-  .live__state--whole {
-    grid-column: 1 / -1;
-  }
-  .live__select {
-    display: none;
-  }
-  .live__request {
-    flex-wrap: nowrap;
-  }
-  .live__call {
-    flex: 1;
-    padding: 0;
-  }
-  .live__result {
-    margin: 0 var(--df-space-2);
-  }
-  /* The rows decide the height; a long list of tables scrolls beside them. */
-  .live__tables {
-    position: relative;
-    border-right: 1px solid var(--df-border);
+    grid-template-columns: minmax(0, 1fr);
   }
   .live__side {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    padding: var(--df-space-2);
+    display: none;
   }
-  /* Ten rows: the page below stays where it is from table to table. */
-  .live__body {
-    min-height: 406px;
+  .live__select {
+    display: block;
+  }
+}
+@include phone-part {
+  .live__call {
+    flex: 1 0 100%;
+    padding-top: var(--df-gap-control);
+  }
+  .live__result {
+    margin-right: auto;
+  }
+  .live__body.asked {
+    min-height: 280px;
   }
 }

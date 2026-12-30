@@ -7,7 +7,7 @@
     "exposedHeaders": "Exposed headers",
     "maxAge": "Max age",
     "methods": "Methods",
-    "supportsCredentials": "Allow credentials",
+    "supportsCredentials": "Allow cookies (credentials)",
     "enabled": "Enabled"
   },
   "alerts": {
@@ -21,9 +21,31 @@
   "seconds": "seconds",
   "addressInvalid": "Enter an address such as https://app.example.com",
   "advanced": "Advanced",
-  "summaryAll": "{{path}}, all methods",
   "allMethods": "All methods",
   "all": "All",
   "existing": "Only one entry counts for {{path}}, and it allows {{origin}}.",
-  "addToExisting": "Add this address to it"
+  "addToExisting": "Add this address to it",
+  "test": {
+    "title": "Test",
+    "run": "Send a preflight",
+    "ready": "This browser can ask as another site would, with the key header.",
+    "running": "Asking",
+    "passed": "Another site may call with a key. The browser let it through.",
+    "stopped": "The browser stopped the call. Check path and headers under Advanced.",
+    "none": "The browser gave no answer.",
+    "expect": "The answer has the line",
+    "allowed": "Pages at {{origins}} may call {{covers}} with a key.",
+    "noKey": "Pages at {{origins}} cannot send a key: add X-DreamFactory-API-Key under Headers.",
+    "command": "Check it from a terminal",
+    "signIn": "To sign in, the page also needs these under Headers: {{missing}}."
+  },
+  "shortened": "Only the address counts, so the path was left out.",
+  "allowedAlready": "The entry for {{path}} already allows this address.",
+  "openExisting": "Open it",
+  "summary": {
+    "all": "{{path}}, all methods",
+    "some": "{{path}}, some methods",
+    "credentials": "with cookies",
+    "noCredentials": "without cookies"
+  }
 }

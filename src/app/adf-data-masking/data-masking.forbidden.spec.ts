@@ -5,6 +5,7 @@
  * message in one error toast, never sign the admin out, and leave the screen
  * as the server has it.
  */
+import { provideRealValues } from 'src/app/shared/access/real-values.fixture';
 import { TestBed } from '@angular/core/testing';
 import {
   HttpClient,
@@ -24,8 +25,8 @@ import { DfTrialService } from 'src/app/shared/services/df-trial.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { DfDataMaskingApiService } from './data-masking-api.service';
 import { DataMaskingStore, summarize } from './data-masking.store';
-import { DmUndoToastService } from './df-dm-undo-toast/df-dm-undo-toast.component';
-import { column, dmTransloco } from './dm-testing';
+import { DfUndoToastService } from 'src/app/shared/components/df-undo-toast/df-undo-toast.component';
+import { NO_COST, column, dmTransloco } from './dm-testing';
 import {
   AccessSettings,
   DetectionRule,
@@ -56,6 +57,8 @@ describe('DataMaskingStore: a 403 on any write', () => {
     TestBed.configureTestingModule({
       imports: [dmTransloco()],
       providers: [
+        provideRealValues(),
+        NO_COST,
         provideRouter([]),
         provideHttpClient(
           withInterceptors([caseInterceptor, errorInterceptor])
@@ -65,7 +68,7 @@ describe('DataMaskingStore: a 403 on any write', () => {
         DfDataMaskingApiService,
         { provide: DfSnackbarService, useValue: snack },
         {
-          provide: DmUndoToastService,
+          provide: DfUndoToastService,
           useValue: { open: jest.fn(), close: jest.fn() },
         },
         { provide: DfUserDataService, useValue: user },

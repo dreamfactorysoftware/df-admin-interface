@@ -11,22 +11,34 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
-import { EMPTY, catchError, filter, switchMap, timer } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  filter,
+  map,
+  of,
+  switchMap,
+  timer,
+} from 'rxjs';
+import { CallLog } from 'src/app/shared/calls/calls.types';
+import { DfCallsService } from 'src/app/shared/calls/df-calls.service';
 import { BASE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { readAsText } from 'src/app/shared/utilities/file';
 import { DfAceEditorComponent } from 'src/app/shared/components/df-ace-editor/df-ace-editor.component';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfDatePipe } from 'src/app/shared/pipes/df-date.pipe';
-import { LogEntry, LogGroup, parseLog } from './log-entries';
+import { LogEntry, LogGroup, entriesOf, parseLog } from './log-entries';
 
 const POLL_MS = 5000;
 const PAGE = 100;
 
-/** A log as entries, newest first, or any other file as plain text. */
+/** A log as entries, newest first, or any other file as plain text. With `call`
+ *  or `number` in the address: only what that one call wrote. */
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-log-viewer',
@@ -36,6 +48,7 @@ const PAGE = 100;
   imports: [
     NgFor,
     NgIf,
+    RouterLink,
     FormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -49,6 +62,10 @@ const PAGE = 100;
 })
 export class DfLogViewerComponent implements OnInit, AfterViewInit {
   content: string;
+  /** One call is asked for, not the file. */
+  one = false;
+  /** Its lines; null where the server could not say, undefined until then. */
+  found?: CallLog | null;
   live = true;
   /** The file as it is, oldest entry first. */
   plain = false;
@@ -72,23 +89,46 @@ export class DfLogViewerComponent implements OnInit, AfterViewInit {
 
   constructor(
     private activatedRoute: ActivatedRoute,
-    @Inject(BASE_SERVICE_TOKEN) private crudService: DfBaseCrudService
-  ) {
-    this.activatedRoute.data.subscribe(({ data }) => this.show(data));
-  }
+    @Inject(BASE_SERVICE_TOKEN) private crudService: DfBaseCrudService,
+    private calls: DfCallsService
+  ) {}
 
   ngOnInit(): void {
+    // The file is resolved with the page; from one call to the whole log and
+    // back only the query changes.
+    let resolved: string | undefined =
+      this.activatedRoute.snapshot.data['data'];
+    this.activatedRoute.queryParams
+      .pipe(
+        map(askedCall),
+        switchMap((asked): Observable<string | CallLog | null> => {
+          this.one = !!asked;
+          this.found = undefined;
+          this.group = 'all';
+          this.text = '';
+          this.setEntries([]);
+          if (asked)
+            return this.calls.log(asked).pipe(catchError(() => of(null)));
+          const text = resolved;
+          resolved = undefined;
+          return text === undefined ? this.fetchLog() : of(text);
+        }),
+        untilDestroyed(this)
+      )
+      .subscribe(answer =>
+        typeof answer === 'string' ? this.show(answer) : this.showCall(answer)
+      );
     // tail -f: poll while live, follow the bottom on new content.
     // Whole-file refetch every poll; switch to a ranged/tail API if
     // log sizes ever make this heavy.
     timer(POLL_MS, POLL_MS)
       .pipe(
-        filter(() => this.live),
+        filter(() => this.live && !this.one),
         switchMap(() => this.fetchLog()),
         untilDestroyed(this)
       )
       .subscribe(text => {
-        if (text !== this.content) {
+        if (!this.one && text !== this.content) {
           this.show(text);
           queueMicrotask(() => this.editor?.scrollToBottom());
         }
@@ -139,9 +179,18 @@ export class DfLogViewerComponent implements OnInit, AfterViewInit {
   trackEntry = (_: number, e: LogEntry): number => e.id;
   trackGroup = (_: number, g: string): string => g;
 
+  private showCall(log: CallLog | null): void {
+    this.found = log;
+    this.setEntries(log ? entriesOf(log) : []);
+  }
+
   private show(content: string): void {
     this.content = content;
-    this.entries = parseLog(content);
+    this.setEntries(parseLog(content));
+  }
+
+  private setEntries(entries: LogEntry[]): void {
+    this.entries = entries;
     this.counts = { all: this.entries.length, error: 0, warning: 0, info: 0 };
     this.entries.forEach(e => this.counts[e.group]++);
     this.apply();
@@ -171,4 +220,17 @@ export class DfLogViewerComponent implements OnInit, AfterViewInit {
         catchError(() => EMPTY)
       );
   }
+}
+
+/** What the address asks for. The id of a call is exact, its request number can
+ *  belong to several. */
+function askedCall({
+  call,
+  number,
+}: Params): { id: number } | { traceId: string } | null {
+  return /^\d+$/.test(call ?? '')
+    ? { id: +call }
+    : number
+      ? { traceId: String(number) }
+      : null;
 }

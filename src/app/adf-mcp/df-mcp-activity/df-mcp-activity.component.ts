@@ -1,7 +1,7 @@
 /**
- * Activity tab: who called this server and which tools they used, from the
- * usage report. The report counts; it holds no single calls. A tool can be
- * turned off right where its calls are.
+ * Activity tab: the single tool calls and the data they led to, where the
+ * server keeps them; then who called and which tools they used, from the usage
+ * report, which only counts. A tool can be turned off right where its calls are.
  */
 import { DatePipe, NgFor, NgIf } from '@angular/common';
 import {
@@ -20,6 +20,7 @@ import { DfCallersService } from 'src/app/shared/access/df-callers.service';
 import { parseDfDate } from 'src/app/shared/utilities/access-usage';
 import { ROLE_ROUTE } from '../df-mcp-access/df-mcp-access-editor.component';
 import type { McpTab } from '../df-mcp-details/df-mcp-details.component';
+import { DfMcpToolCallsComponent } from '../df-mcp-tool-calls/df-mcp-tool-calls.component';
 import { openTry } from '../df-mcp-try/df-mcp-try.component';
 import { DfMcpAccessApiService, McpAccess } from '../mcp-access-api.service';
 import { McpAgentApiService } from '../mcp-agent-api.service';
@@ -44,6 +45,7 @@ import {
     MatButtonModule,
     MatDialogModule,
     RouterLink,
+    DfMcpToolCallsComponent,
   ],
   templateUrl: './df-mcp-activity.component.html',
   styleUrls: ['./df-mcp-activity.component.scss'],
@@ -56,8 +58,8 @@ export class DfMcpActivityComponent implements OnChanges {
   state: 'loading' | 'ready' | 'empty' | 'failed' = 'loading';
   callers: CallerActivity[] = [];
   tools: ToolActivity[] = [];
-  /** Look-ups of the console itself, left out above. */
-  own = 0;
+  /** Moves when a test may have added a tool call. */
+  version = 0;
   private reading?: Subscription;
 
   constructor(
@@ -72,13 +74,13 @@ export class DfMcpActivityComponent implements OnChanges {
   }
 
   load(): void {
-    const { id } = this.store.service;
+    const { id, name } = this.store.service;
     this.reading?.unsubscribe();
     this.state = 'loading';
     this.reading = forkJoin({
-      usage: this.api.usage(id),
-      errors: this.api.usage(id, { status: 'error' }),
-      access: this.accessApi.access(id),
+      usage: this.api.clientUsage({ id, name }),
+      errors: this.api.clientErrors({ id, name }),
+      access: this.accessApi.access({ id, name }),
       keys: this.callersApi.all().pipe(catchError(() => of(null))),
     })
       .pipe(
@@ -102,7 +104,6 @@ export class DfMcpActivityComponent implements OnChanges {
           return;
         }
         const calls = clientCalls(usage);
-        this.own = usage.total_requests - calls;
         this.tools = toolActivity(usage, errors, console);
         this.callers = callersOf(usage, access, keys, signedIn);
         this.state = calls || this.callers.length ? 'ready' : 'empty';
@@ -116,7 +117,13 @@ export class DfMcpActivityComponent implements OnChanges {
   }
 
   try(tool: string): void {
-    openTry(this.dialog, { store: this.store, tool });
+    openTry(this.dialog, {
+      store: this.store,
+      tool,
+      as: this.store.who()?.id,
+    })
+      .afterClosed()
+      .subscribe(() => this.version++);
   }
 
   readonly trackByName = (_: number, row: { name: string }): string => row.name;

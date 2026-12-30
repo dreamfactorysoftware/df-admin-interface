@@ -1,3 +1,4 @@
+import { provideRealValues } from 'src/app/shared/access/real-values.fixture';
 import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
@@ -48,10 +49,11 @@ function serve(q: ActivityQuery = {}) {
 }
 
 describe('DfDmActivityComponent', () => {
-  let api: { activity: jest.Mock };
+  let api: { activity: jest.Mock; undoActivity: jest.Mock };
 
   function create(events?: ActivityEvent[]) {
     api = {
+      undoActivity: jest.fn(() => of({})),
       activity: jest.fn((q: ActivityQuery) =>
         of(events ? { events, hasMore: false } : serve(q))
       ),
@@ -59,6 +61,7 @@ describe('DfDmActivityComponent', () => {
     TestBed.configureTestingModule({
       imports: [DfDmActivityComponent, NoopAnimationsModule, dmTransloco()],
       providers: [
+        provideRealValues(),
         DataMaskingStore,
         { provide: DfDataMaskingApiService, useValue: api },
         {
@@ -82,6 +85,31 @@ describe('DfDmActivityComponent', () => {
       kinds: ['blocked'],
       limit: 200,
     });
+  });
+
+  it('takes back only what the server still can', () => {
+    const [one] = server();
+    const fixture = create([
+      { ...one, id: 9, kind: 'access', undo: { possible: true } },
+      { ...one, id: 8, kind: 'access', undo: { possible: false } },
+      { ...one, id: 7 },
+    ]);
+    const store = TestBed.inject(DataMaskingStore);
+    const undo = jest.spyOn(store, 'undoActivity').mockImplementation();
+    const buttons = fixture.nativeElement.querySelectorAll(
+      '[data-testid="dm-activity-undo"]'
+    );
+    expect(buttons).toHaveLength(1);
+    buttons[0].click();
+    fixture.detectChanges();
+    const found = (id: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+    found('dm-activity-undo-why').value = 'wrong column';
+    found('dm-activity-undo-send').click();
+    expect(undo).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 9 }),
+      'wrong column'
+    );
   });
 
   it('All pages back with Load older', () => {
@@ -136,7 +164,7 @@ describe('DfDmActivityComponent', () => {
         .querySelector('df-dm-rule-sentence')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim(),
-      code: r.querySelector('code.target')?.textContent,
+      code: r.querySelector('.target')?.textContent,
     }));
     expect(rows).toEqual([
       { sentence: 'Column values look like ###-##-####', code: undefined },
@@ -144,5 +172,34 @@ describe('DfDmActivityComponent', () => {
       { sentence: undefined, code: '_email$' },
       { sentence: undefined, code: 'crm.a.ssn' },
     ]);
+  });
+
+  it('has one line for a press, and says who took it back', () => {
+    const at = '2026-12-27T10:00:00Z';
+    const press = {
+      id: 8,
+      at,
+      actor: 'Ada',
+      kind: 'access' as const,
+      text: 'Masked ssn',
+      entries: [{ id: 8 }, { id: 7 }],
+      undo: { possible: false },
+      undone: { at, actor: 'Ben', note: 'wrong column' },
+    };
+    const back = {
+      ...press,
+      id: 9,
+      text: 'Took it back',
+      entries: [{ id: 9 }],
+      undo: { possible: true },
+      undone: null,
+      undoes: 7,
+    };
+    const el = create([back, press]).nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.event')).toHaveLength(1);
+    expect(
+      el.querySelector('[data-testid="dm-activity-undone"]')?.textContent
+    ).toMatch(/Undone by Ben.*"wrong column"/s);
+    expect(el.querySelector('[data-testid="dm-activity-undo"]')).toBeNull();
   });
 });

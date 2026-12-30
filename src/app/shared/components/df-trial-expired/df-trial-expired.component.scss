@@ -5,14 +5,14 @@
 .trial-expired {
   display: grid;
   justify-items: start;
-  gap: var(--df-space-4);
+  gap: var(--df-gap-item);
 }
 .trial-expired__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
 }
 .trial-expired__id {
   font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-note);
 }

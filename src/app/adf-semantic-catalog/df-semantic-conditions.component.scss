@@ -1,14 +1,16 @@
+@use '../../styles/screens' as *;
+
 :host {
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   min-width: 0;
 }
 
 .conds {
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-item);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -17,9 +19,9 @@
 // One sentence per row: column, operator, value.
 .cond {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14rem minmax(0, 1fr) 4rem;
+  grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr) var(--df-control);
   align-items: start;
-  gap: var(--df-space-1) var(--df-space-2);
+  gap: var(--df-gap-control);
 
   mat-form-field {
     width: 100%;
@@ -32,8 +34,6 @@
 
 .cond__remove {
   grid-column: 4;
-  // Centred on the line of the fields.
-  margin-top: 3px;
 }
 
 .cond__ask {
@@ -41,17 +41,14 @@
   grid-column: 1 / -1;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--df-space-1) var(--df-space-2);
-
-  mat-checkbox {
-    // The box lines up with the fields above it.
-    margin-left: -7px;
-  }
+  gap: var(--df-gap-control);
 }
 
 // The and / or between the rows gets a column of its own.
 .conds--joined .cond {
-  grid-template-columns: 8rem minmax(0, 1fr) 13rem minmax(0, 1fr) 4rem;
+  grid-template-columns: 88px minmax(0, 1fr) 176px minmax(0, 1fr) var(
+      --df-control
+    );
 
   .cond__column {
     grid-column: 2;
@@ -79,28 +76,28 @@
   display: flex;
   grid-column: 1;
   align-items: center;
-  min-height: var(--df-field-height);
+  min-height: var(--df-control);
 
   > span {
-    padding-left: var(--df-space-4);
+    padding-left: var(--df-inset);
   }
 }
 
 .cond .conds__type,
 .conds__param .conds__type {
-  flex: 0 0 14rem;
-  width: 14rem;
+  flex: 0 0 var(--df-field-s);
+  width: var(--df-field-s);
 }
 
 .conds__description {
-  flex: 1 1 16rem;
+  flex: 1 1 var(--df-field-m);
   min-width: 0;
 }
 
 .conds__text {
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
 
   mat-form-field {
     width: 100%;
@@ -111,16 +108,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
 
-  > .conds__code {
-    flex: 0 1 12rem;
+  > .df-name {
+    flex: 0 1 var(--df-field-s);
     overflow-wrap: anywhere;
   }
-}
-
-.conds__code {
-  font-family: var(--df-font-mono);
 }
 
 .conds__meaning {
@@ -132,16 +125,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  min-height: var(--df-field-height);
-  // The button text starts where the fields do.
-  margin-left: -10px;
+  gap: 0 var(--df-gap-item);
+  min-height: var(--df-control);
 }
 
-@media (max-width: 640px) {
+@include phone {
   .cond,
   .conds--joined .cond {
-    grid-template-columns: minmax(0, 1fr) 4.4rem;
-    row-gap: var(--df-space-3);
+    grid-template-columns: minmax(0, 1fr) var(--df-control);
+    row-gap: var(--df-gap-item);
 
     &:first-child .cond__ask,
     .cond__join,
@@ -167,6 +159,6 @@
   }
 
   .cond__join {
-    max-width: 9rem;
+    max-width: var(--df-field-s);
   }
 }

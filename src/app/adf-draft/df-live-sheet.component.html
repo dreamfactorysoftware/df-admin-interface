@@ -1,0 +1,47 @@
+<p *ngIf="state() === 'wait'" class="quiet" role="status">
+  {{ 'draft.sheet.wait' | transloco }}
+</p>
+
+<ng-container *ngIf="state() === 'none' || state() === 'failed'">
+  <h1 class="df-title df-headline" tabindex="-1" data-testid="sheet-none">
+    {{ 'draft.sheet.' + state() | transloco }}
+  </h1>
+  <a class="act" [routerLink]="changes.path" [queryParams]="changes.query">{{
+    'draft.sheet.changes' | transloco
+  }}</a>
+</ng-container>
+
+<ng-container *ngIf="sheet() as one">
+  <article class="paper" data-testid="live-sheet">
+    <h1 class="df-title df-headline" tabindex="-1">
+      {{ 'draft.sheet.title.page' | transloco: { name: one.name } }}
+    </h1>
+    <p class="made">{{ made() }}</p>
+    <p *ngIf="undone() as text" class="undone" data-testid="sheet-undone">
+      {{ text }}
+    </p>
+    <section *ngFor="let part of parts(); trackBy: byIndex">
+      <h2>{{ part.title | transloco }}</h2>
+      <ul>
+        <li *ngFor="let text of part.texts; trackBy: byIndex">{{ text }}</li>
+      </ul>
+    </section>
+    <p class="made">{{ 'draft.sheet.then' | transloco }}</p>
+  </article>
+  <p *ngIf="!one.kept" class="made" data-testid="sheet-not-kept">
+    {{ 'draft.sheet.notKept' | transloco }}
+  </p>
+  <div class="actions">
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="sheet-print"
+      (click)="print()">
+      {{ 'draft.sheet.print' | transloco }}
+    </button>
+    <a class="act" [routerLink]="rules.path" [queryParams]="rules.query">{{
+      'draft.sheet.now' | transloco
+    }}</a>
+  </div>
+</ng-container>

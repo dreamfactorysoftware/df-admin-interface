@@ -27,11 +27,29 @@ export const NO_CALL: FirstCall = {
 
 const isRefusal = (status: number) => status === 401 || status === 403;
 
-/** A refused call does not count as a request on the server. */
-export function afterOwnCall(first: FirstCall, status: number): FirstCall {
-  if (isRefusal(status)) return { ...first, ownRefused: true };
+/** A refused call does not count as a request on the server. `known`: the server
+ *  knows tests, so the last refusal it names is not this one. */
+export function afterOwnCall(
+  first: FirstCall,
+  status: number,
+  known = false
+): FirstCall {
+  if (isRefusal(status)) return known ? first : { ...first, ownRefused: true };
   // Already arrived: nothing left to tell apart.
   return first.arrivedAt ? first : { ...first, own: first.own + 1 };
+}
+
+/** Without what is left of an older key that had the same id. */
+export function ofThisKey(caller: Caller, madeAt?: Date | null): Caller {
+  const own = (at: Date | null) => (at && madeAt && at < madeAt ? null : at);
+  const lastUsedAt = own(caller.lastUsedAt);
+  return {
+    ...caller,
+    lastUsedAt,
+    lastDeniedAt: own(caller.lastDeniedAt),
+    ...(caller.lastUsedAt &&
+      !lastUsedAt && { calls: 0, lastStatus: null, topServices: [] }),
+  };
 }
 
 export function readCall(

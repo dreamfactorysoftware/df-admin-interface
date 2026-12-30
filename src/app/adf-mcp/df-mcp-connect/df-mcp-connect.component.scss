@@ -1,48 +1,64 @@
+@use '../../../styles/screens' as *;
 @use '../mcp';
+.mcp-connect df-alert {
+  margin-bottom: var(--df-gap-item);
+}
 
-.mcp-connect {
-  max-width: 880px;
+.mcp-front {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--df-gap-block) var(--df-gap-section);
+  align-items: start;
 
-  df-alert {
-    margin-bottom: 16px;
+  @include narrow {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
-
-.mcp-lead {
+.mcp-side {
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-item);
+
+  > .act {
+    justify-self: start;
+  }
+}
+.mcp-first {
+  margin: var(--df-gap-item) 0 var(--df-gap-block);
+}
+.mcp-more {
+  margin: 0;
+  font: var(--df-type-section);
 }
 .mcp-clients {
-  justify-self: start;
-  max-width: 100%;
-  overflow-x: auto;
+  margin-top: var(--df-gap-item);
 }
 .mcp-choice {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
+  align-items: flex-end;
+  gap: var(--df-gap-item);
 
   mat-form-field {
-    flex: 0 1 320px;
+    flex: 1 1 var(--df-field-m);
+    max-width: var(--df-field-l);
   }
 }
 .mcp-auth-toggle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 
 /* The answer to "what will it be able to do", before anything is copied. */
 .mcp-reach {
-  margin: 8px 0 0;
-  font-size: var(--df-font-size-lg);
-  line-height: 1.4;
+  margin: var(--df-gap-control) 0 0;
+  font: var(--df-type-body);
 }
 .mcp-reach-apis {
   display: grid;
-  gap: 4px;
+  gap: var(--df-gap-word);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -50,7 +66,7 @@
   li {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 16px;
+    gap: 0 var(--df-gap-item);
   }
   span:first-child {
     min-width: 160px;
@@ -62,15 +78,13 @@
 
 .mcp-client-panel {
   min-width: 0;
-  margin-top: 8px;
+  margin-top: var(--df-gap-control);
 
   .mcp-hint {
-    margin-top: 8px;
+    margin-top: var(--df-gap-control);
   }
   > .mcp-state {
-    display: flex;
-    align-items: baseline;
-    margin: 0 0 16px;
+    margin: 0 0 var(--df-gap-item);
   }
   /* One command is easier to check when all of it is in view. */
   pre {
@@ -78,23 +92,33 @@
     overflow-wrap: anywhere;
   }
 }
+/* What stands in the way, with the way that works. */
+.mcp-stop,
+.mcp-address {
+  display: grid;
+  gap: var(--df-gap-item);
+  justify-items: start;
+  margin-bottom: var(--df-gap-block);
+
+  p {
+    margin: 0;
+  }
+}
 .mcp-live {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--df-gap-word) var(--df-gap-control);
   margin: 0;
+
+  > span:not(.port) {
+    flex: 0 1 auto;
+    max-width: calc(100% - 26px); /* design: the light stays on its line */
+  }
 }
 .mcp-address {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 16px 0;
-  border-top: 1px solid var(--df-border);
-
   p {
-    max-width: 72ch;
-    margin: 0;
+    max-width: var(--df-measure);
   }
   code {
     overflow-wrap: anywhere;
@@ -108,32 +132,32 @@
 .mcp-probe {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--df-gap-control);
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
 }
 
+.mcp-file {
+  margin-bottom: var(--df-gap-item);
+}
 .mcp-snippet-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 8px;
+  gap: var(--df-gap-item);
+  margin-bottom: var(--df-gap-control);
   color: var(--df-text-2);
 }
 .mcp-cred-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
-  min-height: var(--df-row-height);
-  padding: 4px 8px 4px 16px;
-}
-.mcp-cred-row + .mcp-cred-row {
-  border-top: 1px solid var(--df-border-2);
+  gap: var(--df-gap-word) var(--df-gap-item);
+  min-height: var(--df-row);
+  padding: var(--df-gap-control) 0;
 }
 .mcp-cred-label {
-  flex: 0 0 120px;
+  flex: 0 0 120px; /* design: the longest of these words */
   color: var(--df-text-2);
 }
 .mcp-cred-value {
@@ -143,15 +167,36 @@
 }
 .mcp-cred-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-item);
   margin-left: auto;
 }
 .mcp-docs-link {
   display: inline-block;
-  margin-top: 4px;
-  padding: 12px 0;
+  margin-top: var(--df-gap-item);
 }
 
 .mcp-manual {
   display: block;
-  margin-top: 16px;
+  margin-top: var(--df-gap-item);
+}
+
+df-server-address {
+  display: block;
+  margin-bottom: var(--df-gap-item);
+}
+
+.mcp-sign-in {
+  display: grid;
+  gap: var(--df-gap-word);
+  margin-top: var(--df-gap-item);
+
+  p {
+    margin: 0;
+  }
+}
+
+/* The details below read better in one narrow column. */
+.df-section {
+  max-width: var(--df-measure);
 }

@@ -1,3 +1,4 @@
+import { DfCopyComponent } from 'src/app/shared/components/df-copy/df-copy.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,7 +7,6 @@ import {
   OnChanges,
 } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
-import { DfAaCopyComponent } from '../df-aa-copy/df-aa-copy.component';
 import { JsonToken, prettyBody, prettyJson, tokenizeJson } from '../jwt-view';
 
 /**
@@ -18,7 +18,7 @@ import { JsonToken, prettyBody, prettyJson, tokenizeJson } from '../jwt-view';
 @Component({
   selector: 'df-aa-json',
   standalone: true,
-  imports: [NgFor, NgIf, DfAaCopyComponent],
+  imports: [NgFor, NgIf, DfCopyComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="code">
@@ -28,7 +28,11 @@ import { JsonToken, prettyBody, prettyJson, tokenizeJson } from '../jwt-view';
         [attr.aria-label]="
           label || null
         "><code><ng-container *ngIf="json; else plain"><span *ngFor="let t of tokens; trackBy: trackToken" [class]="'j-' + t.kind">{{ t.text }}</span></ng-container><ng-template #plain>{{ text }}</ng-template></code></pre>
-      <df-aa-copy class="copy" [text]="text" [testId]="testId"></df-aa-copy>
+      <df-copy
+        class="copy"
+        [text]="text"
+        [name]="label"
+        [testId]="testId"></df-copy>
     </div>
   `,
   styles: [
@@ -39,20 +43,15 @@ import { JsonToken, prettyBody, prettyJson, tokenizeJson } from '../jwt-view';
       }
       .code {
         background: var(--df-code-bg);
-        border-radius: var(--df-radius-sm);
         color: var(--df-code-text);
         position: relative;
       }
       pre {
-        border-radius: inherit;
-        font-family: var(--df-font-mono);
-        font-size: var(--df-font-size-xs);
-        line-height: 1.5;
+        font: var(--df-type-code);
         margin: 0;
-        max-height: 420px;
+        max-height: var(--df-scroll);
         overflow: auto;
-        padding: var(--df-space-3) var(--df-space-8) var(--df-space-3)
-          var(--df-space-3);
+        padding: var(--df-inset) var(--df-gap-item);
         /* Code keeps its lines (no breaks inside a value); it scrolls. */
         white-space: pre;
       }
@@ -61,10 +60,13 @@ import { JsonToken, prettyBody, prettyJson, tokenizeJson } from '../jwt-view';
         white-space: pre-wrap;
       }
       .copy {
-        color: var(--df-code-text);
+        /* The word in the colour of the code, on the ground of the panel. */
+        --df-text: var(--df-code-text);
+        background: var(--df-code-bg);
+        padding-left: var(--df-gap-item);
         position: absolute;
-        right: 4px;
-        top: 4px;
+        right: var(--df-gap-item);
+        top: var(--df-gap-control);
       }
       .j-key {
         color: var(--df-json-key);

@@ -1,3 +1,6 @@
+<df-mail-service-note
+  *ngIf="edit && isMail && serviceData?.id as id"
+  [serviceId]="id"></df-mail-service-note>
 <df-api-hub
   *ngIf="!settings; else form"
   [service]="serviceData"
@@ -8,15 +11,6 @@
 
 <ng-template #form>
   <ng-container *ngIf="edit && serviceData?.id">
-    <a
-      *ngIf="hasHub"
-      mat-button
-      class="back"
-      routerLink="."
-      data-testid="settings-back">
-      <mat-icon svgIcon="arrow_back"></mat-icon>
-      {{ serviceData.label || serviceData.name }}
-    </a>
     <!-- The DreamFactory platform APIs are not role-governed. -->
     <df-service-health-panel
       *ngIf="!isPlatformService"
@@ -24,11 +18,18 @@
       [serviceId]="serviceData.id"
       [serviceName]="serviceData.name"
       [serviceGroup]="serviceGroup"
+      [serviceType]="serviceData.type"
       [active]="serviceData.isActive"
       [deprecated]="$any(serviceData).deprecated"
       [connectionOnly]="true"
       (probed)="onProbed($event)">
     </df-service-health-panel>
+    <df-certificate-trust
+      *ngIf="!saveError && problem?.id === 'certificate'"
+      class="health"
+      [possible]="!!trustChange"
+      [busy]="saving"
+      (trust)="trustCertificate()"></df-certificate-trust>
   </ng-container>
 
   <!-- Script engines turned off with DF_SCRIPTING_DISABLE. -->
@@ -82,11 +83,7 @@
     (lockedPicked)="showPaywall($event)">
   </df-service-type-picker>
 
-  <form
-    *ngIf="!choosing"
-    [formGroup]="serviceForm"
-    [class.spaced]="edit"
-    (ngSubmit)="save()">
+  <form *ngIf="!choosing" [formGroup]="serviceForm" (ngSubmit)="save()">
     <div class="df-form">
       <div class="chosen" *ngIf="usePicker">
         <span>{{ typeLabel }}</span>
@@ -98,16 +95,22 @@
           {{ 'services.type.change' | transloco }}
         </button>
       </div>
-      <div class="tools" *ngIf="canPaste">
+      <div class="tools" *ngIf="canPaste && !driverMissing">
         <df-connection-paste (parsed)="usePasted($event)"></df-connection-paste>
         <button
           *ngIf="canAsk"
           mat-button
           type="button"
           data-testid="ask-someone-else"
-          (click)="askSomeoneElse()">
+          [attr.aria-expanded]="asking"
+          (click)="asking = !asking">
           {{ 'services.ask.button' | transloco }}
         </button>
+        <df-request-text
+          *ngIf="canAsk && asking"
+          class="open"
+          testId="ask"
+          [text]="request"></df-request-text>
         <p class="note" role="status" data-testid="connection-pasted">
           {{
             pasted
@@ -133,13 +136,29 @@
         <mat-error>{{ 'validation.type' | transloco }}</mat-error>
       </mat-form-field>
 
-      <ng-container *ngIf="!subscriptionRequired">
+      <df-driver-missing
+        *ngIf="driverMissing && isDatabase"
+        [type]="type"
+        [label]="typeLabel"
+        (loaded)="onDriver($event)"></df-driver-missing>
+
+      <ng-container *ngIf="!subscriptionRequired && !(driverMissing && !edit)">
         <div class="df-form-row">
           <mat-form-field subscriptSizing="dynamic" appearance="outline">
             <mat-label>{{
               'services.controls.namespace.label' | transloco
             }}</mat-label>
-            <input matInput formControlName="name" autocomplete="off" />
+            <input
+              matInput
+              class="df-name"
+              formControlName="name"
+              autocomplete="off"
+              data-testid="service-name"
+              (click)="typeOverSuggestion($event)"
+              (paste)="onNamePaste($event)"
+              (input)="onNameInput('name')"
+              (blur)="keepPlain('name')"
+              [errorStateMatcher]="onceTyped" />
             <mat-hint>{{ apiPath }}</mat-hint>
             <mat-error *ngIf="serviceForm.get('name')?.errors as errors">{{
               (errors['taken']
@@ -152,6 +171,13 @@
             *ngIf="edit"
             [ngTemplateOutlet]="labelField"></ng-container>
         </div>
+        <p
+          *ngIf="notAName as what"
+          class="note"
+          role="status"
+          [attr.data-testid]="'service-name-' + what">
+          {{ 'services.controls.namespace.' + what | transloco }}
+        </p>
         <ng-container
           *ngIf="edit"
           [ngTemplateOutlet]="aboutFields"></ng-container>
@@ -174,7 +200,10 @@
       </ng-container>
     </div>
 
-    <ng-container *ngIf="configSchema && !subscriptionRequired">
+    <ng-container
+      *ngIf="
+        configSchema && !subscriptionRequired && !(driverMissing && !edit)
+      ">
       <button
         *ngIf="showCurlImport"
         mat-stroked-button
@@ -289,7 +318,9 @@
               <ng-container [ngTemplateOutlet]="aboutFields"></ng-container>
             </div>
             <div class="definition" *ngIf="isNetworkService || isScriptService">
-              <h3 id="definition">{{ 'services.definition' | transloco }}</h3>
+              <h3 class="df-lead" id="definition">
+                {{ 'services.definition' | transloco }}
+              </h3>
               <mat-button-toggle-group
                 *ngIf="type !== 'soap'"
                 aria-labelledby="definition"
@@ -350,13 +381,10 @@
     </ng-container>
 
     <section
-      *ngIf="saveError"
+      *ngIf="saveError && !(driverMissing && !edit)"
       class="failed"
       role="alert"
       data-testid="service-save-failed">
-      <span class="port" data-st="open"
-        ><i class="lk"></i><i class="ac"></i
-      ></span>
       <div>
         <p>
           {{
@@ -367,13 +395,29 @@
             (problem
               ? 'services.connect.problem.' + problem.id
               : connectionFailed && !saveError.message.startsWith('errors.db')
-                ? 'services.connect.check'
+                ? isFile
+                  ? 'services.connect.checkFile'
+                  : 'services.connect.check'
                 : saveError.message
             ) | transloco
-          }}
+          }}<i class="df-square no" aria-hidden="true"></i>
         </p>
+        <ng-container *ngIf="connectionFailed && unknownCause as said">
+          <p data-testid="connection-said">
+            {{ 'services.connect.said' | transloco }} <code>{{ said }}</code>
+          </p>
+          <df-call-log
+            *ngIf="saveError.trace as number"
+            [number]="number"
+            [said]="said"></df-call-log>
+        </ng-container>
         <df-error-detail [error]="saveError"></df-error-detail>
       </div>
+      <df-certificate-trust
+        *ngIf="problem?.id === 'certificate'"
+        [possible]="!!trustChange"
+        [busy]="saving"
+        (trust)="trustCertificate()"></df-certificate-trust>
       <button
         *ngIf="connectionFailed"
         mat-stroked-button
@@ -385,8 +429,15 @@
       </button>
     </section>
 
-    <div class="df-actions" *ngIf="!subscriptionRequired">
+    <div
+      class="df-actions"
+      *ngIf="
+        !subscriptionRequired &&
+        !(driverMissing && !edit) &&
+        (!edit || changed || (hasHub && serviceData?.deletable))
+      ">
       <button
+        *ngIf="!edit || changed"
         mat-flat-button
         color="primary"
         type="submit"
@@ -404,14 +455,18 @@
         }}
       </button>
       <button
-        *ngIf="edit"
+        *ngIf="edit && changed"
         mat-stroked-button
         type="button"
         [attr.aria-disabled]="saving || null"
         (click)="save(true)">
         {{ 'saveAndClear' | transloco }}
       </button>
-      <button mat-button type="button" (click)="goBack()">
+      <button
+        *ngIf="!edit || changed"
+        mat-button
+        type="button"
+        (click)="goBack()">
         {{ 'cancel' | transloco }}
       </button>
       <button
@@ -435,7 +490,14 @@
   <ng-container [formGroup]="serviceForm">
     <mat-form-field subscriptSizing="dynamic" appearance="outline">
       <mat-label>{{ 'services.controls.label.label' | transloco }}</mat-label>
-      <input matInput formControlName="label" autocomplete="off" />
+      <input
+        matInput
+        class="df-name"
+        formControlName="label"
+        autocomplete="off"
+        (paste)="onNamePaste($event)"
+        (input)="onNameInput('label')"
+        (blur)="keepPlain('label')" />
     </mat-form-field>
   </ng-container>
 </ng-template>
@@ -452,9 +514,9 @@
         cdkTextareaAutosize
         formControlName="description"></textarea>
     </mat-form-field>
-    <mat-slide-toggle formControlName="isActive" color="primary">{{
+    <mat-checkbox formControlName="isActive">{{
       'active' | transloco
-    }}</mat-slide-toggle>
+    }}</mat-checkbox>
   </ng-container>
 </ng-template>
 

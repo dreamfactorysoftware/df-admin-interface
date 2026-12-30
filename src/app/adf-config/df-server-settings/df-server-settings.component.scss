@@ -1,23 +1,14 @@
+.address {
+  max-width: var(--df-measure);
+  margin-bottom: var(--df-gap-section);
+}
 .about {
-  max-width: 720px;
-  margin: 0 0 24px;
+  max-width: var(--df-measure);
+  margin: 0 0 var(--df-gap-block);
   color: var(--df-text-2);
 }
 .setting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 8px;
-  max-width: 720px;
-  margin-bottom: 24px;
-
-  mat-form-field {
-    flex: 1 1 240px;
-  }
-  // As tall as the field beside it.
-  button {
-    height: var(--df-field-height);
-  }
+  margin-bottom: var(--df-gap-block);
 }
 // Angular drops the whitespace between the note and the link after it.
 .stale {

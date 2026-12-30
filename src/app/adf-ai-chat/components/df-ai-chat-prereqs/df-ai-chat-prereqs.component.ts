@@ -1,3 +1,4 @@
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
@@ -12,6 +13,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { DfServiceRoleScopeDialogComponent } from 'src/app/adf-services/df-service-details/df-service-role-scope-dialog.component';
@@ -38,34 +40,42 @@ const toRoleItem = (r: RoleRow): PickerItem => ({ id: r.id, label: r.name });
 @Component({
   selector: 'df-ai-chat-prereqs',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, DfPickerListComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    MatButtonModule,
+    TranslocoPipe,
+    DfPickerListComponent,
+  ],
   template: `
     <section
       [class.ng-invalid]="
         connectionMissing && !selectedConnectionId && !connections.length
       ">
       <div class="ai-head">
-        <h2>Model connection</h2>
+        <h2>{{ 'aiChatPrereqs.connection' | transloco }}</h2>
         <a
           target="_blank"
           [routerLink]="['/ai/connections/create']"
           (click)="leftToCreate = true"
-          >Create connection</a
+          >{{ 'aiChatPrereqs.createConnection' | transloco }}</a
         >
       </div>
-      <p class="ai-note" *ngIf="loading">Loading connections…</p>
+      <p class="ai-note" *ngIf="loading">
+        {{ 'aiChatPrereqs.loading' | transloco }}
+      </p>
       <p class="ai-note bad" *ngIf="failed">
-        Connections or roles could not be loaded. Reload the page.
+        {{ 'aiChatPrereqs.failed' | transloco }}
       </p>
       <p
         class="ai-note warn"
         *ngIf="!loading && !failed && !connections.length">
-        None yet. The chat needs one to run.
+        {{ 'aiChatPrereqs.none' | transloco }}
       </p>
       <df-picker-list
         *ngIf="connections.length"
         [class.ng-invalid]="connectionMissing && !selectedConnectionId"
-        noun="connections"
+        [noun]="'aiChatPrereqs.connections' | transloco"
         testId="prereqs-connections"
         [single]="true"
         [items]="connectionItems"
@@ -78,41 +88,40 @@ const toRoleItem = (r: RoleRow): PickerItem => ({ id: r.id, label: r.name });
         *ngIf="
           connectionMissing && connections.length && !selectedConnectionId
         ">
-        Choose a connection
+        {{ 'aiChatPrereqs.choose' | transloco }}
       </p>
     </section>
 
     <section>
       <div class="ai-head">
-        <h2>Fallback role</h2>
+        <h2>{{ 'aiChatPrereqs.fallback' | transloco }}</h2>
         <button
           *ngIf="selectedRoleId"
           mat-button
           type="button"
           (click)="selectRole.emit(null)">
-          Clear
+          {{ 'aiChatPrereqs.clear' | transloco }}
         </button>
         <a
           target="_blank"
           [routerLink]="['/api-connections/role-based-access/create']"
           (click)="leftToCreate = true"
-          >Create role</a
+          >{{ 'aiAllowedRoles.createRole' | transloco }}</a
         >
       </div>
       <p class="ai-note">
-        Only for calls without a user role. Everyone else chats with their own
-        role.
+        {{ 'aiChatPrereqs.fallbackHint' | transloco }}
       </p>
       <df-picker-list
         *ngIf="roles.length"
-        noun="roles"
+        [noun]="'aiAllowedRoles.noun' | transloco"
         testId="prereqs-roles"
         [single]="true"
         [items]="roleItems"
         [selected]="selectedRoleId ? [selectedRoleId] : []"
         [truncated]="rolesTruncated"
         [remoteSearch]="searchRoles"
-        itemAction="Reach"
+        [itemAction]="'aiChatPrereqs.reach' | transloco"
         (itemActionClick)="showReach($event)"
         (toggle)="selectRole.emit(asNumber($event))"></df-picker-list>
     </section>
@@ -122,7 +131,7 @@ const toRoleItem = (r: RoleRow): PickerItem => ({ id: r.id, label: r.name });
       @use '../../../shared/components/df-ai-section';
 
       section + section {
-        margin-top: 40px;
+        margin-top: var(--df-gap-section);
       }
     `,
   ],
@@ -216,8 +225,7 @@ export class DfAiChatPrereqsComponent implements OnInit {
   /** In a dialog: the form around this list is not saved yet. */
   showReach(role: PickerItem): void {
     this.dialog.open(DfServiceRoleScopeDialogComponent, {
-      width: '720px',
-      maxWidth: '92vw',
+      ...DF_DIALOG.middle,
       autoFocus: false,
       data: { roleId: role.id, roleName: role.label },
     });

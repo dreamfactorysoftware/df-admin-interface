@@ -253,6 +253,30 @@ export interface SemanticExportDoc {
   }>;
 }
 
+export const columnId = (table: string, field: string): string =>
+  `${table}.${field}`.toLowerCase();
+
+/** The columns that a term or a note of the catalog is about. */
+export function explainedColumns(
+  entries: ReadonlyArray<Pick<SemanticEntry, 'kind' | 'status' | 'definition'>>
+): Set<string> {
+  return new Set(
+    entries
+      .filter(({ status }) => status !== 'stale')
+      .flatMap(
+        ({ kind, definition }): Array<Partial<NoteTarget>> =>
+          kind === 'term'
+            ? [definition?.maps_to ?? {}]
+            : kind === 'note'
+              ? (definition?.applies_to ?? [])
+              : []
+      )
+      .flatMap(({ table, field }) =>
+        table && field ? [columnId(table, field)] : []
+      )
+  );
+}
+
 /** An export document from pasted text, or null when it is not one. */
 export function parseExportDoc(text: string): SemanticExportDoc | null {
   let parsed: unknown;
@@ -321,8 +345,19 @@ export interface SemanticMcpServer {
   isActive: boolean;
   /** Its semantic catalog switch. One switch covers every database it exposes. */
   semanticCatalog: boolean;
+  /** Approved metrics and queries are tools of their own there. */
+  semanticTools?: boolean;
+  /** It has get_semantics once the catalog is switched on. */
+  hasLookup?: boolean;
   /** Service names it exposes, lower case; null = every database. */
   exposes: string[] | null;
+}
+
+/** "Data agent: 6 to 7 tools" */
+export interface PlannedTools {
+  server: string;
+  from: number;
+  to: number;
 }
 
 export function exposesService(
@@ -331,6 +366,36 @@ export function exposesService(
 ): boolean {
   return (
     server.exposes === null || server.exposes.includes(service.toLowerCase())
+  );
+}
+
+/** Other databases whose catalog this server hands out as well. */
+export function othersOf(
+  server: Pick<SemanticMcpServer, 'exposes'>,
+  service: string,
+  rows: SemanticOverviewRow[]
+): string[] {
+  const here = service.toLowerCase();
+  return rows
+    .filter(
+      r =>
+        r.service.toLowerCase() !== here &&
+        exposesService(server, r.service) &&
+        overviewTotals(r).approved > 0
+    )
+    .map(r => r.label || r.service);
+}
+
+/** Names spelled out where a switch reaches other databases. */
+const NAMES_SHOWN = 5;
+
+/** "A, B and C", or how many more there are. */
+export function listed(names: string[], t: Translate, lang: string): string {
+  const rest = names.length - NAMES_SHOWN;
+  return new Intl.ListFormat(lang, { type: 'conjunction' }).format(
+    rest > 1
+      ? [...names.slice(0, NAMES_SHOWN), t('switch.more', { count: rest })]
+      : names
   );
 }
 

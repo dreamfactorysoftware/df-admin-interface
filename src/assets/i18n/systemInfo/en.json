@@ -11,7 +11,7 @@
     "logPath": "Log path",
     "logMode": "Log mode",
     "logLevel": "Log level",
-    "logLevelChange": "Change",
+    "logLevelChange": "Edit",
     "cacheDriver": "Cache driver",
     "demo": "Demo",
     "instanceId": "Instance ID",

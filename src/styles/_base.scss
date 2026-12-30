@@ -1,3 +1,6 @@
+@use './screens' as *;
+@use './drawings' as *;
+
 html,
 body {
   height: 100%;
@@ -6,12 +9,17 @@ body {
 /* 1rem = 10px across the component stylesheets */
 html {
   font-size: 62.5%;
+
+  /* What takes the focus or opens is not left behind the bar at the foot. */
+  &:has(.df-actions) {
+    scroll-padding-bottom: calc(
+      var(--df-control) + 2 * var(--df-gap-item) + var(--df-gap-block)
+    );
+  }
 }
 body {
   margin: 0;
-  font-family: var(--df-font);
-  font-size: var(--df-font-size-sm);
-  line-height: var(--df-lh-base);
+  font: var(--df-type-body);
   background-color: var(--df-bg);
   color: var(--df-text);
   -webkit-font-smoothing: antialiased;
@@ -29,15 +37,16 @@ h6 {
   color: var(--df-text);
   text-wrap: balance;
 }
-h1,
-h2,
-h3 {
-  letter-spacing: var(--df-tracking-tight);
+h1 {
+  letter-spacing: var(--df-tracking-page);
+}
+h2 {
+  letter-spacing: var(--df-tracking-section);
 }
 strong,
 b,
 th {
-  font-weight: var(--df-font-weight-medium);
+  font-weight: 500;
 }
 
 code,
@@ -45,10 +54,28 @@ kbd,
 pre,
 samp {
   font-family: var(--df-font-mono);
-  font-size: 0.93em;
+  /* design: 13 beside 15, it grows with a title and is never smaller */
+  font-size: max(1.3rem, 0.8667em);
+  font-feature-settings: 'zero' !important;
 }
 code {
   font-variant-ligatures: none;
+}
+/* Figures below each other have one width. Every `font:` on the way down would
+   set these two back to normal, so they are held. */
+table,
+td,
+th,
+time {
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* What can be pressed shows the hand, also where Material leaves it out. */
+button:not(:disabled),
+select:not(:disabled),
+summary,
+.mat-mdc-button-base:not([disabled]) {
+  cursor: pointer;
 }
 
 /* Links are ink with a hairline underline. Colour is reserved for states. */
@@ -56,7 +83,7 @@ a {
   color: inherit;
   text-decoration-color: var(--df-border-strong);
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
 a:hover {
   text-decoration-color: currentColor;
@@ -95,12 +122,6 @@ h2[tabindex]:focus-visible {
   outline: none;
 }
 
-/* Busy: keeps the focus, unlike a disabled button. */
-.mat-mdc-button-base[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .cdk-visually-hidden {
   letter-spacing: normal;
 }
@@ -112,19 +133,129 @@ h2[tabindex]:focus-visible {
 
 /* ---- utilities ---- */
 .df-numeric {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums !important;
 }
 .df-mono {
   font-family: var(--df-font-mono);
-  font-size: 0.93em;
+  /* design: as code, above */
+  font-size: max(1.3rem, 0.8667em);
+  font-feature-settings: 'zero' !important;
 }
-.df-eyebrow {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-2xs);
-  font-weight: 400;
+/* A name somebody typed or a program needs: tables, columns, roles, keys, APIs,
+   hosts, paths. l, I and 0 cannot be taken for each other, and a button in
+   capitals leaves it as it is written. */
+.df-name {
+  font-feature-settings: 'ss02' !important;
+  font-variant-numeric: tabular-nums !important;
+  text-transform: none;
+}
+
+/* ---- what can be pressed inside a row or a sentence ----
+   .act      does something: capitals, underlined
+   .df-link  the name of a thing that opens its page: as written, underlined */
+button.act,
+a.act {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--df-control-word);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--df-text);
+  font: var(--df-type-label);
+  letter-spacing: var(--df-tracking-label);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
   text-transform: uppercase;
-  letter-spacing: var(--df-tracking-eyebrow);
-  color: var(--df-text-2);
+  text-underline-offset: 5px;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+  &[aria-pressed='true'],
+  &[aria-current='true'] {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
+  &[aria-disabled='true'],
+  &:disabled {
+    color: var(--df-text-2);
+    text-decoration: none;
+  }
+}
+button.df-link,
+a.df-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* A name or a number in a row is as high as a line. On touch it can be pressed
+   over the height of the row, without the row growing. A link that is the row
+   itself stays off its neighbours. */
+@include touch {
+  :is(a, button):is(.df-link, .mcp-link),
+  :is(.df-list, table) a:not(.act, .mat-mdc-button-base) {
+    position: relative;
+
+    &::before {
+      position: absolute;
+      top: 50%;
+      right: 0;
+      left: 0;
+      height: max(100%, var(--df-control));
+      transform: translateY(-50%);
+      content: '';
+    }
+  }
+}
+
+/* ---- titles ---- */
+h1.df-title,
+.df-title {
+  /* design: large letters look indented by two pixels */
+  margin: 0 0 0 -2px;
+  outline: none;
+  color: var(--df-text);
+  font: var(--df-type-page);
+  letter-spacing: var(--df-tracking-page);
+  overflow-wrap: anywhere;
+}
+/* A title that is a sentence. */
+h1.df-headline {
+  max-width: 1100px; /* design: the largest letters run over two lines */
+  font: var(--df-type-sentence);
+  text-wrap: balance;
+}
+/* What is true of the page now, in one sentence, without a box. */
+.df-lead {
+  max-width: var(--df-measure);
+  margin: 0;
+  font: var(--df-type-lead);
+}
+
+/* ---- drawings ----
+   1.4px on the screen at every size, whatever the grid of the drawing. */
+.mat-icon svg,
+fa-icon svg {
+  stroke-width: 1.4px;
+
+  * {
+    vector-effect: non-scaling-stroke;
+  }
 }
 .spacer {
   flex: 1 1 auto;
@@ -136,17 +267,141 @@ mat-form-field {
 [type='search']::-webkit-search-cancel-button {
   filter: grayscale(1);
 }
+/* ---- marks ----
+   The square is the only mark of a state and stands behind its word, like a
+   full stop: green was really tried, orange is broken or refused, empty is not
+   decided yet, ink was worked out. */
+.df-square {
+  display: inline-block;
+  flex: none;
+  /* design: the square is a drawing that grows with its word */
+  width: max(8px, 0.2em);
+  height: max(8px, 0.2em);
+  /* design: the square is a drawing that grows with its word */
+  margin-left: 0.07em;
+  background: var(--df-text);
+  forced-color-adjust: none;
+
+  &.on,
+  &[data-st='ok'] {
+    background: var(--df-led-on);
+  }
+  &.no,
+  &:is([data-st='open'], [data-st='bad']) {
+    background: var(--df-led-open);
+  }
+  /* What the lamps called idle tells nothing. */
+  &[data-st='idle'] {
+    display: none;
+  }
+  &.un,
+  &[data-st='warn'] {
+    background: none;
+    /* design: the square is a drawing that grows with its word */
+    box-shadow: inset 0 0 0 max(1.5px, 0.045em) currentColor;
+    color: var(--df-text);
+  }
+}
+
+/* A stored value that the person looking does not get to see: hatched on both
+   sides of its word. Covered for its reader is black, <df-covered>. */
+.df-real {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: 7.5em;
+  max-width: 100%;
+  height: 1.35em;
+  border: 1px solid var(--df-border-strong);
+  background:
+    repeating-linear-gradient(
+        135deg,
+        var(--df-border-strong) 0 1px,
+        transparent 1px 5px
+      )
+      left / calc(50% - 1.3em) 100% no-repeat,
+    repeating-linear-gradient(
+        135deg,
+        var(--df-border-strong) 0 1px,
+        transparent 1px 5px
+      )
+      right / calc(50% - 1.3em) 100% no-repeat;
+  color: var(--df-text-2);
+  font: 400 0.8em/1 var(--df-font);
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+/* ---- folds ----
+   A fold is a row of a list: its word at the edge of the text, the arrow behind
+   it. A small one inside a sentence or a message is a plain <details>; a button
+   that opens something in its place is a .df-fold with aria-expanded. */
+summary {
+  width: fit-content;
+  min-height: var(--df-control-word);
+  align-content: center;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+summary::after,
+.df-fold::after {
+  @include arrow;
+  @include arrow-behind;
+}
+/* The words of a button that opens something in its place. */
+:where(button.df-fold:not(.act)) {
+  min-height: var(--df-control-word);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+summary:hover::after,
+.df-fold:hover::after {
+  border-color: var(--df-text);
+}
+details[open] > summary::after,
+.df-fold[aria-expanded='true']::after {
+  @include arrow-down;
+}
+/* Folds below each other are one list: ink where it begins, no space between.
+   Two of them come wrapped in a part of a form. */
+$fold: ':is(df-disclosure, df-user-app-roles, df-lookup-keys)';
+
+df-disclosure {
+  display: block;
+  border-top: 1px solid var(--df-text);
+  border-bottom: 1px solid var(--df-border);
+}
+#{$fold} + df-disclosure,
+#{$fold} + * > df-disclosure {
+  border-top: 0;
+}
+#{$fold} + #{$fold} {
+  margin-top: 0 !important; /* pages put a section's distance on each */
+}
+
 /* ---- port LED ----
-   The state light used across the app: a two-lamp network port.
-   ok = done or live, warn = works with a warning, open = to do, bad = failed,
-   idle = not applicable yet.
+   A two-lamp network port: a real connection and nothing else.
+   ok = answers, warn = works with a warning, open and bad = does not answer,
+   idle = not checked.
    Always paired with text or an accessible name. */
 .port {
   display: inline-flex;
   flex: none;
+  /* design: the state light is a drawing */
   gap: 2px;
+  /* design: the state light is a drawing */
   padding: 2px;
   background: var(--df-led-housing);
+  /* design: the state light is a drawing */
   border-radius: 1px;
   vertical-align: middle;
 }
@@ -173,12 +428,15 @@ mat-form-field {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
-  padding-bottom: 16px;
+  gap: var(--df-gap-control);
+  padding-bottom: var(--df-gap-item);
+}
+/* Above a list. Where nothing is in it, it takes no room either. */
+.top-action-bar:has(button, a, mat-form-field) {
+  margin-bottom: var(--df-gap-item);
 }
 .no-data-row td {
-  text-align: center;
-  padding: 32px;
+  padding: var(--df-gap-block) 0;
   color: var(--df-text-2);
 }
 .user-management-card {
@@ -209,29 +467,181 @@ mat-form-field {
 /* ---- layout vocabulary for pages ---- */
 /* A group of related content on a page. */
 .df-section {
-  margin-top: 40px;
+  margin-top: var(--df-gap-section);
 
   > h2 {
-    margin: 0 0 16px;
-    font-size: var(--df-font-size-xl);
-    line-height: 1.2;
+    margin: 0 0 var(--df-gap-item);
+    font: var(--df-type-section);
   }
 }
 /* One readable column of fields. */
 .df-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  max-width: 720px;
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
 }
 /* A field keeps its height when the one beside it has a hint or an error. */
 .df-form-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   align-items: start;
-  gap: 20px 16px;
+  gap: var(--df-gap-item);
 }
-/* Save and cancel, always in reach on long forms. Primary first. */
+/* The browser's own fields look like those of Material: <label class="df-field">
+   with its words and the field in it. .df-input is a field without the label. */
+.df-field {
+  display: grid;
+  gap: var(--df-gap-word);
+  align-content: start;
+  min-width: 0;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+.df-input,
+.df-field > :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--df-control);
+  margin: 0;
+  padding: 0 var(--df-inset);
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  background: var(--df-field);
+  color: var(--df-text);
+  font: var(--df-type-field);
+  letter-spacing: 0;
+
+  &::placeholder {
+    color: var(--df-text-2);
+    opacity: 1;
+  }
+  &:hover {
+    border-color: var(--df-text);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: -1px;
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--df-danger);
+    outline-color: var(--df-danger);
+  }
+}
+select.df-input,
+.df-field > select {
+  appearance: none;
+  padding-right: calc(2 * var(--df-inset) + var(--df-gap-control));
+  background: var(--df-field)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23898984' stroke-width='1.4'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right var(--df-inset) center;
+  text-overflow: ellipsis;
+}
+textarea.df-input,
+.df-field > textarea {
+  height: auto;
+  padding-block: var(--df-gap-control);
+  resize: vertical;
+}
+/* A field in a toolbar with something in front of what is typed: the drawing of
+   a search, the beginning of an address. A <label> with its <input>. */
+.df-search {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-control);
+  box-sizing: border-box;
+  /* In a column with a list below it, it would be squeezed. */
+  min-height: var(--df-control);
+  height: var(--df-control);
+  padding: 0 var(--df-inset);
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  background: var(--df-field);
+  color: var(--df-text-2);
+  font: var(--df-type-field);
+
+  &:hover {
+    border-color: var(--df-text);
+  }
+  /* One ring, round the field; the input has none of its own. */
+  &:focus-within {
+    border-color: var(--df-text);
+    box-shadow: 0 0 0 1px var(--df-text);
+  }
+  > .mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+  > input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--df-text);
+    font: inherit;
+
+    &::placeholder {
+      color: var(--df-text-2);
+      opacity: 1;
+    }
+  }
+}
+/* The browser's own checkbox and its word: counts with the next press. */
+.df-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--df-gap-control);
+  min-height: var(--df-control-word);
+  cursor: pointer;
+
+  > input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--df-text);
+  }
+}
+@mixin word-below {
+  > .mat-mdc-button {
+    justify-content: flex-start;
+    width: 100%;
+    margin: 0;
+  }
+}
+/* A field and the buttons that send it: they stand on the line of the field, not
+   on that of its label. */
+.df-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--df-gap-control);
+
+  > mat-form-field {
+    flex: 1 1 240px;
+    max-width: var(--df-field-l);
+  }
+  > .mat-mdc-button-base {
+    margin-top: var(--df-label);
+  }
+  /* A word stands further off than a frame, and at the left edge when it moves
+     into the next line. */
+  &:has(> .mat-mdc-button) {
+    column-gap: var(--df-gap-item);
+  }
+  /* Below the field there is no name to stand beside. */
+  @include phone {
+    @include word-below;
+  }
+  @include phone-part {
+    @include word-below;
+  }
+}
+/* Save and the way out, always in reach on long forms. The main one first. */
 .df-actions {
   position: sticky;
   bottom: 0;
@@ -239,9 +649,9 @@ mat-form-field {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 32px;
-  padding: 16px 0;
+  gap: var(--df-gap-control);
+  margin-top: var(--df-gap-block);
+  padding: var(--df-gap-item) 0;
   border-top: 1px solid var(--df-border);
   background: var(--df-bg);
 
@@ -250,26 +660,97 @@ mat-form-field {
     flex: 1 0 100%;
   }
 }
-/* A hairline list: rows in one surface, not a card per item. */
+/* Behind a fold the bar needs no line of its own: the last line of the fold is
+   the line of the bar, and stays with it. */
+df-disclosure:has(+ .df-actions),
+#{$fold}:has(+ .df-actions) > df-disclosure,
+.df-form:has(+ .df-actions) > df-disclosure:last-child {
+  border-bottom: 0;
+}
+df-disclosure + .df-actions,
+#{$fold}:has(> df-disclosure) + .df-actions,
+.df-form:has(> df-disclosure:last-child) + .df-actions {
+  margin-top: 0;
+}
+/* Folds and the bar of a form end where its fields do. */
+.df-form + df-disclosure {
+  margin-top: var(--df-gap-block);
+}
+.df-form + df-disclosure,
+.df-form + df-disclosure ~ :is(df-disclosure, .df-actions) {
+  max-width: var(--df-measure);
+}
+/* As wide as the form it saves. */
+.df-form > .df-actions,
+.df-form + .df-actions {
+  max-width: var(--df-measure);
+}
+/* In one group all distances are equal, and a word needs more room than a
+   frame. */
+.df-actions:has(> .mat-mdc-button, > .act),
+.action-bar:has(> .mat-mdc-button, > .act),
+.top-action-bar:has(> .mat-mdc-button, > .act),
+body .mat-mdc-dialog-actions:has(> .mat-mdc-button, > .act) {
+  gap: var(--df-gap-control) var(--df-gap-item);
+}
+/* Rows on the page: a line where they begin, one below each, no box. */
 .df-list {
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
+  border-top: 1px solid var(--df-text);
 
-  > * + * {
-    border-top: 1px solid var(--df-border-2);
+  > * {
+    box-sizing: border-box; /* the line counts to the height of the row */
+    border-bottom: 1px solid var(--df-border);
+    /* Pages of before still give their rows the inner space of a box. */
+    padding-inline: 0 !important;
+  }
+}
+/* A plain <table>, like those of Material: text begins on the page edge, ink
+   below the head, grey below each row. .num is a number, .fit as wide as its
+   content. */
+.df-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+
+  :is(th, td) {
+    box-sizing: border-box;
+    height: var(--df-row);
+    padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+    font-weight: 400;
+
+    &:last-child {
+      padding-right: 0;
+    }
+    /* A control fits into the row. */
+    &:has(> :is(.mat-mdc-button-base, .mat-mdc-slide-toggle, .act)) {
+      padding-block: var(--df-row-fit);
+    }
+  }
+  thead th {
+    height: var(--df-head);
+    border-bottom-color: var(--df-text);
+    color: var(--df-text-2);
+    font: var(--df-type-small);
+    vertical-align: bottom;
+  }
+  .num {
+    text-align: right;
+  }
+  .fit {
+    width: 1%;
+    white-space: nowrap;
   }
 }
 /* A black code panel, the same in every theme. */
 .df-code {
   margin: 0;
-  padding: 16px 20px;
+  padding: var(--df-inset) var(--df-gap-item);
   overflow: auto;
-  border-radius: var(--df-radius);
   background: var(--df-code-bg);
   color: var(--df-code-text);
-  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
+  font: var(--df-type-code);
 }

@@ -7,9 +7,13 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RouterTestingModule } from '@angular/router/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
+import { AiAgent } from '../shared/access/ai-agents';
+import { DfAiAgentsService } from '../shared/access/df-ai-agents.service';
+import { DfStopAgentService } from '../shared/calls/df-stop-agent.service';
 import { UsageService } from '../adf-ai-usage/services/usage.service';
 import { DfSnackbarService } from '../shared/services/df-snackbar.service';
+import { DfCallsService } from '../shared/calls/df-calls.service';
 import { DfAgentsComponent } from './df-agents.component';
 
 const AGENT = {
@@ -36,11 +40,17 @@ const CALL = {
 };
 
 describe('DfAgentsComponent', () => {
+  const log = { tools: jest.fn(() => of<unknown>(null)), calls: jest.fn() };
   let fixture: ComponentFixture<DfAgentsComponent>;
   let component: DfAgentsComponent;
   let http: HttpTestingController;
   const usage = { loadAll: jest.fn() };
   const snackbar = { openSnackBar: jest.fn() };
+  const connected$ = new BehaviorSubject<AiAgent[] | null>([]);
+  const stops = {
+    stop: jest.fn(() => of(undefined)),
+    start: jest.fn(() => of(undefined)),
+  };
 
   const el = () => fixture.nativeElement as HTMLElement;
   const isAgents = (r: { method: string; url: string }) =>
@@ -48,6 +58,7 @@ describe('DfAgentsComponent', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    connected$.next([]);
     const names = new Map([[1, 'x']]);
     usage.loadAll.mockReturnValue(
       of({
@@ -74,6 +85,9 @@ describe('DfAgentsComponent', () => {
         provideNoopAnimations(),
         { provide: UsageService, useValue: usage },
         { provide: DfSnackbarService, useValue: snackbar },
+        { provide: DfAiAgentsService, useValue: { live$: connected$ } },
+        { provide: DfStopAgentService, useValue: stops },
+        { provide: DfCallsService, useValue: log },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -87,7 +101,7 @@ describe('DfAgentsComponent', () => {
   /** Answers everything the page asked for. */
   function answer(
     agents: object[],
-    users = [{ id: 2, name: 'Priya' }],
+    users = [{ id: 2, name: 'Paula' }],
     alerts: object[] = []
   ): void {
     http
@@ -113,13 +127,76 @@ describe('DfAgentsComponent', () => {
     answer([AGENT]);
     expect(component.rows[0]).toMatchObject({
       role: 'Claims analyst',
-      owner: 'Priya',
+      owner: 'Paula',
       state: 'active',
       requests: 2,
       maskedKey: 'abcdef…wxyz',
     });
     expect(component.pendingRequests).toHaveLength(1);
     expect(el().textContent).not.toContain(AGENT.apiKey);
+  });
+
+  it('lists what comes in through a server or a key, and stops it', () => {
+    const agent = {
+      id: 'server:5',
+      kind: 'server',
+      recordId: 5,
+      name: 'Data agent',
+      active: true,
+      path: '/ai/mcp/5',
+      keyIds: [],
+      ownKeys: [],
+      roleId: null,
+    } as AiAgent;
+    connected$.next([agent, { ...agent, id: 'record:7', kind: 'record' }]);
+    answer([]);
+    const rows = el().querySelectorAll(
+      '[data-testid="agents-connected"] tbody tr'
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/ai/mcp/5');
+    rows[0].querySelector<HTMLElement>('[data-testid="agent-stop"]')?.click();
+    expect(stops.stop).toHaveBeenCalledWith(agent);
+    connected$.next([{ ...agent, active: false }]);
+    fixture.detectChanges();
+    const start = jest.spyOn(component, 'start');
+    el().querySelector<HTMLElement>('[data-testid="agent-start"]')?.click();
+    expect(start).toHaveBeenCalledWith({ ...agent, active: false });
+    expect(el().querySelector('[data-testid="agent-stop"]')).toBeNull();
+  });
+
+  it('says that an agent was only tested, and when', () => {
+    log.tools.mockImplementation(((_: string, { console: own }: any) =>
+      of(
+        own === false
+          ? { rows: [], before: null }
+          : { rows: [{ at: new Date(), outcome: 'ok' }], before: null }
+      )) as never);
+    connected$.next([
+      {
+        id: 'server:5',
+        kind: 'server',
+        recordId: 5,
+        name: 'Data agent',
+        active: true,
+        path: '/ai/mcp/5',
+        keyIds: [],
+        ownKeys: [],
+        roleId: null,
+      },
+    ]);
+    answer([]);
+    expect(
+      el().querySelector('[data-testid="agent-last"]')?.textContent
+    ).toContain('agents.onlyTested');
+    log.tools.mockImplementation(() => of(null));
+  });
+
+  it('lists what connects where agents have no key of their own', () => {
+    http
+      .expectOne(isAgents)
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    expect(component.loadError).toBe('');
   });
 
   it('names agent alerts in the words of the Alerts page', () => {
@@ -138,30 +215,16 @@ describe('DfAgentsComponent', () => {
     expect(el().querySelector('a[href="/alerts"]')).toBeTruthy();
   });
 
-  it('asks for an owner before it sends a new agent', () => {
-    answer(
-      [],
-      [
-        { id: 2, name: 'Priya' },
-        { id: 3, name: 'Tom' },
-      ]
-    );
-    component.openNew();
-    component.form.patchValue({ name: 'triage', roleId: 1 });
+  it('has one way in, and changes what is there', () => {
+    answer([AGENT]);
+    fixture.detectChanges();
+    expect(el().querySelector('[data-testid="agents-new"]')).toBeNull();
+    component.startEdit(AGENT);
+    component.form.patchValue({ keyTtlHours: 8 });
     component.save();
     http.expectNone(r => r.method === 'POST');
-    expect(component.form.controls.ownerId.touched).toBe(true);
-
-    component.form.patchValue({ ownerId: 3 });
-    component.save();
-    const post = http.expectOne(r => r.method === 'POST');
-    expect(post.request.body.resource[0]).toEqual({
-      name: 'triage',
-      description: '',
-      roleId: 1,
-      ownerId: 3,
-      keyTtlHours: 4,
-    });
+    const patch = http.expectOne(r => r.method === 'PATCH');
+    expect(patch.request.body).toMatchObject({ keyTtlHours: 8 });
   });
 
   it('keeps the form and says why when the server refuses', () => {
@@ -210,7 +273,7 @@ describe('DfAgentsComponent', () => {
     expect(component.filteredCalls).toHaveLength(2);
   });
 
-  it('moves the focus to the next agent after a delete, then to Create agent', () => {
+  it('moves the focus to the next agent after a delete, then to the way to connect one', () => {
     jest.useFakeTimers();
     document.body.appendChild(el());
     answer([AGENT, { ...AGENT, id: 8 }]);
@@ -228,5 +291,57 @@ describe('DfAgentsComponent', () => {
     reload([]);
     expect(document.activeElement?.closest('df-empty-state')).toBeTruthy();
     jest.useRealTimers();
+  });
+
+  it('starts a stopped agent the way it is started everywhere', () => {
+    const agent = { id: 'server:5', kind: 'server', recordId: 5 } as AiAgent;
+    component.start(agent);
+    expect(stops.start).toHaveBeenCalledWith(agent);
+  });
+
+  it('says that it read again when somebody asked for it', () => {
+    answer([]);
+    snackbar.openSnackBar.mockClear();
+    component.refreshNow();
+    http.match(isAgents).forEach(r => r.flush({ resource: [] }));
+    expect(snackbar.openSnackBar).toHaveBeenCalledWith(
+      expect.stringContaining('agents.refreshed'),
+      'success'
+    );
+  });
+
+  it('says when an agent last called and how much was refused', () => {
+    const day = 86_400_000;
+    const at = (days: number) => new Date(Date.now() - days * day);
+    log.tools.mockReturnValueOnce(
+      of({
+        rows: [
+          { at: at(0), outcome: 'refused' },
+          { at: at(1), outcome: 'ok' },
+          { at: at(9), outcome: 'refused' },
+        ],
+        before: null,
+      })
+    );
+    connected$.next([
+      {
+        id: 'server:5',
+        kind: 'server',
+        recordId: 5,
+        name: 'Data agent',
+        server: 'data_agent',
+        active: true,
+        path: '/ai/mcp/5',
+      },
+    ] as never);
+    answer([]);
+    const cell = (id: string) =>
+      el().querySelector(`[data-testid="${id}"]`)?.textContent?.trim();
+    expect(cell('agent-last')).toMatch(/^today/);
+    expect(cell('agent-refused')).toBe('1');
+    expect(log.tools).toHaveBeenLastCalledWith(
+      'data_agent',
+      expect.objectContaining({ console: false })
+    );
   });
 });

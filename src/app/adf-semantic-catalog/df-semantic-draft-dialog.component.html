@@ -74,9 +74,9 @@
           class="count"
           aria-live="polite"
           data-testid="semantic-draft-tables-picked"
-          [class.draft__count--over]="tooManyTables"
-          >{{ tablesNote }}</span
-        >
+          >{{ tablesNote
+          }}<i *ngIf="tooManyTables" class="df-square no" aria-hidden="true"></i
+        ></span>
       </div>
       <df-picker-list
         *ngIf="tablesKnown"
@@ -115,15 +115,12 @@
     </mat-checkbox>
 
     <button
-      mat-button
       type="button"
-      class="more-options draft__more"
+      class="df-fold draft__more"
       data-testid="semantic-draft-options"
       aria-controls="semantic-draft-options"
       [attr.aria-expanded]="moreOptions"
       (click)="moreOptions = !moreOptions">
-      <mat-icon
-        [svgIcon]="moreOptions ? 'expand_less' : 'expand_more'"></mat-icon>
       {{ 'semanticCatalog.draft.options' | transloco }}
     </button>
     <div class="draft__options" id="semantic-draft-options">
@@ -174,7 +171,7 @@
         {{ 'semanticCatalog.draft.saved' | transloco }}
         <span class="count">{{ r.entries.length }}</span>
       </h3>
-      <ul>
+      <ul class="df-list">
         <li *ngFor="let e of r.entries">
           {{ e.name }}
           <span class="quiet">{{
@@ -198,7 +195,7 @@
           {{ 'semanticCatalog.draft.' + group.label | transloco }}
           <span class="count">{{ group.rows.length }}</span>
         </h3>
-        <ul>
+        <ul class="df-list">
           <li *ngFor="let row of group.rows">
             {{ row.name || ('semanticCatalog.unnamed' | transloco) }}
             <p class="quiet">{{ row.reason }}</p>
@@ -231,11 +228,11 @@
   role="alert"
   data-testid="semantic-draft-error"
   *ngIf="error">
-  {{ problem.text }}
+  {{ problem.text }}<i class="df-square no" aria-hidden="true"></i>
   <span *ngIf="problem.detail" class="draft__detail">{{ problem.detail }}</span>
 </p>
 
-<mat-dialog-actions align="end">
+<mat-dialog-actions>
   <mat-progress-bar
     *ngIf="running"
     class="progress"
@@ -249,6 +246,17 @@
     <span class="draft__clock" aria-hidden="true">{{ clock }}</span>
   </span>
   <button
+    *ngIf="!report && !running && connections?.length"
+    #runButton
+    mat-flat-button
+    color="primary"
+    type="button"
+    data-testid="semantic-draft-run"
+    [disabled]="!canRun"
+    (click)="run()">
+    {{ 'semanticCatalog.draft.run' | transloco }}
+  </button>
+  <button
     #cancelButton
     mat-button
     type="button"
@@ -260,16 +268,5 @@
         : 'semanticCatalog.actions.cancel'
       ) | transloco
     }}
-  </button>
-  <button
-    *ngIf="!report && !running && connections?.length"
-    #runButton
-    mat-flat-button
-    color="primary"
-    type="button"
-    data-testid="semantic-draft-run"
-    [disabled]="!canRun"
-    (click)="run()">
-    {{ 'semanticCatalog.draft.run' | transloco }}
   </button>
 </mat-dialog-actions>

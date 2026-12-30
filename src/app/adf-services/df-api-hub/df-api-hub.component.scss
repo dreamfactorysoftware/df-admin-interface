@@ -1,3 +1,5 @@
+@use '../../../styles/screens' as *;
+
 :host {
   display: block;
 }
@@ -6,22 +8,29 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: var(--df-gap-item) var(--df-gap-block);
 }
 .address,
-.actions {
+.actions,
+.ways {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: var(--df-gap-word) var(--df-gap-item);
   min-width: 0;
 }
 .actions {
-  gap: 8px;
+  row-gap: var(--df-gap-control);
+}
+.light {
+  flex: none;
+
+  > .port {
+    margin-right: var(--df-gap-control);
+  }
 }
 code {
   min-width: 0;
-  font-size: var(--df-font-size-md);
   overflow-wrap: anywhere;
 }
 .type,
@@ -29,35 +38,43 @@ code {
   color: var(--df-text-2);
 }
 .about {
-  margin: 12px 0 0;
+  max-width: var(--df-measure);
+  margin: var(--df-gap-item) 0 0;
 }
 .health {
   display: block;
 
   &:not(:empty) {
-    margin-top: 20px;
+    margin-top: var(--df-gap-block);
+  }
+  &[hidden] {
+    display: none;
   }
 }
+df-api-problem:not(:has(.df-list)) {
+  display: none;
+}
 .live {
-  margin-top: 28px;
+  margin-top: var(--df-gap-block);
 }
 .off,
+.held,
 .unread {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-top: 20px;
-  padding: 12px 16px;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: var(--df-gap-block) 0 0;
 
   > * {
     margin: 0;
-    border: 0;
   }
   > df-error-detail {
     flex: 1 0 100%;
   }
+}
+.held {
+  margin-top: 0;
 }
 .unread {
   margin-top: 0;
@@ -65,33 +82,42 @@ code {
 .also {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 24px;
-  margin-top: 12px;
-  font-size: var(--df-font-size-sm);
-
-  a {
-    padding: 4px 0;
-    color: var(--df-text-2);
-  }
-  a:hover {
-    color: var(--df-text);
-  }
+  gap: var(--df-gap-word) var(--df-gap-item);
+  margin-top: var(--df-gap-item);
 }
 /* Keeps its place while the keys are read. */
 .reading {
-  min-height: 56px;
+  min-height: var(--df-row);
+}
+.tests {
+  margin: var(--df-gap-item) 0 0;
+  color: var(--df-text-2);
 }
 
-@media (max-width: 720px) {
+@include phone {
   .address {
     width: 100%;
+
+    /* The light and its word stand above a long address. */
+    .light {
+      flex-basis: 100%;
+    }
+    code {
+      flex: 1 1 0;
+    }
+    .type {
+      order: 1;
+      flex-basis: 100%;
+    }
   }
   .actions {
     width: 100%;
 
-    > a,
     > button {
       flex: 1 1 auto;
     }
+  }
+  .ways {
+    flex: 1 0 100%;
   }
 }

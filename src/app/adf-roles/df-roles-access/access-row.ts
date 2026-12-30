@@ -86,6 +86,7 @@ export function toRoleRow(
     verbMask: sum(access),
     requestorMask: sum(requester),
     filtered: !!advancedFilters?.length,
+    filters: advancedFilters?.length ? JSON.stringify(advancedFilters) : '',
   };
 }
 

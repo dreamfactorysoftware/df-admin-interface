@@ -47,10 +47,7 @@ export interface McpRemoveDialogResult {
         </mat-radio-button>
       </mat-radio-group>
     </div>
-    <div mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="dialogRef.close()">
-        Cancel
-      </button>
+    <div mat-dialog-actions>
       <button
         mat-flat-button
         color="warn"
@@ -58,6 +55,9 @@ export interface McpRemoveDialogResult {
         data-testid="mcp-remove-confirm"
         (click)="dialogRef.close({ clear })">
         Remove from server
+      </button>
+      <button mat-button type="button" (click)="dialogRef.close()">
+        Cancel
       </button>
     </div>
   `,

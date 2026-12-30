@@ -1,14 +1,15 @@
+@use './screens' as *;
+@use './drawings' as *;
+
 /* Shape and density Material does not expose as properties. */
 
 /* buttons */
 body .mdc-button {
-  height: var(--df-control-height);
-  padding: 0 14px;
+  height: var(--df-control);
+  padding: 0 var(--df-inset);
   border-radius: var(--df-radius-sm);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  font-weight: var(--df-font-weight-medium);
-  letter-spacing: 0.04em;
+  font: var(--df-type-label);
+  letter-spacing: var(--df-tracking-label);
   text-transform: uppercase;
   white-space: nowrap;
   box-shadow: none;
@@ -20,25 +21,61 @@ body .mdc-button {
 body .mat-mdc-button.mat-mdc-button-base,
 body .mat-mdc-outlined-button.mat-mdc-button-base,
 body .mat-mdc-unelevated-button.mat-mdc-button-base {
-  height: var(--df-control-height);
+  height: var(--df-control);
 }
-body .mat-mdc-button {
-  padding: 0 10px;
+/* The line of a frame counts to the inset, as in a field: words of framed and of
+   filled buttons and of fields below each other begin at one place. */
+body
+  :is(
+    .mat-mdc-outlined-button,
+    .mat-mdc-unelevated-button.mat-unthemed,
+    .mat-mdc-unelevated-button:is([disabled], [aria-disabled='true'])
+  ).mat-mdc-button-base {
+  padding: 0 calc(var(--df-inset) - 1px);
+}
+/* A word to press: no frame, so no inner space either. Its word stands where
+   the text around it begins. */
+body .mat-mdc-button.mat-mdc-button-base {
+  min-width: 0;
+  padding: 0;
+
+  .mat-mdc-button-persistent-ripple {
+    display: none;
+  }
+  .mdc-button__label {
+    text-decoration: underline;
+    text-decoration-color: var(--df-border-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 5px;
+  }
+  &:hover .mdc-button__label {
+    text-decoration-color: currentColor;
+  }
+  &:is([disabled], [aria-disabled='true']) .mdc-button__label {
+    text-decoration: none;
+  }
 }
 body .mat-mdc-unelevated-button.mat-unthemed:not([disabled]) {
   border: 1px solid var(--df-text);
 }
-body .mat-mdc-outlined-button:not([disabled]) {
+body .mat-mdc-unelevated-button:is([disabled], [aria-disabled='true']) {
+  border: 1px solid var(--df-border-strong);
+}
+body .mat-mdc-outlined-button:not([disabled], [aria-disabled='true']) {
   background-color: var(--df-field);
 }
-body .mat-mdc-unelevated-button.mat-primary:not([disabled]):hover {
+body
+  .mat-mdc-unelevated-button:is(.mat-primary, .mat-accent, .mat-warn):not(
+    [disabled],
+    [aria-disabled='true']
+  ):hover {
   background-color: var(--df-accent-hover);
 }
 /* icon + label */
 body .mdc-button .mdc-button__label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--df-gap-control);
 }
 body .mdc-button > .mat-icon,
 body .mdc-button .mdc-button__label > .mat-icon {
@@ -48,16 +85,17 @@ body .mdc-button .mdc-button__label > .mat-icon {
   flex: none;
 }
 body .mdc-button > .mat-icon {
-  margin-right: 8px;
+  margin-right: var(--df-gap-control);
 }
 body .mdc-button > .mat-icon[iconPositionEnd] {
-  margin: 0 0 0 8px;
+  margin: 0 0 0 var(--df-gap-control);
 }
 
 body .mat-mdc-icon-button.mat-mdc-button-base {
-  width: var(--df-control-height);
-  height: var(--df-control-height);
-  padding: calc((var(--df-control-height) - 18px) / 2);
+  width: var(--df-control);
+  height: var(--df-control);
+  /* design: the drawing stands in the middle of the button */
+  padding: calc((var(--df-control) - 18px) / 2);
   border-radius: var(--df-radius-sm);
   line-height: 0;
 
@@ -71,6 +109,7 @@ body .mat-mdc-icon-button.mat-mdc-button-base {
     height: 18px;
   }
   &:not([disabled]):hover {
+    background-color: var(--df-hover);
     color: var(--df-text);
   }
 }
@@ -79,68 +118,180 @@ body .mat-mdc-icon-button.mat-mdc-button-base {
   display: none !important;
 }
 
-/* text fields */
+/* ---- fields ----
+   The name stands above the field, always, and the field is one box: Material
+   draws the frame in three pieces with a gap for the name, so its pieces go and
+   the wrapper has the frame. The line of the frame counts into the height. */
+$box: '.mat-mdc-text-field-wrapper.mdc-text-field--outlined';
+
 body .mat-mdc-form-field {
-  --mat-form-field-container-height: var(--df-field-height);
-  /* Material also sizes the gap in the outline from this. */
-  --mat-mdc-form-field-floating-label-scale: 0.86;
+  --mat-form-field-container-height: var(--df-control);
+}
+body
+  .mat-mdc-form-field:has(.mdc-floating-label):not(
+    :has(.mdc-floating-label .cdk-visually-hidden)
+  ) {
+  padding-top: var(--df-label);
+}
+body .mat-mdc-form-field:has(.mdc-floating-label .cdk-visually-hidden) label {
+  position: static;
+}
+body .mat-mdc-form-field #{$box} {
+  box-sizing: border-box;
+  /* The frame counts to the inset. */
+  padding: 0 calc(var(--df-inset) - 1px);
+  overflow: visible;
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  background-color: var(--df-field);
+
+  &:hover {
+    border-color: var(--df-text);
+  }
+  &.mdc-text-field--focused {
+    border-color: var(--df-text);
+    box-shadow: 0 0 0 1px var(--df-text);
+  }
+  &.mdc-text-field--invalid {
+    border-color: var(--df-danger);
+    box-shadow: 0 0 0 1px var(--df-danger);
+  }
+  &.mdc-text-field--disabled {
+    border-color: var(--df-border);
+    background-color: transparent;
+  }
+
+  .mdc-notched-outline__leading,
+  .mdc-notched-outline__trailing {
+    display: none;
+  }
+  .mdc-notched-outline .mdc-notched-outline__notch {
+    contain: none;
+    flex: 1 1 100%;
+    width: 100% !important; /* Material writes the width of the gap here */
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    clip-path: none;
+  }
+  .mat-mdc-floating-label.mdc-floating-label {
+    position: absolute;
+    top: calc(-1 * var(--df-label) - 1px);
+    right: 0;
+    left: -1px;
+    width: auto;
+    max-width: none;
+    transform: none !important; /* moved by script beside an icon */
+    transition: none;
+    animation: none;
+    font: var(--df-type-small);
+    letter-spacing: normal;
+    color: var(--df-text-2);
+    text-overflow: ellipsis;
+  }
 }
 body
   .mat-mdc-text-field-wrapper.mdc-text-field
   .mat-mdc-form-field-flex
   .mat-mdc-form-field-infix {
-  min-height: var(--df-field-height);
-  padding-top: calc((var(--df-field-height) - 24px) / 2);
-  padding-bottom: calc((var(--df-field-height) - 24px) / 2);
+  min-height: calc(var(--df-control) - 2px);
+  /* design: one line fills the height of a control */
+  padding-block: calc((var(--df-control) - 2px - 2rem) / 2);
 }
 body
   .mat-mdc-text-field-wrapper
   .mat-mdc-form-field-flex
   .mat-mdc-form-field-infix
   input.mat-mdc-input-element {
-  height: 24px;
+  height: 2rem;
+}
+body .mat-mdc-input-element {
+  /* design: one line fills the height of a control */
+  line-height: 2rem;
+}
+/* The name does not stand in the field, so the example may at once. */
+body
+  .mat-mdc-form-field.mat-form-field-hide-placeholder
+  .mat-mdc-input-element::placeholder {
+  color: var(--df-text-faint) !important;
+  opacity: 1;
+  -webkit-text-fill-color: currentColor !important;
 }
 body
-  .mat-mdc-text-field-wrapper
-  .mat-mdc-form-field-flex
-  .mat-mdc-floating-label {
-  top: calc(var(--df-field-height) / 2);
+  .mat-mdc-form-field.mat-form-field-hide-placeholder
+  .mat-mdc-select-placeholder {
+  color: var(--df-text-faint);
+  -webkit-text-fill-color: currentColor;
 }
+body .mat-mdc-form-field-icon-prefix > .mat-icon {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-right: var(--df-gap-control);
+  padding: 0;
+  color: var(--df-text-2);
+}
+/* A button in the field ends where the field does. */
 body
-  .mat-mdc-text-field-wrapper.mdc-text-field--outlined
-  .mdc-notched-outline--upgraded
-  .mdc-floating-label--float-above {
-  transform: translateY(calc(var(--df-field-height) / -2 - 7px))
-    scale(var(--mat-mdc-form-field-floating-label-scale));
+  .mat-mdc-form-field-has-icon-suffix
+  .mat-mdc-text-field-wrapper.mdc-text-field:has(
+    .mat-mdc-form-field-icon-suffix .mat-mdc-icon-button
+  ) {
+  padding-right: 0;
 }
-body .mat-mdc-text-field-wrapper.mdc-text-field--outlined {
-  background-color: var(--df-field);
-  border-radius: var(--df-radius-sm);
+body .mat-mdc-form-field-icon-suffix > .mat-icon {
+  width: 16px;
+  height: 16px;
+  padding: 0;
 }
+body .mat-mdc-form-field-subscript-wrapper {
+  font: var(--df-type-small);
+}
+/* An empty line of Material's, above a hint with a block in it. */
+body .mat-mdc-form-field-bottom-align::before {
+  display: none;
+}
+body .mat-mdc-form-field-hint-wrapper,
+body .mat-mdc-form-field-error-wrapper {
+  padding: 0;
+}
+/* A field that keeps room below itself keeps the distance to the next field, and
+   an error adds to it instead of touching the next label. */
 body
-  .mdc-text-field--outlined:not(.mdc-text-field--disabled)
-  .mdc-notched-outline__leading,
-body
-  .mdc-text-field--outlined:not(.mdc-text-field--disabled)
-  .mdc-notched-outline__trailing {
-  border-radius: 0;
+  .mat-mdc-form-field-subscript-wrapper:not(
+    .mat-mdc-form-field-subscript-dynamic-size
+  ) {
+  padding-bottom: var(--df-gap-item);
+
+  .mat-mdc-form-field-hint-wrapper,
+  .mat-mdc-form-field-error-wrapper {
+    position: static;
+  }
 }
-body .mat-mdc-form-field .mdc-floating-label--float-above {
-  font-weight: var(--df-font-weight-medium);
-}
-/* the floated label sits on the field's white, not on the page */
-body .mdc-notched-outline--notched .mdc-notched-outline__notch {
-  border-top: none;
-}
-body .mat-mdc-form-field-error,
-body .mat-mdc-form-field-hint {
-  font-size: var(--df-font-size-xs);
+body .mat-mdc-form-field-hint-wrapper:has(.mat-mdc-form-field-hint),
+body .mat-mdc-form-field-error-wrapper {
+  padding-top: var(--df-gap-word);
 }
 body .mat-mdc-form-field-hint {
   color: var(--df-text-2);
 }
 body .mat-mdc-form-field-error {
   color: var(--df-danger);
+}
+/* The arrow of a choice is the one that opens everything else. */
+body .mat-mdc-select-arrow-wrapper {
+  height: 2rem;
+  padding-left: var(--df-gap-control);
+}
+body .mat-mdc-select-arrow {
+  @include arrow;
+  @include arrow-down;
+  margin-right: var(--df-gap-word);
+
+  svg {
+    display: none;
+  }
 }
 
 /* a panel that slides in from the right */
@@ -160,8 +311,16 @@ body div.mat-mdc-autocomplete-panel {
 }
 body .mat-mdc-menu-item,
 body .mat-mdc-option {
-  min-height: max(36px, var(--df-control-height));
-  font-size: var(--df-font-size-sm);
+  min-height: var(--df-control);
+  padding: 0 var(--df-inset);
+  font: var(--df-type-body);
+}
+body .mat-mdc-option .mat-pseudo-checkbox {
+  margin-right: var(--df-gap-control);
+}
+/* What cannot be undone is the last one, below a line. */
+body .mat-mdc-menu-item.df-menu-last:not(:first-child) {
+  border-top: 1px solid var(--df-border);
 }
 body .mat-mdc-menu-item .mat-icon {
   width: 18px;
@@ -180,21 +339,38 @@ body .cdk-overlay-dark-backdrop {
   background: rgba(20, 20, 20, 0.45);
 }
 body .mat-mdc-dialog-title {
-  padding: 20px 24px 8px;
-  font-size: var(--df-font-size-xl);
-  font-weight: 400;
-  letter-spacing: var(--df-tracking-tight);
+  margin-bottom: 0;
+  padding: var(--df-gap-block) var(--df-gap-block) var(--df-gap-item);
 }
 /* Material's spacer before the title would push its first line to the right. */
 body .mat-mdc-dialog-title::before {
   content: none;
 }
+/* The title brings its distance. Also where a form stands between the two. A
+   little is left for the ring round a first field. */
+body .mat-mdc-dialog-container .mat-mdc-dialog-content.mat-mdc-dialog-content {
+  padding: var(--df-gap-word) var(--df-gap-block) 0;
+}
+/* The main one first, at the edge of the text; the way out last, as a word. */
 body .mat-mdc-dialog-actions {
-  padding: 8px 24px 24px;
+  // Also between two that a narrow screen puts below each other.
+  gap: var(--df-gap-control);
+  justify-content: flex-start;
+  min-height: 0;
+  padding: var(--df-gap-block);
+
+  .mat-mdc-button-base + .mat-mdc-button-base {
+    margin-left: 0;
+  }
+  /* What is said about the buttons stands above them. */
+  > :is(p, span):not(.cdk-visually-hidden) {
+    flex: 1 0 100%;
+    margin: 0;
+  }
 }
 body .mat-mdc-tooltip .mdc-tooltip__surface {
-  font-size: var(--df-font-size-xs);
-  padding: 6px 8px;
+  font: var(--df-type-small);
+  padding: var(--df-gap-control);
   max-width: 280px;
 }
 /* The toast draws its own surface (df-message). */
@@ -204,30 +380,12 @@ body .mat-mdc-snack-bar-container .mdc-snackbar__surface {
 /* A toast stands above the save bar, never on it. The pane around it still
    reaches down over the bar, so it lets clicks through. */
 body:has(.df-actions) .mat-mdc-snack-bar-container {
-  margin-bottom: calc(var(--df-control-height) + 40px);
+  /* design: keeps clear of what floats below */
+  margin-bottom: calc(var(--df-control) + 40px);
   pointer-events: auto;
 }
 body:has(.df-actions) .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
   pointer-events: none;
-}
-/* Beside the open navigation (236px) it stays inside that, off the page. */
-body:has(.shell.nav-open) .mat-mdc-snack-bar-container {
-  width: 220px;
-  margin: 8px;
-
-  .mdc-snackbar__surface {
-    min-width: 0;
-    width: 100%;
-  }
-  .alert-container {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .alert-message {
-    flex-basis: 80px;
-    max-height: 40vh;
-    overflow-y: auto;
-  }
 }
 .df-usage-tooltip .mdc-tooltip__surface {
   white-space: pre-line;
@@ -236,58 +394,156 @@ body:has(.shell.nav-open) .mat-mdc-snack-bar-container {
 /* cards and panels */
 body .mat-mdc-card {
   border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  box-shadow: none;
-}
-body .mat-toolbar {
+  border-radius: 0;
   box-shadow: none;
 }
 
-/* tables */
+/* A choice in a toolbar or a dense row, without the parts of a form field. */
+body .mat-mdc-select.df-select {
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--df-field-s);
+  height: var(--df-control);
+  padding: 0 var(--df-inset);
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  background: var(--df-field);
+  font: var(--df-type-body);
+  line-height: calc(var(--df-control) - 2px);
+
+  &:hover {
+    border-color: var(--df-text);
+  }
+  &:is(.mat-focused, :focus-visible) {
+    border-color: var(--df-text);
+    box-shadow: 0 0 0 1px var(--df-text);
+    outline: none;
+  }
+  &.mat-mdc-select-disabled {
+    border-color: var(--df-border);
+    background: none;
+  }
+  .mat-mdc-select-trigger {
+    height: calc(var(--df-control) - 2px);
+  }
+}
+
+/* tables: lines on the page, no box. Text begins on its edge. */
 body .mat-mdc-table {
   width: 100%;
 }
 body .mat-mdc-header-row {
-  height: 36px;
+  height: var(--df-head);
 }
 body .mat-mdc-header-cell {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-2xs);
-  font-weight: 400;
-  letter-spacing: var(--df-tracking-eyebrow);
-  text-transform: uppercase;
+  font: var(--df-type-small);
+  letter-spacing: normal;
   color: var(--df-text-2);
-  border-bottom: 1px solid var(--df-border);
+  border-bottom: 1px solid var(--df-text);
+}
+/* A head that sorts shows it without the pointer, with the arrow of everything
+   that opens: grey until it is the one that sorts, then ink and up or down. */
+body .mat-sort-header-arrow {
+  @include arrow(var(--df-border-strong));
+  @include arrow-behind;
+  @include arrow-down;
+  min-width: 0;
+  opacity: 1 !important; /* Material fades it by script */
+  transform: rotate(45deg) !important;
+
+  > * {
+    display: none;
+  }
+  .mat-sort-header:hover & {
+    border-color: var(--df-text);
+  }
+  [aria-sort='ascending'] &,
+  [aria-sort='descending'] & {
+    border-color: var(--df-text);
+  }
+  [aria-sort='ascending'] & {
+    @include arrow-up;
+    transform: rotate(-135deg) !important;
+  }
 }
 body .mat-mdc-row {
-  height: var(--df-row-height);
+  height: var(--df-row);
 }
-body .mat-mdc-cell {
-  border-bottom: 1px solid var(--df-border-2);
+body .mat-mdc-cell,
+body .mat-mdc-row:last-child > .mat-mdc-cell {
+  border-bottom: 1px solid var(--df-border);
 }
-body .mat-mdc-row:last-child .mat-mdc-cell {
-  border-bottom-color: transparent;
+body .mat-mdc-cell,
+body .mat-mdc-header-cell {
+  padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
+
+  &:last-child {
+    padding-right: 0;
+  }
+}
+/* A control fits into the row. */
+body .mat-mdc-cell:has(.mat-mdc-button-base, button.act, a.act) {
+  padding-block: var(--df-row-fit);
 }
 body .mat-mdc-row.clickable:hover .mat-mdc-cell {
   background-color: var(--df-hover);
 }
 
 body .mat-mdc-paginator {
+  margin-top: var(--df-gap-control);
   background: transparent;
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
+}
+/* Its four buttons are words (paginator-words.ts gives them). */
+body .mat-mdc-paginator .mat-mdc-paginator-container {
+  gap: 0 var(--df-gap-block);
+  min-height: var(--df-row);
+  padding: 0;
+}
+body .mat-mdc-paginator .mat-mdc-paginator-page-size {
+  margin: 0;
+}
+body .mat-mdc-paginator .mat-mdc-paginator-range-actions {
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+
+  .mat-mdc-paginator-range-label {
+    margin: 0;
+  }
+  .mat-mdc-icon-button.mat-mdc-button-base {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    padding: 0;
+    line-height: 1;
+
+    &:hover {
+      background: none;
+    }
+    svg {
+      display: none;
+    }
+    &::after {
+      font: var(--df-type-label);
+      letter-spacing: var(--df-tracking-label);
+      text-decoration: underline;
+      text-decoration-color: var(--df-border-strong);
+      text-decoration-thickness: 1px;
+      text-transform: uppercase;
+      text-underline-offset: 5px;
+      content: attr(aria-label);
+    }
+    &:hover::after {
+      text-decoration-color: currentColor;
+    }
+    &[disabled]::after {
+      color: var(--df-text-2);
+      text-decoration: none;
+    }
+  }
 }
 body .mat-mdc-paginator .mat-mdc-paginator-page-size-select {
-  --mat-form-field-container-height: 32px;
-  --df-field-height: 32px;
-  width: 72px;
-}
-body
-  .mat-mdc-paginator-page-size-select
-  .mat-mdc-text-field-wrapper.mdc-text-field
-  .mat-mdc-form-field-flex
-  .mat-mdc-form-field-infix {
-  padding-top: 4px;
-  padding-bottom: 4px;
+  width: 80px;
 }
 
 /* tabs */
@@ -296,20 +552,25 @@ body .mat-mdc-tab-header {
 }
 body .mat-mdc-tab .mdc-tab__text-label,
 body .mat-mdc-tab-link .mdc-tab__text-label {
-  font-size: var(--df-font-size-sm);
+  font: var(--df-type-body);
   letter-spacing: normal;
 }
 body .mat-mdc-tab.mdc-tab,
 body .mat-mdc-tab-link.mdc-tab {
-  min-width: 0;
-  padding: 0 14px;
   flex-grow: 0;
+  min-width: 0;
+  height: var(--df-row);
+  padding: 0;
+
+  + .mdc-tab {
+    margin-left: var(--df-gap-block);
+  }
 }
 body .mat-mdc-tab .mdc-tab-indicator__content--underline {
   border-top-width: 2px;
 }
 .mat-mdc-tab-body-content {
-  padding-top: 24px;
+  padding-top: var(--df-gap-block);
 }
 
 /* segmented controls */
@@ -320,9 +581,14 @@ body .mat-button-toggle-group.mat-button-toggle-group-appearance-standard {
   border-radius: var(--df-radius-sm);
 }
 body .mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
-  padding: 0 12px;
-  line-height: calc(var(--df-control-height) - 2px);
-  font-size: var(--df-font-size-sm);
+  /* The line before a part counts to the inset. */
+  padding: 0 calc(var(--df-inset) - 1px);
+  font: var(--df-type-body);
+  line-height: calc(var(--df-control) - 2px);
+}
+/* Chosen is a line below the word, as in a tab. A black part would say "covered". */
+body .mat-button-toggle-appearance-standard.mat-button-toggle-checked {
+  box-shadow: inset 0 -2px var(--df-text);
 }
 /* The group clips what is drawn around a segment, so the ring goes inside. */
 body .mat-button-toggle-button:focus-visible,
@@ -344,9 +610,9 @@ body .mat-button-toggle-button:focus-visible,
     flex: 1 0 auto;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    height: calc(var(--df-control-height) - 2px);
-    padding: 0 12px;
+    gap: var(--df-gap-control);
+    height: calc(var(--df-control) - 2px);
+    padding: 0 calc(var(--df-inset) - 1px);
     border: 0;
     background: var(--df-field);
     color: var(--df-text-2);
@@ -360,9 +626,9 @@ body .mat-button-toggle-button:focus-visible,
     &:hover {
       color: var(--df-text);
     }
-    &[aria-pressed='true'] {
-      background: var(--df-accent);
-      color: var(--df-accent-contrast);
+    &:is([aria-pressed='true'], [aria-checked='true']) {
+      box-shadow: inset 0 -2px var(--df-text);
+      color: var(--df-text);
     }
   }
 }
@@ -372,7 +638,37 @@ body .mat-mdc-standard-chip {
   border-radius: var(--df-radius-sm);
 }
 body .mdc-form-field > label {
+  padding-left: var(--df-gap-control);
   color: var(--df-text);
+}
+body .mdc-form-field--align-end > label {
+  padding: 0 var(--df-gap-control) 0 0;
+}
+/* Without words the box or switch ends where its column does. */
+body .mdc-form-field > label:empty {
+  padding: 0;
+}
+/* The box begins where the text around it does. */
+body .mat-mdc-checkbox .mdc-checkbox {
+  --mdc-checkbox-state-layer-size: 18px;
+
+  .mdc-checkbox__native-control:focus-visible ~ .mdc-checkbox__background {
+    outline: 2px solid var(--df-text);
+    outline-offset: 2px;
+  }
+}
+body .mat-mdc-radio-button .mdc-radio {
+  --mdc-radio-state-layer-size: 20px;
+
+  .mdc-radio__native-control:focus-visible ~ .mdc-radio__background {
+    border-radius: 50%;
+    outline: 2px solid var(--df-text);
+    outline-offset: 2px;
+  }
+}
+body .mat-mdc-checkbox .mdc-form-field,
+body .mat-mdc-radio-button .mdc-form-field {
+  min-height: var(--df-control-word);
 }
 body .mat-mdc-slide-toggle .mdc-switch__icons {
   display: none;
@@ -382,9 +678,6 @@ body .mat-mdc-slide-toggle .mdc-switch__handle-track {
   left: 3px;
   width: calc(100% - 20px);
 }
-body .mat-mdc-slide-toggle .mdc-form-field > label {
-  padding-left: 8px;
-}
 body .mat-mdc-slide-toggle .mdc-switch--disabled + label,
 body .mat-mdc-checkbox.mat-mdc-checkbox-disabled label {
   color: var(--df-text-2);
@@ -392,27 +685,25 @@ body .mat-mdc-checkbox.mat-mdc-checkbox-disabled label {
 body .mdc-checkbox__background {
   border-radius: var(--df-radius-sm);
 }
+/* The grid of 24 is drawn 14 wide: 1.4px on the screen like every drawing. */
+body .mdc-checkbox .mdc-checkbox__checkmark-path {
+  stroke-width: 2.4px;
+}
 
 /* Fingers: controls that do not take their height from the tokens. */
-@media (pointer: coarse), (max-width: 599px) {
-  body .mat-mdc-header-row {
-    height: 44px;
-  }
-  body .mat-mdc-paginator .mat-mdc-paginator-page-size-select {
-    --mat-form-field-container-height: 44px;
-    --df-field-height: 44px;
-  }
+@include touch {
   /* The group's border is not part of a segment. */
   body .mat-button-toggle-appearance-standard .mat-button-toggle-button {
     min-width: 44px;
   }
+  /* One line of each lies under the edge of the group. */
   body .mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
-    padding: 0 10px;
-    line-height: 44px;
+    height: calc(var(--df-control) + 1px);
+    line-height: var(--df-control);
   }
   .df-segments > button {
     min-width: 44px;
-    height: 44px;
+    height: calc(var(--df-control) + 1px);
   }
   /* Segments that do not fit go to a second row. Each one draws its top and
      left line, and the group clips those at its own edge. */
@@ -426,6 +717,7 @@ body .mdc-checkbox__background {
     .mat-button-toggle.mat-button-toggle-appearance-standard,
   .df-segments > button {
     flex: 1 0 auto;
+    /* design: two lines would lie side by side */
     margin: -1px 0 0 -1px;
     border: 0 solid var(--df-border);
     border-width: 1px 0 0 1px;
@@ -434,16 +726,12 @@ body .mdc-checkbox__background {
   body .mat-mdc-checkbox-touch-target,
   body .mat-mdc-radio-touch-target {
     display: block;
-    width: 44px;
-    height: 44px;
-  }
-  body .mat-mdc-checkbox .mdc-form-field,
-  body .mat-mdc-radio-button .mdc-form-field {
-    min-height: 44px;
+    width: var(--df-control);
+    height: var(--df-control);
   }
   /* The switch itself is 36 by 20; its hit area is not. */
   body .mat-mdc-slide-toggle .mdc-form-field {
-    min-height: 24px;
+    min-height: var(--df-gap-block);
   }
   body .mat-mdc-slide-toggle .mdc-switch::after {
     position: absolute;

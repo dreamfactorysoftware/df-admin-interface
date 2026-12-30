@@ -11,14 +11,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatIconModule } from '@angular/material/icon';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { NgFor, NgIf, SlicePipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { DfBaseCrudService } from '../../services/df-base-crud.service';
-import { DfSnackbarService } from '../../services/df-snackbar.service';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
+import { DfCopyComponent } from '../df-copy/df-copy.component';
 import { normalizeError } from '../../utilities/app-error';
 import { DfSystemService } from 'src/app/shared/services/df-system.service';
 import {
@@ -44,6 +43,7 @@ interface RepoItem {
   styleUrls: ['./df-link-service.component.scss'],
   standalone: true,
   imports: [
+    DfCopyComponent,
     NgFor,
     NgIf,
     SlicePipe,
@@ -51,7 +51,6 @@ interface RepoItem {
     MatButtonModule,
     MatInputModule,
     MatSelectModule,
-    MatIconModule,
     MatAutocompleteModule,
     TranslocoPipe,
     ReactiveFormsModule,
@@ -104,12 +103,12 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
     @Inject(BASE_SERVICE_TOKEN) private baseService: DfBaseCrudService,
     @Inject(ROLE_SERVICE_TOKEN) private roleService: DfBaseCrudService,
     @Inject(APP_SERVICE_TOKEN) private appService: DfBaseCrudService,
-    private clipboard: Clipboard,
-    private snackbar: DfSnackbarService,
-    private transloco: TranslocoService
+    private transloco: TranslocoService,
+    private server: DfServerAddressService
   ) {}
 
   ngOnInit() {
+    this.server.load().subscribe();
     const { serviceList, repoInput, branchInput } = this.roleForm.controls;
     serviceList.valueChanges.subscribe(name =>
       this.onServiceChange(name ?? '')
@@ -454,22 +453,13 @@ export class DfLinkServiceComponent implements OnInit, OnChanges {
 
   get webhookUrl(): string {
     if (!this.cache) return '';
-    const origin = window.location.origin;
+    const origin = this.server.origin();
     const key = this.apiKeyControl.value || '<API_KEY>';
     const cachePath =
       this.cacheScope === 'event' ? `_event/${this.cache}` : this.cache;
     return `${origin}/api/v2/system/cache/${cachePath}?method=DELETE&api_key=${encodeURIComponent(
       key
     )}`;
-  }
-
-  copyWebhookUrl(): void {
-    if (this.clipboard.copy(this.webhookUrl)) {
-      this.snackbar.openSnackBar(
-        this.transloco.translate('errors.copied'),
-        'success'
-      );
-    }
   }
 
   private readonly sharedRoleName = 'dreamfactory_webhook_cache_role';

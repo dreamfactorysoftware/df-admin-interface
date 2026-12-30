@@ -14,7 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { ServiceType } from 'src/app/shared/types/service';
-import { ConnectionParts, parseConnection } from './connection-string';
+import { ConnectionParts, readConnection } from './connection-string';
 
 /** What most people connect, first. The rest follows by name. */
 const COMMON = [
@@ -42,6 +42,8 @@ interface TypeOption {
   type: ServiceType;
   text: string;
   locked: boolean;
+  /** The server cannot connect to it yet. */
+  noDriver: boolean;
 }
 
 /** Choose what to connect to: type to narrow, Enter takes the first match. */
@@ -83,12 +85,15 @@ interface TypeOption {
           type="button"
           [attr.data-testid]="'service-type-' + option.type.name"
           (click)="pick(option)">
-          <span>{{ option.type.label }}</span>
-          <mat-icon
-            *ngIf="option.locked"
-            svgIcon="lock"
-            role="img"
-            [attr.aria-label]="'services.type.locked' | transloco"></mat-icon>
+          <span class="df-name">{{ option.type.label }}</span>
+          <small *ngIf="option.locked">{{
+            'services.type.locked' | transloco
+          }}</small>
+          <small
+            *ngIf="option.noDriver"
+            [attr.data-testid]="'no-driver-' + option.type.name"
+            >{{ 'services.type.noDriver' | transloco }}</small
+          >
         </button>
       </li>
     </ul>
@@ -102,62 +107,54 @@ interface TypeOption {
     `
       :host {
         display: grid;
-        gap: 16px;
+        gap: var(--df-gap-item);
       }
       mat-form-field {
-        max-width: 480px;
+        width: min(var(--df-field-l), 100%);
       }
-      mat-form-field .mat-icon {
-        box-sizing: content-box;
-        width: 16px;
-        height: 16px;
-        padding: 0 8px 0 12px;
-        color: var(--df-text-2);
-      }
-      /* Hairlines drawn by each cell, clipped at the outer edge. */
       .types {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        column-gap: var(--df-gap-block);
         margin: 0;
         padding: 0;
-        overflow: hidden;
         list-style: none;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius);
-        background: var(--df-surface);
+        border-top: 1px solid var(--df-text);
       }
       li {
-        margin: 0 -1px -1px 0;
-        border: solid var(--df-border-2);
-        border-width: 0 1px 1px 0;
+        border-bottom: 1px solid var(--df-border);
       }
       button {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: var(--df-gap-control);
         width: 100%;
-        min-height: 56px;
-        padding: 0 20px;
+        min-height: var(--df-row);
+        padding: 0;
         border: 0;
         background: none;
         color: inherit;
         font: inherit;
-        font-size: var(--df-font-size-md);
         text-align: left;
         cursor: pointer;
       }
-      button:hover {
-        background: var(--df-hover);
+      button > span {
+        text-decoration: underline;
+        text-decoration-color: var(--df-border-strong);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+      }
+      button:hover > span {
+        text-decoration-color: currentColor;
       }
       button:focus-visible {
         outline-offset: -2px;
       }
-      button .mat-icon {
+      small {
         flex: none;
-        width: 14px;
-        height: 14px;
         color: var(--df-text-2);
+        font: var(--df-type-note);
       }
       .none {
         margin: 0;
@@ -212,11 +209,11 @@ export class DfServiceTypePickerComponent implements AfterViewInit {
 
   onPaste(event: ClipboardEvent): void {
     if (!this.takesConnection) return;
-    const parts = parseConnection(event.clipboardData?.getData('text') ?? '');
-    if (!parts) return;
+    const found = readConnection(event.clipboardData?.getData('text') ?? '');
+    if (!found) return;
     // It holds a password, which must not end up in a search field.
     event.preventDefault();
-    this.pasted.emit(parts);
+    this.pasted.emit(found.parts);
   }
 
   pickFirst(event: Event): void {
@@ -234,6 +231,7 @@ export class DfServiceTypePickerComponent implements AfterViewInit {
     const option = (locked: boolean) => (type: ServiceType) => ({
       type,
       locked,
+      noDriver: !locked && type.driver?.loaded === false,
       text: `${type.label} ${type.name} ${type.group}`.toLowerCase(),
     });
     const rank = ({ type }: TypeOption) =>

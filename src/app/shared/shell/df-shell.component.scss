@@ -1,0 +1,260 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: contents;
+}
+
+.frame {
+  // The trial banner publishes its height; the frame shrinks by the same.
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100% - var(--df-trial-banner-height, 0px));
+}
+
+.below {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.shell-content {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden auto;
+  outline: none;
+  background: var(--df-bg);
+
+  // Its place is kept on short pages, too, so nothing moves sideways from one
+  // page to the next.
+  .signed-in & {
+    scrollbar-gutter: stable;
+  }
+}
+
+// ---- top: logo, the line, four words, the person ----
+
+.top {
+  display: grid;
+  flex: none;
+  grid-template-columns: 204px minmax(200px, 640px) auto minmax(
+      max-content,
+      1fr
+    );
+  gap: 0 var(--df-gap-block);
+  align-items: center;
+  box-sizing: border-box;
+  height: 64px; // design: the header has one height on every page
+  // Ends where the page ends, beside its scrollbar.
+  padding: 0 calc(var(--df-page-edge) + var(--df-scrollbar, 0px)) 0
+    var(--df-page-edge);
+  border-bottom: 1px solid var(--df-text);
+  background: var(--df-bg);
+}
+
+// The line begins where the second column of the table does, more or less.
+df-line {
+  grid-column: 2;
+}
+
+df-shell-menu {
+  grid-column: 3;
+  height: 100%;
+}
+
+.logo {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  height: var(--df-row);
+  color: var(--df-text);
+
+  df-logo {
+    height: 22px; // design: the mark and its word are a drawing
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: 2px;
+  }
+}
+
+.me {
+  display: flex;
+  grid-column: 4;
+  gap: var(--df-gap-item);
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.account {
+  position: relative;
+  min-width: 0;
+
+  > button {
+    display: block;
+    max-width: 180px;
+    min-height: var(--df-row);
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: var(--df-text);
+    font: var(--df-type-body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--df-text);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.drop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--df-gap-word));
+  right: 0;
+}
+
+// ---- the page ----
+
+.page {
+  box-sizing: border-box;
+  min-height: 100%;
+
+  .signed-in & {
+    padding: var(--df-gap-block) var(--df-page-edge) var(--df-gap-section);
+  }
+}
+
+// ---- narrower ----
+
+// design: four words, the name and the line side by side need this one
+@media (max-width: 1239.98px) {
+  .top {
+    grid-template-columns: 168px minmax(160px, 1fr) auto auto;
+    gap: 0 var(--df-gap-item);
+  }
+}
+
+@include narrow {
+  .top {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: 60px var(--df-row);
+    height: auto;
+  }
+
+  .me {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  df-shell-menu {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@include phone {
+  .top {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 56px;
+    padding-bottom: 0;
+  }
+
+  .logo df-logo {
+    height: 20px;
+  }
+
+  .me {
+    grid-column: 2;
+  }
+
+  df-line {
+    grid-column: 1 / -1;
+    margin-bottom: var(--df-gap-control);
+  }
+
+  .bottom {
+    flex: none;
+    box-sizing: content-box;
+    height: 56px; // design: the foot of the phone is for the thumb
+    padding: 0 var(--df-page-edge) env(safe-area-inset-bottom);
+    border-top: 1px solid var(--df-text);
+    background: var(--df-bg);
+
+    &.away {
+      display: none;
+    }
+  }
+}
+
+// ---- signed out ----
+
+.art {
+  display: grid;
+  flex: 1 1 50%;
+  min-width: 0;
+}
+
+.frame:not(.signed-in) {
+  .shell-content {
+    flex: 1 1 50%;
+  }
+
+  .page {
+    display: grid;
+    align-content: center;
+    padding: var(--df-gap-block);
+  }
+}
+
+@include narrow {
+  .frame:not(.signed-in) {
+    .below {
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .art,
+    .shell-content {
+      flex: none;
+    }
+
+    .shell-content {
+      flex-grow: 1;
+      overflow: visible;
+    }
+  }
+}
+
+.strip {
+  flex: none;
+  padding: var(--df-gap-control) var(--df-page-edge);
+  border-bottom: 1px solid var(--df-border);
+  background: var(--df-danger-soft);
+  color: var(--df-text);
+}
+
+@media print {
+  .top,
+  .bottom {
+    display: none;
+  }
+
+  .frame,
+  .shell-content {
+    height: auto;
+    overflow: visible;
+  }
+}

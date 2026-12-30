@@ -59,8 +59,10 @@ export function isMainField(field: TryField): boolean {
 
 export interface TryApi {
   name: string;
-  /** Tables whoever runs it can read. */
+  /** Tables whoever runs it may call this tool for. */
   tables: string[];
+  /** The others, to see that it is refused. */
+  closed?: string[];
   /** Those with personal data in them. */
   personal: ReadonlySet<string>;
 }
@@ -138,6 +140,69 @@ export function buildArguments(
   return { args, problems };
 }
 
+/** Records out of an answer, as a table shows them. */
+export interface TryRows {
+  columns: string[];
+  rows: string[][];
+}
+
+const MOST_COLUMNS = 40;
+const cell = (value: unknown): string =>
+  value === null || value === undefined
+    ? 'null'
+    : typeof value === 'object'
+      ? JSON.stringify(value)
+      : String(value);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+/** Null when the answer is no list of records. */
+export function rowsOf(text: string): TryRows | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const list = Array.isArray(body)
+    ? body
+    : isRecord(body)
+      ? ['resource', 'records', 'rows', 'data']
+          .map(name => (body as Record<string, unknown>)[name])
+          .find(Array.isArray)
+      : null;
+  if (!list?.length || !list.every(isRecord)) return null;
+  const columns = [...new Set(list.flatMap(row => Object.keys(row)))].slice(
+    0,
+    MOST_COLUMNS
+  );
+  return {
+    columns,
+    rows: list.map(row => columns.map(name => cell(row[name]))),
+  };
+}
+
+/** Few short values that stand for something: "A", "PD", 3. */
+const CODE = /^(?:[A-Z][A-Z0-9_-]{0,3}|\d{1,2})$/;
+/** Its name says that it is one. */
+const CODED =
+  /(^|_)(status|state|type|kind|code|cd|flag|class|category|stage|reason)$/i;
+
+/** Columns whose values only somebody who knows them can read. */
+export function codedColumns({ columns, rows }: TryRows): string[] {
+  return columns.filter((name, at) => {
+    const values = rows
+      .map(row => row[at])
+      .filter(value => value && value !== 'null');
+    return (
+      CODED.test(name) &&
+      values.length > 0 &&
+      values.every(value => CODE.test(value))
+    );
+  });
+}
+
 export interface TryAnswer {
   state: 'ok' | 'refused' | 'failed';
   /** 0 when nothing came back. */
@@ -146,6 +211,75 @@ export interface TryAnswer {
   bytes: number;
   /** What the client reads, laid out when it is JSON. */
   text: string;
+  /** What went wrong, out of a longer text; empty when that says it all. */
+  fact: string;
+  /** Null while it is not known: the server did not say. */
+  masked: MaskedIn[] | null;
+}
+
+const NOT_ALLOWED = /does not allow ([A-Z]+) on ([\w-]+)(?:\/([^\s]+))?/;
+/** How newer servers put it: "Not allowed: DELETE on loan. Do not retry." */
+const TURNED_DOWN =
+  /\bNot allowed(?:: (?:([A-Z]+) on )?(.+?))?\. Do not retry\./;
+const DOES: Record<string, string> = {
+  GET: 'read',
+  POST: 'add to',
+  PUT: 'change',
+  PATCH: 'change',
+  DELETE: 'delete from',
+};
+
+/** The message of DreamFactory inside the text around it, in plain words. */
+export function factOf(text: string): string {
+  // Between the name of the tool and what came back other fields can stand.
+  const at = text.search(/\{\s*"(?:error|message|status_code|code)"/);
+  let said = text;
+  if (at >= 0) {
+    try {
+      const { error, message } = JSON.parse(text.slice(at)) ?? {};
+      said =
+        [error?.message, message, error].find(
+          one => typeof one === 'string' && one
+        ) ?? text;
+    } catch {
+      /* cut off: the whole text has to do */
+    }
+  }
+  const [, verb, service, path] = NOT_ALLOWED.exec(said) ?? [];
+  if (service) {
+    const table = /^_table\/([^/]+)/.exec(path ?? '')?.[1];
+    // The full stop of the sentence, not of a name with a schema.
+    const name = (table ?? path ?? '').replace(/\.$/, '');
+    const what = [service.replace(/\.$/, ''), name].filter(Boolean).join('/');
+    return `The role may not ${DOES[verb] ?? verb} ${what}.`;
+  }
+  const [refused, does, what] = TURNED_DOWN.exec(said) ?? [];
+  if (refused) {
+    return `The role may not ${does ? (DOES[does] ?? does) : what ? 'use' : 'do this'}${what ? ` ${what}` : ''}.`;
+  }
+  return said === text ? '' : said;
+}
+
+/** What the code of a refusal means here, where others send another one. */
+export function codeNote({
+  state,
+  status,
+  text,
+}: Pick<TryAnswer, 'state' | 'status' | 'text'>): string {
+  if (state === 'ok') return '';
+  // The server itself answered; otherwise the API behind it, in the text.
+  if (status === 401) {
+    return '401: this server took neither a key nor a sign-in.';
+  }
+  const code = Number(/"status_code":\s*(\d{3})/.exec(text)?.[1] ?? status);
+  if (code === 401) {
+    return NOT_ALLOWED.test(text)
+      ? 'DreamFactory sends 401 here, other APIs 403: the key is right, its role does not allow this.'
+      : '';
+  }
+  return code === 400
+    ? '400: something in the call is wrong, not the access.'
+    : '';
 }
 
 /** The body of an answer: JSON, or the one event of an event stream. */
@@ -166,6 +300,13 @@ export function readRpc(raw: string): any {
 
 const REFUSED =
   /\b(401|403)\b|forbidden|not (allowed|authori[sz]ed|permitted)|access denied|no access|permission/i;
+
+/** What a tool said of the fields it gave masked. */
+export interface MaskedIn {
+  service: string;
+  table: string;
+  fields: string[];
+}
 
 export function toAnswer(status: number, raw: string, ms: number): TryAnswer {
   const body = readRpc(raw);
@@ -190,6 +331,8 @@ export function toAnswer(status: number, raw: string, ms: number): TryAnswer {
     ms: Math.round(ms),
     bytes,
     text,
+    fact: failed ? factOf(text) : '',
+    masked: result?._meta?.['dreamfactory/masked_fields'] ?? null,
   };
 }
 

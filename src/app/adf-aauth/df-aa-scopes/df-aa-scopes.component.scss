@@ -1,18 +1,18 @@
+@use '../../../styles/screens' as *;
 @use '../aa-grid' as *;
-@use '../../adf-data-masking/dm-controls' as *;
 @include aa-grid;
-@include dm-field('search');
 
 :host {
   display: block;
 }
 
 .search {
-  width: 272px;
+  width: 100%;
+  max-width: var(--df-field-l);
 }
 
 .row {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) 64px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) 64px; /* design: room for a switch */
 }
 
 .role {
@@ -25,7 +25,7 @@
   color: var(--df-text-2);
 }
 
-// Editable in place: dotted underline, then a field of the same size.
+// Editable in place: underlined, then a field of the same size.
 .inline-view,
 .inline-input {
   border: 1px solid transparent;
@@ -33,37 +33,36 @@
   box-sizing: border-box;
   color: var(--df-text);
   font: inherit;
-  height: 30px;
-  margin-left: -7px;
-  padding: 0 6px;
+  height: var(--df-control);
+  /* design: its text stands on the column */
+  margin-left: calc(-1 * var(--df-gap-control) - 1px);
+  padding: 0 var(--df-gap-control);
 
   &.mono {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
+    font: var(--df-type-code);
   }
 
-  @media (pointer: coarse), (max-width: 599px) {
-    height: 44px;
+  @include touch {
+    height: var(--df-row);
   }
 }
 
 // The field reaches past the cell, so that its text stays in line.
 .editable {
   overflow: visible;
-  padding: var(--df-space-1) 0;
+  padding: var(--df-gap-word) 0;
 }
 
 .inline-view {
   background: none;
-  cursor: text;
   display: block;
-  max-width: calc(100% + 7px);
+  max-width: calc(100% + var(--df-gap-control) + 1px);
   text-align: left;
 
   .value {
     display: block;
     overflow: hidden;
-    text-decoration: underline dotted var(--df-border-strong);
+    text-decoration: underline var(--df-border-strong);
     text-overflow: ellipsis;
     text-underline-offset: 4px;
     white-space: nowrap;
@@ -71,7 +70,6 @@
 
   &.empty .value {
     color: var(--df-text-2);
-    text-decoration: none;
   }
 
   &:hover {
@@ -84,7 +82,7 @@
   border-color: var(--df-text);
   box-shadow: 0 0 0 1px var(--df-text);
   outline: none;
-  width: calc(100% + 7px);
+  width: calc(100% + var(--df-gap-control) + 1px);
 
   &[aria-invalid] {
     border-color: var(--df-danger);
@@ -95,11 +93,11 @@
 .bad {
   color: var(--df-danger);
   display: block;
-  padding-top: var(--df-space-1);
+  padding-top: var(--df-gap-word);
 }
 
 .no-match {
   color: var(--df-text-2);
   margin: 0;
-  padding: var(--df-space-4) 0;
+  padding: var(--df-gap-item) 0;
 }

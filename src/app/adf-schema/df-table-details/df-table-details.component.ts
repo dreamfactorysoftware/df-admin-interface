@@ -9,6 +9,7 @@ import {
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
 import { BASE_URL } from 'src/app/shared/constants/urls';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -95,6 +96,7 @@ export class DfTableDetailsComponent implements OnInit, HasUnsavedChanges {
   alertMsg = '';
   copied = false;
   private clipboard = inject(Clipboard);
+  private server = inject(DfServerAddressService);
 
   constructor(
     @Inject(BASE_SERVICE_TOKEN)
@@ -115,6 +117,7 @@ export class DfTableDetailsComponent implements OnInit, HasUnsavedChanges {
   errorOf = (name: string) => fieldError(this.tableDetailsForm.controls[name]);
 
   ngOnInit(): void {
+    this.server.load().subscribe();
     this.activatedRoute.data.subscribe(data => {
       this.dbName = this.activatedRoute.snapshot.params['name'];
       this.type = data['type'];
@@ -147,7 +150,7 @@ export class DfTableDetailsComponent implements OnInit, HasUnsavedChanges {
   /** The address that reads the rows of this table. */
   get address(): string {
     const { name } = this.tableDetailsForm.getRawValue();
-    return `${window.location.origin}${BASE_URL}/${
+    return `${this.server.origin()}${BASE_URL}/${
       this.dbName
     }/_table/${encodeURIComponent(name)}`;
   }

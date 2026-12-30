@@ -1,0 +1,76 @@
+:host {
+  display: grid;
+  gap: var(--df-gap-item);
+  container-type: inline-size;
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+
+  p {
+    max-width: var(--df-measure);
+    margin: 0;
+  }
+}
+
+li {
+  display: grid;
+  /* design: three choices have this width, so that the examples of all rows
+     start at one line */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 248px;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  padding-block: var(--df-gap-control);
+}
+
+.name small {
+  display: block;
+}
+
+.arrives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-word);
+  align-items: baseline;
+}
+
+small,
+.made-up,
+.later {
+  margin: 0;
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+/* It keeps its place, so that nothing jumps with each choice. */
+.waits {
+  visibility: hidden;
+}
+
+.name,
+.arrives {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.df-segments {
+  justify-self: end;
+}
+
+.df-field {
+  max-width: var(--df-measure);
+}
+
+/* design: below this a name, a value and three choices do not fit in a line */
+@container (max-width: 640px) {
+  li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .df-segments {
+    justify-self: start;
+  }
+}

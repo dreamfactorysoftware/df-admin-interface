@@ -51,10 +51,7 @@ export interface McpRenameDialogData {
         </mat-hint>
       </mat-form-field>
     </div>
-    <div mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="dialogRef.close()">
-        Cancel
-      </button>
+    <div mat-dialog-actions>
       <button
         mat-flat-button
         color="primary"
@@ -63,6 +60,9 @@ export interface McpRenameDialogData {
         [disabled]="!newName"
         (click)="dialogRef.close(newName)">
         Use this service
+      </button>
+      <button mat-button type="button" (click)="dialogRef.close()">
+        Cancel
       </button>
     </div>
   `,

@@ -1,14 +1,34 @@
 <header>
   <h2>{{ 'home.apis' | transloco }}</h2>
-  <a
-    mat-stroked-button
-    routerLink="/api-connections/api-types/database/create"
-    data-testid="home-create-api"
-    >{{ 'setup.createApi' | transloco }}</a
-  >
+  <div class="actions">
+    <button
+      *ngIf="canCompare()"
+      mat-button
+      type="button"
+      data-testid="home-meeting"
+      [attr.aria-disabled]="meeting() === 'busy' || null"
+      (click)="openMeeting()">
+      {{
+        (meeting() === 'busy' ? 'home.meetingBusy' : 'home.meeting') | transloco
+      }}
+    </button>
+    <a
+      mat-stroked-button
+      routerLink="/api-connections/api-types/database/create"
+      data-testid="home-create-api"
+      >{{ 'setup.createApi' | transloco }}</a
+    >
+  </div>
 </header>
+<p
+  *ngIf="meeting() === 'failed'"
+  class="since"
+  role="alert"
+  data-testid="home-meeting-failed">
+  {{ 'home.meetingFailed' | transloco }}
+</p>
 <div class="surface">
-  <table data-testid="home-apis">
+  <table class="df-table" data-testid="home-apis">
     <thead>
       <tr>
         <th scope="col">{{ 'home.api' | transloco }}</th>
@@ -25,7 +45,15 @@
         *ngFor="let row of rows(); trackBy: trackRow"
         [attr.data-testid]="'home-api-' + row.name">
         <th scope="row">
-          <a [routerLink]="row.link">{{ row.label }}</a>
+          <a class="df-link df-name" [routerLink]="row.link">{{ row.label }}</a>
+          <span
+            *ngIf="row.down"
+            class="down"
+            [attr.data-testid]="'home-down-' + row.name"
+            ><span class="port" data-st="open" aria-hidden="true"
+              ><i class="lk"></i><i class="ac"></i></span
+            >{{ row.down }}</span
+          >
         </th>
         <td *ngIf="calls() !== null" class="calls">
           <span class="label" aria-hidden="true">{{
@@ -33,14 +61,66 @@
           }}</span>
           <a
             *ngIf="calls()"
+            class="df-link"
             [class.none]="!row.total"
             routerLink="/activity"
-            [attr.aria-label]="'home.callsLabel' | transloco: { n: row.total }">
-            <span class="bars" aria-hidden="true" *ngIf="row.total"
-              ><i *ngFor="let bar of row.bars" [style.height.px]="bar"></i
-            ></span>
-            {{ row.total || ('home.noCalls' | transloco) }}
-          </a>
+            [queryParams]="{
+              api: row.name,
+              since: row.since,
+              tests: row.onlyTested ? 1 : null,
+            }"
+            [attr.data-testid]="'home-calls-' + row.name"
+            [attr.aria-label]="
+              row.onlyTested
+                ? null
+                : ('home.callsLabel' | transloco: { n: row.total || 0 })
+            ">
+            <span class="bars" aria-hidden="true" *ngIf="row.total && row.bars"
+              ><i
+                *ngFor="let bar of row.bars"
+                [style.height.px]="bar"></i></span
+            >{{
+              row.total ||
+                ((row.onlyTested ? 'home.onlyTested' : 'home.noCalls')
+                  | transloco)
+            }}</a
+          >
+          <a
+            *ngIf="row.refused"
+            class="df-link part"
+            routerLink="/activity"
+            [queryParams]="{
+              outcome: 'refused',
+              api: row.name,
+              since: row.since,
+            }"
+            [attr.data-testid]="'home-refused-' + row.name"
+            >{{ 'home.refused' | transloco: { n: row.refused } }}</a
+          >
+          <a
+            *ngIf="row.limited"
+            class="df-link part"
+            routerLink="/activity"
+            [queryParams]="{
+              outcome: 'limited',
+              api: row.name,
+              since: row.since,
+            }"
+            [attr.data-testid]="'home-limited-' + row.name"
+            >{{ 'home.overLimit' | transloco: { n: row.limited } }}</a
+          >
+          <a
+            *ngIf="row.errors"
+            class="df-link part"
+            routerLink="/activity"
+            [queryParams]="{
+              outcome: 'failed',
+              api: row.name,
+              since: row.since,
+            }"
+            [attr.data-testid]="'home-errors-' + row.name"
+            >{{ row.errors }}</a
+          >
         </td>
         <td *ngFor="let cell of row.cells; trackBy: trackColumn">
           <span class="label" aria-hidden="true">{{
@@ -48,27 +128,38 @@
           }}</span>
           <a
             *ngIf="cell.link as link; else nothing"
+            class="df-link"
             [class.none]="cell.none"
             [attr.data-needs]="cell.needs ? '' : null"
             [attr.data-testid]="'home-' + cell.id + '-' + row.name"
             [routerLink]="link.path"
             [queryParams]="link.query"
-            ><span
-              class="port"
-              data-st="open"
+            >{{ cell.text ?? (cell.key! | transloco: cell.params)
+            }}<span
               *ngIf="cell.needs"
-              aria-hidden="true"
-              ><i class="lk"></i><i class="ac"></i></span
-            >{{ cell.text ?? (cell.key! | transloco: cell.params) }}</a
-          >
+              class="df-square un"
+              aria-hidden="true"></span
+          ></a>
           <ng-template #nothing>
-            <span class="none" aria-hidden="true">–</span>
+            <a
+              *ngFor="let agent of cell.names; trackBy: trackIndex"
+              class="df-link df-name"
+              [routerLink]="agent.path"
+              >{{ agent.name }}</a
+            >
+            <span *ngIf="!cell.names" class="none" aria-hidden="true">–</span>
           </ng-template>
+          <span *ngIf="cell.also as also" class="also">{{
+            also | transloco
+          }}</span>
         </td>
       </tr>
     </tbody>
   </table>
 </div>
+<p *ngIf="calls()?.since as since" class="since" data-testid="home-since">
+  {{ since }} {{ zone }}
+</p>
 <button
   *ngIf="total() > rows().length"
   mat-button

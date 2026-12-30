@@ -1,4 +1,5 @@
 import { Component, ViewChild } from '@angular/core';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { NgIf } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -41,7 +42,7 @@ export class DfFilesComponent {
   createFolder(): void {
     this.dialog
       .open(DfFolderDialogComponent, {
-        width: '400px',
+        ...DF_DIALOG.small,
         data: {
           route: decodeURIComponent(
             this.activatedRoute.snapshot.url.toString()

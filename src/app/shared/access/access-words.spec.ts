@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { AccessRow } from './access-rule';
-import { describeAccess } from './access-words';
+import { describeAccess, describeService } from './access-words';
 
 const EN = JSON.parse(
   fs.readFileSync(
@@ -26,8 +26,8 @@ describe('describeAccess', () => {
 
   it.each<[string, AccessRow[]]>([
     ['No access', []],
-    ['Everything', [row('*', 31)]],
-    ['Everything', [row('*', 31, null)]],
+    ['Reads, writes and deletes everything', [row('*', 31)]],
+    ['Reads, writes and deletes everything', [row('*', 31, null)]],
     ['Reads every table', [row('*')]],
     ['Reads every table', [row('_table/*')]],
     ['Reads a', [row('_table/a/*')]],
@@ -36,10 +36,17 @@ describe('describeAccess', () => {
       'Reads 3 of 4 tables',
       [row('_table/a/*'), row('_table/b/*'), row('_table/c/*')],
     ],
-    ['Reads and changes a', [row('_table/a/*', 15)]],
-    ['Reads and changes every table', [row('*', 15)]],
-    ['Reads 4, changes 1 of 4 tables', [row('_table/*'), row('_table/a/*', 2)]],
-    ['Changes a, cannot read it', [row('_table/a/*', 2)]],
+    ['Reads and writes a', [row('_table/a/*', 15)]],
+    ['Reads and writes every table', [row('*', 15)]],
+    ['Reads, writes and deletes in every table', [row('_table/*', 31)]],
+    ['Reads, writes and deletes in a', [row('_table/a/*', 31)]],
+    ['Writes and deletes in a, cannot read it', [row('_table/a/*', 30)]],
+    [
+      'Reads 4, writes to 2, deletes in 1 of 4 tables',
+      [row('_table/*'), row('_table/a/*', 14), row('_table/b/*', 30)],
+    ],
+    ['Reads every table, writes to a', [row('_table/*'), row('_table/a/*', 2)]],
+    ['Writes to a, cannot read it', [row('_table/a/*', 2)]],
     ['Reaches no tables, only other parts', [row('_proc/*', 2)]],
     ['Reaches no tables, only other parts', [row('_table/')]],
   ])('%s', (expected, rows) => {
@@ -47,12 +54,25 @@ describe('describeAccess', () => {
   });
 
   it.each<[string, AccessRow[]]>([
-    ['Everything', [row('*', 31)]],
+    ['Reads, writes and deletes everything', [row('*', 31)]],
     ['Reads everything', [row('*')]],
-    ['Reads and changes everything', [row('*', 15)]],
+    ['Reads and writes everything', [row('*', 15)]],
     ['Reaches some parts', [row('reports/*')]],
   ])('%s, without tables', (expected, rows) => {
     expect(words(rows)).toBe(expected);
+  });
+
+  it('says that a role uses the tools of an MCP server', () => {
+    const rows = [
+      { service: 'crm_mcp', component: '*', verbMask: 31, requestorMask: 3 },
+    ];
+    expect(describeService('mcp', rows, 'crm_mcp').key).toBe(
+      'access.words.tools'
+    );
+    expect(describeService('mcp', rows, 'other').key).toBe('access.words.none');
+    expect(describeService('mysql', rows, 'crm_mcp').key).toBe(
+      'access.words.everything'
+    );
   });
 
   it('names the only table', () => {

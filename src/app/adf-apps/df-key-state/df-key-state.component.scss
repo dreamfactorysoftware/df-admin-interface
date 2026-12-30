@@ -1,63 +1,109 @@
+@use '../../../styles/screens' as *;
+
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: var(--df-gap-block);
 }
 
 .state {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 .words {
-  flex: 1 1 240px;
+  flex: 1 1 var(--df-field-m);
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 12px;
+  gap: var(--df-gap-word) var(--df-gap-item);
 
   strong {
-    font-size: var(--df-font-size-xl);
-    font-weight: 400;
-    letter-spacing: var(--df-tracking-tight);
+    font: var(--df-type-section);
+    letter-spacing: var(--df-tracking-section);
   }
-  span {
+  > span {
     color: var(--df-text-2);
+  }
+  q {
+    color: var(--df-text);
+    overflow-wrap: anywhere;
   }
 }
 
 .check {
-  /* Below the words, past the light. */
-  margin: -16px 0 0 34px;
+  margin: 0;
 
   &.odd {
     color: var(--df-danger);
   }
 }
 
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-item);
+  margin-top: var(--df-gap-item);
+
+  /* The button is not to fill the row. */
+  > df-key-watch {
+    justify-self: start;
+  }
+  &:not(:has(*)) {
+    display: none;
+  }
+}
+
+.way li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  box-sizing: border-box;
+  min-height: var(--df-row);
+  padding: var(--df-row-fit) 0;
+
+  > span {
+    flex: 1 1 var(--df-field-m);
+    min-width: 0;
+  }
+}
+
+/* A part of its own below the folds. */
+df-key-use {
+  /* design: with the distance of the grid it is that of a section */
+  margin-top: calc(var(--df-gap-section) - var(--df-gap-block));
+}
+
 dl {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px 48px;
+  gap: var(--df-gap-item) var(--df-gap-section);
   margin: 0;
 }
 dt {
   color: var(--df-text-2);
+  font: var(--df-type-small);
 }
 dd {
-  margin: 4px 0 0;
-  font-size: var(--df-font-size-lg);
+  margin: var(--df-gap-word) 0 0;
+  font: var(--df-type-lead);
 }
 small {
-  margin-left: 8px;
-  font-size: var(--df-font-size-sm);
+  margin-left: var(--df-gap-control);
+  font: var(--df-type-note);
   color: var(--df-text-2);
 }
 
-@media (max-width: 599px) {
-  /* The button is between them here. */
-  .check {
-    margin: 0;
+.since {
+  margin: 0;
+  color: var(--df-text-2);
+}
+
+@include phone {
+  /* What it is, then what one can do about it. */
+  .words {
+    flex-basis: 100%;
   }
 }

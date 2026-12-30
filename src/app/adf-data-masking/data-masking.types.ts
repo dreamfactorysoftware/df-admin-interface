@@ -3,6 +3,7 @@
  * case interceptor, so snake_case wire keys arrive camelCased
  * (finished_at -> finishedAt, can_grant -> canGrant).
  */
+import type { JsonType } from 'src/app/shared/rehearsal/rehearsal.types';
 import { MaskFormat, Tier } from './data-masking.catalog';
 
 export type MaskingMode = 'off' | 'preview' | 'on';
@@ -46,6 +47,23 @@ export interface MaskingOverview {
     unknown?: boolean;
   };
   counts: { masked: number; review: number; clear: number };
+  /** The list of columns by what is known of them; missing on older servers,
+   *  null when it could not be read. */
+  groups?: {
+    personal: number;
+    decide: number;
+    notPersonal: number;
+    nothingFound: number;
+  } | null;
+  /** Kinds of data that belong together. */
+  classGroups?: Array<{
+    id: string;
+    label: string;
+    classes: string[];
+    note?: string | null;
+  }>;
+  /** What this server can do beyond the first version, by name. */
+  features?: string[];
   you: {
     canGrant: boolean;
     seesRealValues: boolean;
@@ -79,6 +97,25 @@ export interface Evidence {
   shapes?: [string, number][];
 }
 
+export interface ColumnFormat {
+  format: MaskFormat;
+  label: string;
+  example: string | null;
+  /** The exact value and its kind for a program; missing on older servers. */
+  jsonType?: JsonType;
+  json?: unknown;
+}
+
+/** A column to decide about together with another one. */
+export interface LinkedColumn {
+  id: string;
+  table: string;
+  column: string;
+  verdict: Verdict;
+  class: string | null;
+  format: MaskFormat | null;
+}
+
 export interface MaskedColumn {
   /** service.table.column */
   id: string;
@@ -87,17 +124,62 @@ export interface MaskedColumn {
   column: string;
   type: string;
   verdict: Verdict;
+  /** The group that every page counts it in; missing on older servers. */
+  stands?: 'personal' | 'decide' | 'not_personal' | 'nothing_found';
   class: string | null;
   tier: Tier | null;
   source: 'detected' | 'admin';
   decidedBy?: string | null;
   decidedAt?: string | null;
+  /** The decision came with made-up records, so it is nobody's word. */
+  madeBy?: 'sample_data' | null;
+  /** Why a person decided so, where the server keeps it. */
+  reason?: string | null;
+  /** The compliance check asks for a reason when it is not personal data. */
+  reasonNeeded?: boolean;
+  /** Whether the scan looked at it, also when a person decided since. */
+  checked?: boolean;
+  uncheckedReason?: 'key_column' | 'no_values' | 'few_values' | null;
+  /** Set for this column; missing or null: the format of its class. */
+  ownFormat?: MaskFormat | null;
+  /** Who set the form it has: this column, its kind, or nobody. Missing on
+   *  older servers. */
+  formatFrom?: 'column' | 'class' | 'default' | null;
+  formatBy?: string | null;
+  formatAt?: string | null;
+  /** Kinds that belong together, by the id of the group. */
+  group?: string | null;
+  /** A key that comes as stored and names the same record as personal ones. */
+  alike?: { class: string | null; with: string[]; decided?: boolean } | null;
+  /** What this column can come as, each with an example. */
+  formats?: ColumnFormat[];
+  /** It identifies a record, here or in the table it points to. */
+  key?: { kind: 'primary' | 'foreign'; ref: string | null } | null;
+  /** Columns that hold the same numbers; null in the list of a database. */
+  linked?: LinkedColumn[] | null;
+  /** The other dates of the same record; null like `linked`. */
+  dates?: LinkedColumn[] | null;
   confidence: number;
   /** Masked rendering of a real value; never raw for masked/review. */
   example?: string | null;
+  /** What the stored value is in JSON; missing on older servers. */
+  jsonType?: JsonType | null;
   /** Format `example` was rendered with. */
   format?: MaskFormat | null;
   evidence: Evidence;
+  /** What the scan takes it for and by what; null where it found nothing. */
+  why?: { code: string; text: string; by: string } | null;
+  /** Why somebody should look at it again, though the scan is sure. */
+  suggestions?: Suggestion[] | null;
+}
+
+/** The same name or a linked key that was judged otherwise, or something that
+ *  tells about the person in the same table. */
+export interface Suggestion {
+  code: 'same_name' | 'linked' | 'with_person';
+  text: string;
+  /** The columns it is about, in the same database. */
+  columns?: { table: string; column: string; class?: string | null }[];
 }
 
 export interface TableSummary {
@@ -146,6 +228,14 @@ export interface RoleAccess {
   name: string;
   enabled: boolean;
   scope: 'all' | 'except_restricted';
+  /** Masked whatever the mode is; missing on servers without it. */
+  enforce?: boolean;
+  /** Its AI sessions are masked whatever the mode is. */
+  enforceAi?: boolean;
+  /** Its settings count whatever the mode is. */
+  applyAlways?: boolean;
+  /** Turning masking on made this exception. */
+  setByTurnOn?: boolean;
 }
 
 export interface AccessSettings {
@@ -176,7 +266,13 @@ export interface AccessPatch {
     grants?: { adminId: number; duration?: GrantDuration }[];
   };
   ai?: 'masked' | 'same_as_admins';
-  roles?: { roleId: number; enabled: boolean; scope: RoleAccess['scope'] }[];
+  roles?: {
+    roleId: number;
+    enabled: boolean;
+    scope: RoleAccess['scope'];
+    enforce?: boolean;
+    setByTurnOn?: boolean;
+  }[];
   version?: string;
 }
 
@@ -237,6 +333,26 @@ export interface ActivityEvent {
   target?: string | null;
   /** Rule events: the rule's target, so the UI reads `target` (its pattern) as a sentence. */
   match?: DetectionRule['match'];
+  /** Whether it can still be taken back; missing where the server cannot. */
+  undo?: { possible: boolean; needsSuperAdmin?: boolean };
+  /** Everything that one press wrote, where the server keeps it together. */
+  entries?: Array<{ id: number }>;
+  /** How many of them; `text` says the last one, or with `saysAll` all. */
+  count?: number;
+  saysAll?: boolean;
+  /** The id of one entry that this one took back. */
+  undoes?: number | null;
+  undone?: {
+    at: string;
+    actor: string;
+    /** Why, where somebody said it. */
+    note?: string | null;
+    /** The change stood for a few minutes only. */
+    tried?: boolean;
+  } | null;
+  /** One of a pair: a change that stood for a few minutes, or what took it
+   *  back. */
+  tried?: boolean;
 }
 
 /** One page of activity, newest first. */
@@ -252,6 +368,8 @@ export interface ActivityQuery {
   limit?: number;
   /** Events older than this activity id. */
   before?: number;
+  /** One entry for everything that one press wrote. */
+  grouped?: boolean;
 }
 
 /** A Compliance baseline as the list endpoint returns it. */
@@ -259,6 +377,9 @@ export interface BaselineSummary {
   id: string;
   name: string;
   adopted: boolean;
+  /** The one this server goes by; an older one does not keep it. */
+  chosen?: boolean;
+  score?: { fail: number };
 }
 
 export interface Detector {

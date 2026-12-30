@@ -1,44 +1,32 @@
-summary {
-  color: var(--df-text-2);
-  cursor: pointer;
-  font-size: var(--df-font-size-sm);
-  width: fit-content;
-
-  &:hover {
-    color: var(--df-text);
-  }
-
-  // The dialog is the disclosure already.
-  .error-detail--bare & {
-    display: none;
-  }
+// The dialog is the fold already.
+.error-detail--bare summary {
+  display: none;
 }
 
 .error-detail-grid {
   display: grid;
-  gap: var(--df-space-1) var(--df-space-4);
+  gap: var(--df-gap-word) var(--df-gap-item);
   grid-template-columns: max-content 1fr;
-  margin: var(--df-space-3) 0;
+  margin: var(--df-gap-item) 0;
 
   dt {
     color: var(--df-text-2);
   }
   dd {
-    font-family: var(--df-font-mono);
-    font-size: 0.93em;
+    font: var(--df-type-code);
     margin: 0;
     overflow-wrap: anywhere;
   }
 }
 
 .error-detail-fields {
-  margin: var(--df-space-3) 0;
-  padding-left: 20px;
+  margin: var(--df-gap-item) 0;
+  padding-left: var(--df-gap-item);
 }
 
 .error-detail-raw {
-  margin: var(--df-space-3) 0;
-  max-height: 200px;
+  margin: var(--df-gap-item) 0;
+  max-height: var(--df-scroll);
   white-space: pre-wrap;
   word-break: break-all;
 }

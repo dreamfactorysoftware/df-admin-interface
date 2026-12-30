@@ -1,35 +1,33 @@
+@use '../../../styles/screens' as *;
+
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--df-gap-item);
 }
 p {
-  max-width: 720px;
+  max-width: var(--df-measure);
   margin: 0;
 }
 .fields {
   display: grid;
-  grid-template-columns: minmax(0, 240px) minmax(0, 240px) minmax(0, 140px);
-  gap: 12px;
+  grid-template-columns:
+    minmax(0, var(--df-field-m)) minmax(0, var(--df-field-m))
+    minmax(0, var(--df-field-s));
+  gap: var(--df-gap-item);
 }
 .do {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--df-gap-control) var(--df-gap-item);
   color: var(--df-text-2);
-}
-.do button {
-  max-width: 100%;
-  height: auto;
-  min-height: var(--df-control-height);
-  white-space: normal;
 }
 .error {
   color: var(--df-danger);
 }
 
-@media (max-width: 599px) {
+@include phone {
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }

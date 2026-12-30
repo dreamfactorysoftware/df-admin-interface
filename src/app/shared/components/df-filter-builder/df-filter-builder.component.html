@@ -3,7 +3,7 @@
   *ngFor="let cond of conditions; let i = index; trackBy: trackByIndex">
   <select
     *ngIf="i > 0"
-    class="filter-row__join"
+    class="filter-row__join df-input"
     [name]="'join' + i"
     [(ngModel)]="conjunction"
     (ngModelChange)="emit()"
@@ -14,7 +14,7 @@
 
   <select
     *ngIf="fields.length; else fieldText"
-    class="filter-row__field"
+    class="filter-row__field df-input"
     [name]="'field' + i"
     [(ngModel)]="cond.field"
     (ngModelChange)="emit()"
@@ -26,7 +26,7 @@
   </select>
   <ng-template #fieldText>
     <input
-      class="filter-row__field"
+      class="filter-row__field df-input"
       [name]="'field' + i"
       [(ngModel)]="cond.field"
       (ngModelChange)="emit()"
@@ -36,7 +36,7 @@
   </ng-template>
 
   <select
-    class="filter-row__op"
+    class="filter-row__op df-input"
     [name]="'op' + i"
     [(ngModel)]="cond.operator"
     (ngModelChange)="emit()"
@@ -50,7 +50,7 @@
 
   <input
     *ngIf="arityOf(cond.operator) as arity"
-    class="filter-row__value"
+    class="filter-row__value df-input"
     [name]="'value' + i"
     [(ngModel)]="cond.value"
     (ngModelChange)="emit()"
@@ -73,6 +73,5 @@
 </div>
 
 <button mat-button type="button" (click)="addCondition()">
-  <mat-icon svgIcon="add"></mat-icon>
   {{ 'filterBuilder.addCondition' | transloco }}
 </button>

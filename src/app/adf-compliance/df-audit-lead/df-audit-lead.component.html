@@ -1,0 +1,129 @@
+<div class="lead" data-testid="audit-lead" *ngIf="audit() as a; else none">
+  <h2 #heading class="headline" tabindex="-1" data-testid="audit-headline">
+    {{ a.headline }}
+  </h2>
+  <p>{{ 'compliance.audit.what' | transloco }}</p>
+  <p class="quiet dated">
+    <span class="on" data-if-filled
+      ><label for="audit-on">{{ 'compliance.audit.for' | transloco }}</label>
+      <input
+        id="audit-on"
+        class="df-input"
+        type="date"
+        data-testid="audit-for"
+        [attr.data-print]="forDayText + '.'"
+        [value]="forDay"
+        #on
+        (change)="setDay(on.value)"
+    /></span>
+    {{ 'compliance.audit.asOf' | transloco: { at: asOf(), by } }}
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{{ 'compliance.audit.holds' | transloco }}</th>
+        <th scope="col">{{ 'compliance.audit.how' | transloco }}</th>
+        <th scope="col">
+          {{ start() || ('compliance.audit.reference' | transloco) }}
+        </th>
+      </tr>
+    </thead>
+    <tbody data-testid="audit-holds">
+      <ng-container *ngTemplateOutlet="lines; context: { $implicit: a.holds }">
+      </ng-container>
+    </tbody>
+    <tbody *ngIf="newest.length" data-testid="audit-changes">
+      <tr>
+        <th colspan="3" scope="colgroup" class="part">
+          {{ 'compliance.audit.changed' | transloco }}
+        </th>
+      </tr>
+      <tr *ngFor="let one of newest; trackBy: byId">
+        <td>
+          <df-dm-change-text
+            [change]="one"
+            [tellsUndone]="true"></df-dm-change-text>
+        </td>
+        <td>
+          {{ whenOf(one.at) }}
+          <small>{{ one.actor }}</small>
+        </td>
+        <td>
+          <code>{{ refOf('values') }}</code>
+        </td>
+      </tr>
+    </tbody>
+    <tbody data-testid="audit-open">
+      <tr>
+        <th colspan="3" scope="colgroup" class="part">
+          {{ 'compliance.audit.openTitle' | transloco }}
+        </th>
+      </tr>
+      <ng-container *ngTemplateOutlet="lines; context: { $implicit: a.open }">
+      </ng-container>
+    </tbody>
+  </table>
+  <p class="quiet end">
+    {{ 'compliance.audit.helps' | transloco: { baseline } }}
+  </p>
+</div>
+
+<ng-template #lines let-list>
+  <tr
+    *ngFor="let line of list; trackBy: byId"
+    [class.band]="line.band"
+    [attr.data-testid]="'audit-' + line.id">
+    <td>
+      {{ line.text
+      }}<df-mark
+        *ngIf="line.mark"
+        [tone]="line.mark"
+        [quiet]="true"
+        [word]="line.known"></df-mark>
+      <span *ngIf="line.quote" class="quiet">“{{ line.quote }}”</span>
+    </td>
+    <td>
+      {{ line.known }}
+      <small *ngIf="line.more">{{ line.more }}</small>
+      <button
+        *ngIf="line.question as question"
+        type="button"
+        class="act"
+        [attr.data-testid]="'audit-remind-' + question.id"
+        [attr.aria-disabled]="!!busy() || null"
+        (click)="remind(line)">
+        {{ 'compliance.audit.remind' | transloco: { who: question.who } }}
+      </button>
+      <button
+        *ngIf="line.canTry"
+        type="button"
+        class="act"
+        data-testid="audit-try"
+        [attr.aria-disabled]="trying() || null"
+        (click)="tryNow()">
+        {{ 'compliance.audit.' + (trying() ? 'trying' : 'try') | transloco }}
+      </button>
+      <small
+        *ngIf="line.question && told()?.id === line.question.id"
+        class="screen-only"
+        role="status"
+        >{{ told()?.text }}</small
+      >
+    </td>
+    <td>
+      <code>{{ refOf(line.topic) }}</code>
+    </td>
+  </tr>
+</ng-template>
+
+<ng-template #none>
+  <p *ngIf="failed(); else reading" role="alert">
+    {{ 'rules.failed' | transloco }}
+  </p>
+  <ng-template #reading>
+    <p #heading tabindex="-1" class="quiet screen-only" role="status">
+      {{ 'compliance.audit.reading' | transloco }}
+    </p>
+  </ng-template>
+</ng-template>

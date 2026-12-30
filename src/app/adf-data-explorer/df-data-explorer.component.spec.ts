@@ -1,3 +1,4 @@
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -35,12 +36,16 @@ describe('DfDataExplorerComponent', () => {
     });
     TestBed.configureTestingModule({
       imports: [
+        HttpClientTestingModule,
         DfDataExplorerComponent,
         TranslocoTestingModule.forRoot({ langs: { en: {} } }),
       ],
       providers: [
         { provide: DataExplorerService, useValue: api },
-        { provide: Router, useValue: { navigate } },
+        {
+          provide: Router,
+          useValue: { navigate, getCurrentNavigation: () => null },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -74,10 +79,14 @@ describe('DfDataExplorerComponent', () => {
     };
   });
 
-  it('opens the first table of the first database, without a history entry', () => {
+  it('lists the tables of the first database and reads no rows', () => {
     setup();
     const page = fixture.componentInstance;
-    expect([page.service, page.table]).toEqual(['claims', 'claims']);
+    expect([page.service, page.table]).toEqual(['claims', '']);
+    expect(page.shownTables.map(({ name }) => name)).toEqual([
+      'claims',
+      'members',
+    ]);
     expect(page.serviceLabel).toBe('Health claims');
     expect(page.opening).toBe(false);
     expect(navigate.mock.calls.every(([, e]) => e.replaceUrl)).toBe(true);
@@ -87,7 +96,8 @@ describe('DfDataExplorerComponent', () => {
   it('opens the database used last, unless it is gone', () => {
     localStorage.setItem(LAST_KEY, 'lending');
     setup();
-    expect(fixture.componentInstance.table).toBe('borrower');
+    expect(fixture.componentInstance.service).toBe('lending');
+    expect(fixture.componentInstance.table).toBe('');
 
     TestBed.resetTestingModule();
     localStorage.setItem(LAST_KEY, 'removed');
@@ -101,6 +111,16 @@ describe('DfDataExplorerComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(page.table).toBe('');
     expect(page.serviceLabel).toBe('Commercial lending');
+  });
+
+  it('opens a table when somebody chooses it, or a link names it', () => {
+    setup();
+    fixture.componentInstance.open('claims', 'members');
+    expect(fixture.componentInstance.table).toBe('members');
+
+    TestBed.resetTestingModule();
+    setup({ service: 'lending', table: 'borrower' });
+    expect(fixture.componentInstance.table).toBe('borrower');
   });
 
   it('stays on the list after going back to it', () => {

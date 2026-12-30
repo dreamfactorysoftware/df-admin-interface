@@ -1,4 +1,9 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  TestBed,
+  fakeAsync,
+  tick,
+} from '@angular/core/testing';
 
 import { DfLimitDetailsComponent } from './df-limit-details.component';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
@@ -180,6 +185,22 @@ describe('DfLimitDetailsComponent - Edit View', () => {
     expect(component.formGroup.valid).toBeTruthy();
     expect(crudServiceSpy).toHaveBeenCalled();
   });
+
+  it('takes a limit back by deleting it', () => {
+    const remove = jest
+      .spyOn(DfBaseCrudService.prototype, 'delete')
+      .mockReturnValue(of({}));
+    component.undo();
+    expect(remove).toHaveBeenCalledWith(17);
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('says beforehand what a change would have refused', fakeAsync(() => {
+    expect(component.change).toBeNull();
+    component.formGroup.patchValue({ limitRate: 1 });
+    tick(300);
+    expect(component.change?.limit?.['rate']).toBe(1);
+  }));
 
   it('should set formControl validators when limit type is instance', () => {
     component.formGroup.controls['limitType'].setValue('instance');

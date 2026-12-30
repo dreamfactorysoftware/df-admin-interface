@@ -11,7 +11,7 @@
       [disabled]="busy"
       (keydown.enter)="$event.preventDefault(); estimate()"></textarea>
   </mat-form-field>
-  <div class="task__row">
+  <div class="df-field-row">
     <mat-form-field
       appearance="outline"
       subscriptSizing="dynamic"
@@ -95,13 +95,11 @@
     <dd>
       {{ formatUsd(est.costLow) }} – {{ formatUsd(est.costHigh) }}
       <span *ngIf="verdict !== 'none'" class="task__verdict">
-        <span
-          class="port"
-          aria-hidden="true"
-          [attr.data-st]="verdict === 'over' ? 'open' : 'ok'"
-          ><i class="lk"></i><i class="ac"></i
-        ></span>
-        {{ verdict === 'over' ? 'Can exceed your budget' : 'Fits your budget' }}
+        {{ verdict === 'over' ? 'Can exceed your budget' : 'Fits your budget'
+        }}<span
+          *ngIf="verdict === 'over'"
+          class="df-square un"
+          aria-hidden="true"></span>
       </span>
     </dd>
     <dt>Model</dt>
@@ -142,7 +140,9 @@
     (click)="runTask()">
     {{ verdict === 'over' ? 'Run anyway' : 'Run task' }}
   </button>
-  <span class="task__hint">Runs on {{ runTargetName }}</span>
+  <span class="task__hint"
+    >Runs on <span class="df-name">{{ runTargetName }}</span></span
+  >
 </div>
 
 <ng-container *ngIf="run as r">

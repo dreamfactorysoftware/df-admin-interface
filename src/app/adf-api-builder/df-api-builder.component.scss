@@ -1,5 +1,4 @@
-@use '../shared/components/df-try-it/native-field' as *;
-
+@use '../../styles/screens' as *;
 :host {
   display: block;
 }
@@ -7,13 +6,12 @@
 .spacer {
   flex: 1;
 }
-code {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-}
 small,
 .note {
   color: var(--df-text-2);
+}
+small {
+  font: var(--df-type-note);
 }
 .note,
 .load-error p {
@@ -22,7 +20,7 @@ small,
 .load-error {
   display: grid;
   justify-items: start;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-control);
 }
 
 /* rows: one button that opens, one that deletes */
@@ -30,41 +28,32 @@ small,
 .endpoint-row {
   display: flex;
   align-items: center;
-  padding-right: var(--df-space-2);
+  gap: var(--df-gap-item);
 }
 .api-open,
 .endpoint-open {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
-  padding: var(--df-space-2) var(--df-space-4);
-  border: 0;
-  background: none;
+  min-height: calc(var(--df-row) - 1px);
   color: var(--df-text);
-  font: inherit;
-  text-align: left;
-}
-a.api-open,
-button.endpoint-open {
-  cursor: pointer;
-
-  &:hover {
-    background: var(--df-hover);
-  }
-  &:focus-visible {
-    outline-offset: -2px;
-  }
-}
-.api-actions {
-  display: flex;
-  gap: var(--df-space-2);
 }
 .api-open {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 110px 110px;
   align-items: center;
-  gap: var(--df-space-4);
+  gap: var(--df-gap-item);
 }
+.api-name {
+  justify-self: start;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.api-open:hover .api-name {
+  text-decoration-color: currentColor;
+}
+.api-path,
 .api-count,
 .endpoint-label {
   color: var(--df-text-2);
@@ -73,10 +62,15 @@ button.endpoint-open {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-3);
+  gap: 0 var(--df-gap-item);
+
+  /* The gap stands before the arrow already. */
+  &::after {
+    margin-left: 0;
+  }
 }
 .list-empty {
-  padding: var(--df-space-4);
+  padding-block: var(--df-inset);
   color: var(--df-text-2);
 }
 .m-get {
@@ -103,44 +97,44 @@ button.endpoint-open {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-2) var(--df-space-3);
-}
-.api-head {
-  margin-top: var(--df-space-2);
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 .section-head {
-  margin-bottom: var(--df-space-4);
+  margin-bottom: var(--df-gap-item);
 }
 h2,
 h3 {
   margin: 0;
-  font-size: var(--df-font-size-xl);
-  line-height: 1.2;
+  font: var(--df-type-section);
 }
 h3 {
-  font-size: var(--df-font-size-lg);
+  font: var(--df-type-lead);
 }
-.api-form {
-  margin-top: var(--df-space-5);
+.api-head + .api-form {
+  margin-top: var(--df-gap-block);
+}
+.api-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--df-gap-item);
 }
 
 /* one endpoint: the form, and what it returns */
 .endpoint-editor {
   display: grid;
   grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-  gap: var(--df-space-6);
-  padding: var(--df-space-4);
-  border-top: 1px solid var(--df-border-2);
+  gap: var(--df-gap-section);
+  padding: var(--df-gap-item) 0 var(--df-gap-block);
 }
 .endpoint-form {
   display: grid;
-  gap: var(--df-space-6);
+  gap: var(--df-gap-block);
   align-content: start;
   min-width: 0;
 
   section {
     display: grid;
-    gap: var(--df-space-3);
+    gap: var(--df-gap-item);
     min-width: 0;
   }
   .section-head {
@@ -148,82 +142,88 @@ h3 {
   }
 }
 .field-list {
-  max-height: 380px;
+  max-height: var(--df-scroll);
   overflow-y: auto;
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
+  border-top: 1px solid var(--df-text);
 }
 .field-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 180px);
+  grid-template-columns: minmax(0, 1fr) var(--df-field-s);
   align-items: center;
-  gap: var(--df-space-3);
-  min-height: 40px;
-  padding-right: var(--df-space-2);
+  gap: var(--df-gap-item);
+  min-height: var(--df-row);
+  border-bottom: 1px solid var(--df-border);
 
-  & + & {
-    border-top: 1px solid var(--df-border-2);
-  }
   small {
-    margin-left: var(--df-space-2);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
+    margin-left: var(--df-gap-control);
   }
 }
-.field-search,
-.rename-input,
-.filter-row select,
-.filter-row input {
-  @include native-field(32px);
-  width: 100%;
-  font: inherit;
+.related-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+  padding: 0 0 var(--df-gap-control) var(--df-gap-block);
+  border-bottom: 1px solid var(--df-border);
+}
+.kept {
+  grid-column: 1 / 4;
+  overflow-wrap: anywhere;
+}
+.draft {
+  display: grid;
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
+  margin-bottom: var(--df-gap-item);
+}
+.draft-actions {
+  margin: var(--df-gap-item) 0 var(--df-gap-block);
 }
 .field-search {
-  width: 160px;
+  width: var(--df-field-s);
 }
 .filter-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 40px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) var(--df-control);
   align-items: center;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
 }
 .json {
   display: grid;
-  gap: var(--df-space-4);
+  gap: var(--df-gap-item);
 
   label {
     display: grid;
-    gap: var(--df-space-2);
+    gap: var(--df-gap-word);
+    color: var(--df-text-2);
+    font: var(--df-type-small);
   }
   textarea {
     border: 0;
     resize: vertical;
   }
-  summary {
-    cursor: pointer;
-  }
 }
 .json-error {
   margin: 0;
-  color: var(--df-danger);
 }
 
-@media (max-width: 1100px) {
+@include beside {
   .endpoint-editor {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 700px) {
+@include phone {
   .field-item {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    padding: var(--df-space-2);
+    padding-block: var(--df-gap-word);
   }
   .api-open {
     grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--df-gap-item);
+    padding-block: var(--df-gap-control);
   }
   .filter-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--df-control);
 
     input {
       grid-column: 1 / 3;

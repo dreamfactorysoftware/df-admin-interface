@@ -1,6 +1,7 @@
 import { NgIf } from '@angular/common';
 import { Component } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
 import { DfManageServiceReportTableComponent } from './df-manage-service-report-table.component';
 
@@ -8,7 +9,16 @@ import { DfManageServiceReportTableComponent } from './df-manage-service-report-
   selector: 'df-manage-service-report',
   templateUrl: './df-manage-service-report.component.html',
   standalone: true,
-  imports: [DfPaywallComponent, NgIf, DfManageServiceReportTableComponent],
+  imports: [
+    DfPaywallComponent,
+    NgIf,
+    RouterLink,
+    TranslocoPipe,
+    DfManageServiceReportTableComponent,
+  ],
+  styles: [
+    '.only-apis { margin: 0 0 var(--df-gap-item); color: var(--df-text-2); }',
+  ],
 })
 export class DfManageServiceReportComponent {
   paywall = false;

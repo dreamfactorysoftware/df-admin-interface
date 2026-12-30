@@ -45,7 +45,7 @@ const form = (page: Page) => {
   return {
     name: field(c, 'Name'),
     description: field(c, 'Description'),
-    service: field(c, 'Service'),
+    service: field(c, 'API'),
     component: field(c, 'Component'),
     frequency: field(c, /^\s*Frequency/),
     runAsApp: field(c, /^\s*Run as app/),
@@ -328,11 +328,11 @@ test('scheduler: the Log tab shows the last result of a failing task', async ({
   const list = new ListPage(page, ENDPOINT);
   const row = await findRowByPaging(list, task.name);
   await expect(
-    row.locator('fa-icon.log-warning'),
-    'a task with a log shows the warning icon in the Log column'
+    row.locator('td.cdk-column-log .df-square'),
+    'a task with a log is marked in the Log column'
   ).toBeVisible();
   const quiet = await findRowByPaging(list, /gate_task_05/);
-  await expect(quiet.locator('fa-icon.log-warning')).toHaveCount(0);
+  await expect(quiet.locator('td.cdk-column-log .df-square')).toHaveCount(0);
 
   await (await findRowByPaging(list, task.name)).locator('td').nth(2).click();
   await waitForRoute(page, `${LIST}/${task.id}`);

@@ -1,0 +1,133 @@
+@use '../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+h1 {
+  margin-bottom: var(--df-gap-control);
+}
+h2 {
+  margin: 0 0 var(--df-gap-item);
+  font: var(--df-type-section);
+}
+p {
+  margin: 0;
+}
+.lead {
+  margin-bottom: var(--df-gap-block);
+}
+.quiet {
+  color: var(--df-text-2);
+}
+.bar,
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+  align-items: center;
+}
+.acts {
+  margin: var(--df-gap-item) 0;
+}
+.place {
+  min-width: 0;
+}
+select {
+  max-width: 100%;
+}
+.costs {
+  margin-top: var(--df-gap-item);
+}
+/* The answer as text between two lines: covered values are black bars, which a
+   black panel would hide. */
+.answer {
+  border-top: 1px solid var(--df-text);
+  border-bottom: 1px solid var(--df-border);
+}
+.call {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--df-row);
+  padding: var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-border);
+}
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+  align-items: center;
+  margin-left: auto;
+}
+code,
+pre,
+.mono {
+  font: var(--df-type-code);
+  overflow-wrap: anywhere;
+}
+pre {
+  max-height: var(--df-scroll);
+  margin: 0;
+  padding: var(--df-gap-control) 0;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.line {
+  display: block;
+}
+small {
+  margin-left: var(--df-gap-item);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.none {
+  padding: var(--df-gap-control) 0;
+}
+.answer + p {
+  margin-top: var(--df-gap-control);
+}
+table {
+  margin-top: var(--df-gap-block);
+}
+th:last-child,
+td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.two {
+  margin-top: var(--df-gap-block);
+}
+.text {
+  max-width: var(--df-measure);
+  margin-bottom: var(--df-gap-item);
+  font: var(--df-type-lead);
+}
+@include narrow {
+  .place,
+  select {
+    width: 100%;
+  }
+  .df-link {
+    min-height: var(--df-row);
+  }
+  thead {
+    display: none;
+  }
+  table {
+    border-top: 1px solid var(--df-text);
+  }
+  tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--df-gap-item);
+    padding: var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+  td {
+    height: auto;
+    padding: var(--df-gap-word) 0;
+    border: 0;
+  }
+}

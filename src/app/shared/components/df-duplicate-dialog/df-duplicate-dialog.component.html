@@ -22,12 +22,12 @@
       </mat-error>
     </mat-form-field>
   </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-button (click)="onCancel()" type="button">
-      {{ 'cancel' | transloco }}
-    </button>
+  <mat-dialog-actions>
     <button mat-flat-button class="save-btn" type="submit" color="primary">
       {{ 'duplicate' | transloco }}
+    </button>
+    <button mat-button (click)="onCancel()" type="button">
+      {{ 'cancel' | transloco }}
     </button>
   </mat-dialog-actions>
 </form>

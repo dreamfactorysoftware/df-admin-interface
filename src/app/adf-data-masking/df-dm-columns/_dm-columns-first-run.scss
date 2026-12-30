@@ -1,40 +1,24 @@
-// Columns tab first run: the never-scanned call to action with one shortcut
-// per compliance framework, and the first scan's progress.
+// Columns tab first run: the never-scanned call to action and
+// the first scan's progress.
 @mixin dm-columns-first-run {
   .first-run-failed {
-    align-items: center;
-    display: flex;
-    gap: var(--df-space-2);
-    margin: 0 0 var(--df-space-5);
-  }
-
-  .baselines-label {
-    color: var(--df-text-2);
-  }
-
-  .baselines-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--df-space-2);
-    list-style: none;
-    margin: var(--df-space-2) 0 0;
-    padding: 0;
+    margin: var(--df-gap-item) 0 0;
   }
 
   .first-scan {
     display: grid;
-    gap: var(--df-space-4);
-    max-width: 480px;
-    padding: var(--df-space-6) 0;
+    gap: var(--df-gap-item);
+    max-width: var(--df-measure);
   }
 
   .first-scan-title {
-    font-size: var(--df-font-size-xl);
+    font: var(--df-type-lead);
+    letter-spacing: 0;
     margin: 0;
   }
 
   .first-scan-bar {
-    background: var(--df-border-2);
+    background: var(--df-border);
     height: 4px;
     overflow: hidden;
 

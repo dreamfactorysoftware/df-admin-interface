@@ -15,9 +15,7 @@
   align-items: center;
   color: var(--df-text);
   display: inline-flex;
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  line-height: var(--df-lh-base);
+  font: var(--df-type-code);
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -37,32 +35,26 @@
 // A redaction bar, like ink over a printed value.
 .mv-bar {
   background: var(--df-text);
-  border-radius: 1px;
   display: inline-block;
   flex: none;
   height: 0.8em;
-  margin: 0 0.06em;
+  margin: 0 0.06em; /* design: it grows with the letters around it */
 
   // Kept characters sit a clear gap from the bar, so "••••5911" reads as
   // redacted-then-kept, not clipped.
   &.before-text {
-    margin-inline-end: 0.15em;
+    margin-inline-end: 0.15em; /* design: part of a word */
   }
 
   &.after-text {
-    margin-inline-start: 0.15em;
+    margin-inline-start: 0.15em; /* design: part of a word */
   }
 }
 
 // A token, or the null the API returns for this column.
 .mv-token,
 .mv-null {
-  background: var(--df-surface-2);
-  border-radius: var(--df-radius-sm);
   color: var(--df-text);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  line-height: 1;
-  padding: 3px 6px;
+  font: var(--df-type-code);
   white-space: nowrap;
 }

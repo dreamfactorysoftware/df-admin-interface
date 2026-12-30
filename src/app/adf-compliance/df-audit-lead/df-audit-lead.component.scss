@@ -1,0 +1,283 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+  margin-bottom: var(--df-gap-section);
+}
+
+// One sheet, as it will be printed: the only frame on the page.
+.lead {
+  --sheet: var(--df-gap-section);
+
+  box-sizing: border-box;
+  padding: var(--df-gap-section) var(--sheet) var(--df-gap-block);
+  border: 1px solid var(--df-border);
+  background: var(--df-surface);
+
+  @include phone {
+    --sheet: var(--df-gap-item);
+
+    padding-block: var(--df-gap-block);
+  }
+}
+
+.headline {
+  margin: 0 0 var(--df-gap-control);
+  font: var(--df-type-page);
+  letter-spacing: var(--df-tracking-page);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+p {
+  max-width: var(--df-measure);
+  margin: 0;
+}
+
+.quiet {
+  color: var(--df-text-2);
+}
+
+p.quiet {
+  margin-top: var(--df-gap-control);
+}
+
+.dated,
+.on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control);
+}
+
+.dated {
+  max-width: none;
+}
+
+.end {
+  margin-top: var(--df-gap-item);
+}
+
+input {
+  width: var(--df-field-s);
+}
+
+table {
+  width: 100%;
+  margin-top: var(--df-gap-item);
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-border);
+  font-weight: 400;
+  text-align: left;
+}
+
+td {
+  vertical-align: top;
+}
+
+th {
+  border-bottom-color: var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+.part {
+  padding-top: var(--df-gap-section);
+}
+
+td {
+  overflow-wrap: anywhere;
+
+  .quiet,
+  small,
+  .act {
+    display: block;
+  }
+
+  small {
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+  }
+}
+
+td:nth-child(2) {
+  width: 26%;
+}
+
+td:nth-child(3),
+thead th:nth-child(3) {
+  width: 132px;
+  padding-right: 0;
+}
+
+code {
+  color: var(--df-text-2);
+}
+
+// Nobody reads it: a band from one edge of the sheet to the other.
+.band td {
+  position: relative;
+  border-bottom-color: var(--df-cover-edge); /* design: edge of the band */
+  background: var(--df-cover);
+  color: var(--df-cover-text);
+  print-color-adjust: exact;
+
+  code {
+    color: inherit;
+  }
+
+  &:first-child::before,
+  &:last-child::after {
+    position: absolute;
+    top: 0;
+    bottom: -1px;
+    width: var(--sheet);
+    background: var(--df-cover);
+    content: '';
+    print-color-adjust: exact;
+  }
+
+  &:first-child::before {
+    right: 100%;
+  }
+
+  &:last-child::after {
+    left: 100%;
+  }
+}
+
+@media screen {
+  @include phone {
+    thead {
+      display: none;
+    }
+
+    tbody:first-of-type {
+      border-top: 1px solid var(--df-text);
+    }
+
+    tr {
+      display: block;
+      border-bottom: 1px solid var(--df-border);
+      padding: var(--df-gap-control) 0;
+    }
+
+    td,
+    td:nth-child(2),
+    td:nth-child(3) {
+      display: block;
+      width: auto;
+      padding: 0;
+      border-bottom: 0;
+    }
+
+    td:nth-child(2) {
+      color: var(--df-text-2);
+    }
+
+    th.part {
+      display: block;
+      padding: var(--df-gap-item) 0 0;
+      border-bottom: 0;
+    }
+
+    .band {
+      /* design: the band runs to the edges of the sheet */
+      margin: 0 calc(-1 * var(--sheet));
+      padding: var(--df-gap-control) var(--sheet);
+      background: var(--df-cover);
+
+      td:nth-child(2) {
+        color: inherit;
+      }
+
+      td::before,
+      td::after {
+        display: none;
+      }
+    }
+  }
+}
+
+// One sheet of paper, where it can be. What does not fit goes on with the
+// report below it, not on a sheet of its own.
+@media print {
+  .lead {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .headline {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  p,
+  p.quiet {
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  // Not again on the next sheet, above lines that do not hold.
+  thead {
+    display: table-row-group;
+  }
+
+  th {
+    padding-bottom: 5px;
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  .part {
+    padding-top: 14px;
+    break-after: avoid;
+  }
+
+  td,
+  td:nth-child(2) {
+    padding: 5px 16px 4px 0;
+    font-size: 13px;
+    line-height: 17px;
+
+    small {
+      font-size: 12px;
+      line-height: 16px;
+    }
+  }
+
+  td:nth-child(2) {
+    width: 172px;
+  }
+
+  td:nth-child(3),
+  thead th:nth-child(3) {
+    width: 132px;
+  }
+
+  code {
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  .band {
+    background: var(--df-cover);
+    print-color-adjust: exact;
+
+    td:first-child::before,
+    td:last-child::after {
+      width: 12px;
+    }
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+}

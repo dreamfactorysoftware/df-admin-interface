@@ -23,15 +23,15 @@ describe('DfAlertComponent', () => {
     expect(el.querySelector('.alert-container')).toBeNull();
   });
 
-  it.each<[AlertType, string, string]>([
-    ['success', 'ok', 'status'],
-    ['info', 'idle', 'status'],
-    ['warning', 'warn', 'alert'],
-    ['error', 'open', 'alert'],
-  ])('%s sets the light and the role', (type, light, role) => {
+  it.each<[AlertType, string | undefined, string]>([
+    ['success', undefined, 'status'],
+    ['info', undefined, 'status'],
+    ['warning', 'df-square un', 'alert'],
+    ['error', 'df-square no', 'alert'],
+  ])('%s sets the mark and the role', (type, mark, role) => {
     component.alertType = type;
     fixture.detectChanges();
-    expect(el.querySelector('.port')?.getAttribute('data-st')).toBe(light);
+    expect(el.querySelector('.df-square')?.className).toBe(mark);
     expect(el.querySelector('.alert-message')?.getAttribute('role')).toBe(role);
   });
 

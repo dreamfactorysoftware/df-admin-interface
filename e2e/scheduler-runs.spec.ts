@@ -101,7 +101,7 @@ test('Scheduler: Last run column and Run history tab for a never-run task', asyn
     // The scheduler list has no search box and shows 10 rows a page, so on an
     // instance that already has tasks the new one sits on a later page.
     const row = page.getByRole('row').filter({ hasText: name });
-    const next = page.getByRole('button', { name: 'Next page' });
+    const next = page.getByRole('button', { name: 'Next', exact: true });
     for (let i = 0; i < 20 && !(await row.isVisible()); i++) {
       if (!(await next.isEnabled())) break;
       await next.click();

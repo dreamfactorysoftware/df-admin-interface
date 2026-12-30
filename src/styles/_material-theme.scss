@@ -9,18 +9,18 @@ $font: "'Figtree', system-ui, sans-serif";
 
 $typography: mat.define-typography-config(
   $font-family: $font,
-  $headline-1: mat.define-typography-level(56px, 60px, 400, $font, -0.03em),
-  $headline-2: mat.define-typography-level(44px, 48px, 400, $font, -0.03em),
-  $headline-3: mat.define-typography-level(36px, 40px, 400, $font, -0.025em),
-  $headline-4: mat.define-typography-level(32px, 36px, 400, $font, -0.025em),
-  $headline-5: mat.define-typography-level(22px, 28px, 400, $font, -0.02em),
-  $headline-6: mat.define-typography-level(18px, 24px, 400, $font, -0.01em),
-  $subtitle-1: mat.define-typography-level(18px, 24px, 400, $font, -0.01em),
-  $subtitle-2: mat.define-typography-level(14px, 20px, 500, $font, normal),
-  $body-1: mat.define-typography-level(14px, 20px, 400, $font, normal),
-  $body-2: mat.define-typography-level(14px, 20px, 400, $font, normal),
-  $caption: mat.define-typography-level(12px, 16px, 400, $font, normal),
-  $button: mat.define-typography-level(12px, 16px, 500, $font, normal),
+  $headline-1: mat.define-typography-level(4.4rem, 5.2rem, 400, $font, -0.03em),
+  $headline-2: mat.define-typography-level(4.4rem, 5.2rem, 400, $font, -0.03em),
+  $headline-3: mat.define-typography-level(3.2rem, 4rem, 400, $font, -0.025em),
+  $headline-4: mat.define-typography-level(3.2rem, 4rem, 400, $font, -0.025em),
+  $headline-5: mat.define-typography-level(2.2rem, 2.8rem, 400, $font, -0.02em),
+  $headline-6: mat.define-typography-level(1.8rem, 2.4rem, 400, $font, normal),
+  $subtitle-1: mat.define-typography-level(1.8rem, 2.4rem, 400, $font, normal),
+  $subtitle-2: mat.define-typography-level(1.5rem, 2rem, 500, $font, normal),
+  $body-1: mat.define-typography-level(1.5rem, 2rem, 400, $font, normal),
+  $body-2: mat.define-typography-level(1.5rem, 2rem, 400, $font, normal),
+  $caption: mat.define-typography-level(1.3rem, 1.6rem, 400, $font, normal),
+  $button: mat.define-typography-level(1.2rem, 1.6rem, 500, $font, normal),
 );
 
 $ink: (
@@ -80,12 +80,10 @@ $theme: mat.define-light-theme(
 @include mat.progress-spinner-theme($theme);
 @include mat.radio-theme($theme);
 @include mat.select-theme($theme);
-@include mat.sidenav-theme($theme);
 @include mat.slide-toggle-theme($theme);
 @include mat.snack-bar-theme($theme);
 @include mat.sort-theme($theme);
 @include mat.table-theme($theme);
 @include mat.tabs-theme($theme);
-@include mat.toolbar-theme($theme);
 @include mat.tooltip-theme($theme);
 @include mat.typography-hierarchy($typography);

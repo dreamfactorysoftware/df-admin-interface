@@ -1,53 +1,46 @@
-@use '../dm-controls' as *;
-@include dm-select;
-@include dm-lock;
+@use '../../../styles/screens' as *;
 
 :host {
   display: block;
 }
 
 .access {
-  max-width: 860px;
+  display: grid;
+  gap: var(--df-gap-block);
+  max-width: var(--df-measure);
 }
 
-.title {
-  font-size: var(--df-font-size-xl);
-  margin: 0 0 var(--df-space-4);
+.lock,
+.saved,
+.you,
+.until,
+.none,
+.exceeds {
+  color: var(--df-text-2);
 }
 
 .lock {
-  margin-bottom: var(--df-space-4);
+  margin: 0;
 }
 
-// A table of principals: who on the left, how on the right.
-.principal {
-  border-top: 1px solid var(--df-border);
-  display: grid;
-  gap: var(--df-space-4);
-  grid-template-columns: 200px minmax(0, 1fr);
-  padding: var(--df-space-4) 0;
+.saved {
+  margin: var(--df-gap-control) 0 0;
 }
 
+.saved .act {
+  margin-left: var(--df-gap-item);
+}
+
+// The label of its buttons, as above a field.
 .who {
-  font-size: var(--df-font-size-sm);
-  letter-spacing: normal;
-  line-height: 32px;
-  margin: 0;
-}
-
-.how {
-  min-width: 0;
-}
-
-.admins,
-.roles {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+  letter-spacing: 0;
+  margin: 0 0 var(--df-gap-word);
 }
 
 .admins {
-  margin-top: var(--df-space-2);
+  margin-top: var(--df-gap-item);
 }
 
 // Admin and role rows share one track (name | select | until), so their
@@ -55,52 +48,34 @@
 .admin,
 .role {
   align-items: center;
-  column-gap: var(--df-space-3);
+  column-gap: var(--df-gap-item);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 176px 112px;
-  min-height: var(--df-row-height);
-
-  & + & {
-    border-top: 1px solid var(--df-border-2);
-  }
+  grid-template-columns: minmax(0, 1fr) 160px 160px;
+  min-height: var(--df-row);
+  padding-block: var(--df-row-fit);
 }
 
-// The box and the track start where the text above them does.
 .admin mat-checkbox {
-  margin-left: -7px;
   min-width: 0;
 }
 
-.role mat-slide-toggle ::ng-deep .mdc-form-field > label {
-  padding-left: var(--df-space-3);
-}
-
-.role:first-child {
-  min-height: 32px;
-  padding-bottom: 6px;
-}
-
-.you,
-.until {
-  color: var(--df-text-2);
+.role--always {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
 .you {
-  margin-left: var(--df-space-1);
+  margin-left: var(--df-gap-word);
 }
 
-.dm-select {
+.df-select {
   grid-column: 2;
 }
 
 .until {
-  font-size: var(--df-font-size-xs);
+  display: grid;
+  font: var(--df-type-small);
+  gap: var(--df-gap-word);
   grid-column: 3;
-}
-
-.none {
-  color: var(--df-text-2);
-  line-height: 32px;
 }
 
 // Duration options stay on one line ("Until turned off  Exceeds HIPAA");
@@ -111,54 +86,20 @@
 
 // A duration longer than a tracked baseline allows: named, in the option.
 .exceeds {
-  color: var(--df-warning);
-  font-size: var(--df-font-size-xs);
-  margin-left: var(--df-space-2);
+  margin-left: var(--df-gap-control);
 }
 
-.exceeds-icon {
-  color: var(--df-warning);
-  height: 16px;
-  margin-left: var(--df-space-1);
-  vertical-align: -3px;
-  width: 16px;
-}
-
-@media (max-width: 760px) {
-  .principal {
-    gap: 0;
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--df-space-3) 0;
-  }
-
+@include phone {
   .admin,
-  .role {
-    grid-template-columns: minmax(0, 1fr) 150px;
-  }
-
-  .dm-select {
-    width: 150px;
-  }
-
-  .until {
-    grid-column: 2;
-    padding-bottom: var(--df-space-2);
-  }
-}
-
-// Phones: the select drops under the name instead of spilling out.
-@media (max-width: 420px) {
-  .admin,
-  .role {
+  .role,
+  .role--always {
     grid-template-columns: minmax(0, 1fr);
-    padding-bottom: var(--df-space-2);
-    row-gap: var(--df-space-1);
+    padding-block: var(--df-gap-control);
+    row-gap: var(--df-gap-word);
   }
 
-  .dm-select,
+  .df-select,
   .until {
     grid-column: 1;
-    margin-left: 28px;
-    padding-bottom: 0;
   }
 }

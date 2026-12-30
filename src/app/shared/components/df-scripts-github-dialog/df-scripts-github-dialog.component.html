@@ -34,12 +34,12 @@
       {{ 'githubImport.failed' | transloco }}
     </p>
   </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-button mat-dialog-close type="button">
-      {{ 'cancel' | transloco }}
-    </button>
+  <mat-dialog-actions>
     <button mat-flat-button color="primary" type="submit">
       {{ 'githubImport.import' | transloco }}
+    </button>
+    <button mat-button mat-dialog-close type="button">
+      {{ 'cancel' | transloco }}
     </button>
   </mat-dialog-actions>
 </form>

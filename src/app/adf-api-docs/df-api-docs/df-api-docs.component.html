@@ -1,20 +1,5 @@
 <df-page-header [title]="apiDocJson?.info?.title || serviceName || ''">
   <div pageHeaderActions class="docs-actions">
-    <a
-      *ngIf="apiLink"
-      mat-stroked-button
-      data-testid="docs-api"
-      [routerLink]="apiLink"
-      >{{ 'apiDocs.openApi' | transloco }}</a
-    >
-    <a
-      *ngIf="isDatabase"
-      mat-stroked-button
-      data-testid="docs-rows"
-      routerLink="/api-connections/data-explorer"
-      [queryParams]="{ service: serviceName }"
-      >{{ 'apiDocs.seeRows' | transloco }}</a
-    >
     <button
       *ngIf="isDatabase; else oneSpec"
       mat-stroked-button
@@ -28,13 +13,25 @@
       }}
     </button>
     <mat-menu #specs="matMenu" class="docs-specs">
-      <button mat-menu-item type="button" (click)="downloadApiDoc(false)">
-        {{ 'apiDocs.spec.paths' | transloco }}
-        <small>{{ 'apiDocs.spec.pathsNote' | transloco }}</small>
+      <button
+        *ngFor="let key of specKeys; trackBy: trackByKey"
+        mat-menu-item
+        type="button"
+        data-testid="docs-spec-key"
+        (click)="downloadApiDoc(true, key)">
+        {{ 'apiDocs.spec.key' | transloco: { name: key.name } }}
+        <small>{{ 'apiDocs.spec.keyNote' | transloco }}</small>
+        <small>{{ specFile(true, key) }}</small>
       </button>
       <button mat-menu-item type="button" (click)="downloadApiDoc(true)">
         {{ 'apiDocs.spec.tables' | transloco }}
         <small>{{ 'apiDocs.spec.tablesNote' | transloco }}</small>
+        <small>{{ specFile(true) }}</small>
+      </button>
+      <button mat-menu-item type="button" (click)="downloadApiDoc(false)">
+        {{ 'apiDocs.spec.paths' | transloco }}
+        <small>{{ 'apiDocs.spec.pathsNote' | transloco }}</small>
+        <small>{{ specFile(false) }}</small>
       </button>
     </mat-menu>
     <ng-template #oneSpec>
@@ -42,20 +39,70 @@
         {{ 'apiDocs.downloadApiDoc' | transloco }}
       </button>
     </ng-template>
-    <button
-      mat-stroked-button
-      type="button"
-      [attr.aria-pressed]="showAdvanced"
-      data-testid="docs-raw-spec"
-      (click)="toggleAdvanced()">
-      {{
-        (showAdvanced ? 'apiDocs.rawSpec.hide' : 'apiDocs.rawSpec.show')
-          | transloco
-      }}
-    </button>
+    <a
+      *ngIf="isDatabase"
+      class="act"
+      data-testid="docs-rows"
+      routerLink="/api-connections/data-explorer"
+      [queryParams]="{ service: serviceName }"
+      >{{ 'apiDocs.seeRows' | transloco }}</a
+    >
+    <ng-container *ngIf="isDatabase; else words">
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="docs-more"
+        [matMenuTriggerFor]="more"
+        [attr.aria-label]="
+          'actionsFor'
+            | transloco: { name: apiDocJson?.info?.title || serviceName || '' }
+        ">
+        <mat-icon svgIcon="more_vert"></mat-icon>
+      </button>
+      <mat-menu #more="matMenu">
+        <a
+          *ngIf="apiLink"
+          mat-menu-item
+          data-testid="docs-api"
+          [routerLink]="apiLink"
+          >{{ 'apiDocs.openApi' | transloco }}</a
+        >
+        <button
+          mat-menu-item
+          type="button"
+          data-testid="docs-raw-spec"
+          (click)="toggleAdvanced()">
+          {{
+            (showAdvanced ? 'apiDocs.rawSpec.hide' : 'apiDocs.rawSpec.show')
+              | transloco
+          }}
+        </button>
+      </mat-menu>
+    </ng-container>
+    <ng-template #words>
+      <a
+        *ngIf="apiLink"
+        class="act"
+        data-testid="docs-api"
+        [routerLink]="apiLink"
+        >{{ 'apiDocs.openApi' | transloco }}</a
+      >
+      <button
+        class="act"
+        type="button"
+        [attr.aria-pressed]="showAdvanced"
+        data-testid="docs-raw-spec"
+        (click)="toggleAdvanced()">
+        {{
+          (showAdvanced ? 'apiDocs.rawSpec.hide' : 'apiDocs.rawSpec.show')
+            | transloco
+        }}
+      </button>
+    </ng-template>
     <df-badge
       *ngIf="healthStatus === 'healthy' || healthStatus === 'unhealthy'"
       class="docs-health"
+      [connection]="true"
       [variant]="healthStatus === 'healthy' ? 'success' : 'danger'"
       [label]="
         (healthStatus === 'healthy'
@@ -81,7 +128,7 @@
     *ngIf="groups.length; else undocumented"
     class="docs-nav"
     [attr.aria-label]="'apiDocs.operations' | transloco">
-    <label class="docs-nav__search">
+    <label class="df-search docs-nav__search">
       <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
       <input
         #opSearch
@@ -93,6 +140,10 @@
         (input)="opQuery = opSearch.value"
         (keydown.escape)="opQuery = opSearch.value = ''" />
     </label>
+    <p *ngIf="denied.size" class="docs-nav__denied" data-testid="docs-denied">
+      <s aria-hidden="true">GET</s>
+      {{ 'apiDocs.denied' | transloco: { name: sendsAs?.name } }}
+    </p>
     <div class="docs-nav__list">
       <ng-container *ngFor="let group of groups; trackBy: trackByGroup">
         <ng-container
@@ -105,12 +156,16 @@
             *ngFor="let op of ops; trackBy: trackByOperation"
             class="docs-op"
             [class.is-active]="isSelected(op)"
+            [class.is-denied]="denied.has(op.id)"
             [attr.aria-current]="isSelected(op) ? 'true' : null"
             (click)="selectOperation(op)">
             <span class="docs-op__method" [ngClass]="methodClass(op.method)">{{
               op.method
             }}</span>
             <span class="docs-op__path">{{ op.path }}</span>
+            <span *ngIf="denied.has(op.id)" class="cdk-visually-hidden">{{
+              'apiDocs.denied' | transloco: { name: sendsAs?.name }
+            }}</span>
           </button>
         </ng-container>
       </ng-container>
@@ -126,8 +181,10 @@
       [path]="effectivePath"
       [serviceName]="serviceName || undefined"
       [filterFields]="tableFields"
+      [relations]="tableRelations"
       [body]="sampleBody"
-      [parameters]="op.parameters">
+      [parameters]="op.parameters"
+      (sendsAs)="sentAs($event)">
       <div tryItRequest class="rb-line">
         <span class="rb-line__method" [ngClass]="methodClass(op.method)">{{
           op.method
@@ -137,7 +194,7 @@
           <ng-container *ngIf="seg.token as tk">
             <mat-select
               *ngIf="usePicker(tk); else segText"
-              class="rb-token"
+              class="rb-token df-select"
               panelWidth="null"
               [attr.data-missing]="tokenValues[tk.token] ? null : ''"
               [ngModelOptions]="{ standalone: true }"
@@ -166,7 +223,7 @@
             </mat-select>
             <ng-template #segText>
               <input
-                class="rb-token rb-token--text"
+                class="rb-token rb-token--text df-input"
                 [attr.data-missing]="tokenValues[tk.token] ? null : ''"
                 [ngModelOptions]="{ standalone: true }"
                 [ngModel]="tokenValues[tk.token] || ''"
@@ -192,7 +249,9 @@
         <dl class="docs-ref__list">
           <ng-container *ngFor="let p of op.parameters; trackBy: trackByParam">
             <dt>
-              {{ p.name }} <small>{{ p.type }}</small>
+              <span class="df-name">{{ p.name }}</span
+              >&ngsp;
+              <small>{{ p.type }}</small>
             </dt>
             <dd>{{ p.description }}</dd>
           </ng-container>
@@ -213,6 +272,9 @@
           </ng-container>
         </dl>
       </ng-container>
+      <df-answer-codes
+        data-testid="docs-answers"
+        [limited]="!!sendsAs?.limits?.length"></df-answer-codes>
     </df-disclosure>
   </div>
 

@@ -1,81 +1,73 @@
-@use '../../adf-data-masking/dm-controls' as *;
-@include dm-row-button('fix');
+@use '../../../styles/screens' as *;
 
 :host {
   display: block;
 }
 
-.sr-only {
-  clip: rect(0 0 0 0);
-  height: 1px;
-  overflow: hidden;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
+df-dm-status {
+  margin-bottom: var(--df-gap-section);
 }
 
 // ------------------------------------------------------------------ panes
 
 .baseline-select {
   display: none;
-  margin-bottom: var(--df-space-4);
-  width: 100%;
+  margin-bottom: var(--df-gap-block);
+  max-width: var(--df-field-l);
 }
 
 .opt-score {
   color: var(--df-text-2);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  margin-left: var(--df-space-2);
+  margin-left: var(--df-gap-control);
 }
 
 .panes {
   align-items: start;
   display: grid;
-  gap: var(--df-space-5);
-  grid-template-columns: 248px minmax(0, 1fr);
+  gap: var(--df-gap-section);
+  grid-template-columns: 240px minmax(0, 1fr);
 }
 
 // ------------------------------------------------------------------- rail
 
 .rail {
-  border-right: 1px solid var(--df-border);
-  padding-right: var(--df-space-4);
   position: sticky;
   top: 0;
 }
 
 .rail-group + .rail-group {
-  margin-top: var(--df-space-4);
+  margin-top: var(--df-gap-item);
 }
 
 .rail-vertical {
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
-  letter-spacing: normal;
-  margin: 0 0 var(--df-space-1);
-  padding: 0 var(--df-space-2);
+  font: var(--df-type-small);
+  letter-spacing: 0;
+  margin: 0 0 var(--df-gap-word);
 }
 
 .rail-row {
   align-items: center;
-  background: transparent;
+  background: none;
   border: 0;
-  border-radius: var(--df-radius-sm);
+  border-bottom: 1px solid var(--df-border);
   color: var(--df-text);
-  cursor: pointer;
-  display: grid;
+  display: flex;
   font: inherit;
-  gap: var(--df-space-2);
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  height: 32px;
-  padding: 0 var(--df-space-2);
+  gap: var(--df-gap-control);
+  min-height: var(--df-row-dense);
+  padding: 0;
   text-align: left;
   width: 100%;
 
-  &:hover,
+  &:hover {
+    background: var(--df-hover);
+  }
+
+  // Here you are: as in the tabs, so that the names stay on the edge.
   &.is-selected {
-    background: var(--df-accent-soft);
+    border-bottom-color: transparent;
+    box-shadow: inset 0 -2px var(--df-text);
   }
 
   &:focus-visible {
@@ -83,15 +75,21 @@
   }
 }
 
+.rail-tracking {
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
 .rail-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .rail-score {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
+  font-variant-numeric: tabular-nums;
   min-width: 40px;
   text-align: right;
 }
@@ -103,62 +101,67 @@
   min-width: 0;
 }
 
-.head {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--df-space-3);
-  justify-content: space-between;
-}
-
-.title-row {
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--df-space-4);
-  min-width: 0;
-}
-
 .title {
-  font-size: var(--df-font-size-xl);
+  font: var(--df-type-section);
   margin: 0;
 }
 
-.tracking {
-  align-items: center;
+.ask-kind p {
   color: var(--df-text-2);
-  display: inline-flex;
-  gap: var(--df-space-2);
+  margin: var(--df-gap-control) 0 var(--df-gap-block);
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+}
+
+// What the baseline maps to, that it is not a certification, and since when
+// it is watched.
+.mapped {
+  color: var(--df-text-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+  margin: var(--df-gap-word) 0 0;
 }
 
 .actions {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: var(--df-gap-item) 0 var(--df-gap-block);
 }
 
-// What the baseline maps to, and that it is not a certification.
-.mapped {
+.choose-note,
+.rest,
+.scan-text {
   color: var(--df-text-2);
-  margin: var(--df-space-2) 0 var(--df-space-4);
+}
+
+.choose-note {
+  font: var(--df-type-note);
 }
 
 .scan {
   display: grid;
-  gap: var(--df-space-2);
-  margin-bottom: var(--df-space-4);
-  max-width: 360px;
+  gap: var(--df-gap-control);
+  margin-bottom: var(--df-gap-item);
+  max-width: var(--df-field-l);
 }
 
 .score {
   align-items: center;
   display: flex;
-  gap: var(--df-space-4);
-  margin-bottom: var(--df-space-4);
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-block);
 }
 
 .score-num {
-  font-size: var(--df-font-size-lg);
+  font: var(--df-type-lead);
   white-space: nowrap;
 }
 
@@ -177,122 +180,104 @@
 
 // --------------------------------------------------------------- controls
 
-.controls {
-  border-top: 1px solid var(--df-border);
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.group + .group {
+  margin-top: var(--df-gap-section);
+}
+
+.group h3 {
+  font: var(--df-type-lead);
+  letter-spacing: 0;
+  margin: 0 0 var(--df-gap-control);
+
+  // Focused by whoever is led here, not by a press.
+  &:focus {
+    outline: none;
+  }
 }
 
 .control {
-  align-items: center;
-  border-bottom: 1px solid var(--df-border-2);
-  column-gap: var(--df-space-3);
+  align-items: start;
+  column-gap: var(--df-gap-item);
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto 172px;
-  min-height: var(--df-row-height);
-  padding: 6px 0;
-}
-
-.mark {
-  display: inline-flex;
+  grid-template-columns: minmax(0, 1fr) 208px 136px;
+  padding-block: var(--df-inset);
 }
 
 .body {
   display: grid;
+  justify-items: start;
   min-width: 0;
 }
 
-.is-na .c-title,
-.rest,
-.c-detail {
+.is-na .c-title {
   color: var(--df-text-2);
 }
 
-.c-detail {
-  font-size: var(--df-font-size-xs);
+.c-detail,
+.c-asked,
+.c-stake {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+  max-width: var(--df-measure);
+  text-wrap: pretty;
+}
+
+.exact-toggle {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+
+  @include touch {
+    min-height: var(--df-control);
+  }
+}
+
+.exact {
+  font: var(--df-type-note);
+  max-width: var(--df-measure);
+  overflow-wrap: anywhere;
 }
 
 .refs {
   color: var(--df-text-2);
-  display: flex;
-  flex-wrap: wrap;
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  gap: 0 var(--df-space-4);
-  justify-content: flex-end;
-  max-width: 340px;
+  display: grid;
+  font: var(--df-type-note);
 }
 
 .ref {
   white-space: nowrap;
 }
 
-.act {
+.do {
   display: flex;
   justify-content: flex-end;
 }
 
-a.fix {
-  align-items: center;
-  box-sizing: border-box;
-  display: inline-flex;
-  text-decoration: none;
-}
-
 // ----------------------------------------------------------------- manual
 
-.manual {
-  margin-top: var(--df-space-5);
+// A row of a list that opens.
+.manual:has(button) {
+  border-bottom: 1px solid var(--df-border);
+  border-top: 1px solid var(--df-text);
+  margin-top: var(--df-gap-section);
 }
 
 .manual-toggle {
-  align-items: center;
-  background: none;
-  border: 0;
-  border-radius: var(--df-radius-sm);
-  color: var(--df-text);
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  gap: var(--df-space-2);
-  min-height: 32px;
-  padding: 0 var(--df-space-2) 0 0;
-
-  mat-icon {
-    height: 16px;
-    transition: transform var(--df-duration-standard) var(--df-ease-standard);
-    width: 16px;
-  }
-
-  &[aria-expanded='true'] mat-icon {
-    transform: rotate(90deg);
-  }
-
-  @media (pointer: coarse), (max-width: 599px) {
-    min-height: 44px;
-  }
+  min-height: calc(var(--df-row) - 1px);
 }
 
 .manual-n {
   color: var(--df-text-2);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
+  float: right;
+  line-height: var(--df-row);
 }
 
-.controls.is-manual {
-  margin-top: var(--df-space-2);
+.is-manual > :last-child {
+  border-bottom: 0;
 }
 
 // ---------------------------------------------------------------- narrow
 
-@media (max-width: 1240px) {
-  .panes {
-    grid-template-columns: 216px minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 760px) {
+@include narrow {
   .baseline-select {
     display: block;
   }
@@ -306,33 +291,22 @@ a.fix {
   }
 }
 
-// Checks reflow on the detail's own width: refs drop under the title.
-@container (max-width: 640px) {
+// Checks reflow on the detail's own width: refs drop under the title, and
+// last the button, so that the text has the whole width.
+@include phone-part {
   .control {
-    grid-template-areas:
-      'mark body act'
-      '. refs refs';
-    grid-template-columns: 20px minmax(0, 1fr) auto;
-  }
-
-  .mark {
-    align-self: start;
-    grid-area: mark;
-    padding-top: 6px;
-  }
-
-  .body {
-    grid-area: body;
-  }
-
-  .act {
-    align-self: start;
-    grid-area: act;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--df-gap-word);
   }
 
   .refs {
-    grid-area: refs;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--df-gap-item);
+  }
+
+  .do {
     justify-content: flex-start;
-    max-width: none;
+    margin-top: 0;
   }
 }

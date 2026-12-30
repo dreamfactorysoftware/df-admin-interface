@@ -18,6 +18,7 @@ import { MatButtonModule } from '@angular/material/button';
       <!-- Stays enabled while a reply is on its way, so it keeps the focus. -->
       <textarea
         #textarea
+        class="df-input"
         [(ngModel)]="value"
         name="message"
         rows="1"
@@ -40,35 +41,16 @@ import { MatButtonModule } from '@angular/material/button';
       form {
         display: flex;
         align-items: flex-end;
-        gap: 8px;
-        padding-top: 12px;
+        gap: var(--df-gap-control);
+        padding-top: var(--df-gap-control);
         border-top: 1px solid var(--df-border);
       }
       textarea {
         flex: 1;
-        box-sizing: border-box;
         min-width: 0;
-        height: var(--df-field-height);
-        max-height: 128px;
-        padding: 9px 12px;
-        border: 1px solid var(--df-border-strong);
-        border-radius: var(--df-radius-sm);
-        background: var(--df-field);
-        color: inherit;
-        font: inherit;
-        line-height: 20px;
+        height: var(--df-control);
+        max-height: 128px; /* design: six lines, then it scrolls */
         resize: none;
-      }
-      textarea:focus {
-        border-color: var(--df-text);
-        outline: 1px solid var(--df-text);
-        outline-offset: -2px;
-      }
-      textarea::placeholder {
-        color: var(--df-text-2);
-      }
-      button {
-        margin-bottom: 3px;
       }
     `,
   ],

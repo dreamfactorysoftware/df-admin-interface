@@ -1,5 +1,7 @@
 import {
+  codedColumns,
   buildArguments,
+  codeNote,
   fieldsOf,
   firstTable,
   firstValues,
@@ -7,7 +9,9 @@ import {
   readRpc,
   sizeOf,
   toAnswer,
+  factOf,
 } from './mcp-try';
+import { rowsOf } from './mcp-try';
 
 const tool = {
   name: 'get_table_data',
@@ -107,7 +111,19 @@ describe('toAnswer', () => {
       ms: 84,
       bytes: raw.length,
       text: '{\n  "a": 1\n}',
+      fact: '',
+      // It did not say, which is not the same as none.
+      masked: null,
     });
+  });
+
+  it('goes by what the tool says of masked fields', () => {
+    const masked = [{ service: 'claims', table: 'members', fields: ['ssn'] }];
+    const raw = rpc({
+      content: [{ type: 'text', text: '{}' }],
+      _meta: { 'dreamfactory/masked_fields': masked },
+    });
+    expect(toAnswer(200, raw, 1).masked).toEqual(masked);
   });
 
   it('tells a refusal from a failure', () => {
@@ -116,6 +132,35 @@ describe('toAnswer', () => {
     expect(answer('HTTP 403: Access Forbidden.')).toBe('refused');
     expect(answer('Table nope not found')).toBe('failed');
     expect(toAnswer(401, '{"error":"unauthorized"}', 1).state).toBe('refused');
+  });
+
+  it('says first what was refused, or what was wrong', () => {
+    const fact = (message: string) =>
+      toAnswer(
+        200,
+        rpc({
+          isError: true,
+          content: [
+            { text: `Error: ${JSON.stringify({ error: { message } })}` },
+          ],
+        }),
+        1
+      ).fact;
+    expect(
+      fact("This API key's role does not allow GET on claims/_table/providers.")
+    ).toBe('The role may not read claims/providers.');
+    expect(
+      fact('Access forbidden. It does not allow POST on crm/_table/dbo.t. Ask.')
+    ).toBe('The role may not add to crm/dbo.t.');
+    expect(fact("Invalid field: 'nocol'")).toBe("Invalid field: 'nocol'");
+    expect(factOf('No such tool')).toBe('');
+    const said = (what: string) => factOf(`Not allowed${what}. Do not retry.`);
+    expect(said(': claims.members')).toBe(
+      'The role may not use claims.members.'
+    );
+    expect(said(': DELETE on loan')).toBe('The role may not delete from loan.');
+    expect(said('')).toBe('The role may not do this.');
+    expect(factOf('Error: {"error":{"mess')).toBe('');
   });
 
   it('is a failure when nothing came back', () => {
@@ -151,5 +196,66 @@ describe('knownTool', () => {
     expect(
       names(knownTool('get_table_data', [db('claims'), db('lending')]))
     ).toContain('service');
+  });
+});
+
+describe('rowsOf', () => {
+  it('reads records as a table', () => {
+    const text = JSON.stringify({
+      resource: [
+        { id: 1, name: 'A\u2022\u2022\u2022', ssn: 'SSN_1a2b3c4d', note: null },
+        { id: 2, name: '\u2022\u2022', ssn: 'SSN_99aa88bb', extra: { a: 1 } },
+      ],
+    });
+    expect(rowsOf(text)).toEqual({
+      columns: ['id', 'name', 'ssn', 'note', 'extra'],
+      rows: [
+        ['1', 'A\u2022\u2022\u2022', 'SSN_1a2b3c4d', 'null', 'null'],
+        ['2', '\u2022\u2022', 'SSN_99aa88bb', 'null', '{"a":1}'],
+      ],
+    });
+  });
+
+  it.each(['plain words', '{"resource":[]}', '[1,2]', '{"count":3}'])(
+    'leaves %s as it is',
+    text => expect(rowsOf(text)).toBeNull()
+  );
+
+  it('says what the code of a refusal means here', () => {
+    const note = (status: number, text: string) =>
+      codeNote({ state: 'refused', status, text });
+    expect(note(401, 'Unauthorized: Invalid API key')).toBe(
+      '401: this server took neither a key nor a sign-in.'
+    );
+    expect(
+      note(
+        200,
+        'Permission Error. DreamFactory said: {"error":{"message":"This API key\'s role does not allow GET on db/_table/vault.","status_code":401}}'
+      )
+    ).toMatch(/^DreamFactory sends 401 here, other APIs 403/);
+    expect(note(200, 'It took too long.')).toBe('');
+  });
+});
+
+describe('codedColumns', () => {
+  const rows = (columns: string[], ...lists: string[][]) => ({
+    columns,
+    rows: lists,
+  });
+
+  it('finds short values that stand for something', () => {
+    expect(
+      codedColumns(
+        rows(
+          ['id', 'state', 'risk_class', 'account_status'],
+          ['17', 'PD', '3', 'open'],
+          ['18', 'null', '4', 'closed']
+        )
+      )
+    ).toEqual(['state', 'risk_class']);
+  });
+
+  it('says nothing about a column that is empty', () => {
+    expect(codedColumns(rows(['state'], ['null']))).toEqual([]);
   });
 });

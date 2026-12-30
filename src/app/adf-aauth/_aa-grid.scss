@@ -1,30 +1,21 @@
 // CSS-grid tables shared by the AAuth tabs: a header row, hairline rows, and
 // a phone layout where each row stacks. Each tab sets its own columns.
-@use '../adf-data-masking/dm-controls' as *;
+@use '../../styles/screens' as *;
 
 @mixin aa-grid {
-  .grid {
-    background: var(--df-surface);
-    border: 1px solid var(--df-border);
-    border-radius: var(--df-radius);
-  }
-
   .row {
     align-items: center;
-    border-bottom: 1px solid var(--df-border-2);
+    border-bottom: 1px solid var(--df-border);
+    box-sizing: border-box;
     display: grid;
-    gap: var(--df-space-3);
-    min-height: var(--df-row-height);
-    padding: 0 var(--df-space-4);
-
-    &:last-child {
-      border-bottom: 0;
-    }
+    gap: var(--df-gap-item);
+    min-height: var(--df-row);
 
     &.head {
-      @include dm-head;
-      border-bottom-color: var(--df-border);
-      min-height: 32px;
+      color: var(--df-text-2);
+      font: var(--df-type-small);
+      border-bottom-color: var(--df-text);
+      min-height: var(--df-head);
     }
   }
 
@@ -35,8 +26,7 @@
   }
 
   .mono {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
+    font: var(--df-type-code);
   }
 
   .muted {
@@ -58,15 +48,15 @@
     align-items: center;
     display: flex;
     flex-wrap: wrap;
-    gap: var(--df-space-3);
-    margin-bottom: var(--df-space-4);
+    gap: var(--df-gap-item);
+    margin-bottom: var(--df-gap-item);
   }
 
   // An agent's name, then the mark when it is this DreamFactory's own.
   .who {
     align-items: center;
     display: flex;
-    gap: var(--df-space-2);
+    gap: var(--df-gap-control);
   }
 
   .who-name {
@@ -78,29 +68,32 @@
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 0 var(--df-gap-item);
   }
 
   .chip {
-    background: var(--df-surface-2);
-    border-radius: var(--df-radius-sm);
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    line-height: 20px;
-    padding: 0 6px;
+    font: var(--df-type-code);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   // Phones: header hidden; each row stacks its cells.
-  @media (max-width: 600px) {
+  @include phone {
+    // The line under the header, which is gone here.
+    .grid {
+      border-top: 1px solid var(--df-text);
+    }
+
     .row.head {
       display: none;
     }
 
     .row:not(.head) {
-      gap: var(--df-space-1) var(--df-space-3);
+      gap: var(--df-gap-word) var(--df-gap-item);
       grid-template-columns: minmax(0, 1fr) auto !important;
-      padding: var(--df-space-3) var(--df-space-4);
+      padding: var(--df-inset) 0;
 
       > .cell {
         grid-column: 1;

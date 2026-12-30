@@ -3,7 +3,7 @@
 
 .import__form {
   display: grid;
-  gap: var(--df-space-5);
+  gap: var(--df-gap-item);
 }
 
 // The dashed edge is what says a file can be dropped.
@@ -13,12 +13,12 @@
   border-radius: var(--df-radius-sm);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2) var(--df-space-3);
-  padding: var(--df-space-3);
+  gap: var(--df-gap-control) var(--df-gap-item);
+  padding: var(--df-inset);
 }
 
 .import__file--over {
-  background: var(--df-accent-soft);
+  background: var(--df-hover);
   border: 1px solid var(--df-text);
 }
 
@@ -27,7 +27,6 @@
   overflow-wrap: anywhere;
 }
 
-.import__json {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
+textarea.import__json.import__json {
+  font: var(--df-type-code);
 }

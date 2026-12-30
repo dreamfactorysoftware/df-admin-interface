@@ -2,6 +2,8 @@ import {
   SYSTEM_MCP_SERVICE_TYPE,
   SYSTEM_MCP_TOOLS,
   isSystemMcpType,
+  isSystemReadTool,
+  systemMcpTools,
 } from './system-mcp-tools';
 
 // Must mirror TOOL_NAMES in df-system-mcp-server (src/tools/index.ts).
@@ -40,6 +42,37 @@ describe('SYSTEM_MCP_TOOLS catalogue', () => {
       expect(tool.title.trim().length).toBeGreaterThan(0);
       expect(tool.description.trim().length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('systemMcpTools', () => {
+  const names = (draftsOnly: boolean | null) =>
+    systemMcpTools(draftsOnly).map(t => t.name);
+
+  it('is the plain list where the server has no drafts', () => {
+    expect(names(null)).toEqual(EXPECTED_TOOL_NAMES);
+  });
+
+  it('has the tools of drafts where it does', () => {
+    expect(names(false)).toEqual([
+      'look_at_data',
+      'draft_access',
+      'try_access',
+      'make_live',
+      'undo',
+      ...EXPECTED_TOOL_NAMES,
+    ]);
+  });
+
+  it('leaves make_live out where a person makes drafts live', () => {
+    expect(names(true)).toEqual(names(false).filter(n => n !== 'make_live'));
+  });
+
+  it('counts looking and preparing as reading', () => {
+    const reads = systemMcpTools(false).filter(isSystemReadTool);
+    expect(reads.map(t => t.name).filter(n => !/^(get|list)_/.test(n))).toEqual(
+      ['look_at_data', 'draft_access', 'try_access']
+    );
   });
 });
 

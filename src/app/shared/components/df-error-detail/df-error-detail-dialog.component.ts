@@ -15,7 +15,7 @@ import { DfErrorDetailComponent } from './df-error-detail.component';
       <df-error-detail [error]="data.error" [expanded]="true">
       </df-error-detail>
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
+    <mat-dialog-actions>
       <button mat-stroked-button mat-dialog-close type="button">
         {{ 'close' | transloco }}
       </button>

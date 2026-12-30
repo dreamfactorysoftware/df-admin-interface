@@ -1,11 +1,11 @@
 <fieldset>
   <legend>
     {{ schema.label }}
-    <df-field-info
-      *ngIf="schema.description"
-      [label]="schema.label"
-      [text]="schema.description"></df-field-info>
   </legend>
+  <df-field-info
+    *ngIf="schema.description"
+    [label]="schema.label"
+    [text]="schema.description"></df-field-info>
   <div class="scroll" *ngIf="fieldArray.length">
     <table [style.min-width.px]="isList ? null : schemas.length * 112">
       <thead *ngIf="!isList">
@@ -52,7 +52,7 @@
               (click)="remove(i)"
               [disabled]="fieldArray.disabled"
               [attr.aria-label]="'deleteRow' | transloco: { id: i + 1 }">
-              <mat-icon svgIcon="delete"></mat-icon>
+              <mat-icon svgIcon="close"></mat-icon>
             </button>
           </td>
         </tr>

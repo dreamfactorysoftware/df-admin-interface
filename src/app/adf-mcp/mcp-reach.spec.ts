@@ -2,9 +2,12 @@ import { AccessRow } from '../shared/access/access-rule';
 import { McpBackendService, parseMcpConfig } from './mcp-effective';
 import {
   ADMIN_ROWS,
+  AgentReach,
+  adminSentence,
   reachOf,
   reachSentence,
   rowsThroughServer,
+  tablesFor,
   toAccessRows,
 } from './mcp-reach';
 
@@ -45,14 +48,8 @@ describe('reachOf', () => {
     expect(reach.apis[0].tools).not.toContain('create_records');
     expect(reach.apis[0].tools).not.toContain('get_stored_procedures');
     expect(reachSentence('Claude', reach)).toBe(
-      `Claude can read 2 tables with ${reach.tools} tools. It cannot change anything.`
+      'Claude can read 2 tables. It cannot change anything.'
     );
-  });
-
-  it('counts the tools every server has', () => {
-    const none = reachOf(config(), [], analyst, TABLES);
-    // discover_services, request_access, list_apis, search, fetch
-    expect(none.tools).toBe(5);
   });
 
   it('says what a role with more rights can change', () => {
@@ -105,7 +102,7 @@ describe('reachOf', () => {
       new Map()
     );
     expect(reachSentence('Claude', reach)).toMatch(
-      /^Claude can read the files in docs with \d+ tools\. It cannot change/
+      /^Claude can read the files in docs\. It cannot change/
     );
   });
 });
@@ -140,4 +137,62 @@ it('toAccessRows names the services; a row without one means all', () => {
     new Map([[10, 'claims']])
   );
   expect(rows.map(r => r.service)).toEqual(['claims', '#99', null]);
+});
+
+describe('tablesFor', () => {
+  const tables = ['claims', 'members', 'plans'];
+  const rows = [
+    row('claims', '_table/members', 1),
+    row('claims', '_table/plans', 3),
+    row('claims', '_schema/claims', 1),
+  ];
+
+  it('tells the tables a tool may be called for from the others', () => {
+    expect(tablesFor('get_table_data', rows, 'claims', tables)).toEqual({
+      tables: ['members', 'plans'],
+      closed: ['claims'],
+    });
+  });
+
+  it('goes by the method of a tool that writes, and by the description', () => {
+    expect(tablesFor('create_records', rows, 'claims', tables).tables).toEqual([
+      'plans',
+    ]);
+    expect(
+      tablesFor('get_table_schema', rows, 'claims', tables).tables
+    ).toEqual(['claims']);
+  });
+});
+
+describe('adminSentence', () => {
+  it('says what an administrator who signs in gets, whatever the role', () => {
+    const reach: AgentReach = {
+      apis: [
+        {
+          name: 'claims',
+          label: 'Claims',
+          kind: 'db',
+          reached: true,
+          tables: ['a', 'b'],
+          reads: ['a', 'b'],
+          changes: [],
+          readsFiles: false,
+          changesFiles: false,
+          runsProcedures: false,
+          tools: ['get_table_data'],
+        },
+      ],
+      reads: 2,
+      tables: 2,
+      unknown: [],
+      unasked: [],
+      canChange: false,
+    };
+    const plain =
+      'An administrator who signs in can read 2 tables. They cannot change anything.';
+    expect(adminSentence(reach)).toBe(plain);
+    expect(adminSentence(reach, { real: true, choice: true })).toBe(
+      `${plain} Personal data comes as it is stored. The server asks them first whether a role is enough.`
+    );
+  });
 });

@@ -41,7 +41,7 @@ export class DfTablesListComponent extends DfManageTableComponent<DatabaseTableR
 
   override emptyStateMessage = 'schema.noTables';
   override emptyStateActionLabel = 'schema.createTable';
-  override allowFilter = false;
+  protected override searchHere = true;
   override schema = true;
 
   override columns = [

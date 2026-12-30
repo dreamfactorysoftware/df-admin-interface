@@ -1,19 +1,20 @@
+@use '../../../styles/screens' as *;
+
 :host {
   display: block;
   min-width: 0;
 }
 
 .mono {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-code);
 }
 
 .step {
-  border-bottom: 1px solid var(--df-border-2);
+  border-bottom: 1px solid var(--df-border);
 }
 
-// The row: number, kind, request line, status, chevron. 40px tall so the
-// diagram strip beside it can put its arrow on the row's centre line.
+// The row: number, kind, request line, status, chevron. The diagram strip
+// beside it puts its arrow on the row's centre line.
 .summary {
   align-items: center;
   background: none;
@@ -24,9 +25,9 @@
   cursor: pointer;
   display: flex;
   font: inherit;
-  gap: var(--df-space-3);
-  min-height: 40px;
-  padding: 0 var(--df-space-2);
+  gap: var(--df-gap-item);
+  min-height: var(--df-row);
+  padding: 0;
   text-align: left;
   width: 100%;
 
@@ -42,15 +43,14 @@
 .num {
   color: var(--df-text-2);
   flex: none;
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
-  min-width: 14px;
+  font: var(--df-type-code);
+  min-width: 16px;
   text-align: right;
 }
 
 .kind {
   flex: none;
-  min-width: 104px;
+  min-width: 104px; /* design: the longest of these words */
 }
 
 .line {
@@ -78,20 +78,19 @@
 
 .detail {
   display: grid;
-  gap: var(--df-space-5);
-  padding: var(--df-space-3) var(--df-space-2) var(--df-space-5);
+  gap: var(--df-gap-block);
+  padding: var(--df-gap-control) 0 var(--df-gap-block);
 }
 
 h3 {
-  font-size: var(--df-font-size-sm);
-  letter-spacing: normal;
+  font: var(--df-type-body);
   margin: 0;
 }
 
 .exchange {
   display: grid;
-  gap: var(--df-space-5);
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--df-gap-block);
+  grid-template-columns: repeat(auto-fit, minmax(var(--df-field-m), 1fr));
 
   &:empty {
     display: none;
@@ -101,7 +100,7 @@ h3 {
 .side {
   align-content: start;
   display: grid;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   min-width: 0;
 }
 
@@ -112,16 +111,15 @@ h3 {
 
 .headers {
   border-top: 1px solid var(--df-border);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-code);
 }
 
 .h {
-  border-bottom: 1px solid var(--df-border-2);
+  border-bottom: 1px solid var(--df-border);
   display: grid;
-  gap: var(--df-space-3);
-  grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
-  padding: 5px 0;
+  gap: var(--df-gap-item);
+  grid-template-columns: minmax(var(--df-field-s), 34%) minmax(0, 1fr);
+  padding: var(--df-gap-word) 0;
 }
 
 // The protocol's own headers in ink, the rest quieter.
@@ -154,7 +152,7 @@ h3 {
 
 .hv-tools {
   display: flex;
-  gap: var(--df-space-4);
+  gap: var(--df-gap-item);
 }
 
 .jwt,
@@ -167,36 +165,36 @@ h3 {
   cursor: pointer;
   display: inline-flex;
   font: inherit;
-  gap: var(--df-space-1);
-  min-height: 24px;
+  gap: var(--df-gap-word);
+  min-height: var(--df-control-word);
   padding: 0;
   text-decoration: underline;
   text-decoration-color: var(--df-border-strong);
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 
   &:hover {
     text-decoration-color: currentColor;
   }
 
   mat-icon {
-    height: 14px;
-    width: 14px;
+    height: 16px;
+    width: 16px;
   }
 
   &.on mat-icon {
     transform: rotate(180deg);
   }
 
-  @media (pointer: coarse), (max-width: 599px) {
-    min-height: 44px;
+  @include touch {
+    min-height: var(--df-row);
   }
 }
 
 // A JWT from a header, decoded under its row across both columns.
 .h-token {
-  border-bottom: 1px solid var(--df-border-2);
+  border-bottom: 1px solid var(--df-border);
   font-family: var(--df-font);
-  padding: var(--df-space-3) 0;
+  padding: var(--df-gap-control) 0;
 }
 
 .nobody {
@@ -207,29 +205,29 @@ h3 {
 .tokens,
 .token {
   display: grid;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-item);
 }
 
 .token-head {
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--df-space-4);
+  gap: 0 var(--df-gap-item);
 }
 
 .exp,
 .part-label,
 .raw summary {
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
 }
 
 .token-parts {
   display: grid;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-item);
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 
-  @media (max-width: 900px) {
+  @include narrow {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -242,7 +240,7 @@ h3 {
 .part {
   align-content: start;
   display: grid;
-  gap: 4px;
+  gap: var(--df-gap-word);
   min-width: 0;
 }
 
@@ -254,13 +252,16 @@ h3 {
 .raw-body {
   align-items: flex-start;
   background: var(--df-code-bg);
-  border-radius: var(--df-radius-sm);
   color: var(--df-code-text);
   display: flex;
-  gap: var(--df-space-2);
-  margin-top: var(--df-space-2);
-  padding: var(--df-space-2) var(--df-space-2) var(--df-space-2)
-    var(--df-space-3);
+  gap: var(--df-gap-item);
+  margin-top: var(--df-gap-control);
+  padding: var(--df-inset) var(--df-gap-item);
+
+  // The word Copy in the colour of the code.
+  df-copy {
+    --df-text: var(--df-code-text);
+  }
 
   code {
     flex: 1;
@@ -271,11 +272,11 @@ h3 {
 
 // Phones: number, kind, status on the first line; the request line gets
 // the full width beneath.
-@media (max-width: 719px) {
+@include narrow {
   .summary {
     flex-wrap: wrap;
-    gap: 2px var(--df-space-2);
-    padding: 9px 0;
+    gap: var(--df-gap-word) var(--df-gap-control);
+    padding: var(--df-gap-control) 0;
   }
 
   .kind {
@@ -295,11 +296,11 @@ h3 {
   .line {
     flex-basis: 100%;
     order: 1;
-    padding-left: calc(14px + var(--df-space-2));
+    padding-left: var(--df-gap-block); // below the kind
   }
 
   .detail {
-    padding: var(--df-space-2) 0 var(--df-space-4);
+    padding: var(--df-gap-control) 0 var(--df-gap-item);
   }
 
   .exchange {
@@ -307,7 +308,7 @@ h3 {
   }
 
   .h {
-    gap: 2px;
+    gap: var(--df-gap-word);
     grid-template-columns: minmax(0, 1fr);
   }
 }

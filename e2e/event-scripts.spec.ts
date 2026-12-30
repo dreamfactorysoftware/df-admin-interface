@@ -1,23 +1,50 @@
-import { test, expect } from '@playwright/test';
+import { APIRequestContext, expect, test } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
 import { DfApi } from './fixtures/df-api';
 import { NavPage } from './fixtures/nav';
 
 /**
- * End-to-end test of the Event Scripts create flow.
- *
- * Covers the whole chain:
- *  - form opens without a stuck spinner (loading-spinner race fix)
+ * End-to-end test of the Event Scripts create flow, on a small database API
+ * of its own. Covers the whole chain:
+ *  - form opens without a stuck spinner
  *  - Service dropdown populates with raw service names (/system/event
  *    services_only fast path + case-interceptor exemption)
  *  - Endpoint dropdown populates (response lookup uses raw key)
  *  - Runs on dropdown populates
- *  - Save produces a 201/200, not a 400 "No record(s) detected"
+ *  - Save stores the script under the name of the event
  */
+const PREFIX = 'e2e_script_';
+const API = `${PREFIX}db`;
+const SCRIPT = `/api/v2/system/event_script/${API}.get.pre_process`;
+
+let http: APIRequestContext;
+let api: DfApi;
+
+test.beforeAll(async ({ playwright }, testInfo) => {
+  const { baseURL } = testInfo.project.use;
+  http = await playwright.request.newContext({ baseURL });
+  api = await DfApi.login(http);
+  await api.deleteByNamePrefix(PREFIX);
+  await api.createServices([
+    {
+      name: API,
+      label: API,
+      type: 'sqlite',
+      is_active: true,
+      config: { database: `${API}.sqlite` },
+    },
+  ]);
+});
+
+test.afterAll(async () => {
+  await api?.deletePath(SCRIPT);
+  await api?.deleteByNamePrefix(PREFIX);
+  await http?.dispose();
+});
+
 test.describe('Event Scripts — create flow', () => {
-  // TODO: written before the sidenav had test ids. Its steps and selectors
-  // are current; enable it on a backend where it may write an event script.
-  test.fixme('create an event script end-to-end', async ({ page }) => {
+  test('create an event script end-to-end', async ({ page }) => {
+    test.setTimeout(90_000);
     await loginAsAdmin(page);
     await waitForAppReady(page);
 
@@ -32,15 +59,14 @@ test.describe('Event Scripts — create flow', () => {
       page.locator('mat-progress-spinner, .loading-spinner')
     ).toHaveCount(0, { timeout: 20_000 });
 
-    // Service dropdown
-    const serviceSelect = page.getByRole('combobox', { name: /^service/i });
+    // API dropdown
+    const serviceSelect = page.getByRole('combobox', { name: /^api/i });
     await serviceSelect.click();
-    // `db` is always present in a dev-docker setup; any underscore service
-    // also exercises the case-interceptor exemption.
-    const dbOption = page.getByRole('option', { name: /^db$/ });
+    // The underscores also exercise the case-interceptor exemption.
+    const dbOption = page.getByRole('option', { name: API, exact: true });
     await expect(dbOption).toBeVisible({ timeout: 10_000 });
     const events = page.waitForResponse(r =>
-      /\/api\/v2\/system\/event\?.*service=db\b/.test(r.url())
+      /\/api\/v2\/system\/event\?.*service=e2e_script_db\b/.test(r.url())
     );
     await dbOption.click();
     await events;
@@ -52,7 +78,7 @@ test.describe('Event Scripts — create flow', () => {
     await expect(firstType).toBeVisible({ timeout: 10_000 });
     // Pick a type without {table_name} templating so selectedRoute()
     // alone produces a valid completeScriptName.
-    const dbType = page.getByRole('option', { name: /^db$/ });
+    const dbType = page.getByRole('option', { name: API, exact: true });
     await dbType.click();
 
     // Runs on
@@ -64,11 +90,8 @@ test.describe('Event Scripts — create flow', () => {
     await expect(firstMethod).toBeVisible({ timeout: 10_000 });
     await firstMethod.click();
 
-    // Grab the method text we picked so we can clean up after save.
-    // At this point completeScriptName === selectedRouteItem.
-
     // A new script is active from the start.
-    const isActiveToggle = page.getByRole('switch', { name: /^active$/i });
+    const isActiveToggle = page.getByRole('checkbox', { name: /^active$/i });
     await expect(isActiveToggle).toBeChecked();
 
     // Save
@@ -84,7 +107,6 @@ test.describe('Event Scripts — create flow', () => {
       [200, 201].includes(resp.status()),
       `expected save to succeed, got ${resp.status()}: ${await resp.text()}`
     ).toBe(true);
-    const api = await DfApi.login(page.request);
-    await api.deletePath(new URL(resp.url()).pathname);
+    expect(decodeURIComponent(new URL(resp.url()).pathname)).toBe(SCRIPT);
   });
 });

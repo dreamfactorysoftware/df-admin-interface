@@ -8,22 +8,14 @@ export interface VisitRecord {
   seen: number;
   /** When the visit before this one ended. */
   previous: number | null;
-  /** Keys that had been used by then, and those that have been by now. */
-  used: number[] | null;
-  usedNow: number[] | null;
 }
 
 export function stepVisit(rec: VisitRecord | null, now: number): VisitRecord {
   if (!rec?.seen) {
-    return { start: now, seen: now, previous: null, used: null, usedNow: null };
+    return { start: now, seen: now, previous: null };
   }
-  return now - rec.seen > VISIT_GAP
-    ? {
-        start: now,
-        seen: now,
-        previous: rec.seen,
-        used: rec.usedNow,
-        usedNow: rec.usedNow,
-      }
-    : { ...rec, seen: Math.max(now, rec.seen) };
+  const { start, seen, previous } = rec;
+  return now - seen > VISIT_GAP
+    ? { start: now, seen: now, previous: seen }
+    : { start, seen: Math.max(now, seen), previous };
 }

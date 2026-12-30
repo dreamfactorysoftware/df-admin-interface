@@ -61,6 +61,21 @@ export const adminsListGuard = () => {
   );
 };
 
+/** The servers are part of the list of agents. A restricted admin may not open
+ *  that one and gets the servers alone. */
+export const agentsListGuard = () => {
+  const router = inject(Router);
+  return inject(DfUserDataService).userData$.pipe(
+    filter((user): user is UserSession => user !== null),
+    take(1),
+    map(user =>
+      user.isRootAdmin || !user.roleId
+        ? router.createUrlTree([ROUTES.AGENTS])
+        : true
+    )
+  );
+};
+
 // Waits for the real session and, for a restricted admin, the real tabs (not
 // the seeded []); refusals go Home. accessibleTabs() joins the role request
 // the user data service already made for this session, so no second GET. The

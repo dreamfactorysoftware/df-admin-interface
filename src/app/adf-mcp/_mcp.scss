@@ -1,3 +1,5 @@
+@use '../../styles/screens' as *;
+
 // Shared pieces of the MCP pages. Each component pulls this in with @use.
 
 /* A button that reads as a link inside a sentence. */
@@ -10,29 +12,20 @@
   text-align: left;
   text-decoration: underline;
   text-decoration-color: var(--df-border-strong);
-  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
   cursor: pointer;
 
   &:hover {
     text-decoration-color: currentColor;
   }
-
-  /* A finger's worth of target around one line of text. */
-  @media (pointer: coarse), (max-width: 599px) {
-    position: relative;
-
-    &::before {
-      position: absolute;
-      inset: -12px 0;
-      content: '';
-    }
-  }
+  /* What a finger can press around it is with .df-link in the base. */
 }
 
 .mcp-hint {
   margin: 0;
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
 }
 
 .mcp-count {
@@ -45,18 +38,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 16px;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
 
   h2 {
     margin: 0;
-    font-size: var(--df-font-size-xl);
-    line-height: 1.2;
+    font: var(--df-type-section);
+  }
+  /* Several actions of one section. */
+  > span.mcp-head-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--df-gap-control) var(--df-gap-item);
   }
   .mcp-head-end {
     margin-left: auto;
 
-    @media (max-width: 600px) {
+    @include phone {
       margin-left: 0;
     }
   }
@@ -67,24 +66,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 12px;
-  min-height: var(--df-row-height);
-  padding: 2px 16px 2px 6px;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  min-height: var(--df-row);
+  padding: var(--df-gap-word) 0;
+
+  /* A checkbox brings the height of the row with it. */
+  &:has(> mat-checkbox) {
+    padding-block: 0;
+  }
 }
 .mcp-row-end {
   margin-left: auto;
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
+  overflow-wrap: anywhere;
 }
 
 /* State in words. Colour only when something is off. */
+/* A mark stands at its word like a full stop, a lamp before it. */
 .mcp-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-
-  &.warn {
-    color: var(--df-warning);
+  > .port {
+    margin-right: var(--df-gap-control);
   }
   &.bad {
     color: var(--df-danger);
@@ -96,8 +98,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
 
   mat-form-field {
     flex: 1 1 220px;
@@ -106,8 +108,8 @@
 }
 .mcp-foot-note {
   flex: 1 1 200px;
-  margin-right: 12px;
+  margin-right: var(--df-gap-item);
   text-align: left;
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
 }

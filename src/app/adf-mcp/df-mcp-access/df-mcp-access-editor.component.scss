@@ -3,46 +3,54 @@
 @include df-dialog-surface;
 
 .mcp-dialog-tools {
-  padding-top: 8px;
+  padding-top: var(--df-gap-control);
 }
 .mcp-acc-group {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 8px;
+  margin-top: var(--df-gap-control);
 
   h3 {
     margin: 0;
-    font-size: var(--df-font-size-md);
+    font: var(--df-type-body);
   }
 }
 .mcp-acc-row {
-  padding: 6px 8px 6px 16px;
+  padding: var(--df-gap-control) 0;
 
   code {
     color: var(--df-text-2);
   }
 }
 .mcp-acc-tables {
-  padding: 4px 16px 12px;
+  padding: 0 0 var(--df-gap-control);
 }
 .mcp-acc-tlist {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 16px;
-  max-height: 240px;
+  gap: 0 var(--df-gap-item);
+  max-height: var(--df-scroll);
   overflow-y: auto;
 }
 .mcp-acc-summary {
-  margin: 16px 0 0;
+  margin: var(--df-gap-item) 0 0;
 }
 .mcp-acc-error {
-  margin: 8px 0 0;
+  margin: var(--df-gap-control) 0 0;
   color: var(--df-danger);
 }
 .mcp-acc-keybox {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--df-gap-item);
+}
+
+.mcp-acc-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-top: var(--df-gap-item);
 }

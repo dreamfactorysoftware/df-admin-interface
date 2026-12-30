@@ -222,11 +222,16 @@ describe('DfAiAliasesComponent', () => {
       fixture.detectChanges();
     }
 
-    it('keeps Add disabled until name, model and connection are set', () => {
+    it('says what is missing until name, model and connection are set', () => {
       create(true);
       openForm();
       const add = q('alias-add') as HTMLButtonElement;
-      expect(add.disabled).toBe(true);
+      expect(add.getAttribute('aria-disabled')).toBe('true');
+      expect(q('alias-missing')).toBeNull();
+      component.create();
+      fixture.detectChanges();
+      expect(q('alias-missing')).not.toBeNull();
+      expect(api.createAlias).not.toHaveBeenCalled();
       component.draft.name = 'x';
       component.draft.physical_model = '   ';
       component.pickConnection(2);
@@ -262,7 +267,7 @@ describe('DfAiAliasesComponent', () => {
       component.create();
       fixture.detectChanges();
       expect(api.createAlias).toHaveBeenCalledTimes(1);
-      expect((q('alias-add') as HTMLButtonElement).disabled).toBe(true);
+      expect(q('alias-add')?.getAttribute('aria-disabled')).toBe('true');
     });
 
     it('adds no row and keeps the draft when the server refuses', () => {

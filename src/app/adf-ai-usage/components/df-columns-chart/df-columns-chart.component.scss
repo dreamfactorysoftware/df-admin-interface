@@ -24,15 +24,11 @@ path {
   fill: var(--df-hover);
 }
 .chart__grid line {
-  stroke: var(--df-border-2);
-
-  &:first-child {
-    stroke: var(--df-border);
-  }
+  stroke: var(--df-border);
 }
 .chart__axis text {
   fill: var(--df-text-2);
-  font: 400 var(--df-font-size-2xs) var(--df-font-mono);
+  font: var(--df-type-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -42,11 +38,11 @@ path {
   z-index: 2;
   min-width: 160px;
   max-width: 260px;
-  padding: 8px 12px;
+  padding: var(--df-gap-control) var(--df-inset);
   border: 1px solid var(--df-border);
   border-radius: var(--df-radius);
   background: var(--df-field);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
   pointer-events: none;
 }
 .chart__readout--flip {
@@ -56,20 +52,20 @@ path {
 .chart__readout-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--df-gap-control);
   min-height: 20px;
 
   > :last-child:not(:first-child) {
     margin-left: auto;
-    padding-left: 12px;
+    padding-left: var(--df-inset);
     font-variant-numeric: tabular-nums;
   }
 }
 .chart__readout-row {
   > i {
     flex: none;
-    width: 8px;
-    height: 8px;
+    width: 16px;
+    height: 4px;
   }
   > :nth-child(2) {
     overflow: hidden;

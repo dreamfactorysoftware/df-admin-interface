@@ -36,7 +36,9 @@
     },
     "namespace": {
       "label": "Name",
-      "taken": "Another service has this name"
+      "taken": "Another service has this name",
+      "connection": "That was a connection. Its parts are in the fields below.",
+      "secret": "A connection or a password does not belong in a name. It was left out."
     },
     "label": {
       "label": "Label"
@@ -51,7 +53,7 @@
   "createSuccessMsg": "Created",
   "updateSuccessMsg": "Saved",
   "access": {
-    "title": "Who can reach this service",
+    "title": "Who can reach this API",
     "dialog": {
       "title": "{{verb}} on {{service}}",
       "close": "Close"
@@ -92,16 +94,10 @@
     "refused": "Not saved: the {{engine}} script engine is turned off on this instance (DF_SCRIPTING_DISABLE).",
     "refusedAll": "Not saved: scripting is turned off on this instance (DF_SCRIPTING_DISABLE)."
   },
-  "apiReady": {
-    "title": "{{name}} is live",
-    "copyCall": "Copy call",
-    "copyKey": "Copy key",
-    "protect": "Protect it",
-    "docs": "Open API docs"
-  },
   "type": {
     "search": "Search types",
     "locked": "Not in your license",
+    "noDriver": "Driver missing",
     "none": "No type matches “{{term}}”.",
     "change": "Change",
     "searchOrPaste": "Search, or paste a connection string"
@@ -111,6 +107,7 @@
     "links": "Open this API in"
   },
   "connect": {
+    "said": "The server said:",
     "check": "The database did not answer. Check host, port, user name, password and database name.",
     "notSaved": "Not saved.",
     "notCreated": "Not created.",
@@ -126,8 +123,12 @@
       "address": "The database does not let this user connect from the DreamFactory server.",
       "database": "The server has no database with this name.",
       "permission": "This user has no access to the database.",
-      "encryption": "The database wants an encrypted connection."
-    }
+      "encryption": "The database wants an encrypted connection.",
+      "plain": "The database does not offer encryption, and this connection asks for it.",
+      "driver": "This server has no driver for this database.",
+      "certificate": "The database encrypts, but this server does not know its certificate, so it cannot tell that it is the right database."
+    },
+    "checkFile": "The database file could not be opened. Check its path on the DreamFactory server."
   },
   "baseUrlHint": "Leave empty only if the OpenAPI definition contains the address",
   "hub": {
@@ -149,20 +150,13 @@
     "openRole": "Open role",
     "stop": "Stop key",
     "start": "Start key",
-    "stopped": "{{name}} is stopped",
-    "started": "{{name}} works again",
     "protection": "Protection",
     "open": "Open",
-    "change": "Change",
+    "change": "Edit",
     "copy": {
       "button": "Copy for developer",
-      "withKey": "With key: {{name}}",
       "withoutKey": "Without a key",
-      "code": "Show code",
-      "done": "Copied, with key {{name}}",
-      "doneNoKey": "Copied, without a key",
-      "failed": "The browser did not allow copying.",
-      "accessFirst": "Give access first"
+      "writes": "can write"
     },
     "code": {
       "title": "Call {{name}}"
@@ -189,7 +183,12 @@
       "call": "{{count}} call",
       "calls": "{{count}} calls",
       "last": "Last call",
-      "waiting": "Waiting for the first call"
+      "waiting": "Waiting for the first call",
+      "failed": "the last one failed, {{status}}",
+      "noneWeek": "No calls in 7 days",
+      "ofThemRefused": "{{count}} refused",
+      "ofThemFailed": "{{count}} failed",
+      "ofThemLimited": "{{count}} over the limit"
     },
     "guard": {
       "personalData": "Personal data",
@@ -203,27 +202,11 @@
       "notScanned": "Not scanned yet",
       "failed": "The last scan could not read this database",
       "none": "None found",
-      "masked": {
-        "one": "1 column masked",
-        "many": "{{columns}} columns masked"
-      },
-      "open": {
-        "one": "1 column found, not masked",
-        "many": "{{columns}} columns found, not masked"
-      },
-      "key": {
-        "one": "{{name}} reads 1 column unmasked",
-        "many": "{{name}} reads {{columns}} columns unmasked"
-      },
-      "two": {
-        "one": "{{name}} and {{other}} read 1 column unmasked",
-        "many": "{{name}} and {{other}} read {{columns}} columns unmasked"
-      },
-      "keys": {
-        "one": "{{keys}} keys read 1 column unmasked",
-        "many": "{{keys}} keys read {{columns}} columns unmasked"
-      },
-      "review": "Review columns"
+      "empty": "The last scan found no tables",
+      "review": "Open data masking",
+      "partly": "{{scanned}} of {{tables}} tables scanned",
+      "confirm": "Check {{review}} columns",
+      "confirmOne": "Check 1 column"
     },
     "contract": {
       "off": "Tells you when a table changes",
@@ -237,7 +220,12 @@
         "one": "1 table watched, unchanged",
         "many": "{{watched}} tables watched, unchanged"
       }
-    }
+    },
+    "calls": "Calls",
+    "test": "1 more call was a test from here",
+    "tests": "{{count}} more calls were tests from here",
+    "agentsAs": "AI agents, over MCP, {{name}}",
+    "agentsSignIn": "AI agents, over MCP, only when somebody signs in who may call this API"
   },
   "paste": {
     "button": "Paste connection string",
@@ -247,14 +235,47 @@
     "done": "Filled in: {{fields}}",
     "whichType": "The connection string is ready. Choose its database type."
   },
+  "trust": {
+    "means": "Without this check the connection stays encrypted, but somebody in the network between could pretend to be the database. Better is a certificate that this server knows. The setting is for this connection only.",
+    "button": "Connect without this check",
+    "none": "This type has no setting to skip the check. The certificate has to be installed on this server."
+  },
+  "driver": {
+    "missing": "This server cannot connect to {{type}} yet. The PHP extension {{needs}} is missing.",
+    "missingPlain": "This server cannot connect to {{type}} yet. Its driver is missing.",
+    "steps": "Run this on the server, one after the other:",
+    "maker": "DreamFactory has no commands for this one. The maker of the database describes how to install {{needs}} for PHP {{where}}.",
+    "where": {
+      "docker": "in a container",
+      "windows": "on Windows",
+      "server": "on this system"
+    },
+    "ask": "Somebody with access to the server has to install it.",
+    "rebuild": "This lasts until the container is made anew. To keep it, add the same steps to the image.",
+    "again": "Check again",
+    "checking": "Checking",
+    "still": "Still missing. The web server has to be restarted after the installation.",
+    "failed": "The server could not be asked.",
+    "do": {
+      "install_client": "Download the client of the maker, the packages basic and sdk:",
+      "install_tools": "Install what is needed to build the extension:",
+      "find_client": "Let the system find the client:",
+      "install_driver": "Install the extension:",
+      "restart": "Restart, so that it is loaded:"
+    }
+  },
   "ask": {
     "button": "Ask someone else",
     "intro": "We are connecting our {{type}} database to DreamFactory. Can you send me:",
     "password": "{{label}} (send it separately)",
     "wrong": "{{label}} (\"{{value}}\" did not work)",
-    "user": "A user that can only read is enough. The database has to allow connections from the DreamFactory server.",
-    "copied": "Request copied. Send it to whoever runs the database.",
-    "notCopied": "The browser did not allow copying."
+    "user": "A user that can only read is enough.",
+    "from": "The database has to allow connections from {{address}}.",
+    "fromPort": "The database has to allow connections from {{address}} to port {{port}}.",
+    "fromNetwork": "The database has to allow connections from the DreamFactory server. In its own network that is {{address}}; from outside it has another address, which I have to ask for.",
+    "fromNetworkPort": "The database has to allow connections from the DreamFactory server to port {{port}}. In its own network that is {{address}}; from outside it has another address, which I have to ask for.",
+    "fromUnknown": "The database has to allow connections from the DreamFactory server. I do not know the address it calls from and have to ask for it.",
+    "fromUnknownPort": "The database has to allow connections from the DreamFactory server to port {{port}}. I do not know the address it calls from and have to ask for it."
   },
   "sample": {
     "title": "Sample data",
@@ -264,17 +285,26 @@
       "api": "Creating the API…",
       "tables": "Creating the tables…",
       "members": "Adding members…",
-      "claims": "Adding claims…"
+      "claims": "Adding claims…",
+      "scan": "Looking for personal data"
     }
   },
   "deleteSuccessMsg": "Deleted",
   "list": {
     "calls": "Calls, 7 days",
     "keys": "Keys",
-    "changed": "Changed"
+    "changed": "Changed",
+    "apis": "APIs",
+    "tools": "Tools",
+    "lastCall": "Last call",
+    "onDemand": "On demand"
   },
   "agentServer": {
     "stop": "Stop server",
     "start": "Start server"
+  },
+  "mail": {
+    "alerts": "Alerts are sent through this.",
+    "open": "Open alerts"
   }
 }

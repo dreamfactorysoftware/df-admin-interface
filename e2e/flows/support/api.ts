@@ -8,6 +8,7 @@ import { E2E_PREFIX } from './names';
  * whose name does not start with `e2e_`.
  */
 type SystemResource =
+  | 'role'
   | 'service'
   | 'app'
   | 'user'
@@ -17,6 +18,7 @@ type SystemResource =
 
 /** The field that carries the `e2e_` name, per resource. */
 const NAME_FIELD: Record<SystemResource, string> = {
+  role: 'name',
   service: 'name',
   app: 'name',
   user: 'email',

@@ -1,8 +1,10 @@
+@use '../../styles/screens' as *;
+
 :host {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2) var(--df-space-4);
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 
 // The label is the server's name: it may wrap.
@@ -12,16 +14,22 @@ mat-slide-toggle {
 }
 
 // The name and the switch are one target, as tall as a finger needs.
-@media (pointer: coarse), (max-width: 599px) {
+@include touch {
   mat-slide-toggle ::ng-deep {
     label {
-      padding-block: 12px;
+      padding-block: var(--df-inset);
     }
 
     .mdc-switch::after {
       content: '';
+      /* design: the switch is as tall as a finger */
       inset: -14px 0;
       position: absolute;
     }
   }
+}
+
+.reconnect {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
 }

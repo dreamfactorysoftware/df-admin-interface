@@ -6,31 +6,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-}
+  gap: var(--df-gap-control) var(--df-gap-item);
 
-.sample {
-  position: relative;
-  margin-top: 16px;
-
-  .df-code {
-    padding-right: 60px;
-    white-space: pre-wrap;
+  code {
     overflow-wrap: anywhere;
   }
-  button {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    color: var(--df-code-text);
+  .covered {
+    color: var(--df-text-2);
+    letter-spacing: 0.15em;
+    user-select: none;
   }
 }
 
-.test {
-  margin-top: 8px;
+.how {
+  margin-top: var(--df-gap-block);
 }
 
 p {
-  margin: 12px 0 0;
+  margin: var(--df-gap-item) 0 0;
   color: var(--df-text-2);
 }

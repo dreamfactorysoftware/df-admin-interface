@@ -20,7 +20,7 @@ import { DfDatabasesListComponent } from './df-databases-list.component';
     `
       df-no-tables {
         display: block;
-        margin-bottom: var(--df-space-8);
+        margin-bottom: var(--df-gap-section);
       }
     `,
   ],

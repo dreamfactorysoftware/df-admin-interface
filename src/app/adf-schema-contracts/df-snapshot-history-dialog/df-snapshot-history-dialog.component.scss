@@ -1,22 +1,21 @@
-@import '../../shared/components/df-rows';
-@import '../../shared/components/df-dialog-surface';
-@include df-dialog-surface;
+@use '../../../styles/screens' as *;
+@use '../../shared/components/df-rows' as *;
 @include df-rows;
 
 p {
-  margin: 0 0 16px;
+  margin: 0 0 var(--df-gap-item);
 }
 .rows tr.open {
   border-top: 0;
 }
 .df-code {
-  max-height: 40vh;
+  max-height: var(--df-scroll);
   // As wide as the table, never the reason it grows.
   width: 0;
   min-width: 100%;
   box-sizing: border-box;
 }
-@media (max-width: 599px) {
+@include phone {
   .hash {
     display: none;
   }

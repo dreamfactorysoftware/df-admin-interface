@@ -1,20 +1,23 @@
 <ng-container *transloco="let t; read: 'agents'">
   <df-page-header>
-    <div pageHeaderActions class="ag-actions" *ngIf="rows.length">
+    <div
+      pageHeaderActions
+      class="ag-actions"
+      *ngIf="rows.length || connected.length">
       <button
         mat-flat-button
         color="primary"
         type="button"
-        data-testid="agents-new"
-        (click)="openNew()">
-        {{ t('createAgent') }}
+        data-testid="agents-connect"
+        (click)="toMcp()">
+        {{ t('empty.mcp') }}
       </button>
       <button
-        mat-icon-button
+        mat-button
         type="button"
-        (click)="refreshAll()"
-        [attr.aria-label]="t('refresh')">
-        <mat-icon svgIcon="refresh"></mat-icon>
+        data-testid="agents-read-again"
+        (click)="refreshNow()">
+        {{ 'readAgain' | transloco }}
       </button>
     </div>
   </df-page-header>
@@ -26,9 +29,6 @@
       <li
         class="ag-request"
         *ngFor="let q of pendingRequests; trackBy: trackById">
-        <span class="port" data-st="open" aria-hidden="true"
-          ><i class="lk"></i><i class="ac"></i
-        ></span>
         <p>
           {{
             t('pending.asks', {
@@ -39,7 +39,7 @@
                 (q.requestedServices || []).join(', ') ||
                 t('pending.noService'),
             })
-          }}
+          }}<span class="df-square un" aria-hidden="true"></span>
           <span class="ag-note" *ngIf="q.note">“{{ q.note }}”</span>
         </p>
         <button
@@ -61,14 +61,14 @@
     </ul>
   </section>
 
-  <!-- New or edited agent -->
+  <!-- Edited agent -->
   <form
     *ngIf="editing !== null"
     class="df-form ag-form"
     [formGroup]="form"
     (ngSubmit)="save()"
     data-testid="agent-form">
-    <h2>{{ editing === 'new' ? t('createAgent') : t('editAgent') }}</h2>
+    <h2>{{ t('editAgent') }}</h2>
     <div class="df-form-row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ t('form.name') }}</mat-label>
@@ -98,29 +98,6 @@
       <input matInput formControlName="description" />
     </mat-form-field>
     <div class="df-form-row">
-      <mat-form-field
-        *ngIf="editing === 'new'"
-        appearance="outline"
-        subscriptSizing="dynamic">
-        <mat-label>{{ t('form.owner') }}</mat-label>
-        <mat-select formControlName="ownerId">
-          <mat-option
-            *ngFor="let u of users; trackBy: trackById"
-            [value]="u.id"
-            >{{ u.name }}</mat-option
-          >
-        </mat-select>
-        <mat-hint *ngIf="usersLoaded && !users.length">
-          {{ t('form.noUsers') }}
-          <a [routerLink]="usersRoute">{{ t('form.createUser') }}</a>
-        </mat-hint>
-        <mat-error>
-          {{ users.length ? t('form.ownerRequired') : t('form.noUsers') }}
-          <a *ngIf="!users.length" [routerLink]="usersRoute">{{
-            t('form.createUser')
-          }}</a>
-        </mat-error>
-      </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ t('form.keyHours') }}</mat-label>
         <input
@@ -133,14 +110,14 @@
       </mat-form-field>
     </div>
     <p class="ag-error" role="alert" *ngIf="formError">{{ formError }}</p>
-    <div class="ag-form-buttons">
+    <div class="df-actions">
       <button
         mat-flat-button
         color="primary"
         type="submit"
         [disabled]="saving"
         data-testid="agent-save">
-        {{ editing === 'new' ? t('createAgent') : t('saveAgent') }}
+        {{ t('saveAgent') }}
       </button>
       <button mat-button type="button" (click)="editing = null">
         {{ t('form.cancel') }}
@@ -156,22 +133,98 @@
     [dismissible]="false">
     {{ loadError | transloco }}
     <button mat-button type="button" (click)="refresh()">
-      {{ t('retry') }}
+      {{ 'errors.tryAgain' | transloco }}
     </button>
   </df-alert>
 
   <df-empty-state
-    *ngIf="loaded && !rows.length && editing === null"
+    *ngIf="
+      loaded &&
+      connectedKnown &&
+      !rows.length &&
+      !connected.length &&
+      editing === null
+    "
     [title]="t('empty.title')"
     [description]="t('empty.message')"
-    [actionLabel]="t('createAgent')"
-    [secondaryLabel]="t('empty.mcp')"
-    (secondaryAction)="toMcp()"
-    (action)="openNew()">
+    [actionLabel]="t('empty.mcp')"
+    (action)="toMcp()">
   </df-empty-state>
 
+  <div class="ag-scroll" *ngIf="connected.length">
+    <table class="df-table" data-testid="agents-connected">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('col.agent') }}</th>
+          <th *ngIf="anyStopped" scope="col" class="through">
+            {{ t('col.state') }}
+          </th>
+          <th scope="col" class="through">{{ t('col.through') }}</th>
+          <ng-container *ngIf="did.size">
+            <th scope="col">{{ t('col.lastCall') }}</th>
+            <th scope="col" class="through num">{{ t('col.refused') }}</th>
+          </ng-container>
+          <th scope="col">
+            <span class="cdk-visually-hidden">{{ t('col.actions') }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let a of connected; trackBy: trackById">
+          <th scope="row">
+            <a class="df-link df-name" [routerLink]="a.path">{{ a.name }}</a>
+            <span *ngIf="!a.active" class="ag-off">{{ t('stopped') }}</span>
+          </th>
+          <td *ngIf="anyStopped" class="through">
+            {{ t(a.active ? 'running' : 'stopped') }}
+          </td>
+          <td class="through">{{ t('through.' + a.kind) }}</td>
+          <ng-container *ngIf="did.size">
+            <td data-testid="agent-last">
+              {{
+                did.has(a.id) ? did.get(a.id)?.last || t('neverActive') : '–'
+              }}
+            </td>
+            <td class="through num" data-testid="agent-refused">
+              <a
+                class="df-link"
+                *ngIf="did.get(a.id)?.refused as n; else noneRefused"
+                routerLink="/activity"
+                [queryParams]="refusedOf(a)"
+                >{{ n }}</a
+              >
+              <ng-template #noneRefused>{{
+                did.has(a.id) ? '0' : '–'
+              }}</ng-template>
+            </td>
+          </ng-container>
+          <td class="num">
+            <button
+              *ngIf="a.active"
+              class="act"
+              type="button"
+              data-testid="agent-stop"
+              [attr.aria-label]="t('stopName', { name: a.name })"
+              (click)="stop(a)">
+              {{ t('stop') }}
+            </button>
+            <button
+              *ngIf="!a.active"
+              class="act"
+              type="button"
+              data-testid="agent-start"
+              [attr.aria-label]="t('startName', { name: a.name })"
+              (click)="start(a)">
+              {{ t('start') }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
   <div class="ag-scroll" *ngIf="rows.length">
-    <table data-testid="agents-table">
+    <table class="df-table" data-testid="agents-table">
       <thead>
         <tr>
           <th scope="col">{{ t('col.agent') }}</th>
@@ -192,43 +245,34 @@
             <th scope="row">
               <button
                 type="button"
-                class="ag-name"
+                class="df-fold"
                 [attr.aria-expanded]="expandedId === a.id"
                 (click)="expandedId = expandedId === a.id ? null : a.id">
-                <mat-icon svgIcon="chevron_right"></mat-icon>
-                <span
-                  >{{ a.name
-                  }}<small *ngIf="a.description">{{
-                    a.description
-                  }}</small></span
-                >
+                <span class="df-name">{{ a.name }}</span>
               </button>
+              <small *ngIf="a.description">{{ a.description }}</small>
             </th>
-            <td>{{ a.role || '–' }}</td>
+            <td class="df-name">{{ a.role || '–' }}</td>
             <td>{{ a.owner || '–' }}</td>
             <td>
               <span class="ag-key">
                 <span
-                  class="port"
-                  [attr.data-st]="
-                    a.state === 'active'
-                      ? 'ok'
-                      : a.state === 'expired'
-                        ? 'warn'
-                        : 'open'
-                  "
-                  aria-hidden="true"
-                  ><i class="lk"></i><i class="ac"></i
+                  >{{ t('state.' + a.state, { hours: a.keyTtlHours })
+                  }}<span
+                    *ngIf="a.state !== 'active'"
+                    class="df-square"
+                    [class.un]="a.state === 'expired'"
+                    [class.no]="a.state !== 'expired'"
+                    aria-hidden="true"></span
                 ></span>
-                {{ t('state.' + a.state, { hours: a.keyTtlHours }) }}
                 <code *ngIf="a.maskedKey">{{ a.maskedKey }}</code>
                 <button
                   *ngIf="a.maskedKey"
-                  mat-icon-button
+                  class="act"
                   type="button"
                   (click)="copyKey(a)"
                   [attr.aria-label]="t('copyKey', { name: a.name })">
-                  <mat-icon svgIcon="content_copy"></mat-icon>
+                  {{ 'copy' | transloco }}
                 </button>
               </span>
             </td>
@@ -259,7 +303,11 @@
                 <button mat-menu-item type="button" (click)="startEdit(a)">
                   {{ t('edit') }}
                 </button>
-                <button mat-menu-item type="button" (click)="remove(a)">
+                <button
+                  mat-menu-item
+                  type="button"
+                  class="df-menu-last"
+                  (click)="remove(a)">
                   {{ t('delete') }}
                 </button>
               </mat-menu>
@@ -276,9 +324,11 @@
   </div>
 
   <!-- Costliest calls -->
-  <section class="df-section">
+  <df-disclosure
+    *ngIf="rows.length || connected.length || calls.length"
+    [title]="t('log.title')"
+    data-testid="agents-costly">
     <div class="ag-head">
-      <h2>{{ t('log.title') }}</h2>
       <mat-button-toggle-group
         [attr.aria-label]="t('log.status')"
         [value]="statusFilter"
@@ -304,8 +354,8 @@
     <p class="ag-empty" *ngIf="!callsLoaded">{{ t('log.loading') }}</p>
     <p class="ag-empty" *ngIf="callsFailed && !calls.length">
       {{ t('log.loadFailed') }}
-      <button mat-button type="button" (click)="reloadUsage()">
-        {{ t('retry') }}
+      <button class="act" type="button" (click)="reloadUsage()">
+        {{ 'errors.tryAgain' | transloco }}
       </button>
     </p>
     <p
@@ -315,7 +365,7 @@
     </p>
 
     <div class="ag-scroll" *ngIf="filteredCalls.length">
-      <table data-testid="agent-calls">
+      <table class="df-table" data-testid="agent-calls">
         <thead>
           <tr>
             <th scope="col">{{ t('col.time') }}</th>
@@ -330,26 +380,22 @@
         <tbody>
           <tr *ngFor="let c of filteredCalls; trackBy: trackById">
             <td class="nowrap">
-              <button type="button" class="ag-link" (click)="openCall(c)">
+              <button type="button" class="df-link" (click)="openCall(c)">
                 {{ c.createdAt | date: 'MMM d, y, HH:mm' }}
               </button>
             </td>
             <td>
-              <span class="df-mono">{{ c.model }}</span>
+              <span class="df-name">{{ c.model }}</span>
               <small>{{ c.provider }}</small>
             </td>
             <td>
-              <span class="ag-key">
-                <span
-                  class="port"
-                  [attr.data-st]="c.ok ? 'ok' : 'bad'"
-                  aria-hidden="true"
-                  ><i class="lk"></i><i class="ac"></i
-                ></span>
-                {{ c.ok ? t('log.ok') : t('log.error') }}
-              </span>
+              {{ c.ok ? t('log.ok') : t('log.error')
+              }}<span
+                *ngIf="!c.ok"
+                class="df-square no"
+                aria-hidden="true"></span>
             </td>
-            <td>{{ c.roleLabel || t('log.noRole') }}</td>
+            <td class="df-name">{{ c.roleLabel || t('log.noRole') }}</td>
             <td class="num nowrap">
               {{ c.inputTokens | number }} / {{ c.outputTokens | number }}
             </td>
@@ -359,7 +405,7 @@
         </tbody>
       </table>
     </div>
-  </section>
+  </df-disclosure>
 
   <!-- Alerts, when there are any -->
   <section class="df-section" *ngIf="agentLog.length">
@@ -368,7 +414,7 @@
       <a mat-button [routerLink]="alertsRoute">{{ t('alerts.all') }}</a>
     </div>
     <div class="ag-scroll">
-      <table>
+      <table class="df-table">
         <thead>
           <tr>
             <th scope="col">{{ t('col.time') }}</th>
@@ -381,13 +427,14 @@
             <td class="nowrap">{{ l.time | date: 'MMM d, y, HH:mm' }}</td>
             <td>{{ l.event }}</td>
             <td>
-              <span class="ag-key">
-                <span class="port" [attr.data-st]="l.light" aria-hidden="true"
-                  ><i class="lk"></i><i class="ac"></i
-                ></span>
-                {{ l.state }}
-                <span class="ag-note" *ngIf="l.reason">{{ l.reason }}</span>
-              </span>
+              {{ l.state
+              }}<span
+                *ngIf="l.light === 'open'"
+                class="df-square no"
+                aria-hidden="true"></span
+              >&ngsp;<span class="ag-note" *ngIf="l.reason">{{
+                l.reason
+              }}</span>
             </td>
           </tr>
         </tbody>
@@ -397,7 +444,7 @@
 
   <!-- One call in full -->
   <ng-template #callDetail let-c>
-    <h2 mat-dialog-title class="df-mono">{{ c.model }}</h2>
+    <h2 mat-dialog-title class="df-name">{{ c.model }}</h2>
     <div mat-dialog-content>
       <dl class="ag-facts">
         <dt>{{ t('col.status') }}</dt>
@@ -427,8 +474,8 @@
       </dl>
       <p class="ag-empty">{{ t('drawer.bodyNote') }}</p>
     </div>
-    <div mat-dialog-actions align="end">
-      <button mat-stroked-button type="button" mat-dialog-close>
+    <div mat-dialog-actions>
+      <button mat-flat-button color="primary" type="button" mat-dialog-close>
         {{ t('drawer.close') }}
       </button>
     </div>

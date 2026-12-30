@@ -1,46 +1,32 @@
-.identity {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-  align-items: start;
-  gap: 16px;
-
-  mat-slide-toggle {
-    padding-top: 4px;
-  }
-}
-
 .paths {
-  display: block;
-  margin-top: 24px;
+  margin-top: var(--df-gap-block);
 }
 .first {
   margin-top: 0;
 }
-.off {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 24px;
-}
-
+.off,
 .next {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 0 0 24px;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0 0 var(--df-gap-block);
 }
-
-@media (max-width: 767px) {
-  .identity {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.off {
+  font: var(--df-type-lead);
 }
-
+.since,
 .outdated {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  flex-basis: 100%;
+  gap: var(--df-gap-word) var(--df-gap-item);
+}
+.outdated {
+  gap: var(--df-gap-control);
+
+  > span {
+    margin-right: var(--df-gap-control);
+  }
 }

@@ -1,7 +1,4 @@
-@import '../../shared/components/df-dialog-surface';
-@include df-dialog-surface;
-
 p {
-  margin: 12px 0 0;
+  margin: var(--df-gap-item) 0 0;
   color: var(--df-danger);
 }

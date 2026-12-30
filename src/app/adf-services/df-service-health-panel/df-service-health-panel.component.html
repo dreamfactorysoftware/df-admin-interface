@@ -1,14 +1,12 @@
 <section
   *ngIf="hasFindings; else clean"
-  class="health-panel"
-  [class.health-panel--danger]="level === 'danger'"
   [attr.aria-label]="'services.health.panelAria' | transloco">
-  <ul class="health-panel__rules">
-    <li *ngIf="probe === 'failed'" class="health-panel__rule">
+  <ul>
+    <li *ngIf="probe === 'failed'">
       <span class="port" data-st="open"
         ><i class="lk"></i><i class="ac"></i
       ></span>
-      <div class="health-panel__reason">
+      <div class="reason">
         <!-- May be a translation key or the server's own sentence, which does
              not say by itself what failed. -->
         <ng-container *ngIf="!probeError?.message?.startsWith('errors.')">{{
@@ -22,18 +20,15 @@
       <ng-content select="[fix]"></ng-content>
     </li>
 
-    <li
-      *ngFor="let rule of rules; trackBy: trackRule"
-      class="health-panel__rule">
-      <span
-        class="port"
-        [attr.data-st]="rule.level === 'warning' ? 'warn' : 'open'"
-        ><i class="lk"></i><i class="ac"></i
+    <li *ngFor="let rule of rules; trackBy: trackRule">
+      <span class="reason"
+        >{{ 'services.health.rules.' + rule.id | transloco
+        }}<i
+          class="df-square"
+          aria-hidden="true"
+          [attr.data-st]="rule.level === 'warning' ? 'warn' : 'open'"></i
       ></span>
-      <span class="health-panel__reason">{{
-        'services.health.rules.' + rule.id | transloco
-      }}</span>
-      <a *ngIf="rule.fix" class="health-panel__fix" [routerLink]="rule.fix">{{
+      <a *ngIf="rule.fix" class="df-link" [routerLink]="rule.fix">{{
         'services.health.fix.' + rule.id | transloco
       }}</a>
     </li>
@@ -43,7 +38,7 @@
 <ng-template #clean>
   <p
     *ngIf="!findingsOnly && (probe === 'ok' || probe === 'checking')"
-    class="health-panel__ok"
+    class="ok"
     role="status">
     <span class="port" [attr.data-st]="probe === 'ok' ? 'ok' : 'idle'"
       ><i class="lk"></i><i class="ac"></i

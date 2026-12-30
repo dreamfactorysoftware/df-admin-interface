@@ -1,3 +1,5 @@
+@use '../../../styles/screens' as *;
+
 :host {
   display: block;
 }
@@ -5,56 +7,39 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 h2 {
   margin: 0;
-  font-size: var(--df-font-size-xl);
+  font: var(--df-type-section);
 }
 .surface {
   overflow-x: auto;
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
 }
 th,
 td {
-  height: 44px;
-  padding: 0 16px;
-  text-align: left;
-  font-weight: 400;
   white-space: nowrap;
 }
-thead th {
-  height: 36px;
-  color: var(--df-text-2);
-  font: 400 var(--df-font-size-2xs) var(--df-font-mono);
+/* Words wrap before the last column leaves the page; numbers do not. */
+td:not(.calls) {
+  white-space: normal;
 }
-tbody tr {
-  border-top: 1px solid var(--df-border-2);
+td:not(.calls) > a {
+  display: block;
+  width: fit-content;
 }
-tbody tr:hover {
-  background: var(--df-hover);
-}
-/* The whole cell is the link, without an underline in every one of them. */
-td a,
-tbody th a {
+.down {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-tbody th a {
-  max-width: 28ch;
+  gap: var(--df-gap-control);
+  white-space: normal;
 }
 .none {
   color: var(--df-text-2);
@@ -62,32 +47,37 @@ tbody th a {
 .label {
   display: none;
 }
+.also {
+  display: block;
+  color: var(--df-text-2);
+}
 .calls a {
   font-variant-numeric: tabular-nums;
+}
+.calls .part {
+  margin-left: var(--df-gap-item);
+  color: var(--df-text-2);
 }
 .bars {
   display: inline-flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 18px;
-  margin-right: 4px;
+  gap: var(--df-gap-word);
+  height: 18px; /* design: a picture inside a line */
+  margin-right: var(--df-gap-word);
 
   i {
-    width: 6px;
+    width: 6px; /* design: seven days beside a number */
     background: var(--df-text);
   }
 }
 
-/* Six columns fit next to the navigation. */
-@media (min-width: 761px) and (max-width: 1240px) {
-  th,
-  td {
-    padding: 0 10px;
-  }
+.since {
+  margin: var(--df-gap-control) 0 0;
+  color: var(--df-text-2);
 }
 
 /* One API under the other, every value with its name. */
-@media (max-width: 760px) {
+@include narrow {
   thead {
     position: absolute;
     width: 1px;
@@ -100,31 +90,56 @@ tbody th a {
   tr {
     display: block;
   }
-  tbody tr {
-    padding: 8px 0;
-
-    &:hover {
-      background: none;
-    }
+  tbody {
+    border-top: 1px solid var(--df-text);
   }
-  tbody tr:first-child {
-    border-top: 0;
+  tbody tr {
+    padding: var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+  th,
+  td {
+    border: 0;
   }
   tbody th {
     display: block;
-    font-size: var(--df-font-size-lg);
-
-    a {
-      max-width: none;
-    }
+    height: auto;
+    min-height: var(--df-row);
+    font: var(--df-type-lead);
   }
   td {
     display: grid;
-    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-columns: 132px minmax(0, 1fr); /* design: the longest name of a value */
+    column-gap: var(--df-gap-item);
     align-items: center;
+    height: auto;
+    padding: var(--df-gap-word) 0;
+
+    // What does not apply to this API needs no line here.
+    &:has(> .none:last-child) {
+      display: none;
+    }
   }
   .label {
     display: block;
     color: var(--df-text-2);
+  }
+  .also {
+    grid-column: 2;
+  }
+  /* The parts of the calls stand under their number, not under the name. */
+  .calls .part {
+    grid-column: 2;
+    margin-left: 0;
+  }
+}
+
+/* The mark stays at the end of its word. */
+a[data-needs] {
+  white-space: nowrap;
+
+  // Several names need the next line there.
+  @include narrow {
+    white-space: normal;
   }
 }

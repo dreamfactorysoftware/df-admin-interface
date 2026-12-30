@@ -4,12 +4,11 @@
     <button
       *ngIf="limits.dataSource.data.length"
       topActions
-      mat-icon-button
+      mat-button
       type="button"
       data-testid="limits-refresh"
-      [attr.aria-label]="'limits.refresh' | transloco"
       (click)="refreshTable()">
-      <fa-icon [icon]="faArrowsRotate"></fa-icon>
+      {{ 'readAgain' | transloco }}
     </button>
   </df-manage-limits-table>
 </ng-template>

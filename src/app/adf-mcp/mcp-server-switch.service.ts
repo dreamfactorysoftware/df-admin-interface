@@ -4,11 +4,12 @@
  */
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { EMPTY, Observable, catchError, filter, map, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, map, switchMap, tap } from 'rxjs';
+import { DfDeleteApiService } from '../adf-services/delete-question/df-delete-api-dialog.component';
 import { DfServiceHealthService } from '../adf-services/df-manage-services/df-service-health.service';
 import { DfSnackbarService } from '../shared/services/df-snackbar.service';
 import { normalizeError } from '../shared/utilities/app-error';
-import { mcpConfirm } from './df-mcp-confirm-dialog.component';
+import { mcpAsk } from './df-mcp-confirm-dialog.component';
 import { McpAgentApiService } from './mcp-agent-api.service';
 
 export interface McpServerRef {
@@ -23,27 +24,41 @@ export class McpServerSwitchService {
   private dialog = inject(MatDialog);
   private snackbar = inject(DfSnackbarService);
   private health = inject(DfServiceHealthService);
+  private deletion = inject(DfDeleteApiService);
 
   /** Emits the new state once it is saved; completes without a value when
    *  cancelled or when it failed, which is then on screen. */
   set(server: McpServerRef, on: boolean): Observable<boolean> {
     const name = server.label || server.name;
-    return mcpConfirm(
+    return mcpAsk(
       this.dialog,
       on
         ? {
             title: `Start ${name}?`,
             text: 'Clients that have access can connect again.',
-            action: 'Start server',
+            action: 'Start agent',
+            starting: this.api.stoppedKeys(server),
           }
         : {
             title: `Stop ${name}?`,
-            text: 'Clients lose access at once. The settings, roles and keys stay, and the keys still open the APIs themselves.',
-            action: 'Stop server',
+            text: 'Clients lose access at once. You can start it again at any time.',
+            action: 'Stop agent',
+            ending: { id: server.id, name: server.name, server: true },
           }
     ).pipe(
-      filter(yes => yes),
-      switchMap(() => this.api.setActive(server.id, server.name, on)),
+      switchMap(keys =>
+        this.api
+          .setActive(server.id, server.name, on)
+          .pipe(
+            switchMap(() =>
+              on
+                ? this.api
+                    .startKeys(keys)
+                    .pipe(tap(names => this.sayStopped(names)))
+                : this.deletion.stopKeys(keys)
+            )
+          )
+      ),
       map(() => {
         this.health.reset();
         this.snackbar.openSnackBar(
@@ -59,6 +74,14 @@ export class McpServerSwitchService {
         );
         return EMPTY;
       })
+    );
+  }
+
+  private sayStopped(names: string[]): void {
+    if (!names.length) return;
+    this.snackbar.openSnackBar(
+      `Could not be started: ${names.join(', ')}.`,
+      'error'
     );
   }
 }

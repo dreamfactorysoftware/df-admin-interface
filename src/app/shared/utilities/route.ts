@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { Router, Routes } from '@angular/router';
 import { Nav } from '../types/nav';
 import { ROUTES } from '../types/routes';
 
@@ -13,9 +13,19 @@ const filteredFromNav: string[] = [
   ROUTES.AI_SETUP,
   ROUTES.PROFILE,
   ROUTES.VIEW,
+  ROUTES.KEY_LINK,
   ROUTES.ERROR,
   ROUTES.LICENSE_EXPIRED,
   ROUTES.TRIAL_EXPIRED,
+  ROUTES.DRAFT,
+  ROUTES.LIVE,
+  ROUTES.STOP,
+  ROUTES.REASON,
+  ROUTES.SHOW,
+  ROUTES.DECIDERS,
+  ROUTES.HEALTH,
+  ROUTES.ASK,
+  ROUTES.EVERYTHING,
   NOT_FOUND_PATH,
 ];
 
@@ -312,3 +322,11 @@ export function generateBreadcrumb(
   }
   return breadcrumbs;
 }
+
+/** Somebody is on the way to another page. What a page writes into its address
+ *  by itself would call them back. */
+export const isLeaving = (router: Router): boolean => {
+  const path = (url: string) => url.split(/[?#]/)[0];
+  const target = router.getCurrentNavigation()?.extractedUrl;
+  return !!target && path(router.serializeUrl(target)) !== path(router.url);
+};

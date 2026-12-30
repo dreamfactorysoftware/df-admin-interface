@@ -1,24 +1,23 @@
 :host {
   display: block;
-  max-width: 640px;
+  max-width: var(--df-measure);
 }
 
 h1 {
-  font-size: var(--df-font-size-2xl);
-  line-height: var(--df-lh-tight);
+  font: var(--df-type-page);
   margin: 0;
 }
 
 .error-message {
   color: var(--df-text-2);
-  font-size: var(--df-font-size-md);
-  margin: var(--df-space-3) 0 0;
+  font: var(--df-type-body);
+  margin: var(--df-inset) 0 0;
   overflow-wrap: anywhere;
 }
 
 .error-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2);
-  margin: var(--df-space-5) 0 var(--df-space-6);
+  gap: var(--df-gap-control);
+  margin: var(--df-gap-block) 0 var(--df-gap-section);
 }

@@ -23,7 +23,7 @@ import { TableOpenApiResponse } from '../types';
         "></span>
     </h2>
     <mat-dialog-content>
-      <p *ngIf="error" role="alert">{{ error }}</p>
+      <p *ngIf="error" role="alert">{{ error | transloco }}</p>
       <ng-container *ngIf="response">
         <p>
           {{
@@ -34,10 +34,7 @@ import { TableOpenApiResponse } from '../types';
         <pre class="df-code">{{ schemaJson }}</pre>
       </ng-container>
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-stroked-button mat-dialog-close type="button">
-        {{ 'close' | transloco }}
-      </button>
+    <mat-dialog-actions>
       <button
         *ngIf="response"
         mat-flat-button
@@ -50,6 +47,9 @@ import { TableOpenApiResponse } from '../types';
             : 'schemaContracts.openapiDialog.copy'
           ) | transloco
         }}
+      </button>
+      <button mat-button mat-dialog-close type="button">
+        {{ 'close' | transloco }}
       </button>
     </mat-dialog-actions>
   `,

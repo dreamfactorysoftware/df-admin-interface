@@ -59,7 +59,7 @@ export function formatBytes(v: number): string {
   template: `
     <p *ngIf="!rows.length" class="bars__empty">{{ empty }}</p>
     <div class="bars" *ngIf="rows.length">
-      <table>
+      <table class="df-table">
         <thead>
           <tr>
             <th scope="col">{{ name }}</th>
@@ -79,10 +79,10 @@ export function formatBytes(v: number): string {
             (mouseleave)="rowHover.emit(null)">
             <th scope="row">
               <span class="bars__name">
-                <i *ngIf="v.color" [style.background]="v.color"></i>
                 <button
                   *ngIf="v.row.filterable; else plain"
                   type="button"
+                  class="df-link df-name"
                   [attr.aria-pressed]="v.selected"
                   [title]="v.row.label"
                   (focus)="rowHover.emit(v.row.key)"
@@ -91,11 +91,16 @@ export function formatBytes(v: number): string {
                   {{ v.row.label }}
                 </button>
                 <ng-template #plain>
-                  <span [title]="v.row.label">{{ v.row.label }}</span>
+                  <span class="df-name" [title]="v.row.label">{{
+                    v.row.label
+                  }}</span>
                 </ng-template>
               </span>
+              <!-- In the colour of its columns in the chart above. -->
               <span class="bars__track"
-                ><span [style.width.%]="v.width"></span
+                ><span
+                  [style.width.%]="v.width"
+                  [style.background]="v.color"></span
               ></span>
             </th>
             <td

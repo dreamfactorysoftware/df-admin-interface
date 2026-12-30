@@ -13,6 +13,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
@@ -49,6 +51,7 @@ import {
   budgetToForm,
   emptyBudgetForm,
 } from './budgets.service';
+import { DfAiAliasesComponent } from './df-ai-aliases.component';
 
 /** What the page shows in place of the table. */
 export type BudgetsView =
@@ -123,12 +126,15 @@ export function usedText(
     MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
+    MatCheckboxModule,
     MatInputModule,
+    MatMenuModule,
     MatProgressSpinnerModule,
     MatSelectModule,
     MatSlideToggleModule,
     TranslocoModule,
     DfPickerListComponent,
+    DfAiAliasesComponent,
   ],
   templateUrl: './df-ai-budgets.component.html',
   styleUrls: ['./df-ai-budgets.component.scss'],
@@ -231,7 +237,7 @@ export class DfAiBudgetsComponent implements OnInit, OnDestroy {
         next: list => {
           this.loaded = true;
           keepRowFocus(
-            '[data-testid="budget-delete"]',
+            '[data-testid="budget-menu"]',
             '[data-testid="budget-new"]'
           );
           this.budgets = list?.resource ?? [];

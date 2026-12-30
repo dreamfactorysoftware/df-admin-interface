@@ -1,280 +1,164 @@
+@use '../../styles/screens' as *;
+
 :host {
   display: block;
 }
-.activity__bar,
-.activity__head,
-.activity__filters,
-.activity__missing {
+.bar,
+.filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
-.activity__refresh {
-  margin-left: auto;
-}
-.activity__missing {
-  justify-content: space-between;
-  margin: 16px 0 0;
-  padding: 12px 16px;
-  border: 1px solid var(--df-danger-border);
-  border-radius: var(--df-radius);
-  color: var(--df-danger);
-}
-.activity .df-section {
-  margin-top: 32px;
-}
-.activity__head {
-  min-height: 34px;
-  margin-bottom: 16px;
+.head {
+  display: flex;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: flex-start;
 
-  h2 {
-    margin: 0;
-    font-size: var(--df-font-size-xl);
-    line-height: 1.2;
-  }
-  > button {
-    margin-left: auto;
+  > :is(button, a) {
+    flex: none;
   }
 }
-.activity__filters {
-  margin-bottom: 16px;
+h1 {
+  flex: 1;
+  min-width: 0;
+}
+.word {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 7px; /* design: below large letters, clear of the tails */
+  cursor: pointer;
 
-  mat-form-field {
-    width: 200px;
+  &:hover {
+    text-decoration-color: var(--df-text);
   }
-  .activity__search {
-    margin-left: auto;
-    width: 240px;
-  }
-  .df-numeric {
-    opacity: 0.7;
+  @include touch {
+    padding: var(--df-gap-word) 0;
   }
 }
-.activity__note {
-  max-width: 720px;
-  margin: 12px 0 0;
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-item);
+  margin-top: var(--df-gap-block);
+}
+.filters mat-form-field {
+  flex: 1 1 120px;
+  width: auto;
+  max-width: 240px;
+}
+.df-numeric {
+  opacity: 0.7;
+}
+.controls:not(.filters) {
+  display: grid;
+  gap: var(--df-gap-item);
+}
+.filtered {
+  display: none;
+}
+.note {
+  margin: 0;
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
 }
-.activity__more {
-  margin-top: 16px;
+.list > .note {
+  margin-top: var(--df-gap-word);
 }
-
+/* Beside fields with a label above them: on the line of the fields. */
+.filters > .period,
+.filters > .mat-mdc-button-base {
+  align-self: flex-end;
+}
+.filters mat-checkbox {
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  height: var(--df-control);
+}
 .quiet {
   color: var(--df-text-2);
 }
-.activity__table {
-  overflow-x: auto;
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
+.by {
+  margin-bottom: var(--df-gap-item);
 }
-table {
-  width: 100%;
-  border-collapse: collapse;
+.table {
+  overflow-x: auto;
 }
 th,
 td {
-  padding: 8px 16px;
-  text-align: left;
-  font-weight: 400;
   white-space: nowrap;
 }
-.wrap {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-thead th {
-  height: 36px;
-  padding-block: 0;
-  border-bottom: 1px solid var(--df-border);
-  color: var(--df-text-2);
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-2xs);
-  letter-spacing: var(--df-tracking-eyebrow);
-  text-transform: uppercase;
-}
-tbody tr {
-  height: 48px;
-
-  &:not(:first-child) {
-    box-shadow: inset 0 1px 0 var(--df-border-2);
-  }
-  &:hover {
-    background: var(--df-hover);
-  }
-}
-th > .quiet,
-td > .quiet:not(:first-child),
-td > .port + span + a {
-  margin-left: 8px;
-}
-td > .port {
-  margin-right: 8px;
-  vertical-align: 2px;
-}
-.apis {
-  th:first-child {
-    width: 32%;
-  }
-}
-.changes {
-  .when,
-  .who {
-    width: 1%;
-    vertical-align: top;
-    line-height: 32px;
-    padding-block: 8px;
-  }
-  .when {
-    color: var(--df-text-2);
-  }
-  .what {
-    line-height: 32px;
-  }
-  .times {
-    margin-left: 8px;
-  }
-  .what .detail {
-    display: block;
-    margin: 0 0 4px;
-    line-height: 1.45;
-  }
-}
-
-.bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 24px;
-  border-bottom: 1px solid var(--df-border);
-}
-.bar {
+.foot {
   display: flex;
-  align-items: flex-end;
-  width: 6px;
-  height: 100%;
-
-  i {
-    width: 100%;
-    background: var(--df-text);
-  }
+  flex-wrap: wrap;
+  gap: var(--df-gap-word) var(--df-gap-item);
 }
 
-/* On a phone a row becomes a block: the name, then one fact per line. */
-@media (max-width: 760px) {
-  .activity__filters {
-    mat-form-field {
-      flex: 1 1 140px;
-      width: auto;
-    }
-    .activity__search {
-      flex-basis: 100%;
-      margin-left: 0;
-    }
+@include narrow {
+  .head {
+    flex-wrap: wrap;
   }
-  thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  h1 {
+    flex-basis: 100%;
   }
-  table,
-  tbody {
-    display: block;
+  section {
+    margin-top: var(--df-gap-item);
   }
-  tbody tr {
-    display: grid;
-    height: auto;
-    gap: 4px 12px;
-    padding: 12px 16px;
-  }
-  th,
-  td {
-    padding: 0;
-    text-align: left;
-    white-space: normal;
-  }
-  .num {
-    text-align: left;
-  }
-  .keys tr {
-    grid-template-columns: minmax(0, 1fr);
-
-    td:not(.none) {
-      display: grid;
-      grid-template-columns: 112px auto auto 1fr;
-      align-items: center;
-    }
-    .wrap {
-      grid-template-columns: 112px 1fr;
-    }
-    td > span:first-of-type {
-      white-space: nowrap;
-    }
-  }
-  .apis tr {
-    grid-template-columns: repeat(3, auto) 1fr;
+  .filtered {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: var(--df-gap-control) var(--df-gap-item);
 
-    th:first-child {
-      grid-column: 1 / 4;
-      width: auto;
+    span {
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
-    .chart {
-      grid-column: 4;
-      justify-self: end;
+    button {
+      flex: none;
     }
   }
-  .apis .bar {
-    width: 4px;
-  }
-  .apis .bars {
-    gap: 1px;
-  }
-  td[data-label]::before {
-    content: attr(data-label);
-    display: inline-block;
-    color: var(--df-text-2);
-  }
-  .apis td[data-label]::before {
-    margin-right: 6px;
-  }
-  .apis .num:nth-last-child(2),
-  .apis .num:last-child {
-    margin-left: 8px;
-  }
-  .none {
+  .controls:not(.is-open) {
     display: none;
   }
-  .keys th a,
-  .apis th a {
-    display: inline-block;
-    padding: 8px 0;
+  // The calls are what people came for.
+  .totals {
+    order: 1;
   }
-  .changes tr {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .filters mat-form-field {
+    max-width: none;
+    flex-basis: 140px;
+  }
+  .df-link {
+    min-height: var(--df-row);
+  }
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--df-control-word);
+  margin-bottom: var(--df-gap-control);
+  color: var(--df-text-2);
+  white-space: pre;
+  text-decoration: none;
 
-    .what {
-      grid-row: 1;
-      grid-column: 1 / -1;
-    }
-    .when {
-      grid-column: 2;
-      grid-row: 2;
-    }
-    .when,
-    .who,
-    .what {
-      width: auto;
-      padding: 0;
-      line-height: 1.45;
-    }
+  &:hover {
+    color: var(--df-text);
+  }
+}
+@include narrow {
+  .back {
+    min-height: var(--df-row);
   }
 }

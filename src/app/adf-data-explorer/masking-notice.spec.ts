@@ -51,7 +51,13 @@ describe('readMaskingNotice', () => {
       readMaskingNotice(
         new HttpHeaders({ 'X-DreamFactory-Masked-Fields': '*' })
       )
-    ).toEqual({ masked: true, fields: [], dropped: [], more: 0 });
+    ).toEqual({
+      masked: true,
+      fields: [],
+      partial: true,
+      dropped: [],
+      more: 0,
+    });
     expect(
       readMaskingNotice(
         new HttpHeaders({

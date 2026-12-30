@@ -1,6 +1,4 @@
-@use '../../shared/components/df-try-it/native-field' as *;
-@use '../../adf-data-masking/dm-controls' as *;
-@include dm-field('docs-nav__search');
+@use '../../../styles/screens' as *;
 
 /* Endpoint list | call | code and response.
    The page scrolls in the shell. Never put a height or an overflow on :host or
@@ -17,34 +15,32 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-2);
-}
-.docs-health {
-  margin-left: var(--df-space-2);
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 .docs-unhealthy {
-  margin-bottom: var(--df-space-5);
+  margin-bottom: var(--df-gap-block);
 
   p {
-    margin: 0 0 var(--df-space-2);
+    margin: 0 0 var(--df-gap-control);
   }
 }
 
 .docs {
   display: grid;
+  /* design: the path of a call is longer than a name */
   grid-template-columns: 296px minmax(0, 1fr);
-  gap: var(--df-space-6);
+  gap: var(--df-gap-section);
   align-items: start;
 }
 
 ::ng-deep .docs-specs .mat-mdc-menu-item {
-  padding-block: var(--df-space-2);
+  padding-block: var(--df-gap-control);
 }
 ::ng-deep .docs-specs small {
   display: block;
   color: var(--df-text-2);
-  font: 400 var(--df-font-size-xs) / 1.4 var(--df-font);
-  letter-spacing: normal;
+  font: var(--df-type-note);
+  letter-spacing: 0;
   text-transform: none;
   white-space: normal;
 }
@@ -52,40 +48,49 @@
 /* the endpoint list */
 .docs-nav {
   position: sticky;
-  top: var(--df-space-4);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--df-space-2);
+  top: var(--df-gap-item);
+  display: flex;
+  flex-direction: column;
+  gap: var(--df-gap-control);
+  /* design: the window without the header */
   max-height: calc(100vh - 92px);
 
   &__list {
+    min-height: 0;
     overflow-y: auto;
+  }
+  &__denied {
+    margin: 0;
+    color: var(--df-text-2);
+    font: var(--df-type-note);
   }
   &__group {
     margin: 0;
-    padding: var(--df-space-4) var(--df-space-2) var(--df-space-1);
-    font: 400 var(--df-font-size-xs) var(--df-font-mono);
-    letter-spacing: normal;
+    padding: var(--df-gap-item) 0 var(--df-gap-word);
+    font: var(--df-type-small);
+    font-feature-settings: 'ss02';
+    letter-spacing: 0;
     color: var(--df-text-2);
 
     &:first-child {
-      padding-top: var(--df-space-2);
+      padding-top: 0;
     }
   }
 }
 
 .docs-op {
   display: grid;
-  grid-template-columns: 50px minmax(0, 1fr);
+  grid-template-columns: 48px minmax(0, 1fr); /* design: the longest method */
+  gap: var(--df-gap-control);
   align-items: baseline;
   width: 100%;
-  min-height: 30px;
-  padding: 6px var(--df-space-2);
+  min-height: var(--df-row-dense);
+  padding: 6px 0 5px; /* design: a line of 20 in a row of 32 with its hairline */
   border: 0;
-  border-radius: var(--df-radius-sm);
+  border-bottom: 1px solid var(--df-border);
   background: none;
   color: var(--df-text);
-  font: 400 var(--df-font-size-xs) / 1.45 var(--df-font-mono);
+  font: var(--df-type-code);
   text-align: left;
   cursor: pointer;
 
@@ -96,7 +101,12 @@
     background: var(--df-hover);
   }
   &.is-active {
-    background: var(--df-shell-active-bg);
+    border-bottom-color: transparent;
+    box-shadow: inset 0 -2px var(--df-text);
+  }
+  &.is-denied > * {
+    color: var(--df-text-2);
+    text-decoration: line-through;
   }
   &:focus-visible {
     outline-offset: -2px;
@@ -106,13 +116,12 @@
 /* the call */
 .docs-call {
   display: grid;
-  gap: var(--df-space-4);
+  gap: var(--df-gap-item);
   min-width: 0;
 
   > h2 {
     margin: 0;
-    font-size: var(--df-font-size-xl);
-    line-height: 1.2;
+    font: var(--df-type-section);
   }
 }
 .docs-call--free {
@@ -122,38 +131,31 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-1) 0;
-  min-height: var(--df-control-height);
-  font-family: var(--df-font-mono);
+  gap: var(--df-gap-word);
+  min-height: var(--df-control);
+  font: var(--df-type-code);
 
   &__method {
-    margin-right: var(--df-space-3);
+    margin-right: var(--df-gap-control);
   }
 }
 .rb-seg {
   overflow-wrap: anywhere;
 }
 .rb-token {
-  @include native-field(30px);
   max-width: 100%;
-  padding: 0 var(--df-space-2);
-  font: 400 var(--df-font-size-sm) / 28px var(--df-font-mono);
+  font-family: var(--df-font-mono);
 
   &--text {
-    width: 130px;
+    width: var(--df-field-s);
   }
   &.mat-mdc-select {
-    display: inline-block;
     width: auto;
-    min-width: 96px;
+    min-width: calc(var(--df-field-s) / 2);
 
     ::ng-deep .mat-mdc-select-arrow-wrapper {
-      padding-left: var(--df-space-2);
+      padding-left: var(--df-gap-control);
     }
-  }
-  @media (pointer: coarse), (max-width: 599px) {
-    height: 44px;
-    line-height: 42px;
   }
 }
 
@@ -175,29 +177,31 @@
 
 /* reference */
 .docs-ref {
-  margin-top: var(--df-space-4);
+  margin-top: var(--df-gap-item);
 
   h3 {
-    margin: var(--df-space-5) 0 var(--df-space-3);
-    font-size: var(--df-font-size-md);
+    margin: var(--df-gap-block) 0 var(--df-gap-control);
+    font: var(--df-type-lead);
   }
   &__prose {
     margin: 0;
-    max-width: 72ch;
+    max-width: var(--df-measure);
   }
   &__list {
     display: grid;
-    grid-template-columns: minmax(120px, max-content) minmax(0, 72ch);
-    gap: var(--df-space-2) var(--df-space-5);
+    grid-template-columns: minmax(var(--df-field-s), max-content) minmax(
+        0,
+        var(--df-measure)
+      );
+    gap: var(--df-gap-control) var(--df-gap-block);
     margin: 0;
   }
   dt {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
-    line-height: 20px;
+    font: var(--df-type-code);
 
     small {
       color: var(--df-text-2);
+      font: var(--df-type-note);
     }
   }
   dd {
@@ -206,20 +210,22 @@
   }
 }
 .docs-schema {
-  max-height: 420px;
+  max-height: var(--df-scroll);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
-@media (max-width: 1100px) {
+@include beside {
   .docs {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--df-space-5);
+    gap: var(--df-gap-block);
   }
   .docs-nav {
     position: static;
-    max-height: 260px;
+    max-height: calc(var(--df-scroll) / 2);
   }
   .docs-op {
-    min-height: max(36px, var(--df-control-height));
+    min-height: var(--df-control);
     align-items: center;
   }
 }

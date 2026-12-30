@@ -12,7 +12,7 @@
     <mat-select
       data-testid="key-refusal-api"
       [value]="api()"
-      (selectionChange)="choose($event.value)">
+      (selectionChange)="pick($event.value)">
       <df-select-search #apiSearch></df-select-search>
       <mat-option
         *ngFor="
@@ -20,7 +20,7 @@
           trackBy: trackById
         "
         [value]="option"
-        >{{ labelOf(option) }}</mat-option
+        ><span class="df-name">{{ labelOf(option) }}</span></mat-option
       >
     </mat-select>
   </mat-form-field>
@@ -38,7 +38,7 @@
           trackBy: trackByValue
         "
         [value]="option"
-        >{{ option }}</mat-option
+        ><span class="df-name">{{ option }}</span></mat-option
       >
     </mat-select>
   </mat-form-field>
@@ -65,10 +65,6 @@
     {{
       (table() || whole ? 'apps.refused.add' : 'apps.refused.addTable')
         | transloco
-          : {
-              table: table() ?? (api() ? labelOf(api()!) : ''),
-              role: caller.roleName,
-            }
     }}
   </button>
   <span *ngIf="others() as names">{{

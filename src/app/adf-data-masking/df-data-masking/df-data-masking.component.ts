@@ -1,63 +1,73 @@
 import {
   ChangeDetectorRef,
+  AfterViewChecked,
   Component,
   OnDestroy,
   OnInit,
   ViewChild,
   inject,
 } from '@angular/core';
-import { NgFor, NgIf, NgSwitch, NgSwitchCase } from '@angular/common';
+import {
+  NgFor,
+  NgIf,
+  NgSwitch,
+  NgSwitchCase,
+  NgSwitchDefault,
+  NgTemplateOutlet,
+} from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
 import {
   MatButtonToggleGroup,
   MatButtonToggleModule,
 } from '@angular/material/button-toggle';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSelectModule } from '@angular/material/select';
-import { MatTabsModule } from '@angular/material/tabs';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { Subscription, filter, map, take, timer } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { ColumnFilter, DataMaskingStore } from '../data-masking.store';
-import { MaskingMode } from '../data-masking.types';
+import { MaskedColumn, MaskingMode } from '../data-masking.types';
 import { DfDmStatusComponent } from '../df-dm-status/df-dm-status.component';
 import { StatusNext } from '../df-dm-status/dm-status';
-import { DfTurnOnMasking } from '../df-dm-turn-on/df-dm-turn-on-dialog.component';
+import { relTime } from '../dm-time';
+import { columnNames } from '../masking-impact';
+import { DfDmCallersComponent } from '../df-dm-callers/df-dm-callers.component';
 import { DfDmColumnsComponent } from '../df-dm-columns/df-dm-columns.component';
 import { DfDmAccessComponent } from '../df-dm-access/df-dm-access.component';
 import { DfDmMasksComponent } from '../df-dm-masks/df-dm-masks.component';
 import { DfDmDetectionComponent } from '../df-dm-detection/df-dm-detection.component';
+import { DfUndoComponent } from 'src/app/shared/components/df-undo/df-undo.component';
+import { DfDmChangeTextComponent } from '../df-dm-change-text.component';
 import { DfDmActivityComponent } from '../df-dm-activity/df-dm-activity.component';
+import { DfMayOpenService } from 'src/app/shared/shell/may-open.service';
 import {
   DfDmConfirmDialogComponent,
   DmConfirmData,
 } from './df-dm-confirm-dialog.component';
 
-export type DmTab = 'columns' | 'access' | 'masks' | 'detection' | 'activity';
+/** The page itself, and what is behind "More". */
+export type DmTab = 'columns' | DmMore;
+type DmMore = 'access' | 'masks' | 'detection' | 'activity';
 const COLUMN_FILTERS: ColumnFilter[] = [
   'review',
   'masked',
+  'notChecked',
   'unchecked',
   'clear',
   'all',
 ];
-export const DM_TABS: DmTab[] = [
-  'columns',
-  'access',
-  'masks',
-  'detection',
-  'activity',
-];
+export const DM_MORE: DmMore[] = ['access', 'masks', 'detection', 'activity'];
 
 /**
- * Data Masking page shell (/api-security/data-masking). The admin chrome
- * already prints the page H1, so the shell carries only the one primary
- * control (Off / Preview / On), live counts that double as navigation, and
- * the tab bar. The tab lives in ?tab= so links and reloads keep it.
+ * Data masking (/api-security/data-masking): who gets real values, and what
+ * is personal. Everything else is under "More", each at its own ?tab=, so
+ * links and reloads keep it. A server that does not set values caller by
+ * caller still has its one mode for all of them.
  */
 @Component({
   selector: 'df-data-masking',
@@ -67,38 +77,44 @@ export const DM_TABS: DmTab[] = [
     NgIf,
     NgSwitch,
     NgSwitchCase,
+    NgSwitchDefault,
+    NgTemplateOutlet,
+    MatButtonModule,
     MatButtonToggleModule,
     MatDialogModule,
     MatIconModule,
-    MatSelectModule,
-    MatTabsModule,
     RouterLink,
     TranslocoPipe,
     DfPaywallComponent,
     DfSkeletonComponent,
     DfEmptyStateComponent,
     DfDmStatusComponent,
+    DfDmCallersComponent,
     DfDmColumnsComponent,
     DfDmAccessComponent,
     DfDmMasksComponent,
     DfDmDetectionComponent,
     DfDmActivityComponent,
+    DfDmChangeTextComponent,
+    DfUndoComponent,
   ],
   providers: [DataMaskingStore],
   templateUrl: './df-data-masking.component.html',
   styleUrls: ['./df-data-masking.component.scss'],
 })
-export class DfDataMaskingComponent implements OnInit, OnDestroy {
+export class DfDataMaskingComponent
+  implements OnInit, AfterViewChecked, OnDestroy
+{
   readonly store = inject(DataMaskingStore);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private dialog = inject(MatDialog);
-  private turnOn = inject(DfTurnOnMasking);
+  readonly may = inject(DfMayOpenService);
   private cdr = inject(ChangeDetectorRef);
 
   @ViewChild('modeGroup') modeGroup?: MatButtonToggleGroup;
 
-  readonly tabs = DM_TABS;
+  readonly more = DM_MORE;
   readonly modes: MaskingMode[] = ['off', 'preview', 'on'];
   paywall = false;
   tab: DmTab = 'columns';
@@ -110,16 +126,32 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
         this.paywall = d?.['data'] === 'paywall';
         if (this.paywall) return;
         if (!this.store.overview) this.store.load();
-        this.store.loadPeople();
+        this.store.watchValues();
+        this.store.loadRuleChanges();
         // Pick up scans that finish while the page is open.
         this.store.startWatching();
       }),
+      this.store.changed$.subscribe(() => this.cdr.markForCheck()),
       this.route.queryParamMap.subscribe(q => {
-        const t = q.get('tab') as DmTab | null;
-        this.tab = t && DM_TABS.includes(t) ? t : 'columns';
-        this.consumeTarget(q.get('filter'), q.get('service'));
+        this.tab = DM_MORE.find(t => t === q.get('tab')) ?? 'columns';
+        this.consumeTarget(
+          q.get('filter'),
+          q.get('service'),
+          q.getAll('column'),
+          { caller: q.get('caller'), table: q.get('table') }
+        );
       })
     );
+  }
+
+  /** Somebody came for the columns: the page begins there once they are drawn. */
+  private goesToColumns = false;
+  ngAfterViewChecked(): void {
+    if (!this.goesToColumns || this.waiting || this.store.loadFailed) return;
+    const columns = document.getElementById('dm-personal');
+    if (!columns) return;
+    this.goesToColumns = false;
+    columns.scrollIntoView();
   }
 
   ngOnDestroy(): void {
@@ -157,14 +189,8 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
     return this.tab === 'columns' ? this.store.loading : !this.store.overview;
   }
 
-  /** The Columns tab offers the first scan itself. */
-  get columnsOffersScan(): boolean {
-    return this.tab === 'columns';
-  }
-
   onNext(step: StatusNext): void {
-    if (step === 'turnOn') this.requestMode('on');
-    else if (step === 'review') this.showColumns('review');
+    if (step === 'review') this.showToCheck();
     else if (step === 'scan') this.store.scan();
     else
       this.router.navigate([
@@ -178,29 +204,43 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
 
   /**
    * ?service=<name> opens Columns on that database, ?filter=review|masked|
-   * clear|all on that filter (links from an API, a Compliance check). Applied
+   * clear|all on that filter (links from an API, a Compliance check),
+   * ?filter=real|check on exactly the columns that somebody gets so,
+   * ?column=<api.table.column> on that one with its row open. Applied
    * once, then dropped from the URL so later tab switches never re-impose it.
    */
-  private consumeTarget(f: string | null, service: string | null): void {
+  private consumeTarget(
+    f: string | null,
+    service: string | null,
+    columns: string[],
+    { caller, table }: { caller: string | null; table: string | null }
+  ): void {
     const filter = COLUMN_FILTERS.find(x => x === f) ?? null;
-    if (!filter && !service) return;
-    if (this.store.loading || !this.store.overview) {
+    const state = f === 'check' ? f : f === 'real' ? f : null;
+    if (!filter && !service && !state && !columns.length) return;
+    this.goesToColumns = true;
+    if (columns.length) this.store.showExactly(columns);
+    else if (state) this.store.showState(state, { service, caller, table });
+    else if (this.store.loading || !this.store.overview) {
       // Read by the Columns tab when its first view is built.
       this.store.filter = filter;
       this.store.focusService = service;
     } else {
       this.store.showColumns(filter, null, service);
     }
+    this.store.scope = service;
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { filter: null, service: null },
+      queryParams: {
+        filter: null,
+        service: null,
+        column: null,
+        caller: null,
+        table: null,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-
-  tabQuery(tab: DmTab): Record<string, string | null> {
-    return { tab: tab === 'columns' ? null : tab };
   }
 
   setTab(tab: DmTab): void {
@@ -208,14 +248,23 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
       relativeTo: this.route,
       queryParams: { tab: tab === 'columns' ? null : tab },
       queryParamsHandling: 'merge',
-      replaceUrl: true,
     });
   }
 
-  /** Open Columns on that filter. */
-  showColumns(filter: 'review' | 'masked'): void {
+  /** The columns that go out as stored and that nobody has decided about. */
+  showToCheck(): void {
+    // Nobody can say who gets what: all that wait for a decision.
+    if (!this.store.values) return this.showColumns('review');
+    this.store.showState('check', { service: this.store.scope });
+    this.setTab('columns');
+    document.getElementById('dm-personal')?.scrollIntoView();
+  }
+
+  /** The list of columns on that filter. */
+  showColumns(filter: ColumnFilter): void {
     this.store.showColumns(filter);
     this.setTab('columns');
+    document.getElementById('dm-personal')?.scrollIntoView();
   }
 
   requestMode(mode: MaskingMode): void {
@@ -224,61 +273,83 @@ export class DfDataMaskingComponent implements OnInit, OnDestroy {
     this.syncMode();
     if (mode === this.store.mode || this.store.modeSaving) return;
     if (this.modeDisabled(mode)) return;
-    if (mode === 'on') {
-      this.askTurnOn();
-      return;
-    }
     const data = this.confirmFor(mode);
     if (!data) {
       this.store.setMode(mode);
       return;
     }
     this.dialog
-      .open(DfDmConfirmDialogComponent, { data, autoFocus: 'dialog' })
+      .open(DfDmConfirmDialogComponent, { ...DF_DIALOG.small, data })
       .afterClosed()
       .subscribe(ok => {
-        if (ok) this.store.setMode(mode);
+        if (ok) {
+          this.store.setMode(mode);
+        }
         this.syncMode();
       });
   }
 
-  private askTurnOn(): void {
-    const s = this.store;
-    this.turnOn
-      .ask({
-        columns: s.plural('columns', s.maskedTotal),
-        databases: s.plural('databases', s.maskedDatabases),
-        review: s.counts.review,
-        seesReal: !!s.overview?.you.seesRealValues,
-        canLower: s.canLower,
-        // It may still be looking the keys up.
-        impact$: timer(0, 200).pipe(
-          map(() => s.impact),
-          filter(impact => !!impact),
-          take(1)
-        ),
-      })
-      .subscribe(ok => {
-        if (ok) s.setMode('on');
-        this.syncMode();
-      });
+  private columnsMemo = {
+    version: -1,
+    structure: -1,
+    list: [] as MaskedColumn[],
+  };
+
+  /** Every column, as one list that only changes with its content. */
+  get allColumns(): MaskedColumn[] {
+    const { version, structure } = this.store;
+    const memo = this.columnsMemo;
+    if (memo.version !== version || memo.structure !== structure) {
+      this.columnsMemo = { version, structure, list: this.store.allColumns() };
+    }
+    return this.columnsMemo.list;
   }
 
-  /**
-   * A confirm when masking stops: leaving On for Preview or Off. Off and
-   * Preview swap without one: neither masks anything.
-   */
+  private scopedMemo: { list?: MaskedColumn[]; scope?: string | null } = {};
+  private scoped: MaskedColumn[] = [];
+  /** Those of the API that a link asked for, or all. */
+  get scopedColumns(): MaskedColumn[] {
+    const { scope } = this.store;
+    const list = this.allColumns;
+    const memo = this.scopedMemo;
+    if (memo.list !== list || memo.scope !== scope) {
+      this.scopedMemo = { list, scope };
+      this.scoped = scope ? list.filter(c => c.service === scope) : list;
+    }
+    return this.scoped;
+  }
+
+  get scopeLabel(): string {
+    const { scope, services } = this.store;
+    return services.find(s => s.service === scope)?.label || (scope ?? '');
+  }
+
+  showWhole(): void {
+    this.store.scope = null;
+    this.store.showColumns(null);
+  }
+
+  readonly names = columnNames;
+  readonly ago = relTime;
+
+  /** A confirm where the mode changes what others get. */
   private confirmFor(mode: MaskingMode): DmConfirmData | null {
     const s = this.store;
     const t = (k: string, p?: Record<string, unknown>) => s.t(k, p);
-    if (s.mode !== 'on') return null;
-    const key = mode === 'preview' ? 'confirmPreview' : 'confirmOff';
+    if (s.mode !== 'on' && mode !== 'on') return null;
+    const key = {
+      on: 'confirmOn',
+      preview: 'confirmPreview',
+      off: 'confirmOff',
+    }[mode];
     return {
       title: t(`mode.${key}.title`),
-      message: t(`mode.${key}.message`),
+      message: t(`mode.${key}.message`, {
+        what: s.plural('columns', s.maskedTotal),
+      }),
       confirm: t(`mode.${key}.confirm`),
       cancel: t('cancel'),
-      danger: true,
+      danger: mode !== 'on',
     };
   }
 

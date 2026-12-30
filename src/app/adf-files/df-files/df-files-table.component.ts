@@ -15,7 +15,6 @@ import { formatDate } from 'src/app/shared/pipes/df-date.pipe';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
-import { faDownload } from 'src/app/shared/icons';
 import { saveAsFile } from 'src/app/shared/utilities/file';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
@@ -101,11 +100,9 @@ export class DfFilesTableComponent extends DfManageTableComponent<FileRow> {
       {
         label: 'delete',
         function: row => this.confirmDelete(row),
-        icon: this.faTrashCan,
       },
       {
         label: 'files.download',
-        icon: faDownload,
         function: (row: FileRow) => this.download(row),
       },
     ],

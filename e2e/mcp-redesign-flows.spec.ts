@@ -279,9 +279,9 @@ test.describe('create flow', () => {
   test('list create button -> create page -> first save lands on Connect ?created=1', async ({
     page,
   }) => {
-    // From the AI → MCP list, the create affordance.
+    // From the list of agents, the create affordance.
     await page.goto('/dreamfactory/dist/#/ai/mcp');
-    await page.getByTestId('manage-table-create').click();
+    await page.getByTestId('agents-connect').click();
     await expect(page.getByTestId('mcp-create-page')).toBeVisible({
       timeout: 15_000,
     });
@@ -295,11 +295,18 @@ test.describe('create flow', () => {
       page.getByTestId('mcp-create-access-ro').getByRole('button')
     ).toHaveAttribute('aria-pressed', 'true');
     await page.getByTestId(`mcp-create-svc-${fx.db}`).click();
+    // A new role would outlive the server.
+    await page
+      .getByTestId('mcp-create-new-role')
+      .getByRole('checkbox')
+      .uncheck();
 
     // Consequence line: a real simulated number (merged style, db read-only).
     const draft = parseMcpConfig({});
     draft.exposedServices = [fx.db];
-    dbWriteExecKeys(fx.db).forEach(k => draft.disabledTools.add(k));
+    // Only ChatGPT asks for search and fetch.
+    const off = [...dbWriteExecKeys(fx.db), 'search', 'fetch'].sort();
+    off.forEach(k => draft.disabledTools.add(k));
     draft.toolStyle = 'merged';
     const expected = effectiveTools(draft, catalog).total;
     await expect(page.getByTestId('mcp-create-consequence')).toContainText(
@@ -325,6 +332,8 @@ test.describe('create flow', () => {
       'It cannot change anything.'
     );
     await expect(page.getByTestId('mcp-live')).toContainText('No call yet.');
+    // The first client works on this network, so there is something to copy at once.
+    await expect(page.getByTestId('mcp-needs-public')).toHaveCount(0);
     await page.getByTestId('mcp-copy-snippet').click();
     await expect(page.getByTestId('mcp-live')).toContainText(
       'Waiting for the first call'
@@ -344,9 +353,7 @@ test.describe('create flow', () => {
     expect(full.is_active).toBe(true);
     expect(full.config.tool_style).toBe('merged');
     expect(full.config.exposed_services).toEqual([fx.db]);
-    expect([...(full.config.disabled_tools ?? [])].sort()).toEqual(
-      dbWriteExecKeys(fx.db)
-    );
+    expect([...(full.config.disabled_tools ?? [])].sort()).toEqual(off);
     expect(!!full.config.allow_api_key_auth).toBe(false);
     // OAuth was provisioned silently.
     expect(full.config.oauth_client_id).toBeTruthy();

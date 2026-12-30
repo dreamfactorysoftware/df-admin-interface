@@ -7,7 +7,6 @@ import {
   Output,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { ChatSession } from '../../types/chat';
 
 /** A date-bucketed run of sessions for one sidebar group heading. */
@@ -23,7 +22,7 @@ interface SessionGroup {
   // OnPush is safe: the parent always reassigns `sessions` (never mutates
   // the array or its rows in place) and the other inputs are primitives.
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MatButtonModule, MatIconModule],
+  imports: [CommonModule, MatButtonModule],
   template: `
     <button
       mat-flat-button
@@ -47,7 +46,7 @@ interface SessionGroup {
               type="button"
               class="open"
               [attr.aria-current]="s.id === activeId ? 'true' : null"
-              (click)="select.emit(s)">
+              (click)="picked.emit(s)">
               <span class="title">{{ titleFor(s) }}</span>
               <span class="meta">
                 {{ relativeTime(s.updated_at)
@@ -57,11 +56,11 @@ interface SessionGroup {
               </span>
             </button>
             <button
-              mat-icon-button
+              class="act"
               type="button"
               (click)="delete.emit(s)"
               [attr.aria-label]="'Delete ' + titleFor(s)">
-              <mat-icon svgIcon="delete"></mat-icon>
+              Delete
             </button>
           </li>
         </ul>
@@ -74,7 +73,7 @@ interface SessionGroup {
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        gap: 12px;
+        gap: var(--df-gap-item);
         min-height: 0;
       }
       p {
@@ -88,9 +87,9 @@ interface SessionGroup {
         overflow-y: auto;
       }
       h2 {
-        margin: 12px 0 4px;
+        margin: var(--df-gap-item) 0 var(--df-gap-word);
         color: var(--df-text-2);
-        font-size: var(--df-font-size-xs);
+        font: var(--df-type-small);
       }
       ul {
         margin: 0;
@@ -100,25 +99,25 @@ interface SessionGroup {
       li {
         display: flex;
         align-items: center;
-        min-height: var(--df-row-height);
-        border-top: 1px solid var(--df-border-2);
+        gap: var(--df-gap-item);
+        min-height: var(--df-row);
+        border-bottom: 1px solid var(--df-border);
+      }
+      ul {
+        border-top: 1px solid var(--df-text);
       }
       li:hover {
         background: var(--df-hover);
       }
       li.active {
-        background: var(--df-accent-soft);
-      }
-      li > .mat-mdc-icon-button {
-        flex: none;
-        color: var(--df-text-2);
+        box-shadow: inset 0 -2px var(--df-text);
       }
       .open {
         flex: 1;
         display: flex;
         flex-direction: column;
         min-width: 0;
-        padding: 6px 8px;
+        padding: var(--df-gap-control) 0;
         border: 0;
         background: none;
         color: inherit;
@@ -134,7 +133,7 @@ interface SessionGroup {
       }
       .meta {
         color: var(--df-text-2);
-        font-size: var(--df-font-size-xs);
+        font: var(--df-type-small);
         font-variant-numeric: tabular-nums;
       }
     `,
@@ -145,7 +144,7 @@ export class DfChatSessionListComponent {
   @Input() activeId: number | null = null;
   @Input() loading = false;
 
-  @Output() select = new EventEmitter<ChatSession>();
+  @Output() picked = new EventEmitter<ChatSession>();
   @Output() newSession = new EventEmitter<void>();
   @Output() delete = new EventEmitter<ChatSession>();
 

@@ -62,22 +62,14 @@ body {
   --mat-table-background-color: transparent;
   --mat-table-header-headline-color: var(--df-text-2);
   --mat-table-row-item-label-text-color: var(--df-text);
-  --mat-table-row-item-outline-color: var(--df-border-2);
+  --mat-table-row-item-outline-color: var(--df-border);
   --mat-paginator-container-background-color: transparent;
   --mat-paginator-container-text-color: var(--df-text-2);
   --mat-paginator-enabled-icon-color: var(--df-text);
   --mat-paginator-disabled-icon-color: var(--df-led-off);
 
   /* structure */
-  --mat-toolbar-container-background-color: var(--df-bg);
-  --mat-toolbar-container-text-color: var(--df-text);
-  --mat-sidenav-container-background-color: var(--df-bg);
-  --mat-sidenav-container-text-color: var(--df-text);
-  --mat-sidenav-container-divider-color: var(--df-shell-border);
-  --mat-sidenav-content-background-color: var(--df-bg);
-  --mat-sidenav-content-text-color: var(--df-text);
-  --mat-sidenav-scrim-color: rgba(20, 20, 20, 0.5);
-  --mat-divider-color: var(--df-border-2);
+  --mat-divider-color: var(--df-border);
   --mat-icon-color: inherit;
 
   /* segmented controls */
@@ -85,12 +77,8 @@ body {
   --mat-standard-button-toggle-background-color: var(--df-field);
   --mat-standard-button-toggle-text-color: var(--df-text-2);
   --mat-standard-button-toggle-state-layer-color: var(--df-text);
-  --mat-standard-button-toggle-selected-state-background-color: var(
-    --df-accent
-  );
-  --mat-standard-button-toggle-selected-state-text-color: var(
-    --df-accent-contrast
-  );
+  --mat-standard-button-toggle-selected-state-background-color: var(--df-field);
+  --mat-standard-button-toggle-selected-state-text-color: var(--df-text);
   --mat-standard-button-toggle-divider-color: var(--df-border);
   --mat-standard-button-toggle-disabled-state-background-color: var(
     --df-surface-2
@@ -119,6 +107,12 @@ body {
   --mdc-dialog-container-shape: var(--df-radius);
   --mdc-dialog-container-elevation: none;
   --mdc-dialog-subhead-color: var(--df-text);
+  --mdc-dialog-subhead-font: var(--df-font);
+  --mdc-dialog-subhead-size: 2.2rem; /* --df-type-section */
+  /* design: Material takes --df-type-section only in parts */
+  --mdc-dialog-subhead-line-height: 2.8rem;
+  --mdc-dialog-subhead-weight: 400;
+  --mdc-dialog-subhead-tracking: var(--df-tracking-section);
   --mdc-dialog-supporting-text-color: var(--df-text);
 }
 .mat-mdc-tooltip {
@@ -132,7 +126,7 @@ body {
 .mat-mdc-progress-bar,
 .mat-mdc-progress-bar.mat-accent {
   --mdc-linear-progress-active-indicator-color: var(--df-text);
-  --mdc-linear-progress-track-color: var(--df-border-2);
+  --mdc-linear-progress-track-color: var(--df-border);
 }
 .mat-mdc-progress-bar.mat-warn {
   --mdc-linear-progress-active-indicator-color: var(--df-danger);
@@ -193,9 +187,11 @@ body {
 /* Material sets the sizes on the switch, not on the host. */
 .mat-mdc-slide-toggle .mdc-switch {
   --mdc-switch-track-height: 20px;
+  /* design: half of the height of the switch */
   --mdc-switch-track-shape: 10px;
   --mdc-switch-handle-width: 14px;
   --mdc-switch-handle-height: 14px;
+  /* design: half of the height of the switch */
   --mdc-switch-handle-shape: 7px;
   --mdc-switch-disabled-track-opacity: 0.45;
   --mdc-switch-disabled-handle-opacity: 1;
@@ -258,8 +254,9 @@ html .mat-mdc-list-option {
 /* ---- buttons ----
    primary   mat-flat-button color="primary"   ink, white label
    secondary mat-stroked-button / plain flat   white, ink outline
-   quiet     mat-button                        label only
-   danger    color="warn"                                                */
+   word      mat-button                        label only, underlined
+   How grave a press is, is said by its sentence, never by a colour:
+   color="warn" looks like primary.                                      */
 .mat-mdc-unelevated-button.mat-primary,
 .mat-mdc-unelevated-button.mat-accent {
   --mdc-filled-button-container-color: var(--df-accent);
@@ -270,8 +267,8 @@ html .mat-mdc-list-option {
   --mdc-filled-button-label-text-color: var(--df-text);
 }
 .mat-mdc-unelevated-button.mat-warn {
-  --mdc-filled-button-container-color: var(--df-danger);
-  --mdc-filled-button-label-text-color: var(--df-bg);
+  --mdc-filled-button-container-color: var(--df-accent);
+  --mdc-filled-button-label-text-color: var(--df-accent-contrast);
 }
 .mat-mdc-outlined-button {
   --mdc-outlined-button-outline-color: var(--df-text);
@@ -282,8 +279,8 @@ html .mat-mdc-list-option {
   --mdc-outlined-button-label-text-color: var(--df-text);
 }
 .mat-mdc-outlined-button.mat-warn {
-  --mdc-outlined-button-label-text-color: var(--df-danger);
-  --mdc-outlined-button-outline-color: var(--df-danger);
+  --mdc-outlined-button-label-text-color: var(--df-text);
+  --mdc-outlined-button-outline-color: var(--df-text);
 }
 .mat-mdc-button.mat-unthemed,
 .mat-mdc-button.mat-primary,
@@ -291,21 +288,21 @@ html .mat-mdc-list-option {
   --mdc-text-button-label-text-color: var(--df-text);
 }
 .mat-mdc-button.mat-warn {
-  --mdc-text-button-label-text-color: var(--df-danger);
+  --mdc-text-button-label-text-color: var(--df-text);
 }
-.mat-mdc-button[disabled][disabled],
-.mat-mdc-outlined-button[disabled][disabled],
-.mat-mdc-unelevated-button[disabled][disabled] {
-  --mdc-text-button-disabled-label-text-color: var(--df-text-faint);
-  --mdc-text-button-label-text-color: var(--df-text-faint);
-  --mdc-outlined-button-disabled-label-text-color: var(--df-text-faint);
-  --mdc-outlined-button-label-text-color: var(--df-text-faint);
-  --mdc-outlined-button-disabled-outline-color: var(--df-border);
-  --mdc-outlined-button-outline-color: var(--df-border);
-  --mdc-filled-button-disabled-container-color: var(--df-surface-2);
-  --mdc-filled-button-container-color: var(--df-surface-2);
-  --mdc-filled-button-disabled-label-text-color: var(--df-text-faint);
-  --mdc-filled-button-label-text-color: var(--df-text-faint);
+/* Not possible yet, or busy (aria-disabled keeps the focus and still answers):
+   the frame of a control and a grey word. */
+.mat-mdc-button-base.mdc-button:is([disabled], [aria-disabled='true']) {
+  --mdc-text-button-disabled-label-text-color: var(--df-text-2);
+  --mdc-text-button-label-text-color: var(--df-text-2);
+  --mdc-outlined-button-disabled-label-text-color: var(--df-text-2);
+  --mdc-outlined-button-label-text-color: var(--df-text-2);
+  --mdc-outlined-button-disabled-outline-color: var(--df-border-strong);
+  --mdc-outlined-button-outline-color: var(--df-border-strong);
+  --mdc-filled-button-disabled-container-color: transparent;
+  --mdc-filled-button-container-color: transparent;
+  --mdc-filled-button-disabled-label-text-color: var(--df-text-2);
+  --mdc-filled-button-label-text-color: var(--df-text-2);
 }
 .mat-mdc-icon-button,
 .mat-mdc-icon-button.mat-primary,
@@ -313,7 +310,7 @@ html .mat-mdc-list-option {
   --mdc-icon-button-icon-color: var(--df-text-2);
 }
 .mat-mdc-icon-button.mat-warn {
-  --mdc-icon-button-icon-color: var(--df-danger);
+  --mdc-icon-button-icon-color: var(--df-text-2);
 }
 .mat-mdc-icon-button[disabled][disabled] {
   --mdc-icon-button-icon-color: var(--df-text-faint);

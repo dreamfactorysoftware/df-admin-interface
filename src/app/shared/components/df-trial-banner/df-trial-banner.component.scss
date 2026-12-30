@@ -1,3 +1,4 @@
+@use '../../../../styles/screens' as *;
 @use '../df-strip' as *;
 
 @include df-strip;
@@ -8,10 +9,10 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0 var(--df-space-2);
+  gap: 0 var(--df-gap-control);
 }
 .banner-actions {
-  gap: 0 var(--df-space-4);
+  gap: 0 var(--df-gap-item);
 }
 .banner-label {
   font-weight: 400;
@@ -28,7 +29,7 @@
 }
 
 /* Phones: the links already answer the question. */
-@media (max-width: 599px) {
+@include phone {
   .banner-sep,
   .banner-help {
     display: none;

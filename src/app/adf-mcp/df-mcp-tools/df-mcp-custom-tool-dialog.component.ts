@@ -179,16 +179,16 @@ export function emittedNameSet(
         </div>
       </div>
 
-      <div mat-dialog-actions align="end">
-        <button mat-button type="button" (click)="dialogRef.close()">
-          Cancel
-        </button>
+      <div mat-dialog-actions>
         <button
           mat-flat-button
           color="primary"
           type="submit"
           data-testid="mcp-custom-save">
           {{ data.tool ? 'Save tool' : 'Add tool' }}
+        </button>
+        <button mat-button type="button" (click)="dialogRef.close()">
+          Cancel
         </button>
       </div>
     </form>

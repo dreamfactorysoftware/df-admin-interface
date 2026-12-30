@@ -1,4 +1,14 @@
-<div class="toolbar">
+<p *ngIf="one" class="one" data-testid="log-one">
+  {{ 'callLog.ofCall' | transloco }}
+  <a
+    class="df-link"
+    data-testid="log-whole"
+    [routerLink]="[]"
+    [queryParams]="{}"
+    >{{ 'callLog.whole' | transloco }}</a
+  >
+</p>
+<div *ngIf="!one" class="toolbar">
   <ng-container *ngIf="entries.length && !plain">
     <div
       class="df-segments"
@@ -18,10 +28,11 @@
       appearance="outline"
       subscriptSizing="dynamic"
       class="search">
-      <mat-label>{{ 'logViewer.find' | transloco }}</mat-label>
       <input
         matInput
         type="search"
+        [placeholder]="'logViewer.find' | transloco"
+        [attr.aria-label]="'logViewer.find' | transloco"
         data-testid="log-search"
         [(ngModel)]="text"
         (ngModelChange)="filter()" />
@@ -43,7 +54,7 @@
   </span>
 </div>
 
-<ng-container *ngIf="entries.length && !plain; else file">
+<ng-container *ngIf="entries.length && (one || !plain); else file">
   <ol *ngIf="shown.length" class="df-list">
     <li *ngFor="let e of shown; trackBy: trackEntry" data-testid="log-entry">
       <time class="time" [attr.datetime]="e.at?.toISOString()">{{
@@ -63,6 +74,9 @@
       >
     </li>
   </ol>
+  <p *ngIf="one && found?.more" data-testid="log-more">
+    {{ 'callLog.more' | transloco: { n: entries.length } }}
+  </p>
   <button
     *ngIf="matching.length > shown.length"
     mat-stroked-button
@@ -79,6 +93,14 @@
 </ng-container>
 
 <ng-template #file>
+  <ng-container *ngIf="one; else wholeFile">
+    <p *ngIf="found !== undefined" data-testid="log-state">
+      {{ 'callLog.' + (found?.state ?? 'failed') | transloco }}
+    </p>
+  </ng-container>
+</ng-template>
+
+<ng-template #wholeFile>
   <df-empty-state
     *ngIf="content === ''; else editorView"
     [title]="'logViewer.empty' | transloco"></df-empty-state>

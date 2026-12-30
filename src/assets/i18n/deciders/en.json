@@ -1,0 +1,222 @@
+{
+  "ask": {
+    "title": "A question for you",
+    "before": "Somebody asks you to decide what a program may see of your data. You need no account, and opening the question changes nothing.",
+    "open": "Open the question",
+    "opening": "Opening",
+    "tryAgain": "Try again",
+    "noQuestion": "There is nothing to answer here",
+    "what": "DreamFactory stands between databases and the programs that ask them. It can cover values before a program gets them.",
+    "insteadOf": "You are asked in place of {{who}}.",
+    "somebody": "Somebody",
+    "headline": {
+      "real": "May {{who}} see real {{kinds}} of {{api}}?",
+      "goOn": "May {{who}} go on seeing real {{kinds}} of {{api}}?",
+      "some": "How may {{who}} see {{kinds}} of {{api}}?",
+      "column": "Is {{column}} in {{api}} personal?",
+      "columns": "Which of these {{n}} columns in {{api}} are personal?"
+    },
+    "asked": "{{by}} asked {{at}}.",
+    "askedFor": "{{by}} asked {{at}}: “{{why}}”.",
+    "silenceNo": "No answer by {{day}} is a no.",
+    "silence": "Without an answer by {{day}} it stays as it is.",
+    "value": "One record",
+    "madeUp": "made-up values",
+    "gets": "Arrives as",
+    "now": "today",
+    "getsNow": "Arrives today",
+    "after": "After your answer",
+    "nothingChosen": "nothing chosen yet",
+    "notSent": "not sent yet",
+    "yours": "Your answer",
+    "needs": "one for each. Only real values need a reason",
+    "why": "Why, in your words",
+    "other": "Something else personal",
+    "covered": "covered",
+    "today": {
+      "part": "a part of it",
+      "held": "held back until decided",
+      "undecided": "as it is stored",
+      "stored": "as it is stored",
+      "real": "real",
+      "covered": "covered"
+    },
+    "option": {
+      "real": "Give real {{kind}}",
+      "keep": "Keep covered",
+      "cover": "Cover",
+      "last4": "Only the last 4",
+      "initial": "Only the first letter",
+      "year": "Only the year",
+      "year_iso": "Only the year",
+      "year_month": "Only the month",
+      "redact": "Cover all of it",
+      "other": "As {{name}}",
+      "notPersonal": "Not personal"
+    },
+    "lacks": {
+      "answer": "Choose an answer.",
+      "why": "Say why real values are needed.",
+      "any": "Choose at least one answer first."
+    },
+    "again": "You are asked again on",
+    "stays": "Until you answer then, it stays as it is.",
+    "send": "Send your answer",
+    "sending": "Sending",
+    "once": "You can answer once.",
+    "holdsFor": "The answer holds for {{names}} alike.",
+    "more": "{{n}} more",
+    "calls": {
+      "none": "{{who}} made no call in the last 7 days.",
+      "one": "{{who}} made 1 call in the last 7 days.",
+      "other": "{{who}} made {{n}} calls in the last 7 days."
+    },
+    "done": {
+      "waits": "Written down. An administrator puts it live.",
+      "some": "Written down. What gives more waits for an administrator.",
+      "live": "Written down, and it holds from now on.",
+      "close": "You can close this page.",
+      "waiting": "waits for an administrator",
+      "isLive": "holds now",
+      "again": "You are asked again on {{day}}."
+    },
+    "wrong": {
+      "none": "There is no such link. Check that it was copied as a whole.",
+      "answered": "{{by}} answered it {{at}}.",
+      "answeredBefore": "It was answered already.",
+      "expired": "The day to answer it has passed. Ask whoever sent you the link for a new one.",
+      "withdrawn": "The question was taken back. You need to do nothing.",
+      "changed": "The rules were changed after you were asked, so your answer was not written down. {{by}} can ask you anew.",
+      "answers": "The server did not take this answer. Look at it once more.",
+      "wait": "Too many tries. Try again in {{seconds}} seconds.",
+      "lost": "No answer came from the server. Try again.",
+      "server": "The server could not do it. Try again, or ask whoever sent you the link."
+    },
+    "outOfDate": "This question is out of date"
+  },
+  "page": {
+    "what": "Somebody who decides gets a question by a link and answers it without an account. An answer that gives more than before waits until an administrator puts it live.",
+    "title": {
+      "none": "There is nothing to decide about yet",
+      "nobody": "Nobody is named to decide, so administrators do",
+      "one": "{{who}} decides about {{api}}",
+      "several": "{{who}} decides about {{api}}",
+      "all": "For each API somebody decides about personal data",
+      "some": "For {{n}} of {{of}} APIs somebody decides about personal data",
+      "administrator": "An administrator decides about personal data"
+    },
+    "notKept": "This server does not keep other people who decide, so nobody else can be asked by a link.",
+    "administrator": "an administrator",
+    "withDeputy": "{{name}}, in their absence {{deputy}}",
+    "data": "Data",
+    "who": "Who decides",
+    "open": "To decide",
+    "change": "Edit",
+    "name": "Name somebody",
+    "undecided": {
+      "one": "1 column undecided",
+      "other": "{{n}} columns undecided"
+    },
+    "questions": {
+      "one": "1 question asked",
+      "other": "{{n}} questions asked"
+    },
+    "openMark": "undecided",
+    "means": "Whoever is ticked may answer alone about personal data of {{api}}. With nobody ticked an administrator decides.",
+    "else": "Somebody else",
+    "noApi": "Personal data is known for no API yet.",
+    "toMasking": "Look for it",
+    "answers": "Answers to put live",
+    "waitsForYou": "waits for you",
+    "refuse": "Do not put it live",
+    "pending": "Questions without an answer",
+    "remind": "Remind",
+    "copyLink": "Copy the link",
+    "record": "Write down an answer",
+    "withdraw": "Take back",
+    "noMail": "This server sends no mail yet, so pass the link on yourself.",
+    "somebody": "Somebody",
+    "asks": {
+      "column": "Is {{names}} in {{api}} personal?",
+      "columns": "Are {{names}} in {{api}} personal?",
+      "real": "May {{who}} see real {{kinds}} of {{api}}?"
+    },
+    "asked": "{{who}} was asked {{at}}, to answer by {{by}}.",
+    "opened": "Opened {{opened}}.",
+    "notOpened": "Not opened yet.",
+    "remindedAt": "Reminded {{reminded}}.",
+    "noAnswer": "no answer",
+    "answer": {
+      "real": "real values",
+      "covered": "covered",
+      "part": "a part of it ({{how}})",
+      "not_personal": "not personal",
+      "last4": "only the last 4",
+      "initial": "only the first letter",
+      "year": "only the year",
+      "year_iso": "only the year",
+      "year_month": "only the month"
+    },
+    "choose": "Choose",
+    "why": "Why, needed for real values",
+    "saidOn": "Said on",
+    "how": "How",
+    "ways": {
+      "phone": "by phone",
+      "mail": "by mail",
+      "in_person": "in person"
+    },
+    "recordHint": "It is kept as told to you, never as their own answer.",
+    "done": {
+      "live": "It is live.",
+      "reminded": "{{who}} was reminded.",
+      "copied": "The link for {{who}} is copied.",
+      "withdrawn": "It was taken back.",
+      "recorded": "It is written down."
+    },
+    "reasons": "Why somebody gets real values",
+    "reason": {
+      "text": "{{who}} gets real {{kind}} from {{api}}",
+      "byOn": "Yes from {{by}}, {{on}}.",
+      "by": "Yes from {{by}}.",
+      "until": "Asked again {{day}}.",
+      "due": "The day to ask again: {{day}}.",
+      "ask": "ask again",
+      "notSo": "not so any more",
+      "end": "End the reason",
+      "endMeans": "Ending a reason changes nothing about what arrives. The rule then has no reason."
+    },
+    "people": "People",
+    "peopleFailed": "The people could not be read.",
+    "nobody": "Nobody",
+    "person": {
+      "name": "Name",
+      "mail": "Mail",
+      "deputy": "In their absence",
+      "noMail": "no mail address",
+      "decides": "Decides about {{apis}}.",
+      "keys": {
+        "one": "Runs 1 key.",
+        "other": "Runs {{n}} keys."
+      },
+      "deputyIs": "In their absence: {{name}}.",
+      "remove": "Remove",
+      "add": "Add somebody",
+      "hint": "They need no account here. Without a mail address you pass links on yourself.",
+      "removeTitle": "Remove {{name}}?",
+      "removeMeans": "{{name}} then decides about nothing and can no longer be asked.",
+      "none": "Nobody is entered yet."
+    },
+    "past": {
+      "title": "Questions that are over",
+      "answered": "{{by}} answered.",
+      "no_answer": "No answer came in time, so nothing changed.",
+      "withdrawn": "It was taken back."
+    },
+    "more": "More",
+    "lacks": {
+      "answer": "Choose an answer first.",
+      "why": "Write down why real values are needed."
+    }
+  }
+}

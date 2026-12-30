@@ -1,17 +1,17 @@
 <div class="address" *ngIf="type === 'edit'">
   <code
-    ><span>GET</span>
+    ><span>GET</span>&ngsp;
     <span data-testid="table-address">{{ address }}</span></code
   >
   <button
-    mat-stroked-button
+    mat-button
     type="button"
     data-testid="copy-address"
     (click)="copyAddress()">
     {{ (copied ? 'schema.addressCopied' : 'schema.copyAddress') | transloco }}
   </button>
   <a
-    mat-stroked-button
+    mat-button
     data-testid="see-rows"
     routerLink="/api-connections/data-explorer"
     [queryParams]="{
@@ -33,7 +33,7 @@
           appearance="outline"
           subscriptSizing="dynamic">
           <mat-label>{{ 'schema.name' | transloco }}</mat-label>
-          <input matInput formControlName="name" required />
+          <input matInput class="df-name" formControlName="name" required />
           <mat-hint>{{ 'schema.idField' | transloco }}</mat-hint>
           <mat-error>{{ errorOf('name') | transloco }}</mat-error>
         </mat-form-field>
@@ -52,7 +52,7 @@
         <div class="df-form-row">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'schema.alias' | transloco }}</mat-label>
-            <input matInput formControlName="alias" />
+            <input matInput class="df-name" formControlName="alias" />
             <mat-hint>{{ 'schema.aliasHint' | transloco }}</mat-hint>
             <mat-error>{{ errorOf('alias') | transloco }}</mat-error>
           </mat-form-field>

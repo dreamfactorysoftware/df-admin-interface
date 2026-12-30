@@ -12,20 +12,24 @@
 
 <ng-template #body>
   <div class="masks" data-testid="dm-masks">
-    <section
-      *ngFor="let g of groups; trackBy: trackTier"
-      class="tier"
-      [ngClass]="'dm-tier-' + g.tier">
-      <h2 class="tier-head">
-        <span class="dm-mark" aria-hidden="true"></span>
+    <div class="row head" aria-hidden="true">
+      <span>{{ 'dataMasking.columns.class' | transloco }}</span>
+      <span>{{ 'dataMasking.masks.form' | transloco }}</span>
+      <span class="examples">
+        <span>{{ 'dataMasking.masks.example' | transloco }}</span>
+        <span>{{ 'dataMasking.columns.maskedAs' | transloco }}</span>
+      </span>
+    </div>
+    <section *ngFor="let g of groups; trackBy: trackTier" class="tier">
+      <h3 class="tier-head">
         {{ 'dataMasking.tiers.' + g.tier | transloco }}
-      </h2>
+      </h3>
       <div class="row" *ngFor="let m of g.rows; trackBy: trackMask">
         <span class="cls">
           {{ 'dataMasking.classes.' + m.class | transloco }}
         </span>
         <mat-select
-          class="dm-select"
+          class="df-select"
           [value]="m.format"
           (valueChange)="setFormat(m, $event)"
           [aria-label]="
@@ -37,17 +41,14 @@
           <mat-select-trigger>{{
             'dataMasking.formats.' + m.format | transloco
           }}</mat-select-trigger>
-          <mat-option *ngFor="let f of m.formatsAllowed" [value]="f">{{
-            'dataMasking.formats.' + f | transloco
-          }}</mat-option>
+          <mat-option *ngFor="let f of m.formatsAllowed" [value]="f">
+            {{ 'dataMasking.formats.' + f | transloco }}
+            <code>{{ jsonOf(m, f) }}</code>
+          </mat-option>
         </mat-select>
         <span class="examples">
           <span class="example" *ngIf="example(m) as ex">
-            <span class="before" [attr.title]="ex.before">{{ ex.before }}</span>
-            <mat-icon
-              class="arrow"
-              aria-hidden="true"
-              svgIcon="arrow_forward"></mat-icon>
+            <code class="before">{{ ex.before }}</code>
             <df-masked-value
               [value]="ex.after"
               [format]="m.format"></df-masked-value>
@@ -56,11 +57,7 @@
             class="example"
             *ngIf="numericExample(m) as n"
             data-testid="dm-numeric-example">
-            <span class="before">{{ n }}</span>
-            <mat-icon
-              class="arrow"
-              aria-hidden="true"
-              svgIcon="arrow_forward"></mat-icon>
+            <code class="before">{{ n }}</code>
             <df-masked-value
               [value]="null"
               [format]="m.format"></df-masked-value>

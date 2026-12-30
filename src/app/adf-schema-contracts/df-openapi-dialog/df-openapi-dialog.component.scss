@@ -1,9 +1,6 @@
-@import '../../shared/components/df-dialog-surface';
-@include df-dialog-surface;
-
 p {
-  margin: 0 0 16px;
+  margin: 0 0 var(--df-gap-item);
 }
 .df-code {
-  max-height: 55vh;
+  max-height: var(--df-scroll);
 }

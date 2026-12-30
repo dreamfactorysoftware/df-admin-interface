@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+p,
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0;
+}
+p + p {
+  margin-top: var(--df-gap-control);
+}
+/* The buttons stand on the line of the field, below its name. */
+form {
+  align-items: flex-end;
+}
+mat-form-field {
+  flex: 0 1 var(--df-field-l);
+}
+.quiet {
+  color: var(--df-text-2);
+}
+.wrong {
+  margin-top: var(--df-gap-control);
+  color: var(--df-danger);
+}

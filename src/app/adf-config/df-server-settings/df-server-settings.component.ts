@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { DfServerAddressComponent } from '../../shared/access/df-server-address.component';
 import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.component';
 import { DfConfirmDialogComponent } from '../../shared/components/df-confirm-dialog/df-confirm-dialog.component';
 import { DfEmptyStateComponent } from '../../shared/components/df-empty-state/df-empty-state.component';
@@ -16,6 +17,12 @@ import {
 } from '../../shared/services/df-server-settings.service';
 import { ROUTES } from '../../shared/types/routes';
 import { ServerSetting } from '../../shared/types/server-setting';
+
+/** Settings whose values are explained. Others show them as they are. */
+const WORDED: Record<string, string[]> = {
+  access_status_codes: ['classic', 'standard'],
+  key_links: ['on', 'off'],
+};
 
 interface SettingRow {
   setting: ServerSetting;
@@ -30,6 +37,7 @@ interface SettingRow {
   imports: [
     DfAlertComponent,
     DfEmptyStateComponent,
+    DfServerAddressComponent,
     FormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -82,6 +90,20 @@ export class DfServerSettingsComponent implements OnInit {
         this.loading = false;
       },
     });
+  }
+
+  /** Words for a value that says little by itself. */
+  named(name: string, value: string): string | null {
+    return WORDED[name]?.includes(value)
+      ? `serverSettings.values.${name}.${value}`
+      : null;
+  }
+
+  /** What saving the chosen value does, and for whom. */
+  changes({ setting, draft }: SettingRow): string | null {
+    return draft !== setting.value && this.named(setting.name, draft)
+      ? `serverSettings.changes.${setting.name}.${draft}`
+      : null;
   }
 
   canReset(row: SettingRow): boolean {

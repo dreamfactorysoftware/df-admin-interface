@@ -3,7 +3,10 @@
 :host {
   display: block;
 }
-
 .alert-container {
   @include df-message;
+}
+/* Below the sentence, over the whole width when it is open. */
+.details {
+  flex: 1 0 100%;
 }

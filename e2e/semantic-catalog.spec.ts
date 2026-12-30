@@ -255,13 +255,11 @@ async function openCatalog(page: Page) {
   return page.getByTestId('semantic-catalog');
 }
 
-/** Add something, from the rows of an empty side or from the Add menu. */
+/** Add something, from the Add menu. */
 async function add(page: Page, way: string) {
   const menu = drafts(page).getByTestId('semantic-add');
   const item = page.getByTestId(`semantic-add-${way}`);
-  // The rows wait for the column comment count, so one or the other shows.
-  await expect(menu.or(item)).toBeVisible();
-  if (await menu.isVisible()) await menu.click();
+  await menu.click();
   await item.click();
   await expect(dialogOf(page)).toBeVisible();
 }
@@ -278,14 +276,34 @@ async function entryMenu(page: Page, name: string, item: string) {
 
 async function approve(page: Page, name: string) {
   await row(drafts(page), name).getByTestId('semantic-approve').click();
+  // Asked once, where a server does not send this catalog yet.
+  const also = page.getByTestId('semantic-confirm-also');
+  await also
+    .or(row(agents(page), name))
+    .first()
+    .waitFor();
+  if (await also.isVisible()) {
+    await also.getByRole('checkbox').uncheck();
+    await page.getByTestId('semantic-confirm').click();
+  }
   await expect(row(agents(page), name)).toBeVisible();
   await expect(row(drafts(page), name)).toHaveCount(0);
 }
 
 /** The block agents receive, as the page shows it. */
 async function openJson(page: Page): Promise<any> {
-  await pageMenu(page, 'semantic-json-open');
-  const block = dialogOf(page).getByTestId('semantic-json-block');
+  await page.getByTestId('semantic-json-open').click();
+  const dialog = dialogOf(page);
+  const request = dialog.getByTestId('semantic-json-request');
+  await expect(request).toBeVisible();
+  // It begins with what a key gets; an administrator is sent everything.
+  const receiver = dialog.getByTestId('semantic-json-receiver');
+  if (await receiver.isVisible()) {
+    await receiver.click();
+    await page.getByRole('option', { name: 'An administrator' }).click();
+    await expect(request).toBeVisible();
+  }
+  const block = dialog.getByTestId('semantic-json-block');
   await expect(block).toBeVisible();
   return JSON.parse((await block.textContent())!).semantics;
 }
@@ -405,7 +423,7 @@ test.describe.serial('semantic catalog', () => {
     ).resource;
     const label = overview.find(r => r.service === SERVICE)!.label || SERVICE;
 
-    await page.getByTestId('nav-group-ai').click();
+    await page.getByTestId('menu-everything').click();
     const link = page.getByTestId('nav-ai-semantic-catalog');
     await expect(link).toHaveText(/Semantic catalog/);
     await link.click();
@@ -882,8 +900,9 @@ test.describe.serial('semantic catalog', () => {
     // ---- the comments of the columns become drafts ----
     const menu = drafts(page).getByTestId('semantic-add');
     const comments = page.getByTestId('semantic-add-comments');
-    await expect(menu.or(comments)).toBeVisible();
-    if (await menu.isVisible()) await menu.click();
+    await expect(menu).toBeVisible();
+    // An empty catalog has a button for them, others have them in the menu.
+    if (!(await comments.isVisible())) await menu.click();
     const answered = page.waitForResponse(
       r => r.url().includes('/_seed') && !r.url().includes('dry_run')
     );
@@ -915,7 +934,7 @@ test.describe.serial('semantic catalog', () => {
     await page.getByTestId('semantic-confirm').click();
     await toast(page, `${waiting} approved`);
     await expect(drafts(page).getByTestId('semantic-row')).toHaveCount(0);
-    await expect(drafts(page)).toContainText('Nothing to review');
+    await expect(drafts(page)).toContainText('Nothing to confirm');
     await expect(row(agents(page), SEEDED)).toBeVisible();
 
     // ---- draft with AI: the backend has its own tests; here the dialog ----
@@ -1111,7 +1130,7 @@ test.describe.serial('semantic catalog', () => {
     const dialog = dialogOf(page);
 
     // The table goes away between the save and the approval.
-    await page.route('**/api/v2/system/semantic/*/*/approve', async route => {
+    await page.route('**/api/v2/system/semantic/*/*/approve*', async route => {
       await dropTable(request, SCRATCH);
       await route.continue();
     });
@@ -1136,7 +1155,7 @@ test.describe.serial('semantic catalog', () => {
     await expect(
       row(drafts(page), REFUSED).getByTestId('semantic-problem')
     ).toContainText(SCRATCH);
-    await page.unroute('**/api/v2/system/semantic/*/*/approve');
+    await page.unroute('**/api/v2/system/semantic/*/*/approve*');
 
     // With the table back, Save and approve stores one entry and approves it.
     await createTable(request, SCRATCH);
@@ -1174,6 +1193,10 @@ test.describe.serial('semantic catalog', () => {
   }) => {
     const api = await DfApi.login(request);
     const { id, config } = await api.getServiceByName(MCP);
+    // Approving something before this may have turned it on.
+    await api.putService(id, {
+      config: { ...config, semantic_catalog: false },
+    });
     await openCatalog(page);
     const toggle = agents(page).getByRole('switch', {
       name: `Send to ${MCP_LABEL}`,
@@ -1181,10 +1204,10 @@ test.describe.serial('semantic catalog', () => {
     await expect(toggle).not.toBeChecked();
 
     await toggle.click();
-    await toast(page, `${MCP_LABEL} now gets this catalog`);
+    await toast(page, 'Switched on');
     await expect(toggle).toBeChecked();
     await expect(agents(page).getByRole('heading', { level: 2 })).toHaveText(
-      /Agents see\s*\d+/
+      /For agents\s*\d+/
     );
     const on = (await api.getService(id)).config;
     expect(on.semantic_catalog).toBe(true);

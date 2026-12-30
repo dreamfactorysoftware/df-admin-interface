@@ -1,3 +1,4 @@
+@use '../../../../styles/screens' as *;
 @use '../usage-table';
 
 :host {
@@ -19,43 +20,23 @@ tbody th {
 }
 .bars__name {
   display: flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
 
-  > i {
-    flex: none;
-    width: 8px;
-    height: 8px;
-  }
   > button,
   > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  > button {
-    /* The row's height is the target, not the line of text. */
-    margin: -12px 0;
-    padding: 12px 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-    font: inherit;
-
-    &:hover,
-    &[aria-pressed='true'] {
-      text-decoration: underline;
-      text-decoration-thickness: 1px;
-      text-underline-offset: 3px;
-    }
+  > button[aria-pressed='true'] {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
   }
 }
 .bars__track {
   display: block;
-  height: 2px;
-  margin-top: 6px;
+  height: 4px;
+  margin-top: var(--df-gap-word);
   background: var(--df-surface-2);
 
   > span {
@@ -68,10 +49,10 @@ tbody th {
   background: var(--df-hover);
 }
 .bars__more {
-  margin-top: 8px;
+  margin-top: var(--df-gap-control);
 }
 
-@media (max-width: 599px) {
+@include phone {
   tbody th {
     min-width: 0;
   }

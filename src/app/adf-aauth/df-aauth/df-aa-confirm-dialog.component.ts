@@ -17,14 +17,7 @@ export interface AaConfirmData {
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <div mat-dialog-content>{{ data.message }}</div>
-    <div mat-dialog-actions align="end">
-      <button
-        mat-button
-        type="button"
-        [mat-dialog-close]="false"
-        data-testid="aa-confirm-cancel">
-        {{ data.cancel }}
-      </button>
+    <div mat-dialog-actions>
       <button
         mat-flat-button
         color="warn"
@@ -34,16 +27,19 @@ export interface AaConfirmData {
         data-testid="aa-confirm-ok">
         {{ data.confirm }}
       </button>
+      <button
+        mat-button
+        type="button"
+        [mat-dialog-close]="false"
+        data-testid="aa-confirm-cancel">
+        {{ data.cancel }}
+      </button>
     </div>
   `,
   styles: [
     `
       @use '../../shared/components/df-dialog-surface' as *;
       @include df-dialog-surface;
-
-      [mat-dialog-content] {
-        max-width: 420px;
-      }
     `,
   ],
 })

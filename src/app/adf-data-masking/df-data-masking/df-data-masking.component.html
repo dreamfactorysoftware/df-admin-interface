@@ -4,15 +4,9 @@
 
 <ng-template #page>
   <div class="dm">
-    <div class="dm-bar">
-      <!-- Until the overview answers, a placeholder: never a guessed mode. -->
-      <span
-        *ngIf="!store.overview && !store.loadFailed"
-        class="dm-mode-skeleton"
-        aria-hidden="true"
-        data-testid="dm-mode-loading"></span>
+    <!-- One mode for everybody, where the server knows no other way. -->
+    <div class="dm-bar" *ngIf="store.overview && !store.byCaller">
       <mat-button-toggle-group
-        *ngIf="store.overview"
         #modeGroup="matButtonToggleGroup"
         class="dm-mode"
         [value]="store.mode"
@@ -28,66 +22,60 @@
           {{ 'dataMasking.mode.' + m | transloco }}
         </mat-button-toggle>
       </mat-button-toggle-group>
-
-      <span
-        class="why"
-        *ngIf="store.overview && onNeedsScan"
-        data-testid="dm-on-needs-scan">
+      <span class="why" *ngIf="onNeedsScan" data-testid="dm-on-needs-scan">
         {{ 'dataMasking.mode.onNeedsScan' | transloco }}
       </span>
     </div>
 
-    <p class="lock" *ngIf="lowerLocked" data-testid="dm-mode-lock">
-      <mat-icon aria-hidden="true" svgIcon="lock"></mat-icon>
+    <p
+      class="lock"
+      *ngIf="!store.byCaller && lowerLocked"
+      data-testid="dm-mode-lock">
       {{ 'dataMasking.mode.locked' | transloco }}
     </p>
 
+    <div
+      *ngIf="tab === 'columns' && store.lastChange as e"
+      class="note last-change"
+      data-testid="dm-last-change">
+      <span>
+        {{
+          'dataMasking.activity.lastChange'
+            | transloco: { when: ago(e.at), name: e.actor }
+        }}
+        <df-dm-change-text [change]="e"></df-dm-change-text>
+      </span>
+      <df-undo
+        name="dm-last-change-undo"
+        (undo)="store.undoActivity(e, $event)"></df-undo>
+    </div>
+
     <df-dm-status
-      *ngIf="store.overview as o"
+      *ngIf="(tab === 'columns' && store.overview) || null as o"
       [overview]="o"
       [services]="store.services"
-      [impact]="store.impact"
-      [hideFirstStep]="columnsOffersScan"
+      [values]="store.values"
+      [columns]="
+        store.loadFailed || store.unchecked === null ? null : scopedColumns
+      "
+      [unchecked]="store.unchecked"
+      [notChecked]="store.notChecked"
+      [service]="store.scope"
+      [hideFirstStep]="true"
       [busy]="store.modeSaving || store.scanning"
       (next)="onNext($event)"></df-dm-status>
 
-    <!-- Phones: the five tabs become one select, so none hides off-screen. -->
-    <mat-form-field
-      class="dm-tab-select"
-      appearance="outline"
-      subscriptSizing="dynamic">
-      <mat-select
-        [value]="tab"
-        (valueChange)="setTab($event)"
-        [aria-label]="'dataMasking.tabs.label' | transloco"
-        data-testid="dm-tab-select">
-        <mat-option *ngFor="let t of tabs" [value]="t">{{
-          'dataMasking.tabs.' + t | transloco
-        }}</mat-option>
-      </mat-select>
-    </mat-form-field>
+    <a
+      *ngIf="tab !== 'columns'"
+      class="df-link back"
+      [routerLink]="[]"
+      [queryParams]="{ tab: null }"
+      queryParamsHandling="merge"
+      data-testid="dm-back">
+      {{ 'dataMasking.more.back' | transloco }}
+    </a>
 
-    <nav
-      mat-tab-nav-bar
-      class="dm-tabs"
-      mat-stretch-tabs="false"
-      mat-align-tabs="start"
-      [disablePagination]="true"
-      [tabPanel]="panel">
-      <a
-        mat-tab-link
-        *ngFor="let t of tabs"
-        [active]="tab === t"
-        [routerLink]="[]"
-        [queryParams]="tabQuery(t)"
-        queryParamsHandling="merge"
-        [replaceUrl]="true"
-        [attr.data-testid]="'dm-tab-' + t">
-        {{ 'dataMasking.tabs.' + t | transloco }}
-      </a>
-    </nav>
-
-    <mat-tab-nav-panel #panel class="dm-panel">
+    <div class="dm-panel">
       <df-skeleton
         *ngIf="!store.loadFailed && waiting; else body"
         variant="table-row"
@@ -107,15 +95,141 @@
       </ng-template>
       <ng-template #tabBody>
         <ng-container [ngSwitch]="tab">
-          <df-dm-columns *ngSwitchCase="'columns'"></df-dm-columns>
-          <df-dm-access *ngSwitchCase="'access'"></df-dm-access>
-          <df-dm-masks *ngSwitchCase="'masks'"></df-dm-masks>
-          <df-dm-detection
-            *ngSwitchCase="'detection'"
-            (showMatches)="setTab('columns')"></df-dm-detection>
-          <df-dm-activity *ngSwitchCase="'activity'"></df-dm-activity>
+          <ng-container *ngSwitchCase="'columns'">
+            <section class="df-section" aria-labelledby="dm-personal">
+              <h2 id="dm-personal">
+                {{
+                  'dataMasking.columns.title' + (store.scope ? 'In' : '')
+                    | transloco: { api: scopeLabel }
+                }}
+              </h2>
+              <button
+                *ngIf="store.scope"
+                type="button"
+                class="act whole"
+                data-testid="dm-whole"
+                (click)="showWhole()">
+                {{ 'dataMasking.columns.allApis' | transloco }}
+              </button>
+              <ng-container [ngTemplateOutlet]="scanNotes"></ng-container>
+              <df-dm-columns></df-dm-columns>
+            </section>
+            <section
+              class="df-section"
+              *ngIf="store.values !== undefined && !store.firstRun"
+              aria-labelledby="dm-who">
+              <h2 id="dm-who">{{ 'dataMasking.callers.title' | transloco }}</h2>
+              <df-dm-callers
+                *ngIf="store.values as values; else unread"
+                [values]="values"
+                [columns]="allColumns"
+                [service]="store.scope"></df-dm-callers>
+              <ng-template #unread>
+                <p role="alert">
+                  {{ 'dataMasking.callers.unknown' | transloco }}
+                </p>
+              </ng-template>
+            </section>
+            <nav class="df-section more" aria-labelledby="dm-more-title">
+              <h2 id="dm-more-title">
+                {{ 'dataMasking.more.title' | transloco }}
+              </h2>
+              <a
+                *ngFor="let t of more"
+                class="df-link"
+                [routerLink]="[]"
+                [queryParams]="{ tab: t }"
+                queryParamsHandling="merge"
+                [attr.data-testid]="'dm-tab-' + t">
+                {{ 'dataMasking.tabs.' + t | transloco }}
+              </a>
+              <a
+                *ngIf="may.mayOpen('/api-security/compliance')"
+                class="df-link"
+                routerLink="/api-security/compliance"
+                data-testid="dm-audit">
+                {{ 'dataMasking.more.audit' | transloco }}
+              </a>
+            </nav>
+          </ng-container>
+          <section *ngSwitchDefault class="df-section">
+            <h2>{{ 'dataMasking.tabs.' + tab | transloco }}</h2>
+            <ng-container [ngSwitch]="tab">
+              <df-dm-access *ngSwitchCase="'access'"></df-dm-access>
+              <df-dm-masks *ngSwitchCase="'masks'"></df-dm-masks>
+              <ng-container *ngSwitchCase="'detection'">
+                <ng-container [ngTemplateOutlet]="scanNotes"></ng-container>
+                <df-dm-detection
+                  (showMatches)="setTab('columns')"></df-dm-detection>
+              </ng-container>
+              <df-dm-activity *ngSwitchCase="'activity'"></df-dm-activity>
+            </ng-container>
+          </section>
         </ng-container>
       </ng-template>
-    </mat-tab-nav-panel>
+    </div>
   </div>
+</ng-template>
+
+<ng-template #scanNotes>
+  <p
+    class="note"
+    *ngIf="store.rulesNewer as change"
+    role="status"
+    data-testid="dm-rules-newer">
+    {{
+      'dataMasking.scanNote.' +
+        (change.baseline ? 'baseline' : change.waits ? 'ruleWaits' : 'rule')
+        | transloco: { name: change.baseline, when: ago(change.at) }
+    }}
+    <!-- Above the columns the same button stands right below. -->
+    <button
+      *ngIf="tab === 'detection'"
+      mat-stroked-button
+      type="button"
+      (click)="store.scan()"
+      data-testid="dm-rules-scan">
+      {{ 'dataMasking.columns.scan' | transloco }}
+    </button>
+  </p>
+  <p
+    class="note"
+    *ngIf="store.scanResult as r"
+    role="status"
+    data-testid="dm-scan-result">
+    <span>
+      {{ 'dataMasking.scanNote.done' | transloco }}
+      <ng-container *ngIf="r.found.length"
+        >{{ 'dataMasking.scanNote.found' | transloco }}
+        <code class="df-name">{{ names(r.found, 5) }}</code
+        >.</ng-container
+      >
+      <ng-container *ngIf="r.gone.length"
+        >&ngsp;{{ 'dataMasking.scanNote.gone' | transloco }}
+        <code class="df-name">{{ names(r.gone, 5) }}</code
+        >.</ng-container
+      >
+      <ng-container *ngIf="r.cleared.length"
+        >&ngsp;{{ 'dataMasking.scanNote.cleared' | transloco }}
+        <code class="df-name">{{ names(r.cleared, 5) }}</code
+        >.</ng-container
+      >
+      <ng-container
+        *ngIf="!r.found.length && !r.gone.length && !r.cleared.length"
+        >{{
+          'dataMasking.scanNote.' + (r.total ? 'same' : 'none') | transloco
+        }}</ng-container
+      >
+      <ng-container *ngIf="!r.complete"
+        >&ngsp;{{ 'dataMasking.scanNote.partial' | transloco }}</ng-container
+      >
+    </span>
+    <button
+      mat-icon-button
+      type="button"
+      [attr.aria-label]="'alerts.close' | transloco"
+      (click)="store.scanResult = null">
+      <mat-icon svgIcon="close"></mat-icon>
+    </button>
+  </p>
 </ng-template>

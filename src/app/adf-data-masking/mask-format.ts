@@ -96,6 +96,11 @@ function yearOnly(value: string): string {
   return run(REDACT_RUN);
 }
 
+function yearAndMonth(value: string): string {
+  const m = /\b((?:19|20)\d{2})-(\d{2})\b/.exec(value);
+  return m ? `${m[1]}-${m[2]}` : yearOnly(value);
+}
+
 /** Replace detected personal-data spans inside free text. */
 export function maskSpans(text: string): string {
   let out = text;
@@ -131,6 +136,12 @@ export function applyMask(
       return v ? initials(v) : run(REDACT_RUN);
     case 'year':
       return yearOnly(v);
+    case 'year_month':
+      return yearAndMonth(v);
+    case 'year_iso':
+      return /\b(?:19|20)\d{2}\b/.exec(v)?.[0] ?? yearOnly(v);
+    case 'number':
+      return `${1_000_000_000 + parseInt(shortHash(v), 16)}`;
     case 'span':
       return maskSpans(v);
     case 'redact':
@@ -176,3 +187,43 @@ export function segmentMasked(masked: string): MaskSegment[] {
  * a raw value (the masked-value guard would draw a full bar instead).
  */
 export const TOKEN_RE = /^[A-Z][A-Z0-9]*_[0-9a-f]{4,16}$/;
+
+/** What a masked value looks like where no character of it is covered. */
+const WHOLE: Partial<Record<MaskFormat, RegExp>> = {
+  year: /^\d{2,4}$/,
+  year_iso: /^\d{4}$/,
+  year_month: /^\d{4}-\d{2}$/,
+  number: /^-?\d+$/,
+};
+
+/** Whether a value visibly carries its mask, whatever it was sent as. */
+export function isMaskedText(
+  value: string,
+  format: MaskFormat | null | undefined
+): boolean {
+  return (
+    value.includes(MASK_GLYPH) ||
+    TOKEN_RE.test(value) ||
+    // These say all they show: a bare year, a month, a stand-in number.
+    !!(format && WHOLE[format]?.test(value.trim()))
+  );
+}
+
+/** A masked value as it stands in the JSON of an answer. Older servers send
+ *  only its text. */
+export function jsonText({
+  format,
+  example,
+  json,
+}: {
+  format: MaskFormat;
+  example: string | null;
+  json?: unknown;
+}): string {
+  if (json !== undefined) return JSON.stringify(json);
+  if (example === null || format === 'null') return 'null';
+  if (format === 'number') return example;
+  return JSON.stringify(
+    isMaskedText(example, format) ? example : MASK_GLYPH.repeat(8)
+  );
+}

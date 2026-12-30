@@ -26,9 +26,18 @@ import { RecordRouteStrategy } from './app/shared/services/record-route.strategy
 import { sessionTokenInterceptor } from './app/shared/interceptors/session-token.interceptor';
 import { loadingInterceptor } from './app/shared/interceptors/loading.interceptor';
 import { caseInterceptor } from './app/shared/interceptors/case.interceptor';
+import { changeIdInterceptor } from './app/shared/interceptors/change-id.interceptor';
 import { TranslocoBundleLoader } from './transloco-bundle-loader';
-import { TranslocoService, provideTransloco } from '@ngneat/transloco';
+import {
+  TranslocoService,
+  provideTransloco,
+  provideTranslocoTranspiler,
+} from '@ngneat/transloco';
+import { DfHoleTranspiler } from './hole-transpiler';
 import { errorInterceptor } from './app/shared/interceptors/error.interceptor';
+import { consoleMarkInterceptor } from './app/shared/interceptors/console-mark.interceptor';
+import { paidReadsInterceptor } from './app/shared/interceptors/paid-reads.interceptor';
+import { sharedReadInterceptor } from './app/shared/interceptors/shared-read.interceptor';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { SUPPORTED_LANGUAGES } from './app/shared/constants/languages';
@@ -118,19 +127,28 @@ bootstrapApplication(AppComponent, {
       // field when the dialog has finished opening.
       provide: MAT_DIALOG_DEFAULT_OPTIONS,
       useFactory: () =>
-        Object.assign(new MatDialogConfig(), { delayFocusTrap: false }),
+        Object.assign(new MatDialogConfig(), {
+          delayFocusTrap: false,
+          // design: the one place that keeps every dialog inside the window
+          maxWidth: 'calc(100vw - 2 * var(--df-page-edge))',
+        }),
     },
     provideHttpClient(
-      // errorInterceptor registered last: it sees errors first on unwind, so
+      // errorInterceptor comes after all that change something: it sees errors first on unwind, so
       // every component-level catchError downstream receives a normalized
       // AppError. Success toasts (formerly snackbarInterceptor) live in
       // errorInterceptor's success tap.
       withInterceptors([
+        paidReadsInterceptor,
         caseInterceptor,
         loadingInterceptor,
         setupInterceptor,
         sessionTokenInterceptor,
         errorInterceptor,
+        changeIdInterceptor,
+        sharedReadInterceptor,
+        // Sees only what goes to the server, not an answer that is shared.
+        consoleMarkInterceptor,
       ])
     ),
     provideRouter(routes, withHashLocation()),
@@ -144,6 +162,7 @@ bootstrapApplication(AppComponent, {
       },
       loader: TranslocoBundleLoader,
     }),
+    isDevMode() ? provideTranslocoTranspiler(DfHoleTranspiler) : [],
   ],
 })
   .then(app => {

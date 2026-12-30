@@ -3,60 +3,116 @@
     #keyState
     [app]="editApp"
     [sample]="sample"
-    (changed)="reload()"></df-key-state>
-  <df-key-panel
-    data-testid="api-key-panel"
-    [apiKey]="editApp.apiKey"
-    [name]="editApp.name"
-    [roleId]="editApp.roleId ?? null"
+    [callsListed]="callsListed"
+    [stepsBelow]="true"
+    [link]="link"
+    (changed)="reload()"
+    (called)="callsVersion = callsVersion + 1"
+    (replace)="refreshApiKey()"
+    (handOver)="handOver($event)">
+    <df-key-owner
+      *ngIf="!isBuiltIn(editApp)"
+      [keyId]="editApp.id"></df-key-owner>
+    <df-key-panel
+      #panel
+      [fresh]="fresh && editApp.isActive"
+      data-testid="api-key-panel"
+      [apiKey]="editApp.apiKey"
+      [name]="editApp.name"
+      [roleId]="editApp.roleId ?? null"
+      [version]="version"
+      [keyId]="editApp.id"
+      [active]="editApp.isActive"
+      [access]="savedAccess"
+      [accessFailed]="accessFailed"
+      (again)="readAccessAgain()"
+      [limits]="keyState.caller()?.limits ?? null"
+      [replaceable]="!isBuiltIn(editApp)"
+      [called]="wasCalled(keyState)"
+      [askedAbove]="
+        !editApp.isActive && !keyState.replaced() && !keyState.startsNew()
+      "
+      (sample)="sample = $event"
+      [result]="keyState.testLine()"
+      (test)="keyState.send($event, true, panel.changes)"
+      (copied)="keyState.noteCopied()"
+      (replace)="refreshApiKey()"
+      (duplicate)="duplicate()">
+      <p *ngIf="waits && !keyState.way()" class="waits" data-testid="key-waits">
+        <span role="status"
+          >{{ 'apps.handover.waits' | transloco
+          }}<i class="df-square un" aria-hidden="true"></i
+        ></span>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="key-waits-hand-over"
+          (click)="openTexts('developer')">
+          {{ 'apps.replaced.show' | transloco }}
+        </button>
+      </p>
+      <ng-container [ngTemplateOutlet]="keyState.steps"></ng-container>
+      <p
+        *ngIf="!editApp.isActive && editApp.roleId"
+        class="df-section"
+        data-testid="key-reads-nothing">
+        {{ 'apps.stop.nothing' | transloco }}
+      </p>
+      <df-call-proof
+        *ngIf="editApp.isActive && editApp.roleId && !isBuiltIn(editApp)"
+        class="df-section"
+        [keyId]="editApp.id"
+        [version]="version"></df-call-proof
+      ><ng-container
+        *ngIf="selectedRoleId !== null"
+        [ngTemplateOutlet]="reach"></ng-container
+    ></df-key-panel>
+  </df-key-state>
+  <df-key-link-list
+    [keyId]="editApp.id"
     [version]="version"
-    [access]="selectedRoleId === editApp.roleId ? access : null"
     [replaceable]="!isBuiltIn(editApp)"
-    (sample)="sample = $event"
-    (test)="keyState.send($event)"
-    (replace)="refreshApiKey()"></df-key-panel>
+    [replacedAt]="keyState.replacedAt()"
+    (newest)="link = $event"
+    (replace)="refreshApiKey(true)"></df-key-link-list>
+  <section
+    class="df-section"
+    [hidden]="callsListed === false"
+    data-testid="key-calls">
+    <h2>{{ 'apps.calls' | transloco }}</h2>
+    <df-calls
+      [filter]="callFilter"
+      [max]="8"
+      [named]="['key']"
+      [version]="callsVersion"
+      (available)="callsListed = $event"
+      (kept)="keyState.readLog()"
+      (changed)="reload()"></df-calls>
+  </section>
+  <df-key-addresses
+    [appId]="editApp.id"
+    [created]="editApp.createdDate"
+    [version]="callsVersion"></df-key-addresses>
 </ng-container>
 
 <form [formGroup]="appForm" (ngSubmit)="save()">
   <ng-container *ngIf="!editApp" [ngTemplateOutlet]="fields"></ng-container>
 
   <ng-container *ngIf="selectedRoleId !== null">
-    <section class="df-section" id="metering-reach">
-      <h2>{{ 'apps.metering.reachTitle' | transloco }}</h2>
-      <df-access-words
-        [roleId]="selectedRoleId"
-        [version]="version"
-        (loaded)="access = $event"></df-access-words>
-      <df-disclosure
-        class="paths"
-        [title]="'apps.metering.paths' | transloco"
-        [summary]="
-          reachSummary
-            ? ('apps.metering.reachCount' | transloco: reachSummary)
-            : null
-        ">
-        <df-scope-map
-          [roleId]="selectedRoleId"
-          [version]="version"
-          (loaded)="reachSummary = $event"></df-scope-map>
-      </df-disclosure>
-      <a
-        *ngIf="editApp"
-        mat-stroked-button
-        [routerLink]="[rolesRoute, selectedRoleId]"
-        >{{
-          'apps.metering.changeRole'
-            | transloco: { role: appForm.value.defaultRole?.name }
-        }}</a
-      >
-    </section>
+    <ng-container *ngIf="!editApp" [ngTemplateOutlet]="reach"></ng-container>
 
     <section class="df-section">
       <h2>{{ 'apps.metering.limitsTitle' | transloco }}</h2>
+      <p
+        *ngIf="sharedWith && roleLimits.length"
+        class="shared"
+        data-testid="limit-shared">
+        {{ 'apps.shared.limit' | transloco: { names: sharedWith } }}
+      </p>
       <table class="rows" *ngIf="roleLimits.length; else noLimits">
         <tbody>
           <tr *ngFor="let limit of roleLimits" [attr.data-st]="limit.variant">
-            <td>{{ limit.name }}</td>
+            <td class="df-name">{{ limit.name }}</td>
             <td class="fit df-numeric">
               {{ limit.label }}
               {{
@@ -77,8 +133,15 @@
       <a
         *ngIf="roleLimits.length; else setLimit"
         mat-stroked-button
-        [routerLink]="limitsRoute">
-        {{ 'apps.metering.limitsManage' | transloco }}
+        data-testid="key-limits"
+        [routerLink]="limitsLink.path"
+        [queryParams]="limitsLink.query">
+        {{
+          (roleLimits.length === 1
+            ? 'apps.metering.limitsEdit'
+            : 'apps.metering.limitsManage'
+          ) | transloco
+        }}
       </a>
       <ng-template #setLimit>
         <a
@@ -116,7 +179,7 @@
   </section>
 
   <df-disclosure
-    class="df-section"
+    class="df-section settings"
     [title]="'apps.createApp.appLocation.label' | transloco"
     [summary]="
       'apps.createApp.appLocation.summary.' + appForm.value.appLocation
@@ -187,16 +250,13 @@
         }}</mat-label>
         <input matInput formControlName="path" placeholder="index.html" />
         <mat-hint>{{ appUrl }}</mat-hint>
-        <button
-          mat-icon-button
+        <df-copy
           matSuffix
-          type="button"
-          [attr.aria-label]="
-            'apps.createApp.appLocation.options.copyUrl' | transloco
-          "
-          (click)="copyAppUrl()">
-          <mat-icon svgIcon="content_copy"></mat-icon>
-        </button>
+          testId="app-url-copy"
+          [text]="appUrl"
+          [name]="
+            'apps.createApp.appLocation.options.appUrl' | transloco
+          "></df-copy>
         <mat-error *ngIf="appForm.controls['path'].hasError('required')">
           {{ 'apps.createApp.appLocation.options.pathRequired' | transloco }}
         </mat-error>
@@ -227,7 +287,7 @@
     </div>
   </df-disclosure>
 
-  <div class="df-actions">
+  <div class="df-actions settings" *ngIf="!editApp || dirty || saving">
     <df-alert
       *ngIf="showAlert"
       [showAlert]="true"
@@ -240,7 +300,14 @@
       class="save-btn"
       color="primary"
       [disabled]="saving">
-      {{ (editApp ? 'save' : 'apps.createApp.create') | transloco }}
+      {{
+        (editApp
+          ? 'save'
+          : selectedRoleId === null
+            ? 'apps.createApp.createBare'
+            : 'apps.createApp.create'
+        ) | transloco
+      }}
     </button>
     <button mat-button type="button" class="cancel-btn" (click)="goBack()">
       {{ 'cancel' | transloco }}
@@ -252,7 +319,12 @@
       <div class="df-form-row">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'name' | transloco }}</mat-label>
-          <input #nameInput matInput formControlName="name" required />
+          <input
+            #nameInput
+            matInput
+            class="df-name"
+            formControlName="name"
+            required />
           <mat-error *ngIf="appForm.controls['name'].hasError('required')">
             {{ 'apps.createApp.applicationName.error' | transloco }}
           </mat-error>
@@ -268,6 +340,7 @@
             #rolesInput
             matInput
             type="text"
+            class="df-name"
             formControlName="defaultRole"
             [matAutocomplete]="auto"
             (input)="filter()"
@@ -279,7 +352,10 @@
             <mat-option
               *ngFor="let role of filteredRoles; trackBy: trackById"
               [value]="role">
-              {{ role.name }}
+              <span class="df-name">{{ role.name }}</span>
+              <small *ngIf="role.isActive === false">{{
+                'inactive' | transloco
+              }}</small>
             </mat-option>
           </mat-autocomplete>
           <mat-error *ngIf="appForm.controls['defaultRole'].hasError('server')">
@@ -307,12 +383,68 @@
           {{ appForm.controls['description'].getError('server') | transloco }}
         </mat-error>
       </mat-form-field>
-      <mat-slide-toggle
-        *ngIf="!editApp"
-        formControlName="active"
-        color="primary"
-        >{{ 'active' | transloco }}</mat-slide-toggle
-      >
     </div>
   </ng-template>
 </form>
+
+<ng-template #reach>
+  <section class="df-section" id="metering-reach">
+    <h2>
+      {{
+        (editApp && !editApp.isActive
+          ? 'apps.metering.reachStopped'
+          : 'apps.metering.reachTitle'
+        ) | transloco
+      }}
+    </h2>
+    <df-access-words
+      [roleId]="selectedRoleId!"
+      [version]="version"
+      [name]="editApp ? editApp.name : ''"
+      [linked]="!editApp || editApp.roleId !== selectedRoleId"
+      [apiKey]="
+        editApp?.isActive && editApp.roleId === selectedRoleId
+          ? editApp.apiKey
+          : ''
+      "
+      [keyId]="editApp && editApp.roleId === selectedRoleId ? editApp.id : null"
+      (loaded)="noteAccess($event)"
+      (failed)="accessFailed = true"></df-access-words>
+    <df-caller-values
+      *ngIf="editApp && editApp.roleId === selectedRoleId && keyWho as who"
+      class="values"
+      [who]="who"
+      onlyPersonal
+      [unsearched]="unsearched()"
+      [shared]="!sharedWith"></df-caller-values>
+    <p *ngIf="sharedWith" class="shared" data-testid="role-shared">
+      {{
+        'apps.shared.role'
+          | transloco
+            : { role: appForm.value.defaultRole?.name, names: sharedWith }
+      }}
+    </p>
+    <a
+      *ngIf="editApp"
+      mat-stroked-button
+      class="change"
+      [routerLink]="[rolesRoute, selectedRoleId]"
+      >{{ 'apps.metering.changeRole' | transloco }}
+      <span class="df-name">{{ appForm.value.defaultRole?.name }}</span></a
+    >
+  </section>
+  <!-- Beside the fold that follows, so that the two are one list. -->
+  <df-disclosure
+    class="paths"
+    [title]="'apps.metering.paths' | transloco"
+    [summary]="
+      reachSummary
+        ? ('apps.metering.reachCount' | transloco: reachSummary)
+        : null
+    ">
+    <df-scope-map
+      [roleId]="selectedRoleId"
+      [version]="version"
+      (loaded)="reachSummary = $event"></df-scope-map>
+  </df-disclosure>
+</ng-template>

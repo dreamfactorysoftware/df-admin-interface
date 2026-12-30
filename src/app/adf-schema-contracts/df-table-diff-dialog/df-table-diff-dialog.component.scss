@@ -1,24 +1,23 @@
-@import '../../shared/components/df-rows';
-@import '../../shared/components/df-dialog-surface';
-@include df-dialog-surface;
+@use '../../../styles/screens' as *;
+@use '../../shared/components/df-rows' as *;
 @include df-rows;
 
 p {
-  margin: 0 0 16px;
+  margin: 0 0 var(--df-gap-item);
 }
 .kind {
-  margin-left: 8px;
+  margin-left: var(--df-gap-control);
   color: var(--df-text-2);
 }
 dl {
-  margin: 4px 0 0;
-  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
+  margin: var(--df-gap-word) 0 0;
+  font: var(--df-type-code);
   color: var(--df-text-2);
   overflow-wrap: anywhere;
 
   div {
     display: flex;
-    gap: 8px;
+    gap: var(--df-gap-control);
   }
   dt {
     flex: none;
@@ -31,8 +30,8 @@ dl {
   }
 }
 .df-code {
-  max-height: 45vh;
+  max-height: var(--df-scroll);
 }
-@media (max-width: 599px) {
+@include phone {
   @include df-rows-stacked;
 }

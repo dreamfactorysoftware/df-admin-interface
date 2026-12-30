@@ -1,3 +1,14 @@
+import type {
+  RealValues,
+  ValuesCaller,
+} from 'src/app/shared/access/real-values';
+import {
+  reads,
+  realValues,
+  valuesCaller,
+} from 'src/app/shared/access/real-values.fixture';
+import { countBy } from 'src/app/shared/calls/call-counts';
+import type { Used } from 'src/app/shared/calls/calls.types';
 import { Caller } from 'src/app/shared/access/access.types';
 import {
   LimitRecord,
@@ -132,6 +143,19 @@ describe('describeUse', () => {
     ).toEqual({ light: 'idle', texts: [] });
   });
 
+  it('says that a key was only tested', () => {
+    const [count] = countBy(
+      [{ appId: 4, tests: 2, lastAt: null } as Used],
+      'key'
+    ).values();
+    const counts = new Map([[4, { ...count, calls: 0 }]]);
+    const use = describeUse(caller(), 'claims', { counts });
+    expect(use).toEqual({
+      light: 'warn',
+      texts: [{ key: 'home.onlyTested' }],
+    });
+  });
+
   it('names a stopped key and a role that is off', () => {
     expect(
       keys(describeUse(caller({ active: false }), 'claims').texts)
@@ -143,8 +167,17 @@ describe('describeUse', () => {
 });
 
 describe('personalData', () => {
+  const dashboard = valuesCaller('key', 4, {
+    name: 'Claims dashboard',
+    reads: [reads('claims', 'members', { ssn: 'real' })],
+  });
+  const partner = valuesCaller('key', 9, {
+    name: 'Partner',
+    values: 'masked',
+    reads: [reads('claims', 'members', { ssn: 'masked' })],
+  });
   const facts = {
-    mode: 'preview',
+    values: realValues([dashboard, partner]),
     scannedAt: '2026-12-25T16:17:06Z',
     scanError: null,
     tables: [
@@ -153,33 +186,76 @@ describe('personalData', () => {
       { name: 'claims', columns: { masked: 0 } },
     ],
   };
+  const of = (callers: ValuesCaller[], over: Partial<RealValues> = {}) =>
+    personalData({ ...facts, values: realValues(callers, over) }, 'claims');
 
-  it('names the keys that read it unmasked', () => {
-    expect(personalData(facts, [caller()], 'claims')).toEqual({
+  it('counts what is read unmasked', () => {
+    expect(personalData(facts, 'claims')).toEqual({
       state: 'open',
-      // Not the one in ssn_vault, which it cannot read.
+      // Not the one in ssn_vault, which nobody can read.
       columns: 1,
-      readers: ['Claims dashboard'],
+      said: 2,
+      review: 0,
     });
-    expect(
-      personalData(facts, [caller({ active: false })], 'claims').readers
-    ).toEqual([]);
   });
 
-  it('is settled once masking is on', () => {
+  it('is settled once nobody gets real values', () => {
+    expect(of([partner])).toMatchObject({ state: 'masked', said: 2 });
+    expect(of([], { newKeys: 'masked' }).state).toBe('masked');
+    const newKeysColumns = [
+      {
+        service: 'claims',
+        table: 'claims',
+        column: 'ssn',
+        values: 'real' as const,
+      },
+    ];
+    expect(of([], { newKeys: 'masked', newKeysColumns }).state).toBe('unread');
+  });
+
+  it('counts the columns that wait for a decision, which are masked too', () => {
+    const tables = [{ name: 'claims', columns: { masked: 1, review: 4 } }];
+    const values = realValues([partner]);
+    expect(personalData({ ...facts, values, tables }, 'claims')).toMatchObject({
+      state: 'masked',
+      said: 1,
+      review: 4,
+    });
+    const waiting = [{ name: 'claims', columns: { masked: 0, review: 4 } }];
     expect(
-      personalData({ ...facts, mode: 'on' }, [caller()], 'claims')
-    ).toMatchObject({ state: 'masked', readers: [] });
+      personalData({ ...facts, values, tables: waiting }, 'claims').state
+    ).toBe('masked');
+  });
+
+  it('does not call it masked when nobody reads it', () => {
+    expect(of([{ ...dashboard, active: false }]).state).toBe('unread');
   });
 
   it('does not call a database clean that nobody looked at', () => {
     const none = { ...facts, tables: [], scannedAt: null };
-    expect(personalData(none, [], 'claims').state).toBe('notScanned');
+    expect(personalData(none, 'claims').state).toBe('notScanned');
     expect(
-      personalData({ ...none, scanError: 'timeout' }, [], 'claims').state
+      personalData({ ...none, scanError: 'timeout' }, 'claims').state
     ).toBe('failed');
-    expect(personalData({ ...facts, tables: [] }, [], 'claims').state).toBe(
-      'none'
+    const state = (more: object) =>
+      personalData({ ...facts, tables: [], ...more }, 'claims').state;
+    expect(state({})).toBe('empty');
+    expect(state({ tables: [{ name: 'plans' }] })).toBe('none');
+    expect(state({ scanError: 'timeout' })).toBe('failed');
+  });
+
+  it('is not all masked while a key gets an undecided column', () => {
+    const wait = { service: 'claims', table: 'members', column: 'member_id' };
+    const values = realValues([
+      {
+        ...valuesCaller('key', 4, {
+          reads: [reads('claims', 'members', { ssn: 'masked' })],
+        }),
+        waiting: [wait],
+      },
+    ]);
+    expect(personalData({ ...facts, values }, 'claims').state).toBe(
+      'undecided'
     );
   });
 });

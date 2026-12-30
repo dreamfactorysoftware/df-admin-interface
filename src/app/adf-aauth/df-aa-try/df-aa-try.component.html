@@ -1,6 +1,6 @@
 <form class="send" (ngSubmit)="send()" data-testid="aa-try-form">
   <mat-select
-    class="dm-select method"
+    class="df-select method"
     name="method"
     [(ngModel)]="store.method"
     [aria-label]="'aauth.try.method' | transloco"
@@ -8,7 +8,7 @@
     <mat-option *ngFor="let m of methods" [value]="m">{{ m }}</mat-option>
   </mat-select>
 
-  <label class="url" data-testid="aa-try-url">
+  <label class="df-search url" data-testid="aa-try-url">
     <span class="origin" *ngIf="origin">{{ origin }}</span>
     <input
       name="path"
@@ -133,10 +133,10 @@
           'aauth.try.code' | transloco
         }}</span>
         <span class="code" data-testid="aa-approve-code">{{ p.code }}</span>
-        <df-aa-copy
+        <df-copy
           [text]="p.code"
-          [label]="'aauth.try.copyCode' | transloco"
-          testId="aa-approve-copy"></df-aa-copy>
+          [name]="'aauth.try.code' | transloco"
+          testId="aa-approve-copy"></df-copy>
         <button
           mat-flat-button
           color="primary"
@@ -166,7 +166,10 @@
       <span class="node"><mat-icon svgIcon="close"></mat-icon></span>
     </span>
     <div class="tl-error" role="alert" data-testid="aa-run-error">
-      <span class="bad">{{ 'aauth.try.failed' | transloco }}</span>
+      <span
+        >{{ 'aauth.try.failed' | transloco
+        }}<i class="df-square no" aria-hidden="true"></i
+      ></span>
       <span *ngIf="run.error">{{ run.error }}</span>
     </div>
   </li>
@@ -180,9 +183,10 @@
       aria-hidden="true">
       <span class="node"
         ><mat-icon
-          [svgIcon]="
-            statusVariant(r.status) === 'success' ? 'check' : 'flag'
-          "></mat-icon
+          *ngIf="statusVariant(r.status) === 'success'; else notDone"
+          svgIcon="check"></mat-icon
+        ><ng-template #notDone
+          ><mat-icon svgIcon="close"></mat-icon></ng-template
       ></span>
     </span>
     <section class="result-card" data-testid="aa-run-result">

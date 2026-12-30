@@ -3,14 +3,14 @@
     <h2>Sources</h2>
     <ul class="df-list" *ngIf="workspace.length">
       <li *ngFor="let link of workspace; trackBy: trackById">
-        <span>{{ serviceLabel(link.serviceId) }}</span>
+        <span class="df-name">{{ serviceLabel(link.serviceId) }}</span>
         <small>{{ serviceType(link.serviceId) }}</small>
         <button
-          mat-icon-button
+          class="act"
           type="button"
           [attr.aria-label]="'Remove ' + serviceLabel(link.serviceId)"
           (click)="removeService(link)">
-          <mat-icon svgIcon="close"></mat-icon>
+          Remove
         </button>
       </li>
     </ul>
@@ -51,14 +51,14 @@
 
     <ul class="df-list" *ngIf="relationships.length">
       <li *ngFor="let r of relationships; trackBy: trackById">
-        <span>{{ r.alias || r.name }}</span>
+        <span class="df-name">{{ r.alias || r.name }}</span>
         <small>{{ relationshipSummary(r) }}</small>
         <button
-          mat-icon-button
+          class="act"
           type="button"
           [attr.aria-label]="'Delete ' + (r.alias || r.name)"
           (click)="removeRelationship(r)">
-          <mat-icon svgIcon="delete"></mat-icon>
+          Delete
         </button>
       </li>
     </ul>

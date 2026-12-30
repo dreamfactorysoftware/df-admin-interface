@@ -12,23 +12,29 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { NgClass, NgFor, NgIf } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
 import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
-import { DfGiveAccessDialog } from 'src/app/shared/access/df-give-access.component';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
+import { DfGiveAccessDialog } from 'src/app/shared/access/df-give-access-dialog';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import { snakeToCamelString } from 'src/app/shared/utilities/case';
 import { DfRowDetailComponent } from './df-row-detail.component';
 import { DfSchemaInfoComponent } from './df-schema-info.component';
 import { DfTableReadersComponent } from './df-table-readers.component';
+import {
+  isAdminCaller,
+  stateLink,
+  stateOf,
+  toCheckOf,
+} from 'src/app/shared/access/values-state';
 import { MaskingNote, MaskingNotice, maskingNoteFor } from './masking-notice';
 import {
   DataExplorerService,
@@ -36,7 +42,23 @@ import {
   FieldInfo,
   TableSchemaResponse,
 } from './services/data-explorer.service';
+import { ROUTES } from 'src/app/shared/types/routes';
+import {
+  EndpointDraft,
+  endpointPath,
+} from 'src/app/shared/shell/endpoint-draft';
+import { whoReadsIn } from 'src/app/shared/access/who-reads.service';
 import { TableReadersService } from './services/table-readers.service';
+import {
+  ChosenRelation,
+  RelatedColumn,
+  Relation,
+  chosenOf,
+  columnsToChoose,
+  relatedParams,
+  relatedValue,
+  relationsOf,
+} from './related-columns';
 import { rememberShown, wasShown } from './shown-values';
 import {
   KeyRecord,
@@ -46,7 +68,6 @@ import {
   TableReaders,
   listingKeys,
   personalColumns,
-  tableReaders,
 } from './table-readers';
 
 interface FilterOp {
@@ -72,11 +93,15 @@ interface Column {
   refTable: string;
   masked: boolean;
   personal: boolean;
-  /** Personal data the server sends in the clear, not drawn until asked for. */
+  /** Nobody has decided whether it is. */
+  waits: boolean;
+  /** Personal data the server sends as stored, not drawn until asked for. */
   hidden: boolean;
   operators: FilterOp[];
   /** Compared as text, so its operators are words. */
   text: boolean;
+  /** From a related table: neither sorted nor filtered by. */
+  related: boolean;
 }
 
 interface GridRow {
@@ -119,6 +144,9 @@ const SQL_OPS: Record<string, string> = {
   lte: '<=',
 };
 
+/** So many related tables are named before "more". */
+const RELATIONS = 8;
+
 /** Longer than this, and rows appear with what the names give away. */
 const SCAN_MS = 2_000;
 
@@ -141,7 +169,6 @@ const BOOLEAN_TYPE = /bool|bit/i;
     MatCheckboxModule,
     MatIconModule,
     MatMenuModule,
-    MatTooltipModule,
     TranslocoModule,
     DfErrorDetailComponent,
     DfRowDetailComponent,
@@ -154,6 +181,8 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   @Input() serviceName = '';
   @Input() tableName = '';
   @Input() initialFilter: string | undefined;
+  /** The page opens with who can read the table. */
+  @Input() askReaders = false;
   /** The open database; "Give access" needs more than its name. */
   @Input() database: DatabaseService | null = null;
   @Output() tableNavigated = new EventEmitter<{
@@ -204,10 +233,12 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   // On by default: the call behind the view is the point of the page.
   showApiCall = true;
   copied: 'url' | 'curl' | null = null;
-  apiIncludeLimit = true;
-  apiIncludeOffset = true;
-  apiIncludeCount = true;
-  apiSelectedRelated: Record<string, boolean> = {};
+  /** The tables that can be read along, and those that are. */
+  relations: Relation[] = [];
+  chosen: ChosenRelation[] = [];
+  allRelations = false;
+  /** Related tables that the chosen key does not read. */
+  unread = '';
   selectedRow: Row | null = null;
   cachedSchema: TableSchemaResponse | null = null;
   schemaError: AppError | null = null;
@@ -227,11 +258,24 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     private tableReaders: TableReadersService,
     private accessDialog: DfGiveAccessDialog,
     private cdr: ChangeDetectorRef,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    private address: DfServerAddressService,
+    private router: Router
   ) {
     this.filterSubject$
       .pipe(debounceTime(500), takeUntil(this.destroy$))
       .subscribe(() => this.goToPage(0));
+    this.dataExplorerService
+      .hasApiBuilder()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(there => {
+        this.canBuild = there;
+        this.cdr.markForCheck();
+      });
+    this.address
+      .load()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.cdr.markForCheck());
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -281,7 +325,11 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     this.cachedSchema = null;
     this.schemaError = null;
     this.fields.clear();
-    this.apiSelectedRelated = {};
+    this.relations = [];
+    this.chosen = [];
+    this.allRelations = false;
+    this.unread = '';
+    this.askedRelated = [];
     this.columnWidths = {};
     this.navigationFilter = this.initialFilter || null;
     this.maskingNotice = null;
@@ -292,6 +340,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     this.loadSchemaForTable();
     this.loadPersonal();
     this.loadReaders();
+    this.showReaders ||= this.askReaders;
   }
 
   private loadSchemaForTable(): void {
@@ -305,6 +354,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
             this.fields = new Map(
               (schema.field ?? []).map(f => [f.name.toLowerCase(), f])
             );
+            this.relations = relationsOf(schema.related);
             this.updateColumns();
             this.cdr.markForCheck();
           },
@@ -324,24 +374,27 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     this.dataRequest?.unsubscribe();
     this.loading = true;
     this.error = null;
+    const related = this.chosen
+      .filter(one => chosenOf(one).length)
+      .map(one => ({ relation: one.relation.name, columns: chosenOf(one) }));
 
     this.dataRequest = this.dataExplorerService
-      .getTableData(
-        this.serviceName,
-        this.tableName,
-        this.pageSize,
-        this.currentOffset,
-        this.currentSort,
-        this.combinedFilter() || undefined
-      )
+      .getTableData(this.serviceName, this.tableName, this.callParams())
       .subscribe({
         next: res => {
           const records: Row[] = res.resource || [];
+          this.askedRelated = related;
           this.pageRows = records.map(data => ({
             data,
-            text: Object.fromEntries(
-              Object.entries(data).map(([k, v]) => [k, this.cellText(v)])
-            ),
+            text: Object.fromEntries([
+              ...Object.entries(data).map(([k, v]) => [k, this.cellText(v)]),
+              ...related.flatMap(({ relation, columns }) =>
+                columns.map(({ name }) => [
+                  `${relation}.${name}`,
+                  this.cellText(relatedValue(data[relation], name)),
+                ])
+              ),
+            ]),
           }));
           this.totalRecords = res.meta?.count ?? records.length;
           this.maskingNotice = res.masking ?? null;
@@ -368,15 +421,25 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
           this.error = normalizeError(err);
           this.loading = false;
           this.initialLoading = false;
+          this.updateReaders();
           this.cdr.markForCheck();
         },
       });
   }
 
+  /** Which related columns the rows on the page have. */
+  private askedRelated: Array<{
+    relation: string;
+    columns: RelatedColumn[];
+  }> = [];
+
   /** The columns of the rows; for an empty table, those of the schema. */
   private updateColumns(): void {
     if (this.pageRows.length) {
-      this.allColumns = Object.keys(this.pageRows[0].data);
+      const along = new Set(this.askedRelated.map(({ relation }) => relation));
+      this.allColumns = Object.keys(this.pageRows[0].data).filter(
+        name => !along.has(name)
+      );
     } else if (!this.allColumns.length && !this.initialLoading) {
       this.allColumns = (this.cachedSchema?.field ?? []).map(f => f.name);
     }
@@ -384,7 +447,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
       this.columnWidths[name] ??= this.fitWidth(name);
     }
     this.personal = personalColumns(this.scan, this.tableName, this.allColumns);
-    const personal = new Set(this.personal.map(c => c.name.toLowerCase()));
+    const personal = new Map(this.personal.map(c => [c.name.toLowerCase(), c]));
     this.columns = this.allColumns
       .filter(name => !this.hiddenColumns.has(name))
       .map(name => {
@@ -399,19 +462,46 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
           refTable: (field?.isForeignKey && field.refTable) || '',
           masked,
           personal: isPersonal,
+          waits: !!personal.get(name.toLowerCase())?.waits,
           hidden: isPersonal && !masked && !this.shown,
           operators,
           text: operators === TEXT_OPS,
+          related: false,
         };
       });
-    this.hidden = new Set(this.columns.filter(c => c.hidden).map(c => c.name));
+    for (const { relation, columns } of this.askedRelated) {
+      for (const { name: column, personal: isPersonal, waits } of columns) {
+        const name = `${relation}.${column}`;
+        const masked = this.isMaskedColumn(name);
+        this.columnWidths[name] ??= this.fitWidth(name);
+        this.columns.push({
+          name,
+          css: name.replace(/[^a-z0-9_-]/gi, '-'),
+          primaryKey: false,
+          refTable: '',
+          masked,
+          personal: isPersonal,
+          waits,
+          hidden: isPersonal && !masked && !this.shown,
+          operators: [],
+          text: false,
+          related: true,
+        });
+      }
+    }
+    this.hidden = new Set(
+      this.columns
+        .filter(c => c.hidden)
+        // The panel of one record shows a related table as a whole.
+        .flatMap(c => (c.related ? [c.name, c.name.split('.')[0]] : [c.name]))
+    );
     this.canShow = this.columns.some(c => c.personal && !c.masked);
     this.updateReaders();
   }
 
   /** Columns whose values stay off the screen. */
   hidden = new Set<string>();
-  /** There is personal data here that the server sends in the clear. */
+  /** There is personal data here that the server sends as stored. */
   canShow = false;
 
   /** Wide enough for what the column holds, within reason. */
@@ -690,37 +780,138 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
 
   // --- API URL builder ---
 
-  buildApiUrl(): string {
-    const base = `${window.location.origin}/api/v2/${this.serviceName}/_table/${encodeURIComponent(this.tableName)}`;
-    const params = new URLSearchParams();
-    if (this.apiIncludeLimit) {
-      params.set('limit', this.pageSize.toString());
-    }
-    if (this.apiIncludeOffset) {
-      params.set('offset', this.currentOffset.toString());
-    }
-    if (this.apiIncludeCount) {
-      params.set('include_count', 'true');
-    }
-    if (this.currentSort) {
-      params.set('order', this.currentSort);
-    }
+  /** What the page asks for: the same for its rows and for the address. */
+  private callParams(): Record<string, string> {
     const filter = this.combinedFilter();
-    if (filter) {
-      params.set('filter', filter);
-    }
-    const related = Object.keys(this.apiSelectedRelated).filter(
-      name => this.apiSelectedRelated[name]
-    );
-    if (related.length) {
-      params.set('related', related.join(','));
-    }
-    const qs = params.toString();
-    return qs ? `${base}?${qs}` : base;
+    return {
+      limit: `${this.pageSize}`,
+      ...(this.currentOffset && { offset: `${this.currentOffset}` }),
+      include_count: 'true',
+      ...(this.currentSort && { order: this.currentSort }),
+      ...(filter && { filter }),
+      ...relatedParams(this.chosen),
+    };
   }
 
-  toggleApiRelated(name: string): void {
-    this.apiSelectedRelated[name] = !this.apiSelectedRelated[name];
+  /** The columns on the screen; empty where that is all of them. */
+  private shownFields(): string[] {
+    return this.hiddenColumns.size
+      ? this.allColumns.filter(name => !this.hiddenColumns.has(name))
+      : [];
+  }
+
+  buildApiUrl(): string {
+    const base = `${this.address.origin()}/api/v2/${this.serviceName}/_table/${encodeURIComponent(this.tableName)}`;
+    const fields = this.shownFields();
+    return `${base}?${new URLSearchParams({
+      ...(fields.length && { fields: fields.join(',') }),
+      ...this.callParams(),
+    })}`;
+  }
+
+  // --- Related tables ---
+
+  /** So many are named before "more". */
+  get shownRelations(): Relation[] {
+    return this.allRelations
+      ? this.relations
+      : this.relations.slice(0, RELATIONS);
+  }
+
+  isChosen(relation: Relation): boolean {
+    return this.chosen.some(one => one.relation.name === relation.name);
+  }
+
+  toggleRelation(relation: Relation): void {
+    if (this.isChosen(relation)) {
+      this.chosen = this.chosen.filter(
+        one => one.relation.name !== relation.name
+      );
+      this.relatedChanged();
+      return;
+    }
+    const one: ChosenRelation = { relation, columns: null, failed: false };
+    this.chosen = [...this.chosen, one];
+    const still = () => this.chosen.includes(one);
+    this.tableRequests.add(
+      this.dataExplorerService
+        .getTableSchema(this.serviceName, relation.refTable)
+        .subscribe({
+          next: ({ field }) => {
+            if (!still()) return;
+            one.columns = columnsToChoose(
+              field ?? [],
+              this.scan,
+              relation.refTable
+            );
+            this.relatedChanged();
+          },
+          error: () => {
+            one.failed = true;
+            this.cdr.markForCheck();
+          },
+        })
+    );
+  }
+
+  toggleRelated(column: RelatedColumn): void {
+    column.chosen = !column.chosen;
+    this.relatedChanged();
+  }
+
+  private relatedChanged(): void {
+    this.updateUnread();
+    this.loadData();
+    this.cdr.markForCheck();
+  }
+
+  /** A key needs each of the tables; without one of them it gets nothing. */
+  private updateUnread(): void {
+    const { sources, chosenKey } = this;
+    const tables = this.chosen
+      .filter(one => chosenOf(one).length)
+      .map(({ relation }) => relation.refTable)
+      .filter(
+        table =>
+          sources &&
+          chosenKey &&
+          !listingKeys(sources, this.serviceName, table).some(
+            ({ id }) => id === chosenKey.id
+          )
+      );
+    this.unread = [...new Set(tables)].join(', ');
+  }
+
+  /** The API builder is a part of its own that a server may not have. */
+  canBuild = false;
+
+  /** What is on the screen, as an endpoint with a path of its own. */
+  saveAsEndpoint(): void {
+    const { limit, order, filter } = this.callParams();
+    const endpoint: EndpointDraft = {
+      service: this.serviceName,
+      table: this.tableName,
+      fields: this.allColumns.filter(name => !this.hiddenColumns.has(name)),
+      path: endpointPath(this.tableName),
+      limit: Number(limit),
+      ...(order && { order }),
+      ...(filter && { filter }),
+      related: this.chosen
+        .filter(one => chosenOf(one).length)
+        .map(one => ({
+          name: one.relation.name,
+          fields: chosenOf(one).map(({ name }) => name),
+        })),
+    };
+    void this.router.navigate(
+      [
+        `/${ROUTES.API_CONNECTIONS}`,
+        ROUTES.API_TYPES,
+        ROUTES.API_BUILDER,
+        ROUTES.CREATE,
+      ],
+      { state: { endpoint } }
+    );
   }
 
   private copy(text: string, what: 'url' | 'curl'): void {
@@ -747,6 +938,13 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   personalNames = '';
   /** Keys that get personal data unmasked. */
   inTheClear = 0;
+  /** What keys get as stored because nobody has decided about it. */
+  undecided = '';
+  /** Exactly these columns, to be decided. */
+  get checkLink(): { path: string; query: Record<string, string> } {
+    const { path, query } = stateLink('check', this.serviceName);
+    return { path, query: { ...query, table: this.tableName } };
+  }
   /** Keys that may make the call on the page, for "Copy curl". */
   listing: KeyRecord[] = [];
   chosenKey: KeyRecord | null = null;
@@ -760,7 +958,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   loadReaders(fresh = false): void {
     this.sourcesRequest?.unsubscribe();
     this.sourcesRequest = this.tableReaders
-      .sources(fresh)
+      .sourcesWithUse(fresh)
       .subscribe(sources => {
         this.sources = sources;
         this.updateReaders();
@@ -790,23 +988,48 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
     );
   }
 
+  /** Without a scan and without columns nobody can say what is in here. */
+  get columnsKnown(): boolean {
+    return !!this.scan?.has(this.tableName) || this.allColumns.length > 0;
+  }
+
   private updateReaders(): void {
-    this.personalNames = this.personal.map(c => c.name).join(', ');
-    if (!this.sources) return;
-    this.readers = tableReaders(
-      this.sources,
+    this.personalNames = this.personal
+      .filter(c => !c.waits)
+      .map(c => c.name)
+      .join(', ');
+    // Until the columns are known, nothing is said about personal data.
+    const { sources } = this;
+    if (!sources || !this.personalKnown) return;
+    if (this.initialLoading && !this.scan?.has(this.tableName)) return;
+    this.readers = whoReadsIn(sources)(
       this.serviceName,
       this.tableName,
       this.personal
     );
     this.inTheClear = (this.readers.keys ?? []).filter(
-      key => key.sight === 'clear' || key.sight === 'partly'
+      ({ sight }) => sight === 'clear' || sight === 'partly'
     ).length;
-    this.listing = listingKeys(this.sources, this.serviceName, this.tableName);
+    const open = (this.readers.keys ?? []).flatMap(({ id }) =>
+      toCheckOf(
+        sources.values,
+        { key: id },
+        this.serviceName,
+        this.tableName,
+        this.personal
+      )
+    );
+    const listed = (sources.values?.callers ?? [])
+      .filter(caller => !isAdminCaller(caller))
+      .flatMap(c => stateOf(c, this.serviceName, this.tableName).check)
+      .map(({ column }) => column);
+    this.undecided = [...new Set([...listed, ...open])].join(', ');
+    this.listing = listingKeys(sources, this.serviceName, this.tableName);
     this.chosenKey =
       this.listing.find(key => key.id === this.chosenKey?.id) ??
       this.listing[0] ??
       null;
+    this.updateUnread();
   }
 
   toggleReaders(): void {
@@ -826,6 +1049,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   selectKey(event: Event): void {
     const id = Number((event.target as HTMLSelectElement).value);
     this.chosenKey = this.listing.find(key => key.id === id) ?? null;
+    this.updateUnread();
   }
 
   giveAccess(): void {
@@ -845,7 +1069,7 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
       });
   }
 
-  /** On this page only, until the session ends. */
+  /** On this page only, until it is left. */
   toggleValues(): void {
     this.shown = !this.shown;
     rememberShown(this.serviceName, this.tableName, this.shown);
@@ -893,6 +1117,8 @@ export class DfDataGridComponent implements OnChanges, OnDestroy {
   trackByValue = (_index: number, item: string | number): string | number =>
     item;
   trackByKey = (_index: number, key: KeyRecord): number => key.id;
+  trackByRelation = (_index: number, one: ChosenRelation): string =>
+    one.relation.name;
   trackByOp = (_index: number, op: FilterOp): string => op.value;
   trackByRow = (_index: number, row: GridRow): Row => row.data;
 }

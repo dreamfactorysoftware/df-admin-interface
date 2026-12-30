@@ -111,8 +111,15 @@ describe('rows the ticks cannot show', () => {
     [row('_table/*', 1, { service: null }), false],
     [row('_schema/*'), false],
     [row('_table/claims/*', 1, { filtered: true }), false],
-    [row('_table/claims/*', 1, { requestorMask: 3 }), false],
-  ])('%j: %s', (path, fits) => expect(fitsTicks(path)).toBe(fits));
+    [row('_table/claims/*', 1, { requestorMask: 3 }), true],
+    [row('_table/claims/*', 1, { requestorMask: 2 }), false],
+    [row('_table/'), true],
+    [row('_table/', 3), false],
+    [row('_schema/claims/*'), true],
+    [row('_schema/members/*'), false],
+  ])('%j: %s', (path, fits) =>
+    expect(fitsTicks(path, [row('_table/claims/*')])).toBe(fits)
+  );
 });
 
 describe('rows without effect', () => {

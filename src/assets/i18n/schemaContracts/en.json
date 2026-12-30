@@ -66,7 +66,7 @@
     "unlocked": "{{name}} unlocked",
     "unlockedAll": "All tables of {{name}} unlocked",
     "promoted": "{{n}} promoted",
-    "review": "{{n}} need review",
+    "review": "{{n}} to review",
     "unchanged": "{{n}} unchanged",
     "nothing": "Nothing to promote"
   },
@@ -99,5 +99,6 @@
   },
   "noTables": "This database has no tables.",
   "lockName": "Lock {{name}}",
-  "showDriftName": "Show drift of {{name}}"
+  "showDriftName": "Show drift of {{name}}",
+  "toast": {}
 }

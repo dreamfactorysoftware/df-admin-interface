@@ -1,6 +1,7 @@
 import {
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   DoCheck,
   OnDestroy,
   OnInit,
@@ -14,12 +15,26 @@ import {
 } from '@angular/material/button-toggle';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
+import { of, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  DfRealValuesService,
+  Previous,
+  Values,
+  ValuesCaller,
+  sideOf,
+} from 'src/app/shared/access/df-real-values.service';
+import { DfRehearsalSinceComponent } from 'src/app/shared/rehearsal/df-rehearsal-since.component';
+import type { Watched } from 'src/app/shared/rehearsal/rehearsal.types';
+import { DfValuesDialog } from 'src/app/shared/access/df-values-dialog';
+import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { DataMaskingStore } from '../data-masking.store';
 import { baselineDef } from '../data-masking.catalog';
 import {
@@ -77,10 +92,10 @@ export function durationFor(expiresAt: string | null): GrantDuration {
 }
 
 /**
- * Access tab: who sees real values. Admins (none / selected / all, each
- * grant timed), AI and MCP sessions, and roles. Each change saves on its
- * own. Without grant rights everything is read-only, except removing your
- * own grant: narrowing is always allowed.
+ * Which administrators get real values: none, some of them for a time, or
+ * all. Servers that do not set values caller by caller also have their
+ * settings for agents and roles here. Each change saves on its own. Without
+ * grant rights everything is read-only, except narrowing it.
  */
 @Component({
   selector: 'df-dm-access',
@@ -91,12 +106,12 @@ export function durationFor(expiresAt: string | null): GrantDuration {
     MatButtonToggleModule,
     MatCheckboxModule,
     MatDialogModule,
-    MatIconModule,
     MatSelectModule,
     MatSlideToggleModule,
     TranslocoPipe,
     DfSkeletonComponent,
     DfEmptyStateComponent,
+    DfRehearsalSinceComponent,
   ],
   templateUrl: './df-dm-access.component.html',
   styleUrls: ['./df-dm-access.component.scss'],
@@ -105,7 +120,16 @@ export class DfDmAccessComponent implements OnInit, DoCheck, OnDestroy {
   readonly store = inject(DataMaskingStore);
   private dialog = inject(MatDialog);
   private cdr = inject(ChangeDetectorRef);
+  private destroyRef = inject(DestroyRef);
+  private snackbar = inject(DfSnackbarService);
+  private service = inject(DfRealValuesService);
+  private valuesDialog = inject(DfValuesDialog);
   readonly durations = DURATIONS;
+  /** "Selected" is open and nobody is chosen yet, so nothing is saved. */
+  choosing = false;
+  /** Takes the last change of all administrators back. */
+  taken: Previous | null = null;
+  watched: Watched | null = null;
   /** Durations picked this session, so the select shows what was chosen. */
   private picked = new Map<number, GrantDuration>();
   private expiryTimer?: ReturnType<typeof setTimeout>;
@@ -256,9 +280,103 @@ export class DfDmAccessComponent implements OnInit, DoCheck, OnDestroy {
     return g?.expiresAt ? shortWhen(g.expiresAt) : '';
   }
 
+  hasGrants = (a: AccessSettings): boolean => liveGrants(a).length > 0;
+
+  /** All administrators as one caller, where the server knows them as that. */
+  private get admins(): ValuesCaller | undefined {
+    return this.store.byCaller
+      ? this.store.values?.callers.find(({ kind }) => kind === 'admins')
+      : undefined;
+  }
+
+  /** What they get, which is not only this setting. */
+  get adminMode(): AdminAccessMode {
+    const mode = this.access?.admins.mode ?? 'none';
+    if (this.choosing) return 'selected';
+    if (!this.admins) return mode;
+    // Grants decide, also when each of them has one.
+    if (mode === 'selected' && this.admins.peopleReal?.length) return mode;
+    if (sideOf(this.admins) === 'real') return 'all';
+    return mode === 'all' ? 'none' : mode;
+  }
+
+  /** Shows what it changes for all of them, and saves it when agreed to. */
+  private setAll(to: Values, then?: () => void): void {
+    const { admins } = this;
+    if (!admins) return;
+    const { kind, id, name } = admins;
+    this.valuesDialog
+      .open({ caller: { kind, id, name }, to })
+      .pipe(
+        switchMap(request => {
+          if (!request) return of(null);
+          const { changes = [], ...more } = request;
+          return this.service.set(changes, more);
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: done => {
+          if (done) {
+            this.taken = done.previous;
+            this.watched = done.watched ?? null;
+            this.choosing = false;
+            // The next step is saved on top of this one.
+            this.store.loadAccess(true, then);
+          }
+          this.putBack();
+        },
+        error: error => {
+          this.snackbar.openError(normalizeError(error));
+          this.putBack();
+        },
+      });
+  }
+
+  undo(): void {
+    if (!this.taken) return;
+    this.service
+      .takeBack(this.taken)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.taken = null;
+          this.store.loadAccess(true);
+          this.putBack();
+        },
+        error: error => this.snackbar.openError(normalizeError(error)),
+      });
+  }
+
+  /** A group moves to the clicked side by itself. */
+  private putBack(): void {
+    const a = this.store.access;
+    if (a && this.adminGroup) this.adminGroup.value = this.adminMode;
+    if (a && this.aiGroup) this.aiGroup.value = a.ai;
+    this.cdr.markForCheck();
+  }
+
   setAdminMode(mode: AdminAccessMode): void {
     const a = this.access;
-    if (!a || a.admins.mode === mode) return;
+    if (!a || this.adminMode === mode) return;
+    this.taken = null;
+    if (mode === 'selected' && !this.hasGrants(a)) {
+      this.choosing = true;
+      return;
+    }
+    this.choosing = false;
+    // Nobody was chosen: back to what is saved.
+    if (this.adminMode === mode) return;
+    const wasAll = this.adminMode === 'all';
+    if (this.admins && (mode === 'all' || (wasAll && mode === 'none'))) {
+      this.setAll(mode === 'all' ? 'real' : 'masked');
+      return;
+    }
+    if (this.admins && wasAll) {
+      this.setAll('masked', () => this.save({ admins: { mode } }, a));
+      return;
+    }
+    if (a.admins.mode === mode) return;
     const go = () =>
       this.save({ admins: { mode } }, { ...a, admins: { ...a.admins, mode } });
     if (mode !== 'all') {
@@ -295,6 +413,24 @@ export class DfDmAccessComponent implements OnInit, DoCheck, OnDestroy {
           },
         ]
       : keep;
+    if (this.choosing && on) {
+      const mode = 'selected' as const;
+      const first = {
+        admins: {
+          mode,
+          grants: [{ adminId: admin.adminId, duration: '8h' as const }],
+        },
+      };
+      const give = () => {
+        this.choosing = false;
+        this.picked.set(admin.adminId, '8h');
+        this.save(first, { ...a, admins: { ...a.admins, mode, grants } });
+      };
+      const { admins } = this;
+      if (admins && sideOf(admins) === 'real') this.setAll('masked', give);
+      else give();
+      return;
+    }
     const undo = this.rememberPick(admin.adminId);
     if (on) this.picked.set(admin.adminId, '8h');
     else this.picked.delete(admin.adminId);
@@ -376,6 +512,9 @@ export class DfDmAccessComponent implements OnInit, DoCheck, OnDestroy {
             roleId: changed.roleId,
             enabled: changed.enabled,
             scope: changed.scope,
+            ...(changed.enforce === role.enforce
+              ? {}
+              : { enforce: changed.enforce }),
           },
         ],
       },
@@ -389,15 +528,13 @@ export class DfDmAccessComponent implements OnInit, DoCheck, OnDestroy {
    */
   private confirm(data: DmConfirmData, go: () => void): void {
     this.dialog
-      .open(DfDmConfirmDialogComponent, { data, autoFocus: 'dialog' })
+      .open(DfDmConfirmDialogComponent, { ...DF_DIALOG.small, data })
       .afterClosed()
       .subscribe(ok => {
         if (ok) {
           go();
         } else {
-          const a = this.store.access;
-          if (a && this.adminGroup) this.adminGroup.value = a.admins.mode;
-          if (a && this.aiGroup) this.aiGroup.value = a.ai;
+          this.putBack();
         }
         this.cdr.markForCheck();
       });

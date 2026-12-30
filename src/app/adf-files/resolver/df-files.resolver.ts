@@ -30,6 +30,9 @@ export const entityResolver: ResolveFn<any> = (
 };
 
 export const fileResolver: ResolveFn<any> = (route: ActivatedRouteSnapshot) => {
+  // The lines of one call are looked up by the viewer, without the whole file.
+  const { call, number } = route.queryParams;
+  if (call || number) return of(undefined);
   const entity = route.paramMap.get('entity') ?? '';
   const crudService = inject(BASE_SERVICE_TOKEN);
   const type = route.data['type'];

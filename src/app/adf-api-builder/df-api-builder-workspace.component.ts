@@ -1,3 +1,4 @@
+import { EMPTY, catchError } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
@@ -14,7 +15,6 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
@@ -65,7 +65,6 @@ interface RelRow {
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     MatSelectModule,
     MatSnackBarModule,
@@ -332,6 +331,7 @@ export class DfApiBuilderWorkspaceComponent implements OnChanges {
           params: { fields: 'name' },
         }
       )
+      .pipe(catchError(() => EMPTY))
       .subscribe(r => {
         const names = (r.resource ?? []).map(t => t.name);
         if (side === 'local') {
@@ -359,6 +359,7 @@ export class DfApiBuilderWorkspaceComponent implements OnChanges {
           params: { fields: 'name' },
         }
       )
+      .pipe(catchError(() => EMPTY))
       .subscribe(r => {
         const names = (r.field ?? []).map(f => f.name);
         if (side === 'local') {

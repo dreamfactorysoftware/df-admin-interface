@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, Input, OnInit, inject } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { TranslocoModule } from '@ngneat/transloco';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { BASE_URL } from 'src/app/shared/constants/urls';
@@ -29,38 +30,40 @@ const toItem = (s: McpServerRow): PickerItem => ({
 @Component({
   selector: 'df-ai-mcp-servers',
   standalone: true,
-  imports: [CommonModule, RouterLink, DfPickerListComponent],
+  imports: [CommonModule, RouterLink, DfPickerListComponent, TranslocoModule],
   template: `
-    <div class="ai-head">
-      <h2>MCP servers</h2>
-      <span *ngIf="servers.length">
-        {{ selected.length || 'All' }} of {{ servers.length }}
-      </span>
-      <a [routerLink]="mcpCreateLink" class="mcp-servers__action"
-        >Create MCP server</a
-      >
-    </div>
-    <p class="ai-note" *ngIf="loading">Loading MCP servers…</p>
-    <p class="ai-note bad" *ngIf="failed">MCP servers could not be loaded.</p>
-    <p class="ai-note" *ngIf="!loading && !failed && !servers.length">
-      None yet.
-    </p>
-    <p class="ai-note" *ngIf="servers.length > 0">
-      {{
-        selected.length
-          ? "Only these, and only where the caller's role has access."
-          : "None picked: every server the caller's role has access to."
-      }}
-    </p>
-    <df-picker-list
-      *ngIf="!loading && servers.length > 0"
-      noun="MCP servers"
-      testId="mcp-servers"
-      [items]="items"
-      [selected]="selected"
-      [truncated]="truncated"
-      [remoteSearch]="searchServers"
-      (toggle)="toggle($event)"></df-picker-list>
+    <ng-container *transloco="let t; read: 'aiMcpServers'">
+      <div class="ai-head">
+        <h2>{{ t('title') }}</h2>
+        <span *ngIf="servers.length">
+          {{
+            selected.length
+              ? t('some', { selected: selected.length, n: servers.length })
+              : t('all', { n: servers.length })
+          }}
+        </span>
+        <a [routerLink]="mcpCreateLink" class="mcp-servers__action">{{
+          t('connect')
+        }}</a>
+      </div>
+      <p class="ai-note" *ngIf="loading">{{ t('loading') }}</p>
+      <p class="ai-note bad" *ngIf="failed">{{ t('failed') }}</p>
+      <p class="ai-note" *ngIf="!loading && !failed && !servers.length">
+        {{ t('empty') }}
+      </p>
+      <p class="ai-note" *ngIf="servers.length > 0">
+        {{ t(selected.length ? 'onlyThese' : 'nonePicked') }}
+      </p>
+      <df-picker-list
+        *ngIf="!loading && servers.length > 0"
+        [noun]="t('noun')"
+        testId="mcp-servers"
+        [items]="items"
+        [selected]="selected"
+        [truncated]="truncated"
+        [remoteSearch]="searchServers"
+        (toggle)="toggle($event)"></df-picker-list>
+    </ng-container>
   `,
   styles: ["@use '../df-ai-section';"],
 })

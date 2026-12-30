@@ -29,10 +29,15 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'schema.relationships.field' | transloco }}</mat-label>
         <mat-select formControlName="field" required>
+          <df-select-search #fieldSearch></df-select-search>
           <mat-option
-            *ngFor="let option of fieldOptions; trackBy: trackByValue"
+            *ngFor="
+              let option of fieldOptions
+                | dfSearch: fieldSearch.query : '' : 'label';
+              trackBy: trackByValue
+            "
             [value]="option.value"
-            >{{ option.label }}</mat-option
+            ><span class="df-name">{{ option.label }}</span></mat-option
           >
         </mat-select>
         <mat-error>{{ errorOf('field') | transloco }}</mat-error>
@@ -44,10 +49,15 @@
           'schema.relationships.refServiceId' | transloco
         }}</mat-label>
         <mat-select formControlName="refServiceId" required>
+          <df-select-search #refServiceIdSearch></df-select-search>
           <mat-option
-            *ngFor="let option of serviceOptions; trackBy: trackByValue"
+            *ngFor="
+              let option of serviceOptions
+                | dfSearch: refServiceIdSearch.query : '' : 'label';
+              trackBy: trackByValue
+            "
             [value]="option.value"
-            >{{ option.label }}</mat-option
+            ><span class="df-name">{{ option.label }}</span></mat-option
           >
         </mat-select>
         <mat-error>{{ errorOf('refServiceId') | transloco }}</mat-error>
@@ -55,10 +65,15 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'schema.relationships.refTable' | transloco }}</mat-label>
         <mat-select formControlName="refTable" required>
+          <df-select-search #refTableSearch></df-select-search>
           <mat-option
-            *ngFor="let option of referenceTableOptions; trackBy: trackByValue"
+            *ngFor="
+              let option of referenceTableOptions
+                | dfSearch: refTableSearch.query : '' : 'label';
+              trackBy: trackByValue
+            "
             [value]="option.value"
-            >{{ option.label }}</mat-option
+            ><span class="df-name">{{ option.label }}</span></mat-option
           >
         </mat-select>
         <mat-error>{{ errorOf('refTable') | transloco }}</mat-error>
@@ -66,10 +81,15 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'schema.relationships.refField' | transloco }}</mat-label>
         <mat-select formControlName="refField" required>
+          <df-select-search #refFieldSearch></df-select-search>
           <mat-option
-            *ngFor="let option of referenceFieldOptions; trackBy: trackByValue"
+            *ngFor="
+              let option of referenceFieldOptions
+                | dfSearch: refFieldSearch.query : '' : 'label';
+              trackBy: trackByValue
+            "
             [value]="option.value"
-            >{{ option.label }}</mat-option
+            ><span class="df-name">{{ option.label }}</span></mat-option
           >
         </mat-select>
         <mat-error>{{ errorOf('refField') | transloco }}</mat-error>
@@ -84,10 +104,15 @@
             'schema.relationships.junctionServiceId' | transloco
           }}</mat-label>
           <mat-select formControlName="junctionServiceId" required>
+            <df-select-search #junctionServiceIdSearch></df-select-search>
             <mat-option
-              *ngFor="let option of serviceOptions; trackBy: trackByValue"
+              *ngFor="
+                let option of serviceOptions
+                  | dfSearch: junctionServiceIdSearch.query : '' : 'label';
+                trackBy: trackByValue
+              "
               [value]="option.value"
-              >{{ option.label }}</mat-option
+              ><span class="df-name">{{ option.label }}</span></mat-option
             >
           </mat-select>
           <mat-error>{{ errorOf('junctionServiceId') | transloco }}</mat-error>
@@ -97,10 +122,15 @@
             'schema.relationships.junctionTable' | transloco
           }}</mat-label>
           <mat-select formControlName="junctionTable" required>
+            <df-select-search #junctionTableSearch></df-select-search>
             <mat-option
-              *ngFor="let option of junctionTableOptions; trackBy: trackByValue"
+              *ngFor="
+                let option of junctionTableOptions
+                  | dfSearch: junctionTableSearch.query : '' : 'label';
+                trackBy: trackByValue
+              "
               [value]="option.value"
-              >{{ option.label }}</mat-option
+              ><span class="df-name">{{ option.label }}</span></mat-option
             >
           </mat-select>
           <mat-error>{{ errorOf('junctionTable') | transloco }}</mat-error>
@@ -110,10 +140,15 @@
             'schema.relationships.junctionField' | transloco
           }}</mat-label>
           <mat-select formControlName="junctionField" required>
+            <df-select-search #junctionFieldSearch></df-select-search>
             <mat-option
-              *ngFor="let option of junctionFieldOptions; trackBy: trackByValue"
+              *ngFor="
+                let option of junctionFieldOptions
+                  | dfSearch: junctionFieldSearch.query : '' : 'label';
+                trackBy: trackByValue
+              "
               [value]="option.value"
-              >{{ option.label }}</mat-option
+              ><span class="df-name">{{ option.label }}</span></mat-option
             >
           </mat-select>
           <mat-error>{{ errorOf('junctionField') | transloco }}</mat-error>
@@ -123,19 +158,24 @@
             'schema.relationships.junctionRefField' | transloco
           }}</mat-label>
           <mat-select formControlName="junctionRefField" required>
+            <df-select-search #junctionRefFieldSearch></df-select-search>
             <mat-option
-              *ngFor="let option of junctionFieldOptions; trackBy: trackByValue"
+              *ngFor="
+                let option of junctionFieldOptions
+                  | dfSearch: junctionRefFieldSearch.query : '' : 'label';
+                trackBy: trackByValue
+              "
               [value]="option.value"
-              >{{ option.label }}</mat-option
+              ><span class="df-name">{{ option.label }}</span></mat-option
             >
           </mat-select>
           <mat-error>{{ errorOf('junctionRefField') | transloco }}</mat-error>
         </mat-form-field>
       </div>
     </ng-container>
-    <mat-slide-toggle color="primary" formControlName="alwaysFetch">{{
+    <mat-checkbox formControlName="alwaysFetch">{{
       'schema.relationships.fetch' | transloco
-    }}</mat-slide-toggle>
+    }}</mat-checkbox>
     <df-disclosure
       [title]="'schema.relationships.api' | transloco"
       [(open)]="showApi">
@@ -148,7 +188,7 @@
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'schema.alias' | transloco }}</mat-label>
-            <input matInput formControlName="alias" />
+            <input matInput class="df-name" formControlName="alias" />
             <mat-hint>{{ 'schema.aliasHint' | transloco }}</mat-hint>
             <mat-error>{{ errorOf('alias') | transloco }}</mat-error>
           </mat-form-field>

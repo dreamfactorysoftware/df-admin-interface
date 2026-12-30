@@ -1,0 +1,297 @@
+<df-skeleton
+  *ngIf="state === 'loading'"
+  variant="table-row"
+  [count]="max || 6"></df-skeleton>
+
+<p *ngIf="state === 'failed'" class="problem" role="alert">
+  <span
+    >The calls could not be read<i class="df-square no" aria-hidden="true"></i
+  ></span>
+  <button type="button" class="act" (click)="load()">Try again</button>
+</p>
+
+<ng-container *ngIf="state === 'ready'">
+  <div class="bar">
+    <!-- What a page says about the list, on the line of its view. -->
+    <ng-content select="[beside]"></ng-content>
+    <div
+      *ngIf="canGroup"
+      class="df-segments"
+      role="group"
+      aria-label="Show calls">
+      <button
+        type="button"
+        data-testid="calls-grouped"
+        [attr.aria-pressed]="!singly"
+        (click)="setSingly(false)">
+        Equal calls together
+      </button>
+      <button
+        type="button"
+        data-testid="calls-single"
+        [attr.aria-pressed]="singly"
+        (click)="setSingly(true)">
+        By time
+      </button>
+    </div>
+  </div>
+
+  <ul
+    *ngIf="lines.length; else noLines"
+    class="df-list lines"
+    data-testid="calls">
+    <li *ngFor="let line of lines; trackBy: trackLine" data-testid="call">
+      <p *ngIf="line.before as text" class="before" data-testid="calls-before">
+        {{ text }}
+      </p>
+      <button
+        type="button"
+        class="line"
+        [class.line--named]="!line.who"
+        [attr.aria-expanded]="opened?.id === line.id"
+        (click)="toggle(line)">
+        <span *ngIf="line.who" class="who opens"
+          ><span class="df-name">{{ line.who }}</span></span
+        >
+        <span
+          class="what"
+          [class.what--tool]="line.of"
+          [class.opens]="!line.who">
+          <span *ngIf="line.what" class="table df-name">{{ line.what }}</span>
+          <span *ngIf="line.of" class="quiet table df-name">{{ line.of }}</span>
+          <code class="path">{{ line.path }}</code>
+        </span>
+        <span class="end">
+          <span class="df-numeric">{{ line.ending }}</span
+          ><i *ngIf="line.look" class="df-square no" aria-hidden="true"></i
+          >&ngsp;<span *ngIf="line.note" class="quiet note">{{
+            line.note
+          }}</span>
+        </span>
+        <span class="when quiet df-numeric">{{ line.when }}</span>
+      </button>
+
+      <div *ngIf="opened?.id === line.id && opened as o" class="open">
+        <p *ngIf="o.reason" data-testid="call-reason">{{ o.reason }}</p>
+        <df-found-nothing *ngIf="o.noRows" [of]="o.noRows"></df-found-nothing>
+        <df-call-log
+          *ngIf="o.log as id"
+          [call]="id"
+          [said]="o.reason"></df-call-log>
+        <p *ngIf="o.agent" data-testid="call-agent">
+          {{ o.agent }}
+          <df-agent-switch
+            *ngIf="!o.decision?.write && agentIn(line) as agent"
+            stopId="call-stop-agent"
+            [agent]="agent"
+            [busy]="busy"
+            [quiet]="true"
+            [short]="true"
+            (switched)="roleChanged(line)"></df-agent-switch>
+        </p>
+        <p *ngIf="o.person as name" data-testid="call-person">
+          {{ 'callPerson.line' | transloco: { name: name } }}
+        </p>
+        <p *ngIf="o.personal">{{ o.personal }}</p>
+        <p
+          *ngFor="let address of o.addresses; trackBy: trackIndex"
+          data-testid="call-address">
+          {{ address }}
+        </p>
+
+        <div class="scroll" tabindex="0" role="region" aria-label="Calls">
+          <table class="details" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Time</th>
+                <th role="columnheader" *ngIf="o.showPath" scope="col">Path</th>
+                <th role="columnheader" scope="col">Asked for</th>
+                <th role="columnheader" scope="col">Answer</th>
+                <th role="columnheader" scope="col" class="num">Rows</th>
+                <th role="columnheader" scope="col" class="num">ms</th>
+                <th role="columnheader" scope="col">Address</th>
+                <th role="columnheader" scope="col">Request number</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row" *ngFor="let d of o.details; trackBy: trackDetail">
+                <td role="cell" class="df-numeric">{{ d.at }}</td>
+                <td role="cell" *ngIf="o.showPath" data-label="Path">
+                  <code>{{ d.path }}</code>
+                </td>
+                <td role="cell" class="asked" data-label="Asked for">
+                  {{ d.asked || '–' }}
+                  <span *ngIf="d.via" class="quiet via">{{ d.via }}</span>
+                </td>
+                <td role="cell" class="df-numeric" data-label="Answer">
+                  {{ d.call.status }}
+                </td>
+                <td role="cell" class="num" data-label="Rows">
+                  {{ d.call.rows ?? '–' }}
+                </td>
+                <td role="cell" class="num" data-label="ms">
+                  {{ d.call.durationMs ?? '–' }}
+                </td>
+                <td role="cell" data-label="Address">
+                  <code>{{ d.call.clientIp || '–' }}</code>
+                </td>
+                <td role="cell" data-label="Request number">
+                  <code>{{ d.call.traceId || '–' }}</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button
+          *ngIf="o.more"
+          type="button"
+          class="act"
+          (click)="showDetails(o.details.length + 50)">
+          {{ o.more }} more
+        </button>
+
+        <div
+          *ngIf="waiting?.id === line.id && waiting as w; else decide"
+          class="decide">
+          <p role="status" class="waiting" data-testid="call-waiting">
+            {{ w.text || 'Allowed. Waiting for ' + w.name + ' to try again.'
+            }}<i
+              class="df-square"
+              [ngClass]="w.ok === null ? 'un' : w.ok ? 'on' : 'no'"
+              aria-hidden="true"></i>
+          </p>
+          <button
+            type="button"
+            class="act"
+            data-testid="call-undo"
+            (click)="takeBack(line)">
+            Undo
+          </button>
+        </div>
+        <ng-template #decide>
+          <ng-container *ngIf="o.decision as d">
+            <p *ngFor="let text of d.text; trackBy: trackIndex">{{ text }}</p>
+            <df-allow-values
+              *ngIf="d.choice as choice"
+              [choice]="choice"
+              [name]="d.name"
+              [(values)]="values"
+              [(picks)]="picks"></df-allow-values>
+            <div *ngIf="d.kind !== 'none'" class="decide">
+              <ng-container *ngIf="d.write">
+                <ng-container [ngTemplateOutlet]="keepIt"></ng-container>
+                <df-agent-switch
+                  *ngIf="agentIn(line) as agent"
+                  stopId="call-stop-agent"
+                  [agent]="agent"
+                  [busy]="busy"
+                  [short]="true"
+                  (switched)="roleChanged(line)"></df-agent-switch>
+              </ng-container>
+              <button
+                *ngIf="d.kind === 'allow'"
+                mat-stroked-button
+                type="button"
+                data-testid="call-allow"
+                [attr.aria-disabled]="busy || null"
+                (click)="allow(line)">
+                {{ allowWords(d.choice) }}
+              </button>
+              <a
+                *ngIf="d.kind === 'role' && o.roleLink"
+                class="act"
+                data-testid="call-change-role"
+                [routerLink]="o.roleLink"
+                >Edit the role</a
+              >
+              <ng-container
+                *ngIf="!d.write"
+                [ngTemplateOutlet]="keepIt"></ng-container>
+            </div>
+            <ng-template #keepIt>
+              <button
+                *ngIf="!d.kept; else keptRefused"
+                mat-stroked-button
+                type="button"
+                data-testid="call-keep"
+                (click)="keep(line, true)">
+                Keep refusing
+              </button>
+              <ng-template #keptRefused>
+                <span class="quiet">{{ d.kept }}</span>
+                <button type="button" class="act" (click)="keep(line, false)">
+                  Undo
+                </button>
+              </ng-template>
+            </ng-template>
+          </ng-container>
+        </ng-template>
+        <p *ngIf="o.keyLink || o.roleLink || o.columns" class="links">
+          <a
+            *ngIf="o.columns as to"
+            class="act"
+            data-testid="call-columns"
+            [routerLink]="to.path"
+            [queryParams]="to.query"
+            >{{ 'foundNothing.columns' | transloco }}</a
+          >
+          <a *ngIf="o.keyLink" class="act" [routerLink]="o.keyLink">Open key</a>
+          <a
+            *ngIf="o.roleLink && o.decision?.kind !== 'role'"
+            class="act"
+            [routerLink]="o.roleLink"
+            >Open role</a
+          >
+        </p>
+      </div>
+    </li>
+  </ul>
+  <ng-template #noLines>
+    <!-- One that is asked for by its number can still be in the log. -->
+    <df-call-log
+      *ngIf="filter.traceId as number"
+      class="none"
+      [number]="number"></df-call-log>
+    <df-no-calls
+      class="none"
+      data-testid="calls-none"
+      [none]="none"
+      [filter]="nearestTo"
+      [inPlace]="!!max"
+      [open]="testsShown"
+      (toggled)="showTests($event)"></df-no-calls>
+    <df-calls
+      *ngIf="testsShown && testsOf as tests"
+      class="tests"
+      data-testid="calls-tests"
+      [filter]="tests"
+      [max]="max"
+      [named]="named"
+      [version]="version"></df-calls>
+  </ng-template>
+
+  <p *ngIf="olderFailed" class="problem" role="alert">
+    Older calls could not be read<i class="df-square no" aria-hidden="true"></i>
+  </p>
+  <button
+    *ngIf="older"
+    mat-stroked-button
+    type="button"
+    class="older"
+    data-testid="calls-older"
+    [attr.aria-disabled]="reading"
+    (click)="readOlder()">
+    Older
+  </button>
+  <p *ngIf="note || allLink" class="foot">
+    <a
+      *ngIf="allLink"
+      class="act"
+      routerLink="/activity"
+      [queryParams]="allLink"
+      data-testid="calls-all"
+      >Show all</a
+    >
+    {{ note }}
+  </p>
+</ng-container>

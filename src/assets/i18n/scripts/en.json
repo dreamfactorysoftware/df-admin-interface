@@ -46,13 +46,13 @@
     "help": "Add the URL to the GitHub repository as a webhook: content type application/json, push events only. Each push clears the cached script.",
     "key": "API key",
     "generate": "Use shared key",
-    "url": "Payload URL",
-    "copy": "Copy URL"
+    "url": "Payload URL"
   },
   "missing": {
     "endpoint": "Choose an endpoint",
     "call": "Choose when it runs"
   },
   "noEvents": "This service has no events",
-  "loadingEvents": "Loading endpoints…"
+  "loadingEvents": "Loading endpoints…",
+  "api": "API"
 }

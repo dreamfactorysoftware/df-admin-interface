@@ -1,0 +1,239 @@
+<ng-container *ngIf="words()">
+  <p *ngIf="state() === 'failed'" role="alert" class="failed">
+    {{ 'rehearsal.failed' | transloco
+    }}<i class="df-square no" aria-hidden="true"></i>
+    <button type="button" class="act" (click)="again()">
+      {{ 'errors.tryAgain' | transloco }}
+    </button>
+  </p>
+  <p *ngIf="none()" class="nobody" role="status" data-testid="rehearsal-nobody">
+    {{ 'rehearsal.nobody' | transloco }}
+  </p>
+  <section
+    *ngIf="conclusion() as all"
+    class="program"
+    data-testid="conclusion"
+    role="status">
+    <div class="about">
+      <h3>{{ 'rehearsal.' + all.head.key | transloco: all.head.params }}</h3>
+      <p *ngFor="let note of all.notes; trackBy: trackSaid" class="note">
+        {{ 'rehearsal.' + note.key | transloco: note.params }}
+      </p>
+      <p class="do">
+        <button
+          type="button"
+          class="act"
+          data-testid="conclusion-open"
+          [attr.aria-expanded]="detailed()"
+          (click)="detailed.set(!detailed())">
+          {{ 'rehearsal.details' | transloco }}
+        </button>
+      </p>
+    </div>
+  </section>
+  <section
+    *ngFor="let program of listed(); trackBy: trackId"
+    class="program"
+    [class.single]="single() || isSaid()"
+    [attr.data-testid]="'program-' + program.id"
+    [attr.data-state]="state() === 'looking' ? 'looking' : program.state">
+    <div class="about">
+      <h3
+        *ngIf="isHeaded(program)"
+        data-testid="verdict"
+        [class.cdk-visually-hidden]="
+          single() && program.state === 'stops' && !partly(program)
+        "
+        role="status">
+        <span class="who df-name">{{ program.name }}</span
+        >{{ program.colon }}&ngsp;<span *ngIf="!program.quiet || change">{{
+          'rehearsal.' + program.verdict.key | transloco: program.verdict.params
+        }}</span
+        ><i
+          *ngIf="
+            !single() &&
+            !isSaid() &&
+            state() !== 'looking' &&
+            program.light !== 'ok'
+          "
+          class="df-square"
+          aria-hidden="true"
+          [attr.data-st]="program.light"></i>
+      </h3>
+      <!-- What the owner of the program has to know, before how it is known. -->
+      <p
+        *ngIf="state() !== 'looking' && program.breaks as breaks"
+        data-testid="breaks">
+        <ng-container *ngIf="!isHeaded(program)"
+          >{{ program.name }}: </ng-container
+        >{{ breaks }}
+      </p>
+      <ng-container *ngIf="state() !== 'looking' && !isSaid()">
+        <p
+          *ngFor="let risk of program.risks; trackBy: trackSaid"
+          data-testid="program-risk">
+          {{ 'rehearsal.' + risk.key | transloco: risk.params }}
+        </p>
+      </ng-container>
+      <p *ngIf="state() === 'looking' && !program.quiet" class="note">
+        {{ 'rehearsal.looking' | transloco }}
+      </p>
+      <p
+        *ngFor="
+          let note of isSaid()
+            ? []
+            : isOpen(program)
+              ? program.notes
+              : program.breaks
+                ? []
+                : (program.notes | slice: 0 : 1);
+          trackBy: trackSaid
+        "
+        class="note"
+        data-testid="program-note">
+        {{ 'rehearsal.' + note.key | transloco: note.params }}
+      </p>
+      <p
+        *ngIf="!editing?.oneColumn && !isSaid() && program.like as name"
+        class="note"
+        data-testid="program-like">
+        {{ 'rehearsal.like' | transloco: { name } }}
+      </p>
+      <df-record
+        *ngFor="
+          let table of showsRecord(program) ? program.tables : [];
+          trackBy: trackId;
+          let i = index
+        "
+        [rows]="table.rows"
+        [rest]="editing?.oneColumn ? [] : table.rest"
+        [path]="editing?.oneColumn ? '' : table.path"
+        [folded]="i > 0"
+        [name]="program.name"
+        [picks]="program.editable && !!editing?.picks"
+        [forms]="program.editable && !!editing?.forms"
+        [locked]="!!editing?.locked"
+        [alsoMasked]="editing?.alsoMasked ?? empty"
+        [decide]="program.editable ? (editing?.decide ?? null) : null"
+        [api]="
+          program.editable ? labels.get(table.service) || table.service : ''
+        "
+        [table]="table.table"
+        (unfolded)="read(table)"
+        (pick)="
+          pick.emit({
+            program: program.id,
+            row: $event.row,
+            values: $event.values,
+            format: $event.format,
+          })
+        "
+        (mend)="mend.emit($event.id)"
+        (decided)="decided.emit($event)"></df-record>
+      <ul
+        *ngIf="
+          showsRecord(program) &&
+          (partly(program) || looking() === program.id) &&
+          program.caller.recorded.length
+        "
+        class="kinds"
+        data-testid="program-kinds">
+        <li *ngFor="let kind of kindsOf(program); trackBy: trackIndex">
+          <code
+            >{{ kind.verb }} {{ wordsOf(kind)
+            }}<small *ngIf="kind.shape as shape">{{ shape }}</small></code
+          >
+          <span>{{
+            'rehearsal.calls' + (kind.calls === 1 ? 'One' : '')
+              | transloco: { n: kind.calls }
+          }}</span>
+          <span>{{
+            statusOf(kind) || ('rehearsal.kind.' + kind.status | transloco)
+          }}</span>
+        </li>
+      </ul>
+      <p
+        *ngIf="!isSaid() && (program.folds || program.more || canTell(program))"
+        class="do">
+        <button
+          *ngIf="program.folds || program.more"
+          type="button"
+          class="act"
+          data-testid="program-open"
+          [attr.aria-expanded]="isOpen(program)"
+          [attr.aria-label]="
+            ('rehearsal.details' | transloco) + ': ' + program.name
+          "
+          (click)="toggle(program)">
+          {{ 'rehearsal.details' | transloco }}
+        </button>
+        <button
+          *ngIf="canTell(program)"
+          type="button"
+          class="act"
+          data-testid="tell-owner"
+          [attr.aria-expanded]="telling()?.id === program.id"
+          [attr.aria-label]="
+            ('rehearsal.tell.open' | transloco) + ': ' + program.name
+          "
+          (click)="tell(program)">
+          {{ 'rehearsal.tell.open' | transloco }}
+        </button>
+        <button
+          *ngIf="
+            canTell(program) &&
+            (isOpen(program) || !(program.folds || program.more)) &&
+            !partly(program) &&
+            program.caller.recorded.length
+          "
+          type="button"
+          class="act"
+          data-testid="program-calls"
+          [attr.aria-expanded]="looking() === program.id"
+          (click)="looking.set(looking() === program.id ? '' : program.id)">
+          {{ 'rehearsal.itsCalls' | transloco }}
+        </button>
+      </p>
+      <div *ngIf="telling()?.id === program.id" class="tell">
+        <textarea
+          #text
+          rows="9"
+          data-testid="tell-text"
+          [attr.aria-label]="'rehearsal.tell.open' | transloco"
+          [value]="telling()?.text"
+          (input)="copied.set(null)"></textarea>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="tell-copy"
+          (click)="copy(text.value)">
+          {{
+            (copied() === 'yes' ? 'giveAccess.copied' : 'rehearsal.tell.copy')
+              | transloco
+          }}
+        </button>
+        <span *ngIf="copied() === 'failed'" role="alert">{{
+          'giveAccess.texts.failed' | transloco
+        }}</span>
+      </div>
+    </div>
+  </section>
+  <p *ngIf="more()" class="note">
+    {{ 'rehearsal.more' | transloco: { n: more() } }}
+  </p>
+  <section
+    *ngFor="let program of today().named; trackBy: trackName"
+    class="program"
+    data-testid="as-today">
+    <div class="about">
+      <h3>
+        <span class="who df-name">{{ program.name }}</span
+        >&ngsp;<span>{{ 'rehearsal.same' | transloco }}</span>
+      </h3>
+      <p class="note">{{ 'rehearsal.' + program.note.key | transloco }}</p>
+    </div>
+  </section>
+  <p *ngIf="today().others as names" class="note" data-testid="also-as-today">
+    {{ 'rehearsal.asToday' | transloco: { names } }}
+  </p>
+</ng-container>

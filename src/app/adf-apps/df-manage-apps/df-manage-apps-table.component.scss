@@ -1,28 +1,49 @@
-.state {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-}
 .key {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--df-gap-item);
 
-  /* One line: the value may wrap anywhere, and the table would stack it. */
-  df-secret {
-    max-width: 130px;
+  /* A shown key takes two lines of its 64 characters, not one per word. */
+  code {
+    flex: none;
+    width: 32ch;
+    font: var(--df-type-note);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .covered {
+    width: auto;
+    font-size: inherit;
+    color: var(--df-text-2);
+    letter-spacing: 0.15em;
     white-space: nowrap;
+    user-select: none;
   }
 }
 
+.refused {
+  display: block;
+}
+td:has(.refused) {
+  padding-block: var(--df-gap-control);
+}
+.refused,
+.since {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.since {
+  margin: var(--df-gap-item) 0 0;
+}
+
 .df-meter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  // The bar is above the words, so that they have the whole width.
+  display: grid;
+  gap: var(--df-gap-control);
+  padding: var(--df-gap-control) 0;
+  white-space: normal;
 }
 .df-meter-track {
-  width: 72px;
   height: 4px;
   background: var(--df-surface-2);
 }
@@ -46,8 +67,10 @@
   }
 }
 
-.word {
-  /* Below the name, past the light. */
-  padding-left: 28px;
-  color: var(--df-text-2);
+.stopped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-item);
 }

@@ -1,7 +1,9 @@
+@use '../../../styles/screens' as *;
 @use '../../shared/components/df-rows' as *;
 
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 @include df-rows('access');
@@ -9,11 +11,16 @@
 /* Each access row is a tbody of its own, so its filters stay with it. */
 .access tbody {
   tr.detail {
-    border-top: 0;
-
     td {
-      padding: 0 0 12px;
+      padding: 0 0 var(--df-gap-control);
     }
+  }
+  /* Ink only where the list begins, and no line inside a row. */
+  &:not(:first-of-type) {
+    border-top: 0;
+  }
+  tr:has(+ .detail) {
+    border-bottom: 0;
   }
 }
 
@@ -21,11 +28,11 @@
   width: 20%;
 }
 .path mat-select {
-  font-family: var(--df-font-mono);
+  font: var(--df-type-code);
 }
 
 .beside {
-  margin-left: 8px;
+  margin-left: var(--df-gap-item);
   color: var(--df-text-2);
 }
 .note {
@@ -35,25 +42,26 @@
 .filter {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  max-width: 880px;
-  margin-bottom: 8px;
+  gap: var(--df-gap-control);
+  /* design: three fields and their joining word in one line */
+  max-width: 960px;
+  margin-bottom: var(--df-gap-control);
 
   .join {
     flex: 0 0 96px;
     color: var(--df-text-2);
   }
   .operator {
-    flex: 0 0 136px;
+    flex: 0 0 var(--df-field-s);
   }
 }
 
 mat-error {
-  margin-top: 4px;
-  font-size: var(--df-font-size-xs);
+  margin-top: var(--df-gap-word);
+  font: var(--df-type-small);
 }
 
-@media (max-width: 1100px) {
+@include narrow-part {
   @include df-rows-stacked('access');
 
   .access tbody tr.detail {
@@ -64,7 +72,7 @@ mat-error {
     flex-wrap: wrap;
 
     mat-form-field {
-      flex: 1 1 140px;
+      flex: 1 1 var(--df-field-s);
     }
   }
 }

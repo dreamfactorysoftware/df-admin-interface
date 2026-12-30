@@ -3,7 +3,7 @@
   "selectTable": "Choose a table.",
   "noTables": "No tables.",
   "noData": "This table is empty.",
-  "retry": "Retry",
+  "retry": "Try again",
   "tables": "Tables",
   "searchTables": "Search tables",
   "rowsPerPage": "Rows",
@@ -13,10 +13,10 @@
   "quickSearch": "Search this page",
   "searchDatabases": "Search databases",
   "noMatches": "Nothing matches.",
-  "masked": "Masked",
-  "maskingFilter": "Conditions on masked columns match no rows: {{cols}}",
+  "masked": "Covered",
+  "maskingFilter": "Conditions on covered columns match no rows: {{cols}}",
   "maskingFilterAll": "A filter data masking could not check matched no rows",
-  "maskingSort": "Sort ignored on masked columns: {{cols}}",
+  "maskingSort": "Sort ignored on covered columns: {{cols}}",
   "maskingMore": "+{{count}} more",
   "createDatabase": "Connect a database",
   "databases": "Databases",
@@ -25,8 +25,13 @@
   "copyUrl": "Copy URL",
   "key": "Key",
   "copyCurl": "Copy curl",
-  "parameters": "Parameters",
-  "related": "Related",
+  "with": {
+    "title": "With",
+    "more": "{{n}} more",
+    "failed": "Its columns could not be read.",
+    "unread": "The key {{key}} does not read {{table}}. With it, this call is refused.",
+    "save": "Save as endpoint"
+  },
   "filteredBy": "Filtered by",
   "cannotRead": "Cannot read {{table}}",
   "noRowsMatch": "No rows match.",
@@ -40,7 +45,7 @@
   "filterBy": "Filter {{column}}",
   "recordCount": "{{count}} records",
   "filtered": "(filtered)",
-  "hiddenColumns": "{{count}} columns hidden",
+  "hiddenColumns": "Hidden columns: {{count}}",
   "pageOf": "Page {{page}} of {{pages}}",
   "firstPage": "First page",
   "previousPage": "Previous page",
@@ -76,31 +81,31 @@
       "admin": "None."
     },
     "sight": {
-      "clear": "In the clear",
-      "partly": "Partly masked",
-      "masked": "Masked",
+      "clear": "Real values",
+      "partly": "Some real values",
+      "masked": "Covered",
       "unknown": "Not known",
-      "none": "None"
+      "none": "None",
+      "check": "Covered, some to check",
+      "undecided": "Undecided columns, as stored"
     },
     "through": {
       "key": "Role {{names}}",
-      "person": "Role {{names}}",
       "agent": "Through {{names}}"
     },
-    "adminsOnly": "Admins only",
-    "changesToo": "Also changes rows",
+    "changesToo": "Also writes or deletes rows",
     "someRows": "Only some rows",
     "used": "Used {{when}}",
     "never": "Never used",
     "stopped": "Stopped, reads nothing now: {{names}}.",
     "unusedRole": "could read it, but no key has this role.",
     "roleless": "Without a role, usable only by admins and users who are signed in: {{names}}.",
-    "peopleWithoutRole": "{{count}} without a role of their own. They read what the key they use can read.",
+    "peopleWithoutRole": "Without a role of their own, they read what the key they use can read: {{names}}.",
     "export": "Export CSV",
     "exported": "{{file}} was downloaded.",
     "give": "Give access",
     "reads": "Reads",
-    "readsAndChanges": "Reads and changes",
+    "readsAndChanges": "Reads, and writes or deletes",
     "nobody": "Nobody",
     "notKnown": "Could not be read",
     "kind": {
@@ -120,21 +125,36 @@
       "personalColumns": "Personal data columns",
       "personalData": "Personal data",
       "lastUsed": "Last used (UTC)",
-      "calls": "Calls in 30 days",
+      "calls": "Calls that were not refused in 30 days, with tests",
       "checkedAt": "Checked at (UTC)",
       "checkedBy": "Checked by"
-    }
+    },
+    "way": {
+      "key": "With the key {{name}}",
+      "person": "Signed in as {{name}}",
+      "admin": "Signed in as an admin"
+    },
+    "noRole": "No role of their own",
+    "person": {
+      "key": "Only with a key such as {{names}}.",
+      "none": "Not now: no working key has this role.",
+      "never": "Never signed in.",
+      "signedIn": "Last signed in {{when}}."
+    },
+    "lastTest": "Last call was a test, {{when}}"
   },
   "personal": {
     "holds": "Personal data: {{columns}}.",
-    "oneGets": "1 key gets it in the clear.",
-    "manyGet": "{{count}} keys get it in the clear.",
-    "noneGets": "No key gets it in the clear.",
+    "oneGets": "1 key gets real values.",
+    "manyGet": "{{count}} keys get real values.",
+    "noneGets": "No key gets real values.",
     "show": "Show values",
     "hide": "Hide values",
-    "mask": "Review masking",
+    "mask": "Data masking",
     "mark": "Personal",
-    "hidden": "Hidden on this page"
+    "hidden": "Real value, covered on this screen",
+    "check": "To check: {{columns}}",
+    "markCheck": "To check"
   },
   "fixConnection": "Fix connection",
   "start": {
@@ -155,5 +175,9 @@
     "running": "Importing",
     "exists": "There is already a table with this name. Choose another name."
   },
-  "changeFields": "Change its fields"
+  "changeFields": "Change its fields",
+  "oneRecord": "1 record",
+  "allDatabases": "All databases",
+  "allTables": "All tables",
+  "primaryMark": "Key"
 }

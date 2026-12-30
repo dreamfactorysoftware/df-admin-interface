@@ -1,0 +1,277 @@
+<ng-container *ngIf="ready(); else before">
+  <ng-container *ngIf="starting(); else filled">
+    <ng-container *ngComponentOutlet="$any(start$ | async)"></ng-container>
+  </ng-container>
+</ng-container>
+
+<ng-template #filled>
+  <df-table-page
+    *ngIf="tablePlace() as place; else rulesView"
+    [api]="place.api"
+    [table]="place.table"></df-table-page>
+</ng-template>
+
+<ng-template #rulesView>
+  <ng-container *ngIf="rules.book() as book">
+    <df-cell-open
+      *ngIf="cell() as open; else top"
+      [book]="book"
+      [cell]="open"
+      (closed)="close()">
+      <df-cell-actions
+        [book]="book"
+        [cell]="open"
+        [list]="listed()"
+        (changed)="close()"></df-cell-actions>
+    </df-cell-open>
+    <ng-template #top>
+      <header>
+        <ng-container *ngIf="headline() as head">
+          <!-- A table somebody asked for is the subject; what is broken stays
+               in sight above it. -->
+          <ng-container *ngIf="foundLine() as found; else situation">
+            <p *ngIf="head.tone === 'no'" class="above">
+              {{ head.text
+              }}<df-mark [tone]="'no'" [word]="head.word" [quiet]="true">
+              </df-mark>
+              {{ head.then }}
+              <button
+                *ngIf="head.again"
+                type="button"
+                class="act"
+                [attr.aria-disabled]="checking() || null"
+                (click)="check()">
+                {{ 'rules.table.again' | transloco }}
+              </button>
+            </p>
+            <h1
+              class="df-title df-headline"
+              tabindex="-1"
+              data-testid="rules-headline">
+              {{ found.text
+              }}<df-mark
+                *ngIf="found.open; else stop"
+                tone="un"
+                [word]="'rules.mark.noReason' | transloco"
+                [quiet]="true"></df-mark
+              ><ng-template #stop>.</ng-template>
+            </h1>
+          </ng-container>
+          <ng-template #situation>
+            <div class="first">
+              <h1
+                class="df-title df-headline"
+                tabindex="-1"
+                data-testid="rules-headline">
+                {{ head.text
+                }}<df-mark
+                  *ngIf="head.tone as tone"
+                  [tone]="tone"
+                  [word]="head.word"
+                  [quiet]="true"></df-mark>
+              </h1>
+              <button
+                *ngIf="head.again"
+                mat-stroked-button
+                type="button"
+                data-testid="rules-check"
+                [attr.aria-disabled]="checking() || null"
+                (click)="check()">
+                {{ 'rules.table.again' | transloco }}
+              </button>
+              <ng-container *ngIf="head.lead as lead">
+                <a
+                  *ngIf="lead.door as door"
+                  mat-stroked-button
+                  data-testid="rules-lead"
+                  [routerLink]="door.path"
+                  [queryParams]="door.query"
+                  [attr.aria-label]="lead.action + ': ' + lead.text"
+                  >{{ lead.action }}</a
+                >
+                <button
+                  *ngIf="lead.news"
+                  type="button"
+                  class="act"
+                  data-testid="rules-lead-done"
+                  [attr.aria-label]="
+                    ('home.tick' | transloco) + ': ' + lead.text
+                  "
+                  (click)="done(lead)">
+                  {{ 'home.tick' | transloco }}
+                </button>
+              </ng-container>
+            </div>
+            <p *ngIf="head.then" role="status" data-testid="rules-then">
+              {{ head.then }}
+              <ng-container *ngIf="over() as text"
+                >{{ text }}&ngsp;</ng-container
+              >
+              <ng-container *ngIf="server() as it"
+                ><a
+                  class="df-link"
+                  data-testid="rules-server"
+                  [routerLink]="healthDoor.path"
+                  >{{ it.ok ? it.text : ('home.health.open' | transloco) }}</a
+                >.</ng-container
+              >
+              <button
+                *ngIf="!head.again && health.check()?.at"
+                type="button"
+                class="act"
+                data-testid="rules-check"
+                (click)="check()">
+                {{ 'home.health.again' | transloco }}
+              </button>
+            </p>
+          </ng-template>
+        </ng-container>
+        <p *ngIf="newsFailed()" role="alert">
+          {{ 'home.newsFailed' | transloco }}
+        </p>
+        <div class="last">
+          <div class="waits">
+            <df-rules-news
+              *ngIf="waiting().length"
+              [items]="waiting()"
+              [busy]="busy()"
+              (apply)="apply($event)"
+              (done)="done($event)"></df-rules-news>
+            <p>
+              <ng-container *ngIf="nothing()">{{
+                'rules.wait.nothing' | transloco
+              }}</ng-container>
+              <ng-container *ngIf="others() as asked">
+                {{ asked.text }}
+                <button
+                  type="button"
+                  class="act"
+                  data-testid="rules-remind"
+                  [attr.aria-disabled]="!!busy() || null"
+                  (click)="remind(asked.questions)">
+                  {{
+                    'rules.others.' +
+                      (mails() ? 'remind' : 'copy') +
+                      (asked.name ? 'One' : 'All')
+                      | transloco: { who: asked.name }
+                  }}
+                </button>
+              </ng-container>
+              <span *ngIf="changed() as made" data-testid="rules-changed">
+                {{ made.lead }}
+                <a
+                  class="df-link"
+                  [routerLink]="made.door.path"
+                  [queryParams]="made.door.query"
+                  >{{ made.text }}</a
+                >.
+              </span>
+              <span role="status">{{ reminded() }}</span>
+            </p>
+          </div>
+          <div class="do">
+            <df-rules-filter
+              *ngIf="filters()"
+              [only]="only()"
+              [personal]="personal()"
+              [narrowed]="narrowed()"
+              (chosen)="go({ only: $event })"
+              (cleared)="clear()"></df-rules-filter>
+            <a
+              class="act"
+              data-testid="rules-show"
+              [routerLink]="show().path"
+              [queryParams]="show().query"
+              >{{ 'rules.page.show' | transloco }}</a
+            >
+            <a
+              class="act"
+              data-testid="rules-add-caller"
+              [routerLink]="addCaller.path"
+              >{{ 'rules.page.addCaller' | transloco }}</a
+            >
+            <a
+              *ngIf="agents() as path"
+              class="act"
+              data-testid="rules-agents"
+              [routerLink]="path"
+              >{{ 'rules.page.agents' | transloco }}</a
+            >
+            <a
+              *ngIf="stopKey() as door"
+              class="act"
+              data-testid="rules-stop-key"
+              [routerLink]="door.path"
+              >{{ 'rules.page.stopKey' | transloco }}</a
+            >
+          </div>
+        </div>
+        <p *ngIf="wrong() as text" class="wrong" role="alert">
+          {{ text | transloco }}
+        </p>
+        <p *ngIf="unread().length as n" class="unread">
+          {{
+            'rules.page.unread.' + (n === 1 ? 'one' : 'other')
+              | transloco: { n, find: find() }
+          }}
+          <button type="button" class="act" (click)="readUnread()">
+            {{ 'rules.page.readThem' | transloco }}
+          </button>
+        </p>
+      </header>
+    </ng-template>
+    <p *ngIf="rules.state() === 'partly'" class="partly" role="alert">
+      {{ 'rules.partly' | transloco }}
+      <button type="button" class="act" (click)="rules.readAgain()">
+        {{ 'rules.table.again' | transloco }}
+      </button>
+    </p>
+    <df-rule-table
+      [book]="book"
+      [pinned]="rules.pinned()"
+      [found]="found()"
+      [only]="tableOnly()"
+      [callers]="callers()"
+      [apis]="apis()"
+      [tables]="tables()"
+      [notes]="notes()"
+      [at]="cell()"
+      [draft]="draft()"
+      (opened)="open($event)"
+      (pin)="rules.pin($event.id, $event.on)"
+      (unfold)="readTables($event)">
+      <a
+        tableFoot
+        class="act"
+        data-testid="rules-add-data"
+        [routerLink]="addData.path"
+        [queryParams]="addData.query"
+        >{{ 'rules.page.addData' | transloco }}</a
+      >
+    </df-rule-table>
+    <df-daily-tries></df-daily-tries>
+  </ng-container>
+</ng-template>
+
+<ng-template #before>
+  <h1 class="df-title df-headline" tabindex="-1">
+    {{ 'nav.home.header' | transloco }}
+  </h1>
+  <p *ngIf="rules.state() === 'failed'; else reading" role="alert">
+    {{ 'rules.failed' | transloco }}
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="rules-again"
+      (click)="rules.readAgain()">
+      {{ 'rules.table.again' | transloco }}
+    </button>
+  </p>
+  <ng-template #reading>
+    <p class="reading" role="status">
+      <span class="cdk-visually-hidden">{{
+        'rules.page.reading' | transloco
+      }}</span>
+    </p>
+  </ng-template>
+</ng-template>

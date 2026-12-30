@@ -1,56 +1,113 @@
+@use '../../../styles/screens' as *;
 @use '../mcp';
 
 .mcp-create {
-  max-width: 720px;
+  max-width: var(--df-measure);
 }
 .mcp-create-search {
-  margin-bottom: 12px;
+  margin-bottom: var(--df-gap-item);
 }
 .mcp-create-list {
-  max-height: 396px;
+  max-height: var(--df-scroll);
   overflow-y: auto;
 }
-.mcp-create-group {
-  background: var(--df-surface-2);
-}
-.mcp-create-api {
-  padding-left: 30px;
+/* The APIs of a kind stand below its checkbox, a little in. */
+.mcp-create-api mat-checkbox {
+  margin-left: var(--df-gap-block);
 }
 .mcp-note {
-  margin: 0 0 12px;
+  margin: 0 0 var(--df-gap-item);
   color: var(--df-text-2);
 }
-.df-list + .mcp-hint {
-  margin-top: 8px;
+.df-section > :is(.mcp-hint, mat-checkbox) {
+  display: block;
+  margin-top: var(--df-gap-item);
+}
+.mcp-create-drafts {
+  display: grid;
+  gap: var(--df-gap-control);
 }
 .mcp-create-consequence {
-  margin: 24px 0 0;
+  margin: var(--df-gap-block) 0 0;
+}
+.mcp-create-names {
+  margin: var(--df-gap-control) 0 0;
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+
+  code {
+    font: var(--df-type-code);
+    overflow-wrap: anywhere;
+  }
 }
 
-.mcp-create-clients {
-  max-width: 100%;
-  overflow-x: auto;
-}
 .mcp-create-new {
-  margin: 8px 0;
+  margin: 0 0 var(--df-gap-control);
 
   .df-form {
-    margin: 8px 0 8px 40px;
+    margin: var(--df-gap-control) 0 var(--df-gap-control) var(--df-gap-section);
 
-    @media (max-width: 599px) {
+    @include phone {
       margin-left: 0;
     }
   }
 }
-.mcp-create-reach {
+.mcp-create-tables {
   display: grid;
-  gap: 12px;
-  margin-top: 32px;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  margin: 0;
+  list-style: none;
 
-  p {
-    margin: 0;
-    font-size: var(--df-font-size-lg);
-    line-height: 1.4;
-    white-space: pre-line;
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--df-gap-item);
+    min-height: var(--df-control);
+  }
+
+  li mat-checkbox {
+    margin-left: var(--df-gap-section);
+  }
+}
+.mcp-create-personal {
+  color: var(--df-text-2);
+  font: var(--df-type-body);
+
+  @include phone {
+    width: 100%;
+    padding-left: var(--df-gap-section);
+  }
+}
+.mcp-create-warn {
+  display: block;
+  margin-top: var(--df-gap-item);
+}
+/* What pressing the button leads to, right beside it. */
+.mcp-create-reach {
+  flex: 1 1 280px;
+  margin: 0 0 0 var(--df-gap-control);
+  white-space: pre-line;
+}
+
+.mcp-create-admin {
+  display: block;
+  color: var(--df-text-2);
+}
+
+.mcp-create-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+}
+
+.mcp-create-roles {
+  margin-top: var(--df-gap-control);
+
+  summary {
+    padding: var(--df-gap-control) 0;
+    color: var(--df-text-2);
+    cursor: pointer;
   }
 }

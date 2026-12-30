@@ -10,7 +10,6 @@ import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service'
 import { CACHE_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { TranslocoService } from '@ngneat/transloco';
 import { MatDialog } from '@angular/material/dialog';
-import { faRefresh } from 'src/app/shared/icons';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { Actions } from 'src/app/shared/types/table';
 
@@ -45,7 +44,7 @@ export class DfCacheTableComponent extends DfManageTableComponent<CacheRow> {
   override columns = [
     {
       columnDef: 'label',
-      header: 'service',
+      header: 'api',
       cell: (row: CacheRow) => row.label,
     },
     {
@@ -58,7 +57,6 @@ export class DfCacheTableComponent extends DfManageTableComponent<CacheRow> {
     additional: [
       {
         label: 'cache.clear',
-        icon: faRefresh,
         function: (row: CacheRow) => this.clearCache(row),
       },
     ],

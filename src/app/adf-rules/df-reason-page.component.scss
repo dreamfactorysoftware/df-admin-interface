@@ -1,0 +1,144 @@
+@use '../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+h1 {
+  margin-bottom: var(--df-gap-item);
+}
+
+p {
+  margin: 0;
+}
+
+.note,
+.nobody {
+  color: var(--df-text-2);
+}
+
+.day {
+  max-width: var(--df-field-s);
+}
+
+.lacks {
+  color: var(--df-danger);
+  font: var(--df-type-note);
+
+  &:not(:empty) {
+    margin-top: var(--df-gap-word);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  margin: var(--df-gap-block) 0;
+}
+
+.nobody .act {
+  margin-left: var(--df-gap-item);
+}
+
+// Another way to answer that is not in force yet.
+.draft {
+  box-sizing: border-box;
+  max-width: 480px; /* design: as wide as a small dialog */
+  margin-bottom: var(--df-gap-block);
+  padding: var(--df-gap-item);
+  border: 1px dashed var(--df-draft-edge);
+  background: var(--df-field);
+
+  h2 {
+    margin: 0;
+    font: var(--df-type-lead);
+  }
+
+  small {
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--df-gap-control) var(--df-gap-item);
+    margin: var(--df-gap-item) 0;
+  }
+
+  dt {
+    color: var(--df-text-2);
+    overflow-wrap: anywhere;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--df-gap-item);
+  align-items: end;
+  max-width: var(--df-measure);
+  padding: var(--df-gap-control) 0;
+
+  .act {
+    min-height: var(--df-control);
+  }
+
+  .lacks {
+    grid-column: 1 / -1;
+  }
+}
+
+form {
+  margin-bottom: var(--df-gap-block);
+
+  button {
+    justify-self: start;
+  }
+}
+
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  align-items: center;
+  margin-bottom: var(--df-gap-block);
+
+  p {
+    flex: 1 0 100%;
+    max-width: var(--df-measure);
+  }
+
+  code {
+    overflow-wrap: anywhere;
+  }
+}
+
+.columns,
+.said {
+  margin: 0 0 var(--df-gap-control);
+  padding: 0;
+  list-style: none;
+  line-height: var(--df-control-word);
+}
+
+.columns {
+  columns: 280px 3;
+  overflow-wrap: anywhere;
+}
+
+.wrong {
+  color: var(--df-danger);
+}
+
+@include phone {
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

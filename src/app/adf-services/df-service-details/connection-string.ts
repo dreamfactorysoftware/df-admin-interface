@@ -1,3 +1,5 @@
+import { secretsIn } from 'src/app/shared/shell/line-text';
+
 /** What a connection string says, in the names of the config fields. */
 export interface ConnectionParts {
   /** The database it is for, when it says so: 'pgsql', 'mysql', ... */
@@ -63,23 +65,217 @@ const FIELD_OF: Record<string, string> = {
 };
 const FLAGS = new Set(['encrypt', 'trustServerCertificate']);
 
+const size = ({ values }: ConnectionParts) => Object.keys(values).length;
+/** One known word is not a connection string. */
+const reaches = (parts: ConnectionParts) =>
+  (size(parts) > 1 && !!parts.values['host']) || !!parts.values['dsn'];
+
 /**
  * Reads a URL (also JDBC), `Server=...;Database=...` and `host=... dbname=...`
- * strings, and lines such as `DB_HOST=...` or `Host: ...`. Null when the text
- * is none of these.
+ * strings, lines such as `DB_HOST=...` or `Host: ...`, and settings as people
+ * write them in a mail: `host claimsdb, port 5432`. Null when the text is none
+ * of these or names no server.
  */
 export function parseConnection(text: string): ConnectionParts | null {
   const input = text.trim().replace(/^(["'])([\s\S]*)\1$/, '$2');
+  const written = asWritten(input);
+  const spoken = settingsIn(input);
+  return spoken && reaches(spoken.parts) && certain(spoken)
+    ? larger(written, spoken.parts)
+    : written;
+}
+
+/** In one of the forms that programs use. */
+function asWritten(input: string): ConnectionParts | null {
   const parts = parseOracle(input) ?? parseUrl(input) ?? parsePairs(input);
   if (!parts) return null;
   splitHost(parts.values);
-  // One known word is not a connection string.
-  return Object.keys(parts.values).length > 1 && parts.values['host']
-    ? parts
-    : parts.values['dsn']
-      ? parts
-      : null;
+  return reaches(parts) ? parts : null;
 }
+
+/** An address says everything itself; of two lists the longer one is right. */
+const larger = (written: ConnectionParts | null, spoken: ConnectionParts) =>
+  written && (written.engine || size(written) >= size(spoken))
+    ? written
+    : spoken;
+
+/** A connection in a longer text. */
+export interface Found {
+  parts: ConnectionParts;
+  /** The text without it. */
+  rest: string;
+}
+
+/**
+ * What a text says about a connection, also where it is not all of it: a mail
+ * with an address in it, settings between other words, a user and a password
+ * without a host. Null when it says nothing one could connect with.
+ */
+export function readConnection(
+  text: string,
+  /** Among other words, where it can also be about something else. */
+  sure = false
+): Found | null {
+  const url = text.match(
+    /(?:jdbc:)?\b(?!https?:)[a-z][\w+.-]*:(?:\/\/|oracle:)\S+/i
+  )?.[0];
+  const address = url && /\s/.test(text.trim()) ? addressIn(url) : null;
+  if (address) {
+    const rest = text.replace(address.at, () => ' ');
+    const more = settingsIn(rest);
+    return {
+      parts: {
+        ...address.parts,
+        values: { ...more?.parts.values, ...address.parts.values },
+      },
+      rest: more?.rest ?? rest,
+    };
+  }
+  const whole = parseConnection(text);
+  const spoken = settingsIn(text);
+  if (whole && !(spoken && size(spoken.parts) === size(whole))) {
+    return { parts: whole, rest: '' };
+  }
+  if (!spoken || !(whole || size(spoken.parts) > 1)) return null;
+  return sure && !certain(spoken)
+    ? null
+    : { parts: whole ?? spoken.parts, rest: spoken.rest };
+}
+
+/** In a sentence, a comma or a stop may stand behind the address. */
+function addressIn(url: string): { parts: ConnectionParts; at: string } | null {
+  for (const at of [url.replace(/[)\]>"'.,;:!]+$/, ''), url]) {
+    const parts = parseConnection(at);
+    if (parts) return { parts, at };
+  }
+  return null;
+}
+
+/** Without them nobody gets a connection. A password is asked for as well,
+ *  but some databases do without. */
+export function missingIn({ engine, values }: ConnectionParts): string[] {
+  if (values['dsn']) return [];
+  return [
+    'host',
+    ...(engine === 'oracle' && values['serviceName'] ? [] : ['database']),
+    'username',
+    'password',
+  ].filter(name => values[name] === undefined || values[name] === '');
+}
+
+/** Of a text that names no kind of database: the one that usually listens on
+ *  its port. */
+const USUAL: Record<number, string> = {
+  5432: 'pgsql',
+  3306: 'mysql',
+  1433: 'sqlsrv',
+  1521: 'oracle',
+  27017: 'mongodb',
+};
+export const engineOf = ({ engine, values }: ConnectionParts) =>
+  engine ?? USUAL[Number(values['port'])] ?? null;
+
+interface Spoken extends Found {
+  /** Settings with a mark or an "is" between name and value. */
+  marked: number;
+}
+
+/** Two words beside each other can be anything. A password among them, marks,
+ *  or three of them make them settings. */
+const certain = ({ parts, marked }: Spoken): boolean =>
+  marked > 1 || 'password' in parts.values || size(parts) > 2;
+
+const KEYS =
+  /(?<![\w.@/-])(?:(?:db|database|mysql|postgres|pg)_)?(host[ _]?name|host|server[ _]?name|server|address|port[ _]?number|port|database[ _]?name|database|db[ _]?name|db|user[ _]?name|user[ _]?id|user|uid|login|schema|service[ _]?name)(?![\w.@/])/gi;
+/** Words of a sentence, which are no value of a setting. */
+const NO_VALUE =
+  /^(?:is|are|was|were|will|has|have|had|can|must|should|a|an|the|to|of|on|in|at|for|from|by|via|with|without|and|or|not|no|you|your|we|our|my|i|it|its|this|that|here|there|below|teams?|names?|hosts?|servers?|ports?|databases?|dbs?|users?|username|login|password|passwd|pwd|pass|schema|reads?|writes?|gets?|needs?|sees?|wants?)$/i;
+
+const KIND = /^(?:postgresql|mysql|mariadb|mssql|sqlserver|oracle|mongodb)$/i;
+
+/** Pairs of a name and a value, in any order, with commas, new lines or other
+ *  words between them. */
+function settingsIn(text: string): Spoken | null {
+  const values: ConnectionParts['values'] = {};
+  const taken: Array<[from: number, to: number, value: number]> = [];
+  let marked = 0;
+  const free = (at: number) =>
+    !taken.some(([from, to]) => at >= from && at < to);
+
+  // The same places that are covered on the screen.
+  for (const { from, to, named } of secretsIn(text)) {
+    if (!named) continue;
+    const key =
+      /[\w-]*(?:password|passwd|passphrase|pass|pwd|pw)[ \t]*(?:[=:]|is|->)?[ \t]*$/i.exec(
+        text.slice(0, from)
+      )?.[0];
+    if (!key) continue;
+    taken.push([from - key.length, to, from]);
+    if ('password' in values) continue;
+    values['password'] = text
+      .slice(from, to)
+      .replace(/^(["'{])([\s\S]*)["'}]$/, '$2');
+    if (/[=:]|\bis\b/.test(key)) marked++;
+  }
+  for (const match of text.matchAll(KEYS)) {
+    const start = match.index!;
+    if (!free(start)) continue;
+    const behind = text.slice(start + match[0].length);
+    const [gap, mark] =
+      /^[ \t]*(=|:|->|\bis\b|\bat\b|\bon\b)?[ \t]*(?:(?:at|on)[ \t]+)?/i.exec(
+        behind
+      ) ?? [];
+    if (!gap) continue;
+    const raw =
+      /^(?:"[^"\n]*"|'[^'\n]*'|\[[^\]\s]+\](?::\d+)?|[^\s;,]+(?:,\d+)?)/.exec(
+        behind.slice(gap.length)
+      )?.[0] ?? '';
+    const value = raw
+      .replace(/^(["'(<])(.*?)["')>]?$/, '$2')
+      .replace(/[)>.:!?]+$/, '');
+    if (
+      !value ||
+      NO_VALUE.test(value) ||
+      // "Database: PostgreSQL" is its kind.
+      (/^(?:database|db)$/i.test(match[1]) && KIND.test(value)) ||
+      !/^[\w[\\][\w.:,$@\\[\]/-]*$/.test(value)
+    ) {
+      continue;
+    }
+    const before = Object.keys(values).length;
+    put(values, match[1], value);
+    if (Object.keys(values).length === before) continue;
+    if (mark) marked++;
+    const at = start + match[0].length + gap.length;
+    taken.push([start, at + raw.length, at]);
+  }
+  if (!Object.keys(values).length) return null;
+  splitHost(values);
+  taken.sort(([a], [b]) => b - a);
+  const without = (begin: 0 | 2) =>
+    taken.reduce(
+      (left, one) => `${left.slice(0, one[begin])} ${left.slice(one[1])}`,
+      text
+    );
+  // "SQL Server db1": the name of the setting is part of it.
+  const engine =
+    engineNamed(without(2)) ?? engineNamed(String(values['host'] ?? ''));
+  const rest = without(0);
+  return { parts: { ...(engine && { engine }), values }, rest, marked };
+}
+
+const NAMED: ReadonlyArray<[RegExp, string]> = [
+  [/\b(?:postgres(?:ql)?|pgsql)\b/i, 'pgsql'],
+  [/\bmaria ?db\b/i, 'mariadb'],
+  [/\bmysql\b/i, 'mysql'],
+  [/\b(?:ms ?sql|sql ?server)\b/i, 'sqlsrv'],
+  [/\boracle\b/i, 'oracle'],
+  [/\bmongo ?(?:db)?\b/i, 'mongodb'],
+  [/\bdb2\b/i, 'ibmdb2'],
+  [/\bredshift\b/i, 'aws_redshift_db'],
+];
+const engineNamed = (text: string): string | undefined =>
+  NAMED.find(([name]) => name.test(text))?.[1];
 
 function parseUrl(input: string): ConnectionParts | null {
   const url = input.match(/^(?:jdbc:)?([a-z][\w+.-]*):\/\/([\s\S]*)$/i);

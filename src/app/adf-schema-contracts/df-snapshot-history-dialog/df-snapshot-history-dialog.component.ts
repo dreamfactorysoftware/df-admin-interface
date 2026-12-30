@@ -31,7 +31,7 @@ import { SnapshotHistoryEntry } from '../types';
         "></span>
     </h2>
     <mat-dialog-content>
-      <p *ngIf="error" role="alert">{{ error }}</p>
+      <p *ngIf="error" role="alert">{{ error | transloco }}</p>
       <p *ngIf="versions && !versions.length">
         {{ 'schemaContracts.historyDialog.empty' | transloco }}
       </p>
@@ -86,8 +86,8 @@ import { SnapshotHistoryEntry } from '../types';
         </tbody>
       </table>
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-stroked-button mat-dialog-close type="button">
+    <mat-dialog-actions>
+      <button mat-button mat-dialog-close type="button">
         {{ 'close' | transloco }}
       </button>
     </mat-dialog-actions>

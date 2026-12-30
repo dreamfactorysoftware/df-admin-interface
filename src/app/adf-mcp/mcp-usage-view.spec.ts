@@ -1,3 +1,5 @@
+import type { ToolCall } from 'src/app/shared/calls/calls.types';
+import { accessWithoutTests } from './mcp-access-api.service';
 import {
   McpUsage,
   clientCalls,
@@ -6,6 +8,7 @@ import {
   liveLine,
   newestFirst,
   toolActivity,
+  withoutTests,
 } from './mcp-usage-view';
 
 const usage: McpUsage = {
@@ -43,6 +46,11 @@ describe('liveLine', () => {
 
   it('is quiet until something was copied', () => {
     expect(liveLine(base)).toEqual({ state: 'none', text: 'No call yet.' });
+    const at = new Date();
+    at.setHours(2, 37, 0, 0);
+    expect(liveLine({ ...base, tested: at }).text).toMatch(
+      /^No client yet\. A call from this admin interface worked at .*2:37.*\.$/
+    );
   });
 
   it('waits once something was copied', () => {
@@ -68,7 +76,7 @@ describe('liveLine', () => {
         { ...base, calls: 3, before: 3, last: { name: 'Claims analyst', at } },
         at
       ).text
-    ).toMatch(/^Last call at .*, as Claims analyst\.$/);
+    ).toBe('Last call today 09:30, as Claims analyst.');
   });
 
   it('does not call a missing report "no call"', () => {
@@ -126,5 +134,64 @@ describe('newestFirst', () => {
         row('new', 1, '2026-12-02T10:00:00Z'),
       ]).map(r => r.name)
     ).toEqual(['new', 'old', 'undated', 'never']);
+  });
+});
+
+describe('tests from these pages', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 2, 10, minute));
+  const call = (minute: number, own: boolean, client = 'Web'): ToolCall =>
+    ({
+      at: at(minute),
+      console: own,
+      traceId: null,
+      tool: 'get_tables',
+      client,
+      appId: 4,
+      roleId: 3,
+      outcome: 'ok',
+    }) as unknown as ToolCall;
+  const report: McpUsage = {
+    total_requests: 3,
+    by_client: [
+      { client_id: null, client_name: 'Web', requests: 2 },
+      { client_id: null, client_name: 'admin', requests: 1 },
+    ],
+    by_tool: [{ tool_name: 'get_tables', requests: 3 }],
+  };
+
+  it('are left out of the counts, and of the last call', () => {
+    const calls = [call(9, true), call(5, false), call(1, true, 'admin')];
+    const now = withoutTests(report, calls);
+    expect(clientCalls(now)).toBe(1);
+    expect(now.last).toEqual({ name: 'Web', at: at(5) });
+    expect(
+      withoutTests(report, [call(9, true), call(8, true)]).last
+    ).toBeNull();
+    // An older server does not list them.
+    expect(withoutTests(report, null)).toBe(report);
+  });
+
+  it('are left out of what a role did', () => {
+    const access = {
+      roles: [
+        {
+          role_id: 3,
+          role_name: 'Web',
+          requests: 2,
+          denied: 0,
+          last_seen: at(9).toISOString(),
+        },
+      ],
+    } as unknown as Parameters<typeof accessWithoutTests>[0];
+    const role = (...calls: ToolCall[]) =>
+      accessWithoutTests(access, calls).roles[0];
+    expect(role(call(9, true), call(5, false))).toMatchObject({
+      requests: 1,
+      last_seen: at(5).toISOString(),
+    });
+    expect(role(call(9, true), call(8, true))).toMatchObject({
+      requests: 0,
+      last_seen: null,
+    });
   });
 });

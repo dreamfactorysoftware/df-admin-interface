@@ -5,6 +5,11 @@ import { DfSnackbarComponent } from 'src/app/shared/components/df-snackbar/df-sn
 import { BehaviorSubject } from 'rxjs';
 import { AppError } from '../utilities/app-error';
 
+export interface SnackbarLink {
+  text: string;
+  path: string;
+}
+
 const ERROR_DEDUPE_WINDOW_MS = 3000;
 
 @Injectable({
@@ -64,14 +69,16 @@ export class DfSnackbarService {
     this.isEditPage$.next(isEditPage);
   }
 
-  openSnackBar(message: string, alertType: AlertType) {
+  /** `link`: where what it says can be put right. */
+  openSnackBar(message: string, alertType: AlertType, link?: SnackbarLink) {
     this.snackBar.openFromComponent(DfSnackbarComponent, {
-      duration: 5000,
+      duration: link ? 10_000 : 5000,
       horizontalPosition: 'left',
       verticalPosition: 'bottom',
       data: {
         message,
         alertType,
+        ...(link && { link }),
       },
     });
   }

@@ -4,27 +4,6 @@ const midnight = (date: Date) => new Date(date).setHours(0, 0, 0, 0);
 const daysAgo = (date: Date, now: Date) =>
   Math.round((midnight(now) - midnight(date)) / DAY_MS);
 
-export interface SinceText {
-  /** today = here earlier today, never = first visit. */
-  when: 'today' | 'yesterday' | 'day' | 'never';
-  /** "Tuesday", "3 December" when a weekday would be ambiguous, or "14:02". */
-  day?: string;
-}
-
-export function sinceText(
-  last: Date | null,
-  now: Date,
-  locale: string
-): SinceText {
-  if (!last) return { when: 'never' };
-  const days = daysAgo(last, now);
-  if (days <= 0) return { when: 'today', day: clock(last, locale) };
-  return {
-    when: days === 1 ? 'yesterday' : 'day',
-    day: dayName(last, days, locale),
-  };
-}
-
 function dayName(date: Date, days: number, locale: string): string {
   return date.toLocaleDateString(
     locale,

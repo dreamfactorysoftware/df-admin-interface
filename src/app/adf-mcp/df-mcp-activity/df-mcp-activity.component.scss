@@ -1,16 +1,29 @@
+@use '../../../styles/screens' as *;
 @use '../mcp';
 
-.mcp-activity {
-  max-width: 880px;
+h2 {
+  margin: 0 0 var(--df-gap-item);
+  font: var(--df-type-section);
+}
+.mcp-act-list {
+  max-width: var(--df-measure);
+}
+.mcp-act-problem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin: 0;
+}
+.mcp-act-part {
+  display: block;
 
-  h2 {
-    margin: 0 0 16px;
-    font-size: var(--df-font-size-xl);
+  &:not(:empty) {
+    margin-bottom: var(--df-gap-section);
   }
 }
 .mcp-activity-none {
   display: grid;
-  gap: 16px;
+  gap: var(--df-gap-item);
   justify-items: start;
 
   p {
@@ -18,44 +31,37 @@
   }
 }
 .mcp-act-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 16px;
-  min-height: var(--df-row-height);
-  padding: 6px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 132px; /* design: room for a date or two words */
+  align-items: baseline;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  padding: var(--df-inset) 0;
+
+  @include phone {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
 }
 .mcp-act-name {
   display: flex;
-  flex: 1 1 220px;
   flex-wrap: wrap;
-  gap: 0 12px;
+  align-items: baseline;
+  gap: 0 var(--df-gap-item);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .mcp-act-last {
-  min-width: 110px;
   color: var(--df-text-2);
   text-align: right;
-
-  @media (max-width: 599px) {
-    text-align: left;
-  }
 }
 .mcp-act-do {
   display: flex;
-  align-items: center;
   justify-content: flex-end;
-  min-width: 230px;
-
-  @media (max-width: 599px) {
-    min-width: 0;
-    margin-left: -12px;
-  }
-}
-.mcp-act-bad {
-  color: var(--df-danger);
+  gap: var(--df-gap-item);
 }
 .mcp-act-foot {
-  margin-top: 12px;
+  margin-top: var(--df-gap-item);
 }

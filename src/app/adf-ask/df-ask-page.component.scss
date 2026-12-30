@@ -1,0 +1,233 @@
+@use '../../styles/screens' as *;
+
+table {
+  width: 100%;
+  margin-top: var(--df-gap-section);
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
+  font: var(--df-type-body);
+  text-align: left;
+}
+
+small {
+  display: block;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+thead th {
+  border-bottom: 1px solid var(--df-text);
+  vertical-align: top;
+}
+
+tbody th,
+tbody td {
+  border-bottom: 1px solid var(--df-border);
+}
+
+tbody td:not(.answer) {
+  font: var(--df-type-lead);
+}
+
+tbody th {
+  max-width: var(--df-field-m);
+  overflow-wrap: anywhere;
+}
+
+// What is not saved yet stands in a dashed column of its own.
+.draft {
+  width: 18%;
+  padding-left: var(--df-gap-item);
+  border-right: 1px dashed var(--df-draft-edge);
+  border-left: 1px dashed var(--df-draft-edge);
+  background: var(--df-field);
+}
+
+thead .draft {
+  border-top: 1px dashed var(--df-draft-edge);
+}
+
+tbody tr:last-child .draft {
+  border-bottom: 1px dashed var(--df-draft-edge);
+}
+
+.answer {
+  padding: var(--df-gap-item) 0 var(--df-gap-item) var(--df-gap-item);
+}
+
+thead .draft + th {
+  padding-left: var(--df-gap-item);
+}
+
+.none:not(:empty) {
+  margin-top: var(--df-gap-control);
+}
+
+.answer {
+  width: 50%;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--df-gap-control);
+    align-items: center;
+  }
+
+  select {
+    width: auto;
+  }
+
+  .wrong {
+    font: var(--df-type-note);
+
+    &:not(:empty) {
+      padding-top: var(--df-gap-word);
+    }
+  }
+}
+
+.why {
+  flex: 1 1 100%;
+}
+
+// Chosen is a line below the word, as in every group of buttons.
+.answer .choice[aria-pressed='true'] {
+  border-color: var(--df-text);
+  box-shadow: inset 0 -2px var(--df-text);
+}
+
+.after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+  align-items: center;
+  margin-top: var(--df-gap-block);
+
+  input {
+    width: var(--df-field-s);
+  }
+}
+
+.who {
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-item);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.said {
+  display: grid;
+  grid-template-columns: minmax(120px, var(--df-field-m)) minmax(0, 1fr);
+  max-width: var(--df-measure);
+  margin: var(--df-gap-section) 0 0;
+  border-top: 1px solid var(--df-text);
+
+  dt,
+  dd {
+    box-sizing: border-box;
+    min-height: var(--df-row);
+    margin: 0;
+    padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+
+  dt {
+    color: var(--df-text-2);
+  }
+
+  dd .quiet {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Too narrow for four columns: each value is a block of its own.
+@include narrow {
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table,
+  tbody,
+  tbody tr,
+  tbody th,
+  tbody td {
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    max-width: none;
+  }
+
+  tbody {
+    border-top: 1px solid var(--df-text);
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--df-gap-item) 0;
+    padding: var(--df-gap-item) 0;
+    border-bottom: 1px solid var(--df-border);
+  }
+
+  tbody th,
+  tbody td {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  tbody th,
+  .answer {
+    grid-column: 1 / -1;
+  }
+
+  tbody tr td[data-label] {
+    padding: var(--df-gap-control) var(--df-inset);
+    border: 1px solid transparent;
+
+    &:not(.draft) {
+      padding-left: 0;
+    }
+
+    &::before {
+      display: block;
+      color: var(--df-text-2);
+      content: attr(data-label);
+      font: var(--df-type-small);
+    }
+  }
+
+  tbody tr td.draft,
+  tbody tr:last-child .draft {
+    border: 1px dashed var(--df-draft-edge);
+  }
+}
+
+@include phone {
+  .answer .choice,
+  .answer select {
+    flex: 1 1 100%;
+  }
+
+  .said {
+    grid-template-columns: minmax(0, 1fr);
+
+    dt {
+      min-height: 0;
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
+    dd {
+      padding-top: 0;
+    }
+  }
+}

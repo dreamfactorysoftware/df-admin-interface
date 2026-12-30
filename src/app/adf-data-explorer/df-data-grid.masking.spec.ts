@@ -6,6 +6,12 @@
  * (X-DreamFactory-Masking-Rewrites), and nothing at all when the headers
  * are absent (OSS, Preview, unmasked use).
  */
+import { forgetShown } from './shown-values';
+import { NOTHING_MASKS } from 'src/app/shared/access/real-values';
+import {
+  realValues,
+  valuesCaller,
+} from 'src/app/shared/access/real-values.fixture';
 import {
   ComponentFixture,
   TestBed,
@@ -14,11 +20,12 @@ import {
 } from '@angular/core/testing';
 import { HttpHeaders, provideHttpClient } from '@angular/common/http';
 import {
+  HttpClientTestingModule,
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { SimpleChange } from '@angular/core';
 import { Translation, TranslocoTestingModule } from '@ngneat/transloco';
 import { of, throwError } from 'rxjs';
@@ -28,7 +35,7 @@ import {
   TableDataResponse,
 } from './services/data-explorer.service';
 import { TableReadersService } from './services/table-readers.service';
-import { DfGiveAccessDialog } from 'src/app/shared/access/df-give-access.component';
+import { DfGiveAccessDialog } from 'src/app/shared/access/df-give-access-dialog';
 import { ReaderSources } from './table-readers';
 import { readMaskingNotice } from './masking-notice';
 
@@ -47,7 +54,7 @@ const NOBODY: ReaderSources = {
   admins: [],
   agents: [],
   servers: [],
-  masking: { on: false, access: null },
+  values: NOTHING_MASKS,
 };
 
 describe('DfDataGridComponent and Data Masking headers', () => {
@@ -65,6 +72,7 @@ describe('DfDataGridComponent and Data Masking headers', () => {
   function create() {
     TestBed.configureTestingModule({
       imports: [
+        HttpClientTestingModule,
         DfDataGridComponent,
         NoopAnimationsModule,
         TranslocoTestingModule.forRoot({
@@ -95,12 +103,28 @@ describe('DfDataGridComponent and Data Masking headers', () => {
       getTableSchema: jest.fn(() =>
         of({ name: 'customers', field: [], related: [] })
       ),
+      hasApiBuilder: jest.fn(() => of(true)),
     };
     readers = {
-      sources: jest.fn(() => of(NOBODY)),
+      sourcesWithUse: jest.fn(() => of(NOBODY)),
       personal: jest.fn(() => of(new Map([['customers', []]]))),
     };
-    sessionStorage.clear();
+    forgetShown();
+  });
+
+  it('names what keys get as stored until somebody decides', () => {
+    const wait = { service: 'crm_mysql', table: 'customers', column: 'id' };
+    const key = valuesCaller('key', 1, {});
+    readers['sourcesWithUse'].mockReturnValue(
+      of({
+        ...NOBODY,
+        values: realValues([
+          { ...key, waiting: [wait, { ...wait, table: 'orders' }] },
+        ]),
+      })
+    );
+    create();
+    expect(fixture.componentInstance.undecided).toBe('id');
   });
 
   it('shows the columns of an empty table and says so when a filter matches nothing', () => {
@@ -142,7 +166,7 @@ describe('DfDataGridComponent and Data Masking headers', () => {
     expect(q('de-masked')).toBeNull();
     expect(q('de-masking-dropped')).toBeNull();
     expect(
-      el().querySelector('.masked-chip, .masking-note, .masked-col-icon')
+      el().querySelector('.masked-chip, .masking-note, .masked-col')
     ).toBeNull();
   });
 
@@ -151,7 +175,7 @@ describe('DfDataGridComponent and Data Masking headers', () => {
       new HttpHeaders({ 'X-DreamFactory-Masked-Fields': 'email' })
     );
     create();
-    expect(text(q('de-masked'))).toBe('Masked');
+    expect(text(q('de-masked'))).toBe('Covered');
     expect(q('de-masked')!.getAttribute('href')).toBe(
       '/api-security/data-masking?tab=access'
     );
@@ -170,11 +194,10 @@ describe('DfDataGridComponent and Data Masking headers', () => {
     const marked = Array.from(el().querySelectorAll('th.header-cell')).filter(
       th => th.querySelector('[data-testid="de-masked-col"]')
     );
-    expect(marked.map(th => text(th))).toEqual(['email', 'last_name']);
-    // Tooltip: the one word 'Masked', as the key icon says 'Primary Key'.
-    expect(q('de-masked-col')!.getAttribute('ng-reflect-message')).toBe(
-      'Masked'
-    );
+    expect(marked.map(th => text(th))).toEqual([
+      'email Covered',
+      'last_name Covered',
+    ]);
     const c = fixture.componentInstance;
     expect(c.isMaskedColumn('id')).toBe(false);
     // The app camelCases response keys: lastName is last_name.
@@ -217,12 +240,12 @@ describe('DfDataGridComponent and Data Masking headers', () => {
     const note = q('de-masking-dropped')!;
     expect(note.querySelectorAll('.masking-note-text').length).toBe(1);
     expect(text(note.querySelector('.masking-note-text'))).toBe(
-      'Conditions on masked columns match no rows: email · Sort ignored on masked columns: last name'
+      'Conditions on covered columns match no rows: email · Sort ignored on covered columns: last name'
     );
     expect(
       note.querySelector('.masking-note-text')!.getAttribute('title')
     ).toBe(
-      'Conditions on masked columns match no rows: email · Sort ignored on masked columns: last name'
+      'Conditions on covered columns match no rows: email · Sort ignored on covered columns: last name'
     );
     // The rows are filtered (to none): the footer says so, as without masking.
     expect(text(el().querySelector('.grid-footer .footer-info'))).toBe(
@@ -250,10 +273,10 @@ describe('DfDataGridComponent and Data Masking headers', () => {
     c.loadData();
     fixture.detectChanges();
     expect(text(q('de-masking-dropped')!.querySelector('span'))).toBe(
-      'Conditions on masked columns match no rows: email'
+      'Conditions on covered columns match no rows: email'
     );
     expect(text(el().querySelector('.grid-footer .footer-info'))).toBe(
-      '1 records (filtered)'
+      '1 record (filtered)'
     );
   }));
 
@@ -266,7 +289,7 @@ describe('DfDataGridComponent and Data Masking headers', () => {
     );
     create();
     expect(text(q('de-masking-dropped')!.querySelector('span'))).toBe(
-      'Sort ignored on masked columns: ssn'
+      'Sort ignored on covered columns: ssn'
     );
   });
 
@@ -290,6 +313,129 @@ describe('DfDataGridComponent and Data Masking headers', () => {
     expect(q('de-masking-dropped')).toBeNull();
   });
 
+  describe('with a related table', () => {
+    const relation = 'orders_by_customer_id';
+    beforeEach(() => {
+      api['getTableSchema'].mockImplementation((_: string, table: string) =>
+        of(
+          table === 'customers'
+            ? {
+                name: table,
+                field: [{ name: 'id' }],
+                related: [
+                  { name: relation, type: 'has_many', refTable: 'orders' },
+                ],
+              }
+            : {
+                name: table,
+                field: [{ name: 'total' }, { name: 'ssn' }],
+                related: [],
+              }
+        )
+      );
+    });
+    const choose = () => {
+      response = {
+        resource: [
+          {
+            id: 1,
+            last_name: 'Ruiz',
+            [relation]: [{ total: 5 }, { total: 7 }],
+          },
+          { id: 2, last_name: 'Cole', [relation]: [] },
+        ],
+        meta: { count: 2 },
+        masking: null,
+      };
+      q(`de-with-${relation}`)?.click();
+      fixture.detectChanges();
+    };
+    const asked = () => api['getTableData'].mock.calls.at(-1)[2];
+    const inAddress = () =>
+      Object.fromEntries(
+        new URL(fixture.componentInstance.buildApiUrl(), 'https://example.com')
+          .searchParams
+      );
+
+    it('shows its columns, and asks for just what the address says', () => {
+      create();
+      expect(asked()['related']).toBeUndefined();
+      choose();
+      expect(asked()).toMatchObject({
+        related: relation,
+        // What looks personal is not chosen by itself.
+        [`${relation}.fields`]: 'total',
+      });
+      expect(inAddress()).toEqual(asked());
+      const heads = Array.from(el().querySelectorAll('.header-name')).map(text);
+      expect(heads).toEqual(['id', 'last_name', `${relation}.total`]);
+      expect(text(el().querySelector('tbody tr'))).toContain('5, 7');
+
+      q(`de-with-${relation}`)?.click();
+      fixture.detectChanges();
+      expect(asked()['related']).toBeUndefined();
+    });
+
+    it('keeps the page and the shown columns in the address', () => {
+      create();
+      const c = fixture.componentInstance;
+      expect(inAddress()['offset']).toBeUndefined();
+      c.goToPage(2);
+      expect(inAddress()['offset']).toBe('100');
+      expect(asked()['offset']).toBe('100');
+      c.toggleColumn('email');
+      expect(inAddress()['fields']).toBe('id,last_name');
+    });
+
+    it('names a table that the key does not read', () => {
+      const rows = [
+        {
+          service: 'crm_mysql',
+          component: '_table/customers/*',
+          verbMask: 1,
+          requestorMask: 1,
+        },
+      ];
+      readers['sourcesWithUse'].mockReturnValue(
+        of({
+          ...NOBODY,
+          keys: [{ id: 3, name: 'Desk', active: true, apiKey: 'k', roleId: 8 }],
+          roles: [{ id: 8, name: 'Desk', active: true, rows }],
+        } as unknown as ReaderSources)
+      );
+      create();
+      expect(q('de-unread')).toBeNull();
+      choose();
+      expect(text(q('de-unread'))).toContain('Desk does not read orders');
+    });
+
+    it('hands what is on the screen to the API builder', () => {
+      create();
+      const go = jest
+        .spyOn(TestBed.inject(Router), 'navigate')
+        .mockResolvedValue(true);
+      choose();
+      fixture.componentInstance.toggleSort('id');
+      fixture.detectChanges();
+      q('de-save-endpoint')?.click();
+      expect(go.mock.calls[0][1]?.state?.['endpoint']).toEqual({
+        service: 'crm_mysql',
+        table: 'customers',
+        fields: ['id', 'last_name'],
+        path: '/customers',
+        limit: 50,
+        order: 'id ASC',
+        related: [{ name: relation, fields: ['total'] }],
+      });
+    });
+
+    it('offers no endpoint on a server without the builder', () => {
+      api['hasApiBuilder'].mockReturnValue(of(false));
+      create();
+      expect(q('de-save-endpoint')).toBeNull();
+    });
+  });
+
   describe('personal data the server sends as it is', () => {
     beforeEach(() => {
       readers['personal'].mockReturnValue(
@@ -297,7 +443,7 @@ describe('DfDataGridComponent and Data Masking headers', () => {
       );
     });
 
-    it('is marked and hidden until asked for, and stays shown for the session', () => {
+    it('is marked and hidden until asked for, and covered again once the page is left', () => {
       create();
       expect(text(q('de-personal-col'))).toBe('Personal');
       expect(el().textContent).not.toContain('EMAIL_7f3a');
@@ -312,6 +458,13 @@ describe('DfDataGridComponent and Data Masking headers', () => {
       TestBed.resetTestingModule();
       create();
       expect(el().textContent).toContain('EMAIL_7f3a');
+
+      // What the data explorer does when it is left.
+      forgetShown();
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      create();
+      expect(el().textContent).not.toContain('EMAIL_7f3a');
     });
 
     it('does not find rows by a hidden value', () => {
@@ -352,17 +505,13 @@ describe('DataExplorerService.getTableData masking headers', () => {
     const http = TestBed.inject(HttpTestingController);
     const got: TableDataResponse[] = [];
     svc
-      .getTableData('crm_mysql', 'customers', 25, 0)
+      .getTableData('crm_mysql', 'customers', { limit: '25' })
       .subscribe(r => got.push(r));
     svc
-      .getTableData(
-        'crm_mysql',
-        'customers',
-        25,
-        0,
-        undefined,
-        '(email like "%z%")'
-      )
+      .getTableData('crm_mysql', 'customers', {
+        limit: '25',
+        filter: '(email like "%z%")',
+      })
       .subscribe(r => got.push(r));
     const [plain, masked] = http.match(r =>
       r.url.endsWith('/crm_mysql/_table/customers')

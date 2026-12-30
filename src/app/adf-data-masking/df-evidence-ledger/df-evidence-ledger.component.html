@@ -12,7 +12,7 @@
       <li class="line total">
         <span class="pts df-numeric">{{ total }}</span>
         <span class="why verdict">{{
-          'dataMasking.verdict.' + detected | transloco
+          'dataMasking.filters.' + detected | transloco
         }}</span>
         <span
           class="meter"
@@ -58,12 +58,28 @@
       <dt>{{ 'dataMasking.ledger.decision' | transloco }}</dt>
       <dd class="decided">
         {{
-          (column.decidedBy
-            ? 'dataMasking.ledger.setBy'
-            : 'dataMasking.ledger.setByYou'
-          ) | transloco: { name: column.decidedBy, when: decidedAgo }
+          'dataMasking.' + decidedKey(column)
+            | transloco: { name: column.decidedBy, when: decidedAgo }
         }}
       </dd>
+      <ng-container
+        *ngIf="column.verdict === 'clear' && (canReason || column.reason)">
+        <dt>{{ 'dataMasking.reason.label' | transloco }}</dt>
+        <dd data-testid="dm-ledger-reason">
+          <span *ngIf="column.reason" class="reason">{{ column.reason }}</span>
+          <button
+            *ngIf="canReason"
+            type="button"
+            class="act"
+            (click)="editReason.emit()"
+            data-testid="dm-reason-edit">
+            {{
+              'dataMasking.reason.' + (column.reason ? 'edit' : 'add')
+                | transloco
+            }}
+          </button>
+        </dd>
+      </ng-container>
     </ng-container>
   </dl>
 </div>

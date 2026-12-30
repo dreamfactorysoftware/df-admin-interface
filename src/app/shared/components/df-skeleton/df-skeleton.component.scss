@@ -6,7 +6,7 @@
 .df-skeleton {
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-3);
+  gap: var(--df-inset);
 }
 
 .df-skeleton__bar {
@@ -42,19 +42,19 @@
   height: 120px;
 }
 .df-skeleton__bar--action {
-  height: var(--df-control-height);
+  height: var(--df-control);
   width: 33%;
 }
 
 .df-skeleton__unit--row {
   align-items: center;
-  border-bottom: 1px solid var(--df-border-2);
+  border-bottom: 1px solid var(--df-border);
   display: flex;
-  gap: var(--df-space-4);
+  gap: var(--df-gap-item);
   // The rows stand in for table rows, so they sit as close as those do.
-  margin-bottom: calc(-1 * var(--df-space-3));
-  min-height: var(--df-row-height);
-  padding: 0 var(--df-space-4);
+  margin-bottom: calc(-1 * var(--df-inset));
+  min-height: var(--df-row);
+  padding: 0 var(--df-gap-item);
 
   .df-skeleton__bar--cell {
     flex: 1;
@@ -74,6 +74,6 @@
   border-radius: var(--df-radius);
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-3);
-  padding: var(--df-space-5);
+  gap: var(--df-inset);
+  padding: var(--df-gap-block);
 }

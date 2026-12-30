@@ -1,0 +1,119 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+.caller {
+  align-items: start;
+  display: grid;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto;
+  padding-block: var(--df-gap-control);
+}
+
+.who {
+  display: grid;
+  gap: var(--df-gap-word);
+  // The name stands on the line of the buttons beside it.
+  padding-top: var(--df-gap-control);
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.about {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+div.switch {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-word) var(--df-gap-item);
+}
+
+p {
+  color: var(--df-text-2);
+  margin: 0;
+
+  &.wrong {
+    color: var(--df-text);
+  }
+}
+
+.what {
+  justify-self: end;
+  padding-top: var(--df-gap-control);
+}
+
+table {
+  border-collapse: collapse;
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--df-border);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
+  text-align: start;
+  vertical-align: top;
+  width: 33%;
+}
+
+tr:last-child > :is(th, td) {
+  border-bottom: 0;
+}
+
+thead th {
+  border-bottom: 1px solid var(--df-text) !important;
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+small {
+  color: var(--df-text-2);
+  display: block;
+  font: var(--df-type-note);
+}
+
+.quiet {
+  margin-top: var(--df-gap-item);
+
+  summary {
+    color: var(--df-text-2);
+  }
+
+  &[open] summary {
+    margin-bottom: var(--df-gap-control);
+  }
+}
+
+@include narrow {
+  .caller {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .what {
+    justify-self: start;
+  }
+}
+
+.suggested {
+  align-items: center;
+  color: var(--df-text-2);
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-top: var(--df-gap-word);
+
+  > span {
+    flex-basis: 100%;
+  }
+}

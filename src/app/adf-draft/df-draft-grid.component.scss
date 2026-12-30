@@ -1,0 +1,200 @@
+@use '../../styles/screens' as *;
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+col.name {
+  width: 240px;
+}
+
+th,
+td {
+  box-sizing: border-box;
+  height: var(--df-row-dense);
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
+  border-bottom: 1px solid var(--df-border);
+  font: var(--df-type-body);
+  text-align: left;
+  vertical-align: middle;
+}
+
+thead th {
+  padding-bottom: var(--df-gap-control);
+  border-bottom-color: var(--df-text);
+  vertical-align: top;
+
+  .note {
+    display: block;
+    font: var(--df-type-small);
+  }
+}
+
+tbody th {
+  color: var(--df-text-2);
+  overflow-wrap: anywhere;
+}
+
+.api th {
+  color: var(--df-text);
+}
+
+.note {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+// The draft: paper with a dashed edge, until it is live.
+.d {
+  padding-left: var(--df-gap-item);
+  border-right: 1px dashed var(--df-draft-edge);
+  background: var(--df-field);
+}
+
+th + .d {
+  border-left: 1px dashed var(--df-draft-edge);
+}
+
+thead .d {
+  border-top: 1px dashed var(--df-draft-edge);
+}
+
+tfoot .d {
+  border-bottom: 1px dashed var(--df-draft-edge);
+}
+
+tfoot {
+  th,
+  .o {
+    border-bottom: 0;
+  }
+}
+
+.o {
+  padding-left: var(--df-gap-item);
+}
+
+.column th {
+  padding-left: var(--df-gap-item);
+}
+
+td > button:not(.act) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .note {
+    display: inline-block;
+    text-decoration: none;
+  }
+}
+
+// The state first, then what can be done about it.
+.note + .plus,
+th > .act {
+  margin-left: var(--df-gap-control);
+}
+
+// Beside each other the names would be said as often as there are callers; the
+// line says them already.
+.black {
+  th {
+    color: var(--df-text);
+  }
+
+  .d {
+    /* design: the edge of the draft in white on the black band */
+    border-color: var(--df-cover-text);
+    background: var(--df-cover);
+    color: var(--df-cover-text);
+  }
+
+  .d .plus,
+  .d .note {
+    color: inherit;
+  }
+
+  button:focus-visible {
+    /* design: the ring in white on the black band */
+    outline-color: var(--df-cover-text);
+  }
+}
+
+.edit td {
+  padding: 0 var(--df-gap-item);
+  border-bottom-color: var(--df-text);
+  background: var(--df-field);
+}
+
+.find input {
+  max-width: var(--df-field-l);
+}
+
+.find .note {
+  display: block;
+}
+
+.limit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+  align-items: center;
+
+  input {
+    width: 96px; /* design: a number of five figures */
+  }
+
+  select {
+    width: auto;
+  }
+}
+
+.another {
+  max-width: var(--df-field-m);
+  margin-top: var(--df-gap-item);
+}
+
+@include narrow {
+  .several {
+    min-width: 760px; /* design: below this a column holds no name */
+  }
+}
+
+@include phone {
+  col.name {
+    width: 38%;
+  }
+
+  .several col.name {
+    width: 140px;
+  }
+
+  th,
+  td {
+    padding-right: var(--df-gap-control);
+  }
+
+  .d,
+  .o,
+  .column th {
+    padding-left: var(--df-gap-control);
+  }
+}

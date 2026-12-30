@@ -1,10 +1,16 @@
 import { KeyUse } from '../shared/news/news.types';
+import { aCall } from '../shared/calls/calls-testing';
+import { countOf } from '../shared/calls/call-counts';
+import { Used } from '../shared/calls/calls.types';
 import {
+  callRows,
   matchesKey,
   needsLook,
+  periodStart,
   shortTime,
   sortKeys,
   toCsv,
+  totals,
 } from './activity.logic';
 
 const now = new Date(2026, 11, 25, 15, 0);
@@ -12,6 +18,7 @@ const key = (name: string, extra: Partial<KeyUse> = {}): KeyUse => ({
   id: 1,
   name,
   active: true,
+  roleActive: true,
   createdAt: null,
   builtIn: false,
   lastUsedAt: null,
@@ -66,9 +73,98 @@ describe('activity', () => {
     expect(needsLook({ ...refused, active: false }, now)).toBe(false);
   });
 
+  it('leaves a stopped key and a role that is off in their place', () => {
+    const denied = { lastDeniedAt: new Date(2026, 11, 25), refusalOpen: true };
+    const stopped = key('b', {
+      ...denied,
+      active: false,
+      calledWhileStopped: true,
+    });
+    const off = key('c', { ...denied, roleActive: false });
+    expect([stopped, off].map(k => needsLook(k, now))).toEqual([false, false]);
+    expect(
+      sortKeys([stopped, off, key('a', { lastUsedAt: now })], now)[0].name
+    ).toBe('a');
+  });
+
   it('exports text that opens as text', () => {
     expect(toCsv([['a,b', 'say "x"', -3, '=1+1', null]])).toBe(
       `"a,b","say ""x""",-3,'=1+1,`
+    );
+  });
+});
+
+describe('activity of single calls', () => {
+  const used = (extra: Partial<Used>): Used => ({
+    appId: 4,
+    caller: 'Claims dashboard',
+    roleId: 7,
+    service: 'claims',
+    table: 'members',
+    verb: 'GET',
+    ok: 0,
+    refused: 0,
+    limited: 0,
+    failed: 0,
+    rows: 0,
+    lastAt: null,
+    ...extra,
+  });
+  const rows = [
+    used({ ok: 61, failed: 1, lastAt: new Date(2026, 11, 25) }),
+    used({ table: 'ssn_vault', refused: 12, lastAt: new Date(2026, 11, 24) }),
+    used({ appId: 5, caller: 'Portal', service: 'lending', limited: 3 }),
+    used({ appId: null, caller: null, refused: 2 }),
+  ];
+
+  it('adds up, per key as per API', () => {
+    const [first, second] = totals(rows, 'key');
+    expect(first).toMatchObject({ calls: 74, ok: 61, refused: 12, failed: 1 });
+    expect(first.lastAt).toEqual(new Date(2026, 11, 25));
+    expect(second).toMatchObject({ name: 'Portal', calls: 3 });
+    const calls = (by: 'key' | 'api') =>
+      totals(rows, by).reduce((sum, total) => sum + total.calls, 0);
+    // Also those that nobody can be named for: they are in the list.
+    expect(calls('key')).toBe(countOf(rows).calls);
+    expect(calls('api')).toBe(calls('key'));
+  });
+
+  it('does not add a deleted key to the one that has its number now', () => {
+    const [first, second] = totals(
+      [
+        used({ ok: 5 }),
+        used({ ok: 2, caller: 'Old dashboard', keyDeleted: true }),
+      ],
+      'key'
+    );
+    expect(first).toMatchObject({ name: 'Claims dashboard', calls: 5 });
+    expect(second).toMatchObject({
+      name: 'Old dashboard',
+      calls: 2,
+      keyDeleted: true,
+    });
+  });
+
+  it('has no line for a key that was only tested', () => {
+    expect(totals([used({ tests: 3 })], 'key')).toEqual([]);
+  });
+
+  it('starts a period to the minute, also the last 24 hours', () => {
+    expect(periodStart(1, now)).toEqual(new Date(2026, 11, 24, 15, 0));
+    expect(periodStart(7, now)).toEqual(new Date(2026, 11, 18, 15, 0));
+  });
+
+  it('writes a line per call with its path and number', () => {
+    const [head, line] = callRows([aCall({ console: true })]);
+    expect(line).toHaveLength(head.length);
+    const at = head.indexOf('Personal fields covered');
+    expect(line.slice(at, at + 2)).toEqual(['not known', 'not known']);
+    const [, told] = callRows([
+      aCall({ maskedFields: ['ssn', 'email'], realFields: [] }),
+    ]);
+    expect(told.slice(at, at + 2)).toEqual(['ssn email', 'none']);
+    expect(line).toEqual(
+      expect.arrayContaining(['claims/_table/ssn_vault', '7f3a9c21', 'yes'])
     );
   });
 });

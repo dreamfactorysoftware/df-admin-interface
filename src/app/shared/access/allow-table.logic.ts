@@ -18,6 +18,16 @@ const SCRIPT = 2;
 const plain = (component: string | null) =>
   (component ?? '').toLowerCase().replace(/^\/+|\/+$/g, '');
 
+/** For whom a new row is when both get the same by it. Where the role says of
+ *  this API what apps may and nothing about scripts, they stay out. */
+export function forWhom(rows: readonly RoleRow[], serviceId: number): number {
+  const about = rows.filter(
+    r => (r.serviceId === serviceId || r.serviceId === null) && r.verbMask
+  );
+  const scripts = about.some(r => (r.requestorMask ?? API | SCRIPT) & SCRIPT);
+  return about.length && !scripts ? API : API | SCRIPT;
+}
+
 /**
  * What to send so that the keys of a role can also read a table, and lose
  * nothing by it. The closest row decides alone, so a new row takes over what
@@ -70,7 +80,7 @@ export function rowsToRead(
     const verbMask = verbsFor(after, service, probe, API) | VERB.GET;
     // Scripts keep what they had, unless it is the same for both.
     const scripts = verbsFor(after, service, probe, SCRIPT) | VERB.GET;
-    const requestorMask = scripts === verbMask ? API | SCRIPT : API;
+    const requestorMask = scripts === verbMask ? forWhom(rows, serviceId) : API;
     changes.push({
       service_id: serviceId,
       component,

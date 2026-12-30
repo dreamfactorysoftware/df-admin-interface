@@ -1,0 +1,95 @@
+<div class="found">
+  <h1 class="df-title" tabindex="-1" data-testid="everything-title">
+    {{ title() }}
+  </h1>
+  <a
+    *ngIf="best() as entry"
+    mat-flat-button
+    color="primary"
+    data-testid="everything-open"
+    [routerLink]="entry.link"
+    >{{ 'everything.open' | transloco }}</a
+  >
+</div>
+<p *ngIf="find()" class="lead">
+  {{ (best() ? 'everything.title' : 'everything.all') | transloco }}
+</p>
+
+<div class="columns">
+  <div *ngFor="let column of columns(); index as last; trackBy: byPlace">
+    <section
+      *ngFor="let group of column; trackBy: byId"
+      [attr.aria-labelledby]="'group-' + group.id">
+      <h2
+        [id]="'group-' + group.id"
+        tabindex="-1"
+        [class.asked]="asked(group.id)">
+        {{ 'everything.groups.' + group.id | transloco }}
+      </h2>
+      <ul class="df-list">
+        <li
+          *ngFor="let entry of group.entries; trackBy: byPath"
+          [class.hit]="hit(entry)">
+          <a [routerLink]="entry.link" [attr.data-testid]="testId(entry.path)">
+            <span class="word">{{ entry.words }}</span>
+            <span *ngIf="entry.old !== entry.words">{{ entry.old }}</span>
+            <span
+              *ngIf="!entry.locked && fact(entry.path) as said"
+              class="fact"
+              [class.long]="said.length > 20">
+              {{ said }}
+            </span>
+            <span *ngIf="entry.locked" class="fact">{{
+              'shell.locked' | transloco
+            }}</span>
+          </a>
+        </li>
+        <li *ngIf="group.id === 'server' && forAgent()" class="row">
+          <span class="word">{{ 'everything.setup' | transloco }}</span>
+          <df-copy
+            testId="everything-setup"
+            [name]="'everything.setupName' | transloco"
+            [text]="setupText"></df-copy>
+        </li>
+      </ul>
+    </section>
+    <section *ngIf="last === 2" aria-labelledby="group-yourself">
+      <h2 id="group-yourself">
+        {{ 'everything.groups.yourself' | transloco }}
+      </h2>
+      <ul class="df-list">
+        <li>
+          <a [routerLink]="profile.link" data-testid="nav-profile">
+            <span class="word">{{ profile.words }}</span>
+            <span>{{ profile.old }}</span>
+          </a>
+        </li>
+        <li class="row">
+          <span class="word">{{ 'everything.look' | transloco }}</span>
+          <df-theme-toggle></df-theme-toggle>
+        </li>
+        <li>
+          <button
+            type="button"
+            data-testid="everything-presentation"
+            [attr.aria-pressed]="presentation.on$ | async"
+            (click)="presentation.toggle()">
+            <span class="word">{{
+              'everything.presentation' | transloco
+            }}</span>
+            <span>{{ 'presentation.toggle' | transloco }}</span>
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            data-testid="everything-logout"
+            (click)="auth.logout()">
+            <span class="word">{{ 'everything.leave' | transloco }}</span>
+            <span>{{ 'nav.logout.header' | transloco }}</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+  </div>
+</div>

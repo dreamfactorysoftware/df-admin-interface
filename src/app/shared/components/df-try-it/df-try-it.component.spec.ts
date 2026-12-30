@@ -4,6 +4,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { of } from 'rxjs';
 import { Caller } from 'src/app/shared/access/access.types';
+import { DfCallsService } from 'src/app/shared/calls/df-calls.service';
 import { DfCallersService } from 'src/app/shared/access/df-callers.service';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
 import { DfTryItComponent } from './df-try-it.component';
@@ -100,6 +101,32 @@ describe('DfTryItComponent', () => {
     expect(component.missing).toBe('table name');
   });
 
+  it('says what a key may not do before a table is chosen', () => {
+    const row = {
+      service: 'mysql',
+      component: '_table/employees',
+      verbMask: 3,
+      requestorMask: 1,
+    };
+    const caller = { active: true, roleActive: true, rows: [row] };
+    const key = component.identities.find(i => i.type === 'key')!;
+    component.selectedIdentityId = key.id;
+    Object.assign(component.selectedIdentity, { caller });
+    component.serviceName = 'mysql';
+    component.path = '/_table/{table_name}';
+    component.method = 'POST';
+    // There is a table it may add to, so nothing is said.
+    expect(component.mayNot).toBe(false);
+    component.method = 'DELETE';
+    expect(component.mayNot).toBe(true);
+    expect(component.refusal).toMatchObject({ some: 'anyTable' });
+    component.path = '/_proc/{procedure_name}';
+    expect(component.refusal).toMatchObject({ some: 'anything' });
+    component.path = '/_table/employees/{id}';
+    expect(component.refusal.some).toBeUndefined();
+    expect(component.refusal.what).toBe('employees');
+  });
+
   it('injects the API-key header for a key identity', () => {
     const headers = component.requestHeaders;
     expect(headers['X-DreamFactory-API-Key']).toBe('ABC123');
@@ -177,6 +204,68 @@ describe('DfTryItComponent', () => {
     });
   });
 
+  describe('a result that a covered column kept empty', () => {
+    const ask = (query: string, body: object, headers = {}) => {
+      jest
+        .spyOn(component, 'requestUrl', 'get')
+        .mockReturnValue(`/api/v2/mysql/_table/users?${query}`);
+      (component as any).askWhy(
+        new Headers({ 'X-DreamFactory-Trace-Id': 't-1', ...headers }),
+        JSON.stringify(body)
+      );
+    };
+    const none = { resource: [] };
+    let calls: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      component.method = 'GET';
+      calls = jest.spyOn(TestBed.inject(DfCallsService), 'calls');
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('says so from the answer, without another request', () => {
+      ask('filter=ssn%3D1', none, {
+        'X-DreamFactory-Masking-Rewrites': 'filter:ssn',
+      });
+      jest.runAllTimers();
+      expect(component.noRows).toEqual({ filter: ['ssn'] });
+      expect(calls).not.toHaveBeenCalled();
+    });
+
+    it('looks into the list of calls for what the answer does not say', () => {
+      const noRows = { filter: [], compared: ['ssn'], link: [] };
+      calls
+        .mockReturnValueOnce(of({ rows: [] }))
+        .mockReturnValueOnce(of({ rows: [{ noRows }] }));
+      ask('filter=ssn%3D1', none);
+      jest.runAllTimers();
+      expect(calls).toHaveBeenCalledTimes(2);
+      expect(calls).toHaveBeenLastCalledWith({ traceId: 't-1', limit: 1 });
+      expect(component.noRows).toEqual(noRows);
+    });
+
+    it('asks nothing where no filter and no linked records were asked for', () => {
+      ask('limit=5', none);
+      ask('filter=id%3D1', { resource: [{ id: 1 }] });
+      jest.runAllTimers();
+      expect(calls).not.toHaveBeenCalled();
+    });
+
+    it('says nothing on a server without such a list, or for a later answer', () => {
+      calls.mockReturnValue(of(null));
+      ask('filter=ssn%3D1', none);
+      jest.runAllTimers();
+      expect(component.noRows).toBeNull();
+
+      calls.mockClear();
+      ask('filter=ssn%3D1', none);
+      (component as any).forgetWhy();
+      jest.runAllTimers();
+      expect(calls).not.toHaveBeenCalled();
+    });
+  });
+
   it('clears the response as soon as the request is another one', () => {
     const c = component as any;
     const answered = () => {
@@ -224,6 +313,16 @@ describe('DfTryItComponent', () => {
       expect(component.selectedIdentity.label).toBe('Users app');
     });
 
+    it('is never a key that may write', () => {
+      start([caller(1, 'Writer', '_table/users/*', 3)], '/_table/users');
+      expect(component.selectedIdentityId).toBe('session');
+      start(
+        [caller(1, 'Writer', '_table/users/*', 3), ...callers],
+        '/_table/users'
+      );
+      expect(component.selectedIdentity.label).toBe('Users app');
+    });
+
     it('is the session when no key may', () => {
       start(callers, '/_table/salaries');
       expect(component.selectedIdentityId).toBe('session');
@@ -245,6 +344,20 @@ describe('DfTryItComponent', () => {
       expect(component.selectedIdentityId).toBe('key-1');
       expect(component.mayCall(component.selectedIdentity)).toBe(false);
     });
+  });
+
+  it('takes any key, covers it and copies it whole', () => {
+    component.identities = [{ id: 'other', label: '', type: 'other' }];
+    component.selectedIdentityId = 'other';
+    component.path = '/_table/users';
+    component.send();
+    expect(component.errorKey).toBe('missingKey');
+    component.otherKey = ' 0123456789abcdef ';
+    expect(component.requestHeaders['X-DreamFactory-API-Key']).toBe(
+      '0123456789abcdef'
+    );
+    expect(component.snippet).toContain('0123456789abcdef');
+    expect(component.displaySnippet).not.toContain('0123456789abcdef');
   });
 
   it('writes a placeholder instead of the session into every snippet', () => {
@@ -298,5 +411,23 @@ describe('DfTryItComponent', () => {
   it('formats byte sizes', () => {
     expect(component.formatSize(512)).toBe('512 B');
     expect(component.formatSize(2048)).toBe('2.0 KB');
+  });
+
+  it('offers the relations of the table, and all of them', () => {
+    component.relations = ['orders_by_id', 'plans_by_id'];
+    expect(component.relationOptions).toEqual([
+      'orders_by_id',
+      'plans_by_id',
+      '*',
+    ]);
+    component.relations = ['orders_by_id'];
+    expect(component.relationOptions).toEqual(['orders_by_id']);
+    component.relations = [];
+    expect([component.relationOptions, component.noRelations]).toEqual([
+      null,
+      true,
+    ]);
+    component.relations = null;
+    expect(component.noRelations).toBe(false);
   });
 });

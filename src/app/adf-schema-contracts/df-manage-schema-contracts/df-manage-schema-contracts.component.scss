@@ -1,14 +1,7 @@
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
+@use '../../../styles/screens' as *;
 
-  mat-form-field {
-    max-width: 360px;
-    margin-right: 8px;
-  }
+.bar {
+  margin-bottom: var(--df-gap-item);
 }
 .note {
   margin: 0;
@@ -17,18 +10,17 @@
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
-  margin: 0 0 12px;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  margin: 0 0 var(--df-gap-item);
   padding: 0;
   list-style: none;
-  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
   color: var(--df-text-2);
 }
 df-alert {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: var(--df-gap-item);
 }
-.df-list {
+.wide {
   overflow-x: auto;
 }
 td.actions {
@@ -38,19 +30,19 @@ td.actions {
   button {
     vertical-align: middle;
   }
+  button + button {
+    margin-left: var(--df-gap-item);
+  }
 }
-form .actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 20px;
+/* It undoes what the page is for, so it stands away from Save. */
+.apart {
+  margin-left: auto;
 }
-@media (max-width: 599px) {
+@include phone {
+  .bar > button {
+    margin-top: 0;
+  }
   .mat-column-version {
     display: none;
-  }
-  .df-list th,
-  .df-list td {
-    height: 52px;
-    padding: 0 8px;
   }
 }

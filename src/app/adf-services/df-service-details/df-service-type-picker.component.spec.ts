@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoTestingModule } from '@ngneat/transloco';
@@ -72,5 +73,20 @@ describe('DfServiceTypePickerComponent', () => {
     buttons()[0].click();
     expect(picked).toEqual([]);
     expect(locked).toEqual(['snowflake']);
+  });
+
+  it('marks a type whose driver the server lacks', () => {
+    fixture.componentInstance.types = [
+      { ...type('oracle', 'Oracle'), driver: { loaded: false, needs: 'oci8' } },
+      { ...type('pgsql', 'PostgreSQL'), driver: { loaded: true } },
+      type('mysql', 'MySQL'),
+    ];
+    fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
+    const marked = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '[data-testid^="no-driver-"]'
+    );
+    expect(marked).toHaveLength(1);
+    expect(marked[0].closest('button')?.textContent).toContain('Oracle');
   });
 });

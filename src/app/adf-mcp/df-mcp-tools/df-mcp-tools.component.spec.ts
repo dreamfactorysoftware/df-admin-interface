@@ -4,6 +4,9 @@
  * the picker's consequence simulation math (driven through the dialog
  * component class directly).
  */
+import { McpServerApiService, McpToolDetails } from '../mcp-server-api.service';
+import { provideRealValues } from 'src/app/shared/access/real-values.fixture';
+import { TableReadersService } from 'src/app/adf-data-explorer/services/table-readers.service';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -51,6 +54,15 @@ function makeStore(
   return store;
 }
 
+/** What the server says about the tools of a preview. */
+const details = (tools: McpToolDetails[] = []) => ({
+  provide: McpServerApiService,
+  useValue: {
+    toolDetails: () => of(tools),
+    draftCatalog: () => of(null),
+  },
+});
+
 describe('DfMcpToolsComponent', () => {
   let fixture: ComponentFixture<DfMcpToolsComponent>;
   let component: DfMcpToolsComponent;
@@ -65,6 +77,7 @@ describe('DfMcpToolsComponent', () => {
         TranslocoTestingModule.forRoot({ langs: { en: {} } }),
       ],
       providers: [
+        provideRealValues(),
         { provide: DfSnackbarService, useValue: snackbar },
         {
           provide: DfMcpAccessApiService,
@@ -75,9 +88,14 @@ describe('DfMcpToolsComponent', () => {
           },
         },
         {
+          provide: TableReadersService,
+          useValue: { sources: () => of({ keys: [], people: [], roles: [] }) },
+        },
+        {
           provide: McpContextService,
           useValue: { load: () => of({ identities: [], tables: new Map() }) },
         },
+        details(),
         provideRouter([]),
       ],
     }).compileComponents();
@@ -164,6 +182,18 @@ describe('DfMcpToolsComponent', () => {
     expect(q('mcp-svc-access-crm')!.textContent).toContain('Custom');
   });
 
+  it('counts no write tools while the server allows no writes', () => {
+    const store = makeStore(
+      { exposed_services: ['crm'], allow_writes: false },
+      [svc('crm')]
+    );
+    render(store);
+    expect(q('mcp-svc-fraction-crm')!.textContent).toContain('11 of 16');
+    expect(q('mcp-svc-access-crm')!.textContent).toContain('Read-only');
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('0 of 3 on, writes are off in Settings');
+  });
+
   it('marks the inactive service and keeps it out of the rail total', () => {
     const store = makeStore({ exposed_services: ['crm', 'archive'] }, [
       svc('crm'),
@@ -174,8 +204,8 @@ describe('DfMcpToolsComponent', () => {
     expect(q('mcp-svc-row-archive')!.textContent).toContain(
       'Service inactive — tools not served'
     );
-    // 1 active db → 16 db + 5 global, no aggregators.
-    expect(q('mcp-rail-total')!.textContent).toContain('21');
+    // 1 active db → 16 db + 4 global, no aggregators.
+    expect(q('mcp-rail-total')!.textContent).toContain('20');
   });
 
   it('rail reports the derived read-only state', () => {
@@ -315,6 +345,20 @@ describe('DfMcpToolsComponent', () => {
       expect(
         component.systemGroups[0].tools.every(t => /^(get_|list_)/.test(t.name))
       ).toBe(true);
+    });
+
+    it('lists the tools of drafts where the server has the setting', () => {
+      const names = (): string[] =>
+        component.systemGroups.flatMap(g => g.tools.map(t => t.name));
+      const store = makeStore({ drafts_only: false }, [], 'system_mcp');
+      render(store);
+      expect(names()).toContain('make_live');
+      expect(component.systemGroups).toBe(component.systemGroups);
+      expect(store.totalTools()).toBe(23);
+      store.setDraftsOnly(true);
+      expect(names()).not.toContain('make_live');
+      expect(store.totalTools()).toBe(22);
+      expect(store.savedTotalTools()).toBe(23);
     });
 
     it('bare-name disables drive the rail count and read-only state', () => {
@@ -541,6 +585,40 @@ describe('DfMcpToolsComponent', () => {
       );
     });
 
+    it('counts the list on screen as it is after Save', () => {
+      jest.useFakeTimers();
+      const store = makeStore({ exposed_services: ['crm'] }, [svc('crm')]);
+      const catalog = { count: 4, bytes: 5200, lazy: false };
+      const asked = jest
+        .spyOn(TestBed.inject(McpServerApiService), 'draftCatalog')
+        .mockReturnValue(of(catalog));
+      render(store);
+      q('mcp-smallest')?.click();
+      fixture.detectChanges();
+      expect(q('mcp-rail-size')?.textContent).toContain('Counting…');
+      jest.runOnlyPendingTimers();
+      fixture.detectChanges();
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(q('mcp-rail-size')?.textContent).toContain('~1.3k tokens');
+      expect(q('mcp-rail-size')?.textContent).not.toContain('estimate');
+      expect(q('mcp-why-asks')).not.toBeNull();
+      jest.useRealTimers();
+    });
+
+    it('leaves what it takes to read in one press', () => {
+      const store = makeStore({ exposed_services: ['crm'] }, [svc('crm')]);
+      render(store);
+      q('mcp-smallest')?.click();
+      fixture.detectChanges();
+      expect(q('mcp-smallest')).toBeNull();
+      expect(store.isToolEnabled('crm', 'get_data_model')).toBe(true);
+      expect(store.isToolEnabled('crm', 'get_tables')).toBe(false);
+      expect(store.isToolEnabled('crm', 'create_records')).toBe(false);
+      // There is only one API to list.
+      expect(store.isBareToolEnabled('list_apis')).toBe(false);
+      expect(store.isBareToolEnabled('discover_services')).toBe(false);
+    });
+
     it('Make read-only confirm names write-capable customs and turns them off', () => {
       const store = makeStore(
         {
@@ -628,8 +706,8 @@ describe('DfMcpPickerComponent — consequence simulation', () => {
     p.toggle('hr');
     p.access = 'rw';
     p.accessTouched = true;
-    // 16 db + 5 global (single db → no aggregators).
-    expect(p.consequenceText()).toContain('server will serve 21 tools (was 5)');
+    // 16 db + 4 global (single db → no aggregators).
+    expect(p.consequenceText()).toContain('server will serve 20 tools (was 4)');
   });
 
   it('dormant curation is kept on the untouched default, overridden by an explicit choice', () => {
@@ -638,12 +716,12 @@ describe('DfMcpPickerComponent — consequence simulation', () => {
       disabled_tools: ['hr_get_tables', 'hr_get_table_data'],
     };
     const store = makeStore(raw, [svc('hr')]);
-    // Untouched default → dormant curation re-applies: 14 + 5 globals.
-    expect(simulateExposeTotal(store, ['hr'], 'ro', false)).toBe(19);
-    // Explicit read-only overrides it: 9 read/schema + 5 globals.
-    expect(simulateExposeTotal(store, ['hr'], 'ro', true)).toBe(14);
-    // Explicit read & write overrides it the other way: 16 + 5.
-    expect(simulateExposeTotal(store, ['hr'], 'rw', true)).toBe(21);
+    // Untouched default → dormant curation re-applies: 14 + 4 globals.
+    expect(simulateExposeTotal(store, ['hr'], 'ro', false)).toBe(18);
+    // Explicit read-only overrides it: 9 read/schema + 4 globals.
+    expect(simulateExposeTotal(store, ['hr'], 'ro', true)).toBe(13);
+    // Explicit read & write overrides it the other way: 16 + 4.
+    expect(simulateExposeTotal(store, ['hr'], 'rw', true)).toBe(20);
   });
 
   it('confirm returns the selection without touching the store', () => {
@@ -718,6 +796,7 @@ describe('dialog templates render', () => {
       providers: [
         { provide: MatDialogRef, useValue: { close: jest.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: { store } },
+        details(),
         { provide: DfSnackbarService, useValue: { openSnackBar: jest.fn() } },
       ],
     }).compileComponents();
@@ -729,15 +808,15 @@ describe('dialog templates render', () => {
     expect(excluded.textContent).toContain('not exposed'); // hr
     expect(excluded.textContent).toContain('service inactive'); // archive
     expect(excluded.textContent).toContain('no service with this name exists'); // legacy_dw
-    expect(excluded.textContent).toContain('turned off by you'); // crm write data
+    expect(excluded.textContent).toContain('turned off'); // crm write data
     expect(excluded.textContent).toContain(
       'turned off in every exposed database'
     ); // write verbs off everywhere (single active db)
     expect(excluded.textContent).toContain(
       'served only with two or more databases'
     ); // aggregators at 1 db
-    // Merged verbs carry the service enum line.
-    expect(el.textContent).toContain('service: crm (1 of 1)');
+    // With one database there is no other that a tool could lack.
+    expect(el.textContent).not.toContain('service: crm');
     // Footer math.
     const total = store.effective().total;
     expect(el.textContent).toContain(`${total} tools`);
@@ -764,6 +843,7 @@ describe('dialog templates render', () => {
         providers: [
           { provide: MatDialogRef, useValue: { close: jest.fn() } },
           { provide: MAT_DIALOG_DATA, useValue: { store } },
+          details(),
           { provide: DfSnackbarService, useValue: { openSnackBar: jest.fn() } },
         ],
       }).compileComponents();
@@ -772,7 +852,8 @@ describe('dialog templates render', () => {
       const c = fx.componentInstance;
       const names = c.groups.flatMap(g => g.items).map(i => i.name);
       expect(names.includes('crm_get_semantics')).toBe(on);
-      expect(names).toHaveLength(c.total);
+      // Agents with a key of their own get one more, listed by itself.
+      expect(names.filter(n => n !== 'request_access')).toHaveLength(c.total);
       expect(c.excluded.some(x => x.name === 'get_semantics')).toBe(!on);
       const el: HTMLElement = fx.nativeElement;
       expect(
@@ -856,6 +937,7 @@ describe('dialog templates render', () => {
           },
         },
         { provide: MAT_DIALOG_DATA, useValue: { store } },
+        details(),
       ],
     });
     const ctFx = TestBed.createComponent(DfMcpCustomToolDialogComponent);
@@ -916,6 +998,7 @@ describe('dialog templates render', () => {
       providers: [
         { provide: MatDialogRef, useValue: { close: jest.fn() } },
         { provide: MAT_DIALOG_DATA, useValue: { store } },
+        details(),
         { provide: DfSnackbarService, useValue: { openSnackBar: jest.fn() } },
       ],
     }).compileComponents();
@@ -930,5 +1013,50 @@ describe('dialog templates render', () => {
     // Identity-stable groups feed trackBy'd ngFors.
     expect(c.visibleGroups()).toBe(c.visibleGroups());
     expect(fx.nativeElement.textContent).toContain('Discovery tools (5)');
+  });
+
+  it('shows what the server says about a tool', async () => {
+    const { MatDialogRef, MAT_DIALOG_DATA } =
+      await import('@angular/material/dialog');
+    const { DfMcpPreviewComponent } =
+      await import('../df-mcp-preview/df-mcp-preview.component');
+    const store = makeStore({ exposed_services: ['crm'], lazy_mode: 'off' }, [
+      svc('crm'),
+    ]);
+    await TestBed.configureTestingModule({
+      imports: [DfMcpPreviewComponent, NoopAnimationsModule],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: jest.fn() } },
+        { provide: MAT_DIALOG_DATA, useValue: { store } },
+        { provide: DfSnackbarService, useValue: { openSnackBar: jest.fn() } },
+        details([
+          {
+            name: 'request_access',
+            description: 'Asks for more access. An administrator answers.',
+            inputSchema: {
+              properties: { reason: { type: 'string', description: 'Why' } },
+              required: ['reason'],
+            },
+            tokens: 120,
+          },
+        ]),
+      ],
+    }).compileComponents();
+    const fx = TestBed.createComponent(DfMcpPreviewComponent);
+    fx.detectChanges();
+    const el: HTMLElement = fx.nativeElement;
+    const tool = el.querySelector(
+      '[data-testid="mcp-preview-details-request_access"]'
+    )!;
+    expect(tool.querySelector('summary')!.textContent).toBe(
+      'Asks for more access.'
+    );
+    expect(el.textContent).toContain(
+      'In addition for agents with a key of their own (1)'
+    );
+    expect(el.textContent).toContain('Global (4)');
+    expect(tool.textContent).toContain('An administrator answers.');
+    expect(tool.textContent).toContain('string, required');
+    expect(el.textContent).toContain('120 tokens');
   });
 });

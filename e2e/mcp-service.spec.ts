@@ -17,7 +17,7 @@ import {
   fetchBackendCatalog,
   McpBackendService,
   parseMcpConfig,
-  SYSTEM_MCP_TOOL_COUNT,
+  systemMcpToolCount,
   systemMcpEnabledCount,
 } from './fixtures/mcp-model';
 
@@ -129,11 +129,11 @@ test.describe('MCP editor — Connect tab', () => {
   test('list -> open the MCP server lands on Connect with URL, probe and live count', async ({
     page,
   }) => {
-    // AI → MCP list.
+    // The list of agents, which the old address leads to.
     await page.goto('/dreamfactory/dist/#/ai/mcp');
-    const row = page.getByRole('row', { name: new RegExp(fx.mcp) });
+    const row = page.getByRole('row', { name: /E2E MCP/ });
     await expect(row).toBeVisible({ timeout: 15_000 });
-    await row.click();
+    await row.getByRole('link').first().click();
 
     // Lands on the redesigned editor, Connect tab active.
     await expect(page.getByTestId('mcp-connect-tab')).toBeVisible({
@@ -153,7 +153,7 @@ test.describe('MCP editor — Connect tab', () => {
 
     // Probe: live 401 renders as the positive reachability state.
     await expect(page.getByTestId('mcp-probe-chip')).toHaveText(
-      /Reachable — auth enforced/,
+      /Reachable, asks for a sign-in or a key/,
       { timeout: 15_000 }
     );
 
@@ -175,6 +175,7 @@ test.describe('MCP editor — Connect tab', () => {
     const panel = page.getByTestId('mcp-client-panel');
 
     // Claude Code panel: the documented one-liner.
+    await page.getByTestId('mcp-place-program').click();
     await page.getByTestId('mcp-client-chip-claude-code').click();
     await expect(panel).toContainText(
       `claude mcp add --transport http ${fx.mcp} ${url}`
@@ -344,11 +345,11 @@ test.describe('MCP editor — Settings tab (discard only)', () => {
     page,
   }) => {
     const toggle = page.getByTestId('mcp-apikey-toggle');
-    const switchBtn = toggle.locator('button[role="switch"]');
-    await expect(switchBtn).toHaveAttribute('aria-checked', 'true');
+    const box = toggle.getByRole('checkbox');
+    await expect(box).toBeChecked();
 
-    await toggle.click();
-    await expect(switchBtn).toHaveAttribute('aria-checked', 'false');
+    await box.click();
+    await expect(box).not.toBeChecked();
     const dirtyBar = page.getByTestId('mcp-dirty-bar');
     await expect(dirtyBar).toBeVisible();
     await expect(dirtyBar).toContainText('Unsaved changes');
@@ -356,7 +357,7 @@ test.describe('MCP editor — Settings tab (discard only)', () => {
     // DISCARD — nothing is saved by this suite.
     await page.getByTestId('mcp-discard').click();
     await expect(dirtyBar).toHaveCount(0);
-    await expect(switchBtn).toHaveAttribute('aria-checked', 'true');
+    await expect(box).toBeChecked();
   });
 
   test('full-config viewer masks the secret; housekeeping renders', async ({
@@ -401,6 +402,8 @@ test.describe('system_mcp variant', () => {
     const sys = await api.getService(fx.sysId);
     expect(sys.type).toBe('system_mcp');
     const enabled = systemMcpEnabledCount(sys.config);
+    const count = systemMcpToolCount(sys.config);
+    expect([18, 22, 23]).toContain(count);
 
     await gotoMcpEditor(page, fx.sysId);
     // The redesigned editor, not the legacy page.
@@ -415,12 +418,10 @@ test.describe('system_mcp variant', () => {
 
     await openToolsTab(page);
     await expect(
-      page.getByText(
-        `System API tools (${enabled} of ${SYSTEM_MCP_TOOL_COUNT})`
-      )
+      page.getByText(`System API tools (${enabled} of ${count})`)
     ).toBeVisible();
 
-    // Read system / Modify system groups summing to the fixed 18.
+    // Read system / Modify system groups summing to the fixed catalog.
     const readRow = page.locator('.mcp-group-row', {
       hasText: 'Read system',
     });
@@ -433,8 +434,7 @@ test.describe('system_mcp variant', () => {
     // with nothing disabled, y per group sums to the fixed catalog.
     const readN = await numberFrom(readRow, /of (\d+) on/);
     const modifyN = await numberFrom(modifyRow, /of (\d+) on/);
-    expect(readN + modifyN).toBe(SYSTEM_MCP_TOOL_COUNT);
-    expect(SYSTEM_MCP_TOOL_COUNT).toBe(18);
+    expect(readN + modifyN).toBe(count);
 
     // Scope is fixed: no exposure picker, no per-service rows.
     await expect(page.getByTestId('mcp-expose-btn')).toHaveCount(0);

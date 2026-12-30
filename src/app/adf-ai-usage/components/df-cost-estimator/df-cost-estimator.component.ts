@@ -33,7 +33,7 @@ interface ProviderCost {
   template: `
     <p>Edit a price to reprice the traffic above. Nothing is saved.</p>
     <div class="cost">
-      <table>
+      <table class="df-table">
         <thead>
           <tr>
             <th scope="col">Provider</th>
@@ -47,10 +47,11 @@ interface ProviderCost {
         </thead>
         <tbody>
           <tr *ngFor="let row of view; trackBy: trackRow">
-            <th scope="row">{{ row.label }}</th>
+            <th scope="row" class="df-name">{{ row.label }}</th>
             <td>{{ row.input | number }}</td>
             <td>
               <input
+                class="df-input"
                 type="number"
                 step="0.0001"
                 min="0"
@@ -63,6 +64,7 @@ interface ProviderCost {
             <td>{{ row.output | number }}</td>
             <td>
               <input
+                class="df-input"
                 type="number"
                 step="0.0001"
                 min="0"

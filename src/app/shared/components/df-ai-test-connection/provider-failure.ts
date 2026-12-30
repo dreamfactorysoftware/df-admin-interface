@@ -8,21 +8,21 @@ export interface ProviderFailure {
 const CASES: Array<[RegExp, string]> = [
   [
     /curl error (6|7|28)\b|timed out|could not resolve|failed to connect/i,
-    'The provider did not answer. Check the base URL and that it is running.',
+    'noAnswer',
   ],
-  [
-    /\b401\b|unauthori[sz]ed|(invalid|incorrect)[^.]*key/i,
-    'The provider did not accept the API key.',
-  ],
+  [/\b401\b|unauthori[sz]ed|(invalid|incorrect)[^.]*key/i, 'badKey'],
 ];
 
 /** Turns the raw message of a failed provider call into a sentence. */
-export function explainProviderFailure(message?: string): ProviderFailure {
+export function explainProviderFailure(
+  message: string | undefined,
+  translate: (key: string) => string
+): ProviderFailure {
   if (!message) {
-    return { text: 'The provider refused the request.', detail: null };
+    return { text: translate('aiProvider.refused'), detail: null };
   }
   const known = CASES.find(([pattern]) => pattern.test(message));
   return known
-    ? { text: known[1], detail: message }
+    ? { text: translate(`aiProvider.${known[1]}`), detail: message }
     : { text: message, detail: null };
 }

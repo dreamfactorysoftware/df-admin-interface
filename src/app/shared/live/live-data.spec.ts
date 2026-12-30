@@ -19,6 +19,18 @@ describe('live data', () => {
       ])
     ).toEqual(['members', 'plans', '_jobs', 'claims_archive', 'migrations']);
     expect(openingOrder(['ssn_vault'])).toEqual(['ssn_vault']);
+    expect(
+      openingOrder(
+        ['active_members', '_jobs', 'members'],
+        new Set(['active_members'])
+      )
+    ).toEqual(['members', 'active_members', '_jobs']);
+  });
+
+  it('opens on the table the API is named after', () => {
+    expect(
+      openingOrder(['Appeal Letters', 'claims'], new Set(), 'health_claims')[0]
+    ).toBe('claims');
   });
 
   it('writes a path that survives spaces and quotes', () => {
@@ -32,6 +44,7 @@ describe('live data', () => {
       "curl 'http://x/a' \\\n  -H 'X-DreamFactory-API-Key: abc'"
     );
     expect(curlFor('http://x/a', 'you')).toContain('YOUR_SESSION_TOKEN');
+    expect(curlFor('http://x/a', 'wrong')).toContain('not-a-key');
     expect(curlFor('http://x/a', 'none')).toBe("curl 'http://x/a'");
   });
 
@@ -41,14 +54,16 @@ describe('live data', () => {
         c => `${c.kind}:${c.text}`
       );
 
-    it('draws a value masked only when it came masked', () => {
+    it('takes from the server which columns are covered', () => {
       expect(cells({ ssn: '•••-••-3361', note: 'call' }, ['SSN'])).toEqual([
         'masked:•••-••-3361',
         'text:call',
       ]);
-      expect(cells({ ssn: '212-41-3361' }, ['ssn'])).toEqual([
-        'text:212-41-3361',
+      expect(cells({ born: 1978, age: 47 }, ['born'])).toEqual([
+        'masked:1978',
+        'text:47',
       ]);
+      expect(cells({ note: '• first' }, ['ssn'])).toEqual(['text:• first']);
       expect(cells({ email: 'EMAIL_12ab34cd' }, ['email'])).toEqual([
         'masked:EMAIL_12ab34cd',
       ]);

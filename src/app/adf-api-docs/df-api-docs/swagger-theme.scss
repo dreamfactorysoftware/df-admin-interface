@@ -64,12 +64,11 @@ body .swagger-ui {
   .response-col_status,
   .model,
   .model-title {
-    font-family: var(--df-font-mono);
-    font-size: var(--df-font-size-xs);
+    font: var(--df-type-code);
   }
   .parameter__name.required::after,
   .parameter__name.required span {
-    color: var(--df-danger);
+    color: var(--df-text);
   }
   svg {
     fill: currentColor;
@@ -77,19 +76,17 @@ body .swagger-ui {
 
   /* endpoints: rows on hairlines, the method in its colour */
   .opblock-tag {
-    padding: var(--df-space-2) 0;
+    padding: var(--df-gap-control) 0;
     border-bottom: 1px solid var(--df-border);
     color: var(--df-text);
-    font-family: inherit;
-    font-size: var(--df-font-size-xl);
-    font-weight: 400;
+    font: var(--df-type-section);
 
     &:hover {
       background: none;
     }
     small {
       color: var(--df-text-2);
-      font-size: var(--df-font-size-sm);
+      font: var(--df-type-note);
     }
   }
   .opblock.opblock {
@@ -101,7 +98,7 @@ body .swagger-ui {
     box-shadow: none;
 
     .opblock-summary {
-      padding: 6px 0;
+      padding: var(--df-gap-control) 0;
       border: 0;
 
       &:hover {
@@ -109,7 +106,7 @@ body .swagger-ui {
       }
     }
     .opblock-summary-method {
-      min-width: 72px;
+      min-width: 72px; /* design: the longest method */
       padding: 0;
       background: none;
       font-weight: 400;
@@ -117,14 +114,14 @@ body .swagger-ui {
       text-shadow: none;
     }
     .opblock-section-header {
-      min-height: 40px;
+      min-height: var(--df-control);
       padding: 0;
       background: none;
       box-shadow: none;
     }
     .opblock-section-header h4,
     .opblock-section-header > label {
-      font-size: var(--df-font-size-md);
+      font: var(--df-type-body);
     }
     .tab-header .tab-item.active h4 span::after {
       height: 1px;
@@ -134,7 +131,7 @@ body .swagger-ui {
       display: none;
     }
     .execute-wrapper {
-      padding: var(--df-space-3) 0;
+      padding: var(--df-inset) 0;
     }
   }
   @each $verb in get, post, put, patch, delete {
@@ -146,23 +143,23 @@ body .swagger-ui {
     outline: none;
   }
   .opblock-summary-control:focus-visible {
-    outline: 2px solid var(--df-accent);
+    outline: 2px solid var(--df-text);
     outline-offset: -2px;
   }
   .table-container,
   .opblock-description-wrapper,
   .responses-inner {
-    padding: var(--df-space-3) 0;
+    padding: var(--df-inset) 0;
   }
 
   table thead tr th,
   table thead tr td {
-    padding: var(--df-space-3) 0;
+    padding: var(--df-inset) 0;
     border-bottom: 1px solid var(--df-border);
   }
 
   .parameters-col_name {
-    padding-right: var(--df-space-5);
+    padding-right: var(--df-gap-block);
   }
 
   /* fields */
@@ -181,9 +178,16 @@ body .swagger-ui {
       color: var(--df-text-2);
     }
   }
-  /* Swagger draws a black arrow that disappears on dark surfaces. */
+  /* The same arrow as in the app, not the black one of Swagger. */
   select {
-    appearance: auto;
+    height: var(--df-control);
+    padding: 0 calc(2 * var(--df-inset) + var(--df-gap-control)) 0
+      var(--df-inset);
+    background: var(--df-field)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23898984' stroke-width='1.4'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E")
+      no-repeat right var(--df-inset) center;
+    appearance: none;
+    font: var(--df-type-body);
   }
 
   /* buttons */
@@ -193,7 +197,8 @@ body .swagger-ui {
     background: none;
     box-shadow: none;
     color: var(--df-text);
-    font: 400 var(--df-font-size-xs) var(--df-font-mono);
+    font: var(--df-type-label);
+    letter-spacing: var(--df-tracking-label);
     text-transform: uppercase;
 
     &:hover {
@@ -201,21 +206,21 @@ body .swagger-ui {
       box-shadow: none;
     }
     &.execute {
-      background: var(--df-accent);
-      border-color: var(--df-accent);
+      background: var(--df-text);
+      border-color: var(--df-text);
       color: var(--df-accent-contrast);
     }
     &.cancel {
-      border-color: var(--df-danger);
-      color: var(--df-danger);
+      border-color: var(--df-border-strong);
     }
   }
   .btn.authorize {
+    margin-right: 0;
     display: inline-flex;
     align-items: center;
 
     span {
-      padding: 0 var(--df-space-2) 0 0;
+      padding: 0 var(--df-gap-control) 0 0;
     }
     svg {
       fill: currentColor;
@@ -230,8 +235,7 @@ body .swagger-ui {
     background: var(--df-code-bg) !important;
     border-radius: var(--df-radius-sm);
     color: var(--df-code-text);
-    font-family: var(--df-font-mono);
-    font-weight: 400;
+    font: var(--df-type-code);
     /* wide payloads scroll inside their own block, never the page */
     overflow-x: auto;
   }
@@ -254,13 +258,13 @@ body .swagger-ui {
   }
 
   .scheme-container {
-    margin: 0 0 var(--df-space-5);
-    padding: var(--df-space-3) 0;
+    margin: 0 0 var(--df-gap-block);
+    padding: var(--df-inset) 0;
     background: none;
     box-shadow: none;
   }
   section.models {
-    margin: var(--df-space-5) 0 0;
+    margin: var(--df-gap-block) 0 0;
     border: 0;
 
     &.is-open h4 {
@@ -283,7 +287,7 @@ body .swagger-ui {
     border-bottom: 1px solid var(--df-border);
   }
   .errors-wrapper {
-    border: 1px solid var(--df-danger);
+    border: 1px solid var(--df-border-strong);
     border-radius: var(--df-radius-sm);
     background: none;
   }

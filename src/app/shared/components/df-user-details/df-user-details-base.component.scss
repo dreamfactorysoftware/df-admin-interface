@@ -1,35 +1,45 @@
+/* Folds and the bar end where the fields do. */
+form {
+  max-width: var(--df-measure);
+}
 .active {
   display: block;
-  margin-top: 20px;
+  margin-top: var(--df-gap-item);
 }
 .pass-invite {
   display: flex;
   flex-direction: column;
+  gap: var(--df-gap-control);
 }
 .status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--df-gap-control);
 
   button {
-    margin-left: 8px;
+    margin-left: var(--df-gap-control);
   }
 }
 .access-tabs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  max-width: 720px;
 }
 .restricted {
-  margin: 8px 0 0;
+  margin: var(--df-gap-control) 0 0;
   color: var(--df-text-2);
 }
+.sign-in {
+  display: grid;
+  gap: var(--df-inset);
+  margin-bottom: var(--df-inset);
+}
+
 .note {
   margin: 0;
   color: var(--df-text-2);
 
   p {
-    margin: 0 0 var(--df-space-2);
+    margin: 0 0 var(--df-gap-control);
   }
 }

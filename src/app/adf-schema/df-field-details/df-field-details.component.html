@@ -3,7 +3,12 @@
     <div class="df-form-row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'schema.name' | transloco }}</mat-label>
-        <input matInput type="text" formControlName="name" required />
+        <input
+          matInput
+          type="text"
+          class="df-name"
+          formControlName="name"
+          required />
         <mat-error>{{ errorOf('name') | transloco }}</mat-error>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -36,7 +41,7 @@
         appearance="outline"
         subscriptSizing="dynamic">
         <mat-label>{{ 'schema.field.databaseType' | transloco }}</mat-label>
-        <input matInput type="text" formControlName="dbType" />
+        <input matInput type="text" class="df-name" formControlName="dbType" />
         <mat-hint *ngIf="fieldDetailsForm.controls['dbType'].enabled">{{
           'schema.field.databaseTypeHint' | transloco
         }}</mat-hint>
@@ -72,27 +77,26 @@
       <input matInput type="text" formControlName="default" />
       <mat-error>{{ errorOf('default') | transloco }}</mat-error>
     </mat-form-field>
-    <div class="df-form-row">
-      <mat-slide-toggle color="primary" formControlName="allowNull">{{
+    <div class="df-form-row checks">
+      <mat-checkbox formControlName="allowNull">{{
         'schema.field.allowNull' | transloco
-      }}</mat-slide-toggle>
-      <mat-slide-toggle color="primary" formControlName="isUnique">{{
+      }}</mat-checkbox>
+      <mat-checkbox formControlName="isUnique">{{
         'schema.field.isUnique' | transloco
-      }}</mat-slide-toggle>
-      <mat-slide-toggle color="primary" formControlName="isIndex">{{
+      }}</mat-checkbox>
+      <mat-checkbox formControlName="isIndex">{{
         'schema.field.isIndex' | transloco
-      }}</mat-slide-toggle>
-      <mat-slide-toggle color="primary" formControlName="autoIncrement">{{
+      }}</mat-checkbox>
+      <mat-checkbox formControlName="autoIncrement">{{
         'schema.field.autoIncrement' | transloco
-      }}</mat-slide-toggle>
-      <mat-slide-toggle color="primary" formControlName="isForeignKey">{{
+      }}</mat-checkbox>
+      <mat-checkbox formControlName="isForeignKey">{{
         'schema.field.isForeignKey' | transloco
-      }}</mat-slide-toggle>
-      <mat-slide-toggle
+      }}</mat-checkbox>
+      <mat-checkbox
         *ngIf="shows('isPrimaryKey')"
-        color="primary"
         formControlName="isPrimaryKey"
-        >{{ 'schema.field.isPrimaryKey' | transloco }}</mat-slide-toggle
+        >{{ 'schema.field.isPrimaryKey' | transloco }}</mat-checkbox
       >
     </div>
     <div class="df-form-row" *ngIf="shows('refTable')">
@@ -105,7 +109,7 @@
               trackBy: trackByName
             "
             [value]="table.name"
-            >{{ table.name }}</mat-option
+            ><span class="df-name">{{ table.name }}</span></mat-option
           >
         </mat-select>
         <mat-error>{{ errorOf('refTable') | transloco }}</mat-error>
@@ -122,85 +126,76 @@
               trackBy: trackByName
             "
             [value]="field.name"
-            >{{ field.name }}</mat-option
+            ><span class="df-name">{{ field.name }}</span></mat-option
           >
         </mat-select>
         <mat-error>{{ errorOf('refField') | transloco }}</mat-error>
       </mat-form-field>
     </div>
-    <div>
-      <df-disclosure
-        [title]="'schema.field.api' | transloco"
-        [(open)]="showApi">
-        <div class="df-form">
-          <div class="df-form-row">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ 'schema.label' | transloco }}</mat-label>
-              <input matInput type="text" formControlName="label" />
-              <mat-error>{{ errorOf('label') | transloco }}</mat-error>
-            </mat-form-field>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>{{ 'schema.alias' | transloco }}</mat-label>
-              <input matInput type="text" formControlName="alias" />
-              <mat-hint>{{ 'schema.aliasHint' | transloco }}</mat-hint>
-              <mat-error>{{ errorOf('alias') | transloco }}</mat-error>
-            </mat-form-field>
-          </div>
-          <mat-form-field
-            *ngIf="fieldDetailsForm.controls['picklist']"
-            appearance="outline"
-            subscriptSizing="dynamic">
-            <mat-label>{{ 'schema.field.picklist' | transloco }}</mat-label>
-            <input matInput type="text" formControlName="picklist" />
-            <mat-hint>{{ 'schema.field.picklistHint' | transloco }}</mat-hint>
-            <mat-error>{{ errorOf('picklist') | transloco }}</mat-error>
-          </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>{{ 'schema.field.validation' | transloco }}</mat-label>
-            <textarea
-              class="code"
-              matInput
-              cdkTextareaAutosize
-              cdkAutosizeMinRows="3"
-              spellcheck="false"
-              formControlName="validation"></textarea>
-            <mat-hint>{{ 'schema.field.validationHint' | transloco }}</mat-hint>
-            <mat-error>{{ errorOf('validation') | transloco }}</mat-error>
-          </mat-form-field>
-          <df-function-use></df-function-use>
-        </div>
-      </df-disclosure>
-      <df-disclosure
-        [title]="'schema.field.advanced' | transloco"
-        [(open)]="showAdvanced">
-        <div class="df-form">
-          <mat-slide-toggle color="primary" formControlName="isVirtual">{{
-            'schema.field.isVirtual' | transloco
-          }}</mat-slide-toggle>
-          <mat-slide-toggle
-            *ngIf="shows('isAggregate')"
-            color="primary"
-            formControlName="isAggregate"
-            >{{ 'schema.field.isAggregate' | transloco }}</mat-slide-toggle
-          >
-          <mat-slide-toggle
-            *ngIf="shows('fixedLength')"
-            color="primary"
-            formControlName="fixedLength"
-            >{{ 'schema.field.fixedLength' | transloco }}</mat-slide-toggle
-          >
-          <mat-slide-toggle
-            *ngIf="shows('supportsMultibyte')"
-            color="primary"
-            formControlName="supportsMultibyte"
-            >{{
-              'schema.field.supportsMultibyte' | transloco
-            }}</mat-slide-toggle
-          >
-        </div>
-      </df-disclosure>
-    </div>
   </div>
+  <df-disclosure [title]="'schema.field.api' | transloco" [(open)]="showApi">
+    <div class="df-form">
+      <div class="df-form-row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'schema.label' | transloco }}</mat-label>
+          <input matInput type="text" formControlName="label" />
+          <mat-error>{{ errorOf('label') | transloco }}</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'schema.alias' | transloco }}</mat-label>
+          <input matInput type="text" class="df-name" formControlName="alias" />
+          <mat-hint>{{ 'schema.aliasHint' | transloco }}</mat-hint>
+          <mat-error>{{ errorOf('alias') | transloco }}</mat-error>
+        </mat-form-field>
+      </div>
+      <mat-form-field
+        *ngIf="fieldDetailsForm.controls['picklist']"
+        appearance="outline"
+        subscriptSizing="dynamic">
+        <mat-label>{{ 'schema.field.picklist' | transloco }}</mat-label>
+        <input matInput type="text" formControlName="picklist" />
+        <mat-hint>{{ 'schema.field.picklistHint' | transloco }}</mat-hint>
+        <mat-error>{{ errorOf('picklist') | transloco }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ 'schema.field.validation' | transloco }}</mat-label>
+        <textarea
+          class="code"
+          matInput
+          cdkTextareaAutosize
+          cdkAutosizeMinRows="3"
+          spellcheck="false"
+          formControlName="validation"></textarea>
+        <mat-hint>{{ 'schema.field.validationHint' | transloco }}</mat-hint>
+        <mat-error>{{ errorOf('validation') | transloco }}</mat-error>
+      </mat-form-field>
+      <df-function-use></df-function-use>
+    </div>
+  </df-disclosure>
+  <df-disclosure
+    [title]="'schema.field.advanced' | transloco"
+    [(open)]="showAdvanced">
+    <div class="df-form">
+      <mat-checkbox formControlName="isVirtual">{{
+        'schema.field.isVirtual' | transloco
+      }}</mat-checkbox>
+      <mat-checkbox
+        *ngIf="shows('isAggregate')"
+        formControlName="isAggregate"
+        >{{ 'schema.field.isAggregate' | transloco }}</mat-checkbox
+      >
+      <mat-checkbox
+        *ngIf="shows('fixedLength')"
+        formControlName="fixedLength"
+        >{{ 'schema.field.fixedLength' | transloco }}</mat-checkbox
+      >
+      <mat-checkbox
+        *ngIf="shows('supportsMultibyte')"
+        formControlName="supportsMultibyte"
+        >{{ 'schema.field.supportsMultibyte' | transloco }}</mat-checkbox
+      >
+    </div>
+  </df-disclosure>
   <div class="df-actions">
     <df-alert
       *ngIf="alertMsg"

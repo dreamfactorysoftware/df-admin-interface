@@ -1,0 +1,60 @@
+:host {
+  display: flex;
+  align-self: stretch;
+}
+
+nav {
+  display: flex;
+  gap: var(--df-gap-block);
+}
+
+a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--df-text-2);
+  text-decoration: none;
+
+  &:hover,
+  &[aria-current] {
+    color: var(--df-text);
+  }
+
+  &[aria-current]::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 4px; // design: the mark of the four words
+    background: var(--df-text);
+    content: '';
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: 2px;
+  }
+}
+
+// At the bottom of a phone.
+:host(.bottom) {
+  nav {
+    flex: 1;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  a {
+    // As wide as the word, and wider for the thumb.
+    &::before {
+      position: absolute;
+      inset: 0 calc(-1 * var(--df-inset));
+      content: '';
+    }
+
+    &[aria-current]::after {
+      top: 0;
+      bottom: auto;
+    }
+  }
+}

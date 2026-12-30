@@ -79,11 +79,9 @@
               item.path === roleForm.controls.pathInput.value ? 'true' : null
             "
             (click)="onItemClick(item)">
-            <mat-icon
-              [svgIcon]="
-                item.type === 'dir' ? 'folder' : 'description'
-              "></mat-icon>
-            {{ item.name }}
+            <span class="df-name"
+              >{{ item.name }}{{ item.type === 'dir' ? '/' : '' }}</span
+            >
           </button>
         </li>
       </ul>
@@ -139,13 +137,10 @@
         <mat-label>{{ 'scripts.webhook.url' | transloco }}</mat-label>
         <input matInput type="text" [value]="webhookUrl" readonly />
       </mat-form-field>
-      <button
-        mat-icon-button
-        type="button"
-        [attr.aria-label]="'scripts.webhook.copy' | transloco"
-        (click)="copyWebhookUrl()">
-        <mat-icon svgIcon="content_copy"></mat-icon>
-      </button>
+      <df-copy
+        testId="webhook-copy"
+        [text]="webhookUrl"
+        [name]="'scripts.webhook.url' | transloco"></df-copy>
     </div>
   </section>
 </div>

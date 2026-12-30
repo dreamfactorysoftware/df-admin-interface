@@ -1,6 +1,5 @@
-@use '../shared/components/df-try-it/native-field' as *;
-@use '../adf-data-masking/dm-controls' as *;
-@include dm-field('search-field');
+@use '../../styles/screens' as *;
+@use '../../styles/drawings' as *;
 
 :host {
   display: block;
@@ -10,7 +9,7 @@
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--df-space-5);
+  gap: var(--df-gap-section);
   height: 100%;
 
   &--side {
@@ -20,13 +19,11 @@
 .grid-main {
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-item);
   min-width: 0;
   min-height: 0;
 }
 .grid-side {
-  padding-left: var(--df-space-5);
-  border-left: 1px solid var(--df-border);
   overflow-y: auto;
 }
 .grid-space {
@@ -37,12 +34,8 @@
 .grid-toolbar {
   display: flex;
   align-items: center;
-  gap: var(--df-space-1);
-  min-height: 40px;
-
-  .active {
-    background: var(--df-shell-active-bg);
-  }
+  gap: var(--df-gap-control) var(--df-gap-item);
+  min-height: var(--df-control);
 }
 /* Next to a panel the search has a line of its own. */
 .grid--side .grid-toolbar {
@@ -51,39 +44,26 @@
 .grid--side .search-field {
   order: 1;
   flex: 1 0 100%;
-  margin: 0;
+}
+.grid-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
 }
 .grid-back {
   display: none;
+  align-self: flex-start;
 }
 .table-title {
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: var(--df-font-size-xl);
+  font: var(--df-type-section);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.masked-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--df-space-1);
-  margin-left: var(--df-space-3);
-  color: var(--df-text-2);
-
-  mat-icon {
-    width: 16px;
-    height: 16px;
-  }
-}
 .search-field {
-  width: 220px;
-  margin: 0 var(--df-space-2);
-}
-
-.who-button {
-  flex-shrink: 0;
-  margin-left: var(--df-space-2);
+  width: var(--df-field-m);
 }
 
 /* personal data */
@@ -91,86 +71,81 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--df-space-2);
+  gap: 0 var(--df-gap-item);
 }
 .personal-text {
+  max-width: 100%;
   overflow-wrap: anywhere;
-}
-.personal-mark {
-  flex-shrink: 0;
-  font-family: var(--df-font);
-}
-.header-sort .personal-mark {
-  margin-left: auto;
-}
-.hidden-value {
-  color: var(--df-text-2);
-  letter-spacing: 1px;
 }
 
 /* the call */
 .api-call-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
 }
 .api-call {
   display: flex;
   align-items: center;
-  border-radius: var(--df-radius);
+  gap: var(--df-gap-item);
+  min-height: var(--df-control);
+  padding: 0 var(--df-inset);
+  border-radius: var(--df-radius-sm);
   background: var(--df-code-bg);
   color: var(--df-code-text);
 }
 .api-url {
   flex: 1;
   min-width: 0;
-  padding: 10px var(--df-space-4);
   overflow-x: auto;
-  font: 400 var(--df-font-size-xs) / 20px var(--df-font-mono);
+  font: var(--df-type-code);
   white-space: nowrap;
   scrollbar-width: none;
 
   span {
-    margin-right: var(--df-space-2);
+    margin-right: var(--df-gap-control);
     color: var(--df-json-key);
   }
 }
 .api-copy {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  background: none;
+  flex: none;
   color: inherit;
-  cursor: pointer;
-
-  mat-icon {
-    width: 18px;
-    height: 18px;
-  }
 }
 .api-key {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-1) var(--df-space-3);
+  gap: var(--df-gap-word) var(--df-gap-item);
   color: var(--df-text-2);
 }
-.api-key-select,
+/* The tables that can be read along; of a chosen one, its columns. */
+.with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--df-gap-item);
+  margin: 0;
+  color: var(--df-text-2);
+
+  small {
+    margin-left: var(--df-gap-word);
+  }
+}
+.api-key-select {
+  width: var(--df-field-m);
+  max-width: 100%;
+  margin-left: var(--df-gap-control);
+}
 .page-size-select {
-  @include native-field(30px);
-  max-width: 260px;
-  margin-left: var(--df-space-2);
-  padding: 0 var(--df-space-2);
-  font: inherit;
+  width: 72px; /* design: the longest number of rows */
+  margin-left: var(--df-gap-control);
 }
 .grid-menu {
   display: grid;
-  padding: 0 var(--df-space-3);
+  padding: 0 var(--df-inset);
 
   &__label {
-    padding: var(--df-space-2) var(--df-space-2) 0;
+    padding: var(--df-gap-control) var(--df-gap-control) 0;
     color: var(--df-text-2);
   }
 }
@@ -180,9 +155,8 @@
   margin: 0;
   color: var(--df-text-2);
 }
-.nav-filter-bar code {
+.nav-filter-bar .df-name {
   color: var(--df-text);
-  font: 400 var(--df-font-size-xs) var(--df-font-mono);
 }
 .masking-note-text {
   display: block;
@@ -195,20 +169,21 @@
 .grid-error {
   display: grid;
   justify-items: start;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-control);
 
-  h3,
-  p {
+  h3 {
     margin: 0;
+    font: var(--df-type-lead);
   }
   p {
-    max-width: 72ch;
+    max-width: var(--df-measure);
+    margin: 0;
     overflow-wrap: anywhere;
   }
 }
 .grid-empty {
   margin: 0;
-  padding: var(--df-space-5) var(--df-space-3);
+  padding: var(--df-gap-item) 0;
   color: var(--df-text-2);
 }
 
@@ -217,9 +192,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
+  border-bottom: 1px solid var(--df-border);
 
   &[aria-busy='true'] tbody {
     opacity: 0.5;
@@ -235,7 +208,7 @@ thead {
   position: sticky;
   z-index: 1;
   top: 0;
-  background: var(--df-surface);
+  background: var(--df-bg);
 }
 .header-cell {
   position: relative;
@@ -245,38 +218,50 @@ thead {
 .header-sort {
   display: flex;
   align-items: center;
-  gap: var(--df-space-1);
+  gap: var(--df-gap-control);
   width: 100%;
-  height: 34px;
-  padding: 0 var(--df-space-3);
+  height: var(--df-row-dense);
+  padding: 0 var(--df-gap-item) 0 0;
   border: 0;
   background: none;
   color: var(--df-text-2);
-  font: 400 var(--df-font-size-xs) var(--df-font-mono);
+  font: var(--df-type-small);
+  text-align: left;
   cursor: pointer;
 
   &:hover {
     color: var(--df-text);
   }
+  &:disabled {
+    color: var(--df-text-2);
+    cursor: default;
+  }
   &:focus-visible {
     outline-offset: -2px;
-  }
-  mat-icon {
-    flex-shrink: 0;
-    width: 14px;
-    height: 14px;
   }
 }
 .header-name {
   overflow: hidden;
+  color: var(--df-text);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.column-mark {
+  flex-shrink: 0;
+}
+.sort-arrow {
+  @include arrow(currentColor);
+  @include arrow-down;
+
+  &--up {
+    @include arrow-up;
+  }
 }
 .resize-handle {
   position: absolute;
   top: 0;
   right: 0;
-  width: 7px;
+  width: var(--df-gap-control);
   height: 100%;
   cursor: col-resize;
 
@@ -285,27 +270,26 @@ thead {
   }
 }
 .filter-cell {
-  padding: 0 var(--df-space-2) var(--df-space-2);
-  border-bottom: 1px solid var(--df-border);
+  padding: 0 var(--df-gap-item) var(--df-gap-control) 0;
+  border-bottom: 1px solid var(--df-text);
 }
 .filter-group {
   display: flex;
-  gap: 2px;
+  gap: var(--df-gap-word);
 }
 .filter-op,
 .filter-input {
-  @include native-field(28px);
-  padding: 0 var(--df-space-1);
-  border-color: var(--df-border);
-  font: 400 var(--df-font-size-xs) var(--df-font);
+  min-width: 0;
+  height: var(--df-row-dense);
+  padding-left: var(--df-gap-control);
+  font: var(--df-type-note);
 }
 .filter-op {
-  flex: 0 0 50px;
+  flex: 0 0 56px; /* design: one sign and the arrow */
 
   &--words {
-    flex-basis: 92px;
+    flex-basis: 104px; /* design: the longest condition */
   }
-
   &:only-child {
     flex: 1;
   }
@@ -314,44 +298,25 @@ thead {
   flex: 1;
 }
 
-/* The arrow of the Material selects, on the native ones. */
-.api-key-select,
-.page-size-select,
-.filter-op {
-  padding-right: 20px;
-  background:
-    linear-gradient(to top right, transparent 50%, var(--df-text-2) 52%) right
-      12px center / 5px 5px no-repeat,
-    linear-gradient(to top left, transparent 50%, var(--df-text-2) 52%) right
-      7px center / 5px 5px no-repeat,
-    var(--df-field);
-  appearance: none;
-  cursor: pointer;
-
-  option {
-    background: var(--df-surface);
-    color: var(--df-text);
-  }
-}
-
 .data-cell {
   max-width: 0;
-  height: 34px;
-  padding: 0 var(--df-space-3);
+  height: var(--df-row-dense);
+  box-sizing: border-box;
+  padding: 0 var(--df-gap-item) 0 0;
   overflow: hidden;
   border-bottom: 1px solid var(--df-border);
-  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+tbody tr:last-child .data-cell {
+  border-bottom: 0;
 }
 .clickable-row {
   cursor: pointer;
 
-  &:hover {
-    background: var(--df-hover);
-  }
+  &:hover,
   &.selected-row {
-    background: var(--df-shell-active-bg);
+    background: var(--df-hover);
   }
   &:focus-visible {
     outline: 2px solid var(--df-text);
@@ -359,56 +324,46 @@ thead {
   }
 }
 .null-cell {
-  color: var(--df-text-faint);
-  font: 400 var(--df-font-size-xs) var(--df-font-mono);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
 }
 .fk-link {
   max-width: 100%;
-  padding: 0;
   overflow: hidden;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
   text-overflow: ellipsis;
-  text-underline-offset: 3px;
-  cursor: pointer;
+  vertical-align: bottom;
 }
 
 .grid-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-1) var(--df-space-4);
+  gap: var(--df-gap-word) var(--df-gap-item);
+  font: var(--df-type-small);
   color: var(--df-text-2);
 }
 .page-nav {
   display: flex;
+  gap: var(--df-gap-item);
 }
 
-@media (max-width: 900px) {
+@include narrow {
   .grid-back {
-    display: inline-block;
-    margin-left: -10px;
+    display: block;
   }
   .grid-toolbar {
     flex-wrap: wrap;
   }
   .table-title {
-    max-width: calc(100% - 56px);
+    max-width: 100%;
   }
-  .search-field {
+  .grid-words {
     order: 1;
     flex: 1 0 100%;
-    margin: 0;
   }
-  .who-button {
+  .search-field {
     order: 2;
-    margin-left: -12px;
-  }
-  .page-size-label {
-    display: none;
+    flex: 1 0 100%;
   }
   .grid--side {
     grid-template-columns: minmax(0, 1fr);
@@ -416,27 +371,24 @@ thead {
     .grid-main {
       display: none;
     }
-    .grid-side {
-      padding-left: 0;
-      border-left: 0;
-    }
   }
 }
 
-@media (pointer: coarse), (max-width: 599px) {
-  .api-copy,
+@include phone {
+  .table-scroll {
+    flex: none;
+    max-height: var(--df-scroll);
+  }
+  .page-size-label {
+    display: none;
+  }
+}
+
+@include touch {
   .header-sort,
   .data-cell,
-  .api-key-select,
-  .page-size-select,
   .filter-op,
   .filter-input {
-    height: 44px;
-  }
-  .api-copy {
-    width: 44px;
-  }
-  .fk-link {
-    padding: 12px 0;
+    height: var(--df-control);
   }
 }

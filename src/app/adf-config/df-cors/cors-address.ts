@@ -27,6 +27,14 @@ export function toOrigins(text: string | null): string {
   return [...new Set(origins)].join(',');
 }
 
+/** What a page has besides the address that counts: "/orders". */
+export const pathsIn = (text: string | null): string[] =>
+  addressesIn(text).filter(part => {
+    const origin = originOf(part);
+    const rest = part.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
+    return !!origin && /[/?#]./.test(rest);
+  });
+
 export const isAddress: ValidatorFn = control =>
   addressesIn(control.value).every(part => originOf(part) !== null)
     ? null

@@ -1,14 +1,15 @@
-@import '../../../shared/components/df-rows';
+@use '../../../../styles/screens' as *;
+@use '../../../shared/components/df-rows' as *;
 @include df-rows;
 
 h3 {
-  margin: 0 0 4px;
-  font-size: var(--df-font-size-md);
+  margin: 0 0 var(--df-gap-word);
+  font: var(--df-type-lead);
 }
 p {
-  margin: 0 0 16px;
+  margin: 0 0 var(--df-gap-item);
   color: var(--df-text-2);
 }
-@media (max-width: 599px) {
+@include phone {
   @include df-rows-stacked;
 }

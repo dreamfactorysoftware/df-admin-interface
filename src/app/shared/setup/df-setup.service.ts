@@ -4,14 +4,15 @@ import {
   Observable,
   Subject,
   catchError,
-  concatMap,
   debounceTime,
   filter,
   finalize,
+  first,
   forkJoin,
   map,
   of,
   share,
+  shareReplay,
   switchMap,
   take,
   tap,
@@ -22,49 +23,69 @@ import {
   overviewTotals,
 } from 'src/app/adf-semantic-catalog/semantic-catalog';
 import { BASE_URL } from '../constants/urls';
-import { DfAccessUsageService } from '../services/df-access-usage.service';
+import {
+  ALERTS_API,
+  delivers,
+  missingBasics,
+} from 'src/app/adf-alerts/alert-basics';
+import type {
+  AlertChannel,
+  AlertRule,
+} from 'src/app/adf-alerts/df-alert-channels.service';
+import type { BaselineDetail } from 'src/app/adf-compliance/compliance.types';
+import type {
+  MaskingOverview,
+  ServiceTables,
+} from 'src/app/adf-data-masking/data-masking.types';
+import {
+  DfAccessUsageService,
+  toAccessUsageResult,
+} from '../services/df-access-usage.service';
 import { DfPaywallService } from '../services/df-paywall.service';
 import { DfSystemConfigDataService } from '../services/df-system-config-data.service';
 import { DfUserDataService } from '../services/df-user-data.service';
 import { canManageAdmins } from '../utilities/admins-access';
 import { AppError, normalizeError } from '../utilities/app-error';
+import { withoutOwnCalls } from '../live/own-calls';
 import { silent } from '../utilities/http-contexts';
 import { systemWrites$ } from '../utilities/system-writes';
+import { DfDecisionsService } from '../decisions/df-decisions.service';
+import { StateKind, movedBy } from '../state/changes';
 import { filterUserServices } from '../utilities/user-services';
+import { ServerConfig, offeredBy, opensFor } from '../access/ai-agents';
+import { DfCallsService } from '../calls/df-calls.service';
+import { DfRealValuesService } from '../access/df-real-values.service';
+import { DfDataMaskingApiService } from 'src/app/adf-data-masking/data-masking-api.service';
 import {
-  FinishedStep,
-  LaterChoices,
-  deriveGoals,
-  finishedBetween,
-  needsByPath,
-  newByPath,
-  nextFor,
-} from './goals.logic';
-import { SETUP_NAV, SetupFacts, apiRowKey, deriveSetup } from './setup.logic';
+  maskingState,
+  readDatabases,
+} from 'src/app/adf-compliance/masking-state';
+import { followedChecks } from './followed-baseline';
+import { columnsToCount, maskingFact } from './masking-fact';
 import {
-  API_PORTS,
-  ApiPort,
-  GoalState,
-  GoalStep,
-  SetupId,
-  SetupState,
-  StepId,
-} from './setup.types';
+  BaselineFact,
+  SETUP_NAV,
+  SetupFacts,
+  UsageFact,
+  deriveSetup,
+  followedOf,
+} from './setup.logic';
+import { keyUsage$, savesUnderWay$ } from './setup.interceptor';
+import { FollowedCheck, SetupId, SetupState } from './setup.types';
 
 type Source = Exclude<keyof SetupFacts, 'locked'>;
 type List<T> = { resource?: T[] };
 /** null = refused, undefined = the read failed. */
 type Read<T> = Observable<T | null | undefined>;
 
-const DISMISSED_NAME = 'ui_setup';
-const DISMISSED_URL = `${BASE_URL}/system/custom`;
-const LATER_NAME = 'ui_setup_later';
-const LATER_URL = `${BASE_URL}/user/custom`;
-const LATER_KEY = 'setupLater';
-const HIDDEN_KEY = 'setupHidden';
-const DISMISSED_KEY = 'setupDismissed';
 const FACTS_KEY = 'setupFacts';
-const MAX_AGE_MS = 60_000;
+/** One action often writes several records. */
+const WRITE_PAUSE_MS = 150;
+/** So long at most for the rest of an action that saves one after another. */
+const SAVES_WAIT_MS = 5000;
+/** When to look again at a scan that is still running: soon at first. */
+const SCAN_PAUSE_MS = 3000;
+const SCAN_PAUSE_MAX_MS = 30_000;
 const LICENSE_WAIT_MS = 10_000;
 const NOTHING_KNOWN: Record<keyof SetupFacts, unknown> = {
   services: null,
@@ -73,38 +94,47 @@ const NOTHING_KNOWN: Record<keyof SetupFacts, unknown> = {
   roles: null,
   apps: null,
   usage: null,
+  outside: null,
   limits: null,
   masking: null,
   baselines: null,
   mcp: null,
+  agents: null,
   admins: null,
   catalog: null,
-  channels: null,
+  alerts: null,
   scripts: null,
   tasks: null,
   aauth: null,
-  agentCalls: null,
   locked: [],
 };
 
 /** A write to one of these paths changes one of the facts. */
 const REFRESH_ON: Array<[RegExp, Source[]]> = [
-  [/^\/api\/v2\/system\/service(\/|\?|$)/, ['services', 'mcp', 'masking']],
-  [/^\/api\/v2\/api_builder/, ['services']],
-  [/^\/api\/v2\/system\/role/, ['roles']],
-  [/^\/api\/v2\/system\/app/, ['apps']],
-  [/^\/api\/v2\/system\/limit/, ['limits']],
-  [/^\/api\/v2\/system\/data_masking/, ['masking']],
-  [/^\/api\/v2\/system\/security_baseline/, ['baselines', 'masking']],
+  [/^\/api\/v2\/system\/security_baseline/, ['baselines']],
   [/^\/api\/v2\/system\/admin(\/|\?|$)/, ['admins']],
   [/^\/api\/v2\/system\/semantic/, ['catalog']],
-  [/^\/_internal\/alerts/, ['channels']],
+  [/^\/_internal\/alerts/, ['alerts']],
   [/^\/api\/v2\/system\/event_script/, ['scripts']],
   [/^\/api\/v2\/system\/scheduler/, ['tasks']],
   [/^\/api\/v2\/system\/aauth/, ['aauth']],
-  [/^\/api\/v2\/system\/access_usage/, ['usage']],
-  [/^\/api\/v2\/system\/(import|package|config_package)/, ['services']],
+  [/^\/api\/v2\/system\/access_usage/, ['usage', 'outside']],
+  [/^\/api\/v2\/system\/(import|package|config_package)/, ['scripts']],
 ];
+/** The rest follows the map that every page goes by. */
+const SOURCES: Record<StateKind, Source[]> = {
+  apis: ['services', 'catalog'],
+  keys: ['apps'],
+  roles: ['roles'],
+  limits: ['limits'],
+  servers: ['mcp'],
+  agents: ['agents'],
+  people: [],
+  values: ['masking'],
+};
+
+/** Nearly every setting is behind some check of a baseline. */
+const CHECKED = /^\/api\/v2\/system\/(?!custom|access_usage)/;
 
 /** The system resource that has to exist for an item to be available. */
 const NEEDS: Partial<Record<SetupId, string>> = {
@@ -119,114 +149,58 @@ const NEEDS: Partial<Record<SetupId, string>> = {
 
 /**
  * What is set up on this instance and what is still open. One set of reads,
- * made after the page has painted, shared by Home, the sidebar and the goal in
- * the top bar, and refreshed when this browser changes something.
+ * made after the page has painted, shared by every page that shows some of it,
+ * and refreshed when this browser changes something.
  */
 @Injectable({ providedIn: 'root' })
 export class DfSetupService {
   private http = inject(HttpClient);
   private accessUsage = inject(DfAccessUsageService);
+  private calls = inject(DfCallsService);
   private zone = inject(NgZone);
   private systemConfig = inject(DfSystemConfigDataService);
   private paywall = inject(DfPaywallService);
   private userData = inject(DfUserDataService);
+  private maskingApi = inject(DfDataMaskingApiService);
+  private values = inject(DfRealValuesService);
+  private decisions = inject(DfDecisionsService);
 
   private facts = signal<SetupFacts | null>(null);
-  private dismissed = signal<ReadonlySet<string>>(new Set());
-  private later = signal<LaterChoices>({});
-  /** Moves on with every read, so a step put away until now comes back. */
-  private now = signal(Date.now());
-  readonly hidden = signal(localStorage.getItem(HIDDEN_KEY) === 'true');
-
+  private dismissed = this.decisions.marks;
   /** null until the first read has finished, or when the APIs are unknown. */
   readonly state = computed<SetupState | null>(() => {
     const facts = this.facts();
     // Without the APIs nothing can be said about any step.
     return facts?.services && facts.groups
-      ? deriveSetup(facts, this.dismissed())
+      ? deriveSetup(facts, this.dismissed(), this.decisions.decided())
       : null;
   });
 
-  /** The four goals, or null while `state` is. */
-  readonly goals = computed<GoalState | null>(() => {
-    const [state, facts] = [this.state(), this.facts()];
-    return state && facts
-      ? deriveGoals(state, facts, this.dismissed(), this.later(), this.now())
-      : null;
-  });
-
-  /** Service type -> its name for people; what this installation can connect. */
-  readonly typeNames = computed(() => this.facts()?.labels ?? {});
+  /** The baseline somebody follows, with its checks as far as they are known. */
+  readonly followed = computed(
+    () => followedOf(this.facts()?.baselines ?? null) ?? null
+  );
 
   /** Why the APIs could not be read the last time, or null. */
   readonly failure = signal<AppError | null>(null);
 
-  /** The step this browser just finished. */
-  readonly finished = signal<FinishedStep | null>(null);
-
-  /** Sidebar path -> number of open items behind it. */
-  readonly navTodo = computed(() => {
-    const todo = new Map<string, number>();
-    if (this.hidden()) return todo;
-    for (const item of this.state()?.items ?? []) {
-      if (item.state === 'open') todo.set(SETUP_NAV[item.id], 1);
-    }
-    return todo;
-  });
-
-  /** Sidebar path -> number of things that need a person now. */
-  readonly navNeeds = computed(() => {
-    const [state, facts] = [this.state(), this.facts()];
-    return state && facts
-      ? needsByPath(state, facts, this.dismissed(), this.now())
-      : new Map<string, number>();
-  });
-
-  /** Sidebar path -> 1 for what is available there and not used yet. */
-  readonly navNew = computed(() => {
-    const state = this.state();
-    return state && !this.hidden()
-      ? newByPath(state, this.isAway)
-      : new Map<string, number>();
-  });
-
   private errors = new Map<Source, AppError>();
   private userId?: number;
-  private readAt = 0;
-  /** The shared "not needed" record exists, so it is updated, not created. */
-  private saved = false;
-  /** Choices made before that record was read, to put on top of it; null
-   *  once it is known. */
-  private waiting: Map<string, boolean> | null = new Map();
-  private save$ = new Subject<void>();
   private stale = new Set<Source>();
   private refresh$ = new Subject<void>();
 
   constructor() {
     systemWrites$.subscribe(url => this.noteWrite(url));
-    // One at a time: the first write creates the record, the rest update it.
-    this.save$
-      .pipe(
-        concatMap(() =>
-          this.http
-            .request(this.saved ? 'PUT' : 'POST', DISMISSED_URL, {
-              body: {
-                resource: [
-                  {
-                    name: DISMISSED_NAME,
-                    value: { dismissed: [...this.dismissed()] },
-                  },
-                ],
-              },
-              context: silent(),
-            })
-            .pipe(catchError(() => of(null)))
-        )
-      )
-      .subscribe(res => (this.saved = this.saved || !!res));
     this.refresh$
       .pipe(
-        debounceTime(400),
+        debounceTime(WRITE_PAUSE_MS),
+        // Between a new key and its limit the counts would be out of date.
+        switchMap(() =>
+          savesUnderWay$.pipe(
+            first(count => !count),
+            timeout({ first: SAVES_WAIT_MS, with: () => of(0) })
+          )
+        ),
         switchMap(() => {
           const sources = [...this.stale];
           this.stale.clear();
@@ -240,24 +214,40 @@ export class DfSetupService {
           );
         })
       )
-      .subscribe(partial => {
-        const before = this.snapshot();
-        if (this.facts()) this.merge(partial);
-        const after = this.snapshot();
-        const finished = before && after && finishedBetween(before, after);
-        if (finished) this.finished.set(finished);
-      });
+      .subscribe(partial => this.update(partial));
+    keyUsage$.subscribe(answer => this.noteUsage(answer));
+    // Whoever asks first starts it: no page has to be open for that.
+    this.start();
+  }
+
+  private update(partial: Partial<SetupFacts>): void {
+    if (this.facts()) this.merge(partial);
+  }
+
+  /** A page that waits for the first call of a key asks every few seconds. What
+   *  it hears must not be news to the counts beside it. */
+  private noteUsage(answer: unknown): void {
+    const { available, rows } = toAccessUsageResult(answer);
+    if (!available || !this.facts()) return;
+    const called = (usage: UsageFact[] | null | undefined) =>
+      JSON.stringify(
+        (usage ?? []).map(row => [
+          row.subjectId,
+          row.topServices?.map(({ service }) => service).sort(),
+        ])
+      );
+    const usage = [...rows.values()].map(withoutOwnCalls) as UsageFact[];
+    if (called(usage) !== called(this.facts()?.usage)) this.update({ usage });
   }
 
   /** Follow the session: read once per signed-in admin, forget on sign-out. */
   start(): void {
+    if (this.started) return;
+    this.started = true;
     this.userData.userData$.subscribe(user => {
       if (user?.id === this.userId) return;
       this.userId = user?.id;
-      this.waiting = new Map();
       if (!user) sessionStorage.removeItem(FACTS_KEY);
-      this.later.set(user ? this.rememberedLater(user.id) : {});
-      this.finished.set(null);
       this.facts.set(user?.isSysAdmin ? this.remembered(user.id) : null);
       this.errors.clear();
       this.failure.set(null);
@@ -271,6 +261,7 @@ export class DfSetupService {
     });
   }
 
+  private started = false;
   private loading = false;
   /** What was written during `load()`. */
   private missed = new Set<Source>();
@@ -285,7 +276,6 @@ export class DfSetupService {
         )
       )
       .subscribe(facts => {
-        this.readAt = Date.now();
         this.loading = false;
         this.merge(facts);
         // Written while this was being read: the answer may be older.
@@ -293,8 +283,7 @@ export class DfSetupService {
         this.missed.clear();
         if (this.stale.size) this.refresh$.next();
       });
-    this.readDismissed();
-    this.readLater();
+    this.decisions.load();
   }
 
   /** The user's services in these groups, or undefined while unknown. */
@@ -304,6 +293,17 @@ export class DfSetupService {
     return filterUserServices(facts.services).filter(s =>
       groups.includes(facts.groups[s.type])
     ).length;
+  }
+
+  /** Those the instance came with, which the lists show as well. */
+  builtInOf(groups: string[]): number {
+    const { services, groups: groupOf } = this.facts() ?? {};
+    const all = services?.filter(
+      // One named after its type serves the pages of a package.
+      ({ name, type }) =>
+        name !== type && groups.includes(groupOf?.[type] ?? '')
+    );
+    return (all?.length ?? 0) - (this.countIn(groups) ?? 0);
   }
 
   /** A read that failed (undefined) leaves the last answer in place. */
@@ -320,34 +320,25 @@ export class DfSetupService {
     this.failure.set(
       this.errors.get('services') ?? this.errors.get('groups') ?? null
     );
-    this.now.set(Date.now());
     this.remember();
-  }
-
-  /**
-   * Someone looks at the setup again. Calls made in the meantime do not pass
-   * through this app, and other admins work here too, so read what may have
-   * moved: the usage always, the rest when it is older than a minute.
-   */
-  revisit(): void {
-    if (!this.facts()) return;
-    this.stale.add('usage');
-    if (!this.facts()?.agentCalls) this.stale.add('agentCalls');
-    if (this.failure() || Date.now() - this.readAt > MAX_AGE_MS) {
-      (Object.keys(this.sources) as Source[]).forEach(s => this.stale.add(s));
-      this.readAt = Date.now();
-    }
-    this.refresh$.next();
   }
 
   /** Something behind this address changed. */
   noteWrite(url: string): void {
-    for (const [pattern, sources] of REFRESH_ON) {
-      if (!pattern.test(url)) continue;
-      if (this.loading) sources.forEach(s => this.missed.add(s));
-      if (this.facts()) sources.forEach(s => this.stale.add(s));
-    }
+    const sources = [
+      ...REFRESH_ON.filter(([pattern]) => pattern.test(url)).flatMap(
+        ([, list]) => list
+      ),
+      ...movedBy(url).flatMap(kind => SOURCES[kind]),
+      ...(this.follows() && CHECKED.test(url) ? ['baselines' as const] : []),
+    ];
+    if (this.loading) sources.forEach(s => this.missed.add(s));
+    if (this.facts()) sources.forEach(s => this.stale.add(s));
     if (this.facts() && this.stale.size) this.refresh$.next();
+  }
+
+  private follows(): boolean {
+    return !!this.followed();
   }
 
   /** The last answer of this tab, so a reload shows the lights at once. */
@@ -369,138 +360,6 @@ export class DfSetupService {
     } catch {
       // Full or blocked storage only costs the head start.
     }
-  }
-
-  private snapshot() {
-    const [state, goals] = [this.state(), this.goals()];
-    return state && goals ? { state, goals } : null;
-  }
-
-  /** What to do after `finished`: first for the same API, then anywhere. */
-  nextStep(): GoalStep | undefined {
-    const row = this.state()?.rows.find(r => r.id === this.finished()?.apiId);
-    return (row && nextFor(row, this.isAway)) ?? this.goals()?.next;
-  }
-
-  /** The next step on one API, for its own page. */
-  nextStepFor(apiId: number): GoalStep | undefined {
-    const row = this.state()?.rows.find(r => r.id === apiId);
-    return row && !this.hidden() ? nextFor(row, this.isAway) : undefined;
-  }
-
-  private isAway = (id: StepId): boolean => {
-    const until = this.later()[id];
-    return until === 'never' || (!!until && until > this.now());
-  };
-
-  /** Puts a step away for this person, or takes it back with null. */
-  putAway(id: StepId, until: number | 'never' | null): void {
-    this.now.set(Date.now());
-    this.later.update(({ [id]: _, ...rest }) =>
-      until === null ? rest : { ...rest, [id]: until }
-    );
-    this.rememberLater();
-    this.http
-      .post(
-        LATER_URL,
-        {
-          resource: [
-            {
-              name: LATER_NAME,
-              // A list, as step names in keys would change their case, and
-              // never empty, as an empty value comes back as text.
-              value: {
-                version: 1,
-                steps: Object.entries(this.later()).map(([step, time]) => ({
-                  step,
-                  until: time,
-                })),
-              },
-            },
-          ],
-        },
-        { context: silent() }
-      )
-      .pipe(catchError(() => of(null)))
-      .subscribe();
-  }
-
-  private readLater(): void {
-    const user = this.userId;
-    const mine = this.later();
-    this.get<
-      List<{
-        name: string;
-        value?: { steps?: Array<{ step: StepId; until: number | 'never' }> };
-      }>
-    >(LATER_URL).subscribe(res => {
-      const steps = res?.resource?.find(r => r.name === LATER_NAME)?.value
-        ?.steps;
-      // Something put away while this was read is newer than the answer.
-      if (user !== this.userId || mine !== this.later()) return;
-      if (!Array.isArray(steps)) return;
-      this.later.set(
-        Object.fromEntries(steps.map(({ step, until }) => [step, until]))
-      );
-      this.rememberLater();
-    });
-  }
-
-  private rememberedLater(id: number): LaterChoices {
-    try {
-      const saved = JSON.parse(localStorage.getItem(LATER_KEY) ?? 'null');
-      return saved?.id === id ? saved.later : {};
-    } catch {
-      return {};
-    }
-  }
-
-  private rememberLater(): void {
-    localStorage.setItem(
-      LATER_KEY,
-      JSON.stringify({ id: this.userId, later: this.later() })
-    );
-  }
-
-  /** "Not needed", for an item or for one API's port. Shared by all admins. */
-  setDismissed(id: SetupId, value: boolean, api?: string): void {
-    const key = api ? apiRowKey(id as ApiPort, api) : id;
-    this.dismissed.update(set => withChoices(set, [[key, value]]));
-    if (this.waiting) this.waiting.set(key, value);
-    else this.saveDismissed();
-  }
-
-  private saveDismissed(): void {
-    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...this.dismissed()]));
-    this.save$.next();
-  }
-
-  setHidden(value: boolean): void {
-    this.hidden.set(value);
-    localStorage.setItem(HIDDEN_KEY, String(value));
-  }
-
-  private readDismissed(): void {
-    this.waiting ??= new Map();
-    try {
-      const local = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]');
-      this.dismissed.set(withChoices(local, this.waiting));
-    } catch {
-      localStorage.removeItem(DISMISSED_KEY);
-    }
-    // The list, not the record: a missing record is a 404.
-    this.get<List<{ name: string; value?: { dismissed?: string[] } }>>(
-      DISMISSED_URL
-    ).subscribe(res => {
-      const saved = res?.resource?.find(r => r.name === DISMISSED_NAME);
-      this.saved = !!saved;
-      const waiting = this.waiting ?? new Map<string, boolean>();
-      this.waiting = null;
-      if (saved?.value?.dismissed) {
-        this.dismissed.set(withChoices(saved.value.dismissed, waiting));
-      }
-      if (waiting.size) this.saveDismissed();
-    });
   }
 
   /** Items this licence or build does not have. */
@@ -546,6 +405,7 @@ export class DfSetupService {
         return source[id] ?? [];
       })
     );
+    this.masking = this.readMasking();
     const reads: Record<string, Observable<unknown>> = {};
     for (const name of names) {
       reads[name] = skip.has(name) ? of(null) : this.sources[name]();
@@ -554,6 +414,19 @@ export class DfSetupService {
       ? (forkJoin(reads) as Observable<Partial<SetupFacts>>)
       : of({});
   }
+
+  /** Two facts come from masking; each round of reads asks for it once. */
+  private readMasking() {
+    return {
+      overview$: this.get<MaskingOverview>(
+        `${BASE_URL}/system/data_masking`
+      ).pipe(shareReplay(1)),
+      services$: this.list<ServiceTables>('system/data_masking/table').pipe(
+        shareReplay(1)
+      ),
+    };
+  }
+  private masking = this.readMasking();
 
   private readonly types$ = this.get<
     List<{ name: string; group: string; label: string }>
@@ -586,61 +459,93 @@ export class DfSetupService {
       ),
     apps: () =>
       this.list(
-        'system/app?fields=id,name,is_active,role_id,created_by_id,last_modified_date'
+        'system/app?fields=id,name,description,is_active,role_id,created_by_id,last_modified_date'
       ),
     usage: () =>
       this.accessUsage
-        // A test call is a first call too.
-        .load('app', { own: true })
+        .load('app')
         .pipe(
           map(usage => (usage.available ? [...usage.rows.values()] : null))
         ),
+    // Tests from these pages are in none of its counts.
+    outside: () =>
+      this.calls.used().pipe(
+        switchMap(used => {
+          const last = (used ?? []).flatMap(({ lastAt }) =>
+            lastAt ? [lastAt.getTime()] : []
+          );
+          return forkJoin([
+            of(used),
+            last.length
+              ? this.calls.apisMadeAfter(new Date(Math.min(...last)))
+              : of(new Map<string, Date>()),
+          ]);
+        }),
+        map(
+          ([used, madeAt]) =>
+            used && [
+              ...new Set(
+                used
+                  .filter(
+                    // The built-in keys come with a session, not with a role.
+                    ({ appId, roleId, ok, service, lastAt }) =>
+                      appId !== null &&
+                      roleId !== null &&
+                      ok > 0 &&
+                      // Not what an older API with this name got.
+                      !(lastAt && lastAt < (madeAt.get(service) ?? 0))
+                  )
+                  .map(({ service }) => service)
+              ),
+            ]
+        ),
+        catchError(() => of(undefined))
+      ),
     limits: () => this.list('system/limit'),
     masking: () =>
       forkJoin([
-        this.get<{ mode?: string }>(`${BASE_URL}/system/data_masking`),
-        this.list<{
-          service: string;
-          scannedAt?: string | null;
-          tables?: Array<{
-            name: string;
-            columns?: { masked?: number; review?: number };
-          }>;
-        }>('system/data_masking/table'),
+        this.masking.overview$.pipe(
+          tap(res => this.followScan(res?.scan?.status))
+        ),
+        this.masking.services$,
+        this.values.read().pipe(map(values => values ?? undefined)),
+        this.masking.services$.pipe(
+          switchMap(services => columnsToCount(services ?? [], this.maskingApi))
+        ),
       ]).pipe(
-        map(([overview, services]) => {
-          if (!overview) return overview;
-          if (!services) return services;
-          return {
-            mode: overview.mode,
-            services: Object.fromEntries(
-              services.map(({ service, scannedAt, tables = [] }) => {
-                const count = (of: 'masked' | 'review') =>
-                  tables.reduce((sum, t) => sum + (t.columns?.[of] ?? 0), 0);
-                return [
-                  service,
-                  {
-                    scanned: !!scannedAt,
-                    masked: count('masked'),
-                    review: count('review'),
-                    tables: tables.flatMap(({ name, columns }) =>
-                      columns?.masked ? [{ name, masked: columns.masked }] : []
-                    ),
-                  },
-                ];
-              })
-            ),
-          };
+        map(([overview, services, values, columns]) =>
+          !overview
+            ? overview
+            : !services
+              ? services
+              : // Without an answer the last one stays.
+                values && maskingFact(services, values, columns)
+        )
+      ),
+    baselines: () =>
+      this.list<BaselineFact>('system/security_baseline').pipe(
+        switchMap(list => {
+          const followed = followedOf(list ?? null);
+          if (!list || !followed?.id) return of(list);
+          return this.checksOf(followed.id).pipe(
+            map(checks =>
+              // Without an answer the last one stays.
+              checks === undefined
+                ? undefined
+                : list.map(b =>
+                    b === followed && checks ? { ...b, checks } : b
+                  )
+            )
+          );
         })
       ),
-    baselines: () => this.list('system/security_baseline'),
     mcp: () =>
       this.list<{
         id: number;
         name: string;
         label?: string;
         isActive?: boolean;
-        config?: { exposedServices?: string[] | null };
+        config?: ServerConfig;
       }>('system/service?filter=type=mcp').pipe(
         known(rows =>
           rows.map(row => ({
@@ -648,10 +553,13 @@ export class DfSetupService {
             name: row.name,
             label: row.label,
             isActive: row.isActive,
-            exposed: row.config?.exposedServices ?? null,
+            exposed: offeredBy(row.config),
+            letsIn: opensFor(row.config),
           }))
         )
       ),
+    // Nothing where that package is missing.
+    agents: () => this.list('agents/agents?fields=id,name,role_id,is_active'),
     // Only for those who can create admins.
     admins: () =>
       canManageAdmins(this.userData.userData)
@@ -666,33 +574,86 @@ export class DfSetupService {
               .length
         )
       ),
-    channels: () =>
-      this.get<List<{ is_active?: boolean; target?: string }>>(
-        '/_internal/alerts/channels'
-      ).pipe(
-        known(
-          res =>
-            res.resource?.map(c => ({
-              isActive: c.is_active,
-              target: c.target,
-            })) ?? null
-        )
+    alerts: () =>
+      this.get<List<AlertChannel>>(`${ALERTS_API}/channels`).pipe(
+        switchMap(channels => {
+          if (!channels?.resource) return of(channels && null);
+          // Set up is not enough: a message has to have arrived.
+          const working = channels.resource.filter(delivers);
+          return working.length ? this.hasBasics(working) : of(false);
+        })
       ),
     scripts: () => this.count('system/event_script?fields=name&limit=1'),
     tasks: () => this.count('system/scheduler?fields=id&limit=1'),
     aauth: () => this.get(`${BASE_URL}/system/aauth`),
-    // Listing the tools is what this interface does itself; a call is not.
-    agentCalls: () =>
-      this.get<{ by_tool?: Array<{ requests?: number }> }>(
-        '/_internal/ai/mcp-usage?period=30d'
-      ).pipe(
-        known(res =>
-          Array.isArray(res.by_tool)
-            ? res.by_tool.reduce((sum, t) => sum + (t.requests ?? 1), 0)
-            : null
-        )
-      ),
   };
+
+  /** A channel alone tells nobody anything. A server that does not watch calls
+   *  has no more to offer than that. */
+  private hasBasics(channels: AlertChannel[]): Read<boolean> {
+    return forkJoin([
+      this.get<List<{ pattern: string }>>(`${ALERTS_API}/events`),
+      this.get<List<AlertRule>>(`${ALERTS_API}/rules`),
+    ]).pipe(
+      map(([events, rules]) => {
+        if (events === undefined || rules === undefined) return undefined;
+        const offered = new Set(events?.resource?.map(e => e.pattern));
+        return !missingBasics(channels, rules?.resource ?? []).some(event =>
+          offered.has(event)
+        );
+      })
+    );
+  }
+
+  /** The checks of the baseline that is followed, as they stand. */
+  private checksOf(id: string): Read<FollowedCheck[]> {
+    return forkJoin([
+      this.get<BaselineDetail>(
+        `${BASE_URL}/system/security_baseline/${encodeURIComponent(id)}`
+      ),
+      this.masking.overview$,
+      this.masking.services$,
+      this.values.read(),
+    ]).pipe(
+      switchMap(
+        ([detail, overview, services, values]): Read<FollowedCheck[]> => {
+          if (!detail) return of(detail);
+          return readDatabases(services ?? [], name =>
+            this.maskingApi.tableCount(name)
+          ).pipe(
+            map(databases =>
+              followedChecks(detail, maskingState(overview, databases, values))
+            )
+          );
+        }
+      )
+    );
+  }
+
+  private scanTimer?: ReturnType<typeof setTimeout>;
+  private scanPause = SCAN_PAUSE_MS;
+  private scanning = false;
+
+  /** The end of a scan is no write of this browser. */
+  private followScan(status?: string): void {
+    clearTimeout(this.scanTimer);
+    if (status !== 'running') {
+      this.scanPause = SCAN_PAUSE_MS;
+      if (this.scanning && this.follows()) {
+        this.stale.add('baselines');
+        this.refresh$.next();
+      }
+      this.scanning = false;
+      return;
+    }
+    this.scanning = true;
+    this.scanTimer = setTimeout(() => {
+      if (!this.facts()) return;
+      this.stale.add('masking');
+      this.refresh$.next();
+    }, this.scanPause);
+    this.scanPause = Math.min(this.scanPause * 1.5, SCAN_PAUSE_MAX_MS);
+  }
 
   private list<T>(path: string, source?: Source): Read<T[]> {
     return this.get<List<T>>(`${BASE_URL}/${path}`, source).pipe(
@@ -715,17 +676,6 @@ export class DfSetupService {
       })
     );
   }
-}
-
-function withChoices(
-  dismissed: Iterable<string>,
-  choices: Iterable<[string, boolean]>
-): Set<string> {
-  const next = new Set(dismissed);
-  for (const [key, value] of choices) {
-    value ? next.add(key) : next.delete(key);
-  }
-  return next;
 }
 
 /** Reads an answer, and passes on that there was none. */

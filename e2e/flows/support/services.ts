@@ -27,7 +27,7 @@ export const serviceForm = (page: Page) => {
     name: c.locator('input[formcontrolname="name"]').first(),
     label: c.locator('input[formcontrolname="label"]').first(),
     description: c.locator('textarea[formcontrolname="description"]').first(),
-    active: c.locator('mat-slide-toggle[formcontrolname="isActive"]').first(),
+    active: c.locator('mat-checkbox[formcontrolname="isActive"]').first(),
     save: c.getByTestId('service-save'),
     cancel: c.getByRole('button', { name: /^\s*cancel\s*$/i }),
   };

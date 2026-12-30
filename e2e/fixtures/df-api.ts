@@ -114,6 +114,12 @@ export class DfApi {
     ).toBe(true);
   }
 
+  async post(path: string, data: unknown): Promise<any> {
+    const resp = await this.ctx.post(path, { headers: this.headers(), data });
+    expect(resp.ok(), `POST ${path} -> HTTP ${resp.status()}`).toBe(true);
+    return resp.json();
+  }
+
   /** Delete one record by its API path. */
   async deletePath(path: string): Promise<void> {
     const resp = await this.ctx.delete(path, { headers: this.headers() });

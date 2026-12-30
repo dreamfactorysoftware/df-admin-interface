@@ -1,5 +1,11 @@
+import { countBy, countText } from 'src/app/shared/calls/call-counts';
+import { knownSince } from 'src/app/shared/calls/call-words';
+import {
+  DfCallCountsService,
+  daysAgo,
+} from 'src/app/shared/calls/df-call-counts.service';
+import { DfNewsService } from 'src/app/shared/news/df-news.service';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { HttpClient } from '@angular/common/http';
 import { Component, Inject, OnInit, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -10,24 +16,31 @@ import {
 } from 'src/app/shared/constants/tokens';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import {
+  CallsCell,
   DfManageTableComponent,
   DfManageTableModules,
   IN_PLACE,
 } from 'src/app/shared/components/df-manage-table/df-manage-table.component';
-import { GenericListResponse } from 'src/app/shared/types/generic-http';
+import {
+  GenericListResponse,
+  RequestOptions,
+} from 'src/app/shared/types/generic-http';
 import { Service, ServiceRow, ServiceType } from 'src/app/shared/types/service';
 import { Column } from 'src/app/shared/types/table';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { DfDuplicateDialogComponent } from 'src/app/shared/components/df-duplicate-dialog/df-duplicate-dialog.component';
-import { faCopy } from 'src/app/shared/icons';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { reaches } from 'src/app/shared/access/access-rule';
+import { DfDeleteApiService } from '../delete-question/df-delete-api-dialog.component';
+import { apiNote } from '../delete-question/keys-left.service';
 import { McpServerSwitchService } from 'src/app/adf-mcp/mcp-server-switch.service';
+import { McpServerApiService } from 'src/app/adf-mcp/mcp-server-api.service';
+import { isTestId, ownToolCalls } from 'src/app/adf-mcp/own-tool-calls';
+import { DfCallsService } from 'src/app/shared/calls/df-calls.service';
+import { shortTime } from 'src/app/shared/calls/when';
 import { DfCallersService } from 'src/app/shared/access/df-callers.service';
-import { BASE_URL } from 'src/app/shared/constants/urls';
-import { silent } from 'src/app/shared/utilities/http-contexts';
 import { formatDay } from './api-list';
 import { PLATFORM_SERVICES_FILTER } from 'src/app/shared/constants/services';
 import {
@@ -57,7 +70,22 @@ interface ApiRow extends ServiceRow {
   changed?: string;
 }
 const API_COLUMNS = ['calls', 'keys', 'changed'];
-const DAY_MS = 86_400_000;
+
+/** What the list of MCP servers shows in place of a description. */
+interface ServerRow extends ServiceRow {
+  apis?: string;
+  /** Null where the server hands them out on demand. */
+  tools?: number | null;
+  /** In milliseconds, for sorting. */
+  lastCall?: number;
+}
+const SERVER_COLUMNS = ['apis', 'tools', 'lastCall'];
+const NAMED_APIS = 3;
+/** Tool calls read to find one that is not a test. */
+const NEWEST_CALLS = 50;
+/** The key of these pages. */
+const CONSOLE_KEY = 'admin';
+const CALL_DAYS = 7;
 
 const SCRIPT_COLUMN: Column<ServiceRow> = { columnDef: 'scripting' };
 
@@ -100,15 +128,23 @@ export class DfManageServicesTableComponent
     super(router, activatedRoute, liveAnnouncer, translateService, dialog);
   }
 
-  private http = inject(HttpClient);
+  private callCounts = inject(DfCallCountsService);
+  private news = inject(DfNewsService);
   private callersService = inject(DfCallersService);
   private serverSwitch = inject(McpServerSwitchService);
+  private deletion = inject(DfDeleteApiService);
+  private transloco = inject(TranslocoService);
+  private servers = inject(McpServerApiService);
+  private toolCalls = inject(DfCallsService);
   /** The list holds MCP servers. */
   private agentServers = false;
   /** The list holds APIs, not sign-on or AI connections. */
   private listsApis = false;
   /** null until read; the column goes when they cannot be. */
-  private calls: Map<number, number> | null = null;
+  private calls: Map<
+    string,
+    CallsCell & { calls: number; tested: boolean }
+  > | null = null;
   private keys: ((service: string) => number) | null = null;
 
   private healthContext?: ServiceHealthContext;
@@ -167,10 +203,14 @@ export class DfManageServicesTableComponent
       this.allowCreate = !this.system;
       this.agentServers = group === 'MCP';
       this.listsApis = !this.system && !!API_TYPES[group];
-      this.columns = this.columns.filter(({ columnDef }) =>
-        this.listsApis
-          ? columnDef !== 'description'
-          : !API_COLUMNS.includes(columnDef)
+      if (this.agentServers) this.compactColumns = ['lastCall'];
+      const hidden = [
+        ...(this.listsApis || this.agentServers ? ['description'] : []),
+        ...(this.listsApis ? [] : API_COLUMNS),
+        ...(this.agentServers ? [] : SERVER_COLUMNS),
+      ];
+      this.columns = this.columns.filter(
+        ({ columnDef }) => !hidden.includes(columnDef)
       );
       if (this.listsApis) this.readKeysAndCalls();
       if (!data?.resource) {
@@ -199,7 +239,6 @@ export class DfManageServicesTableComponent
         const duplicateAction = {
           label: 'duplicate',
           function: (row: ServiceRow) => this.duplicateService(row),
-          icon: faCopy,
         };
 
         if (this.agentServers) {
@@ -228,12 +267,16 @@ export class DfManageServicesTableComponent
     });
   }
 
+  /** Which types the page is about is still being read. */
+  private typesDue: (() => void) | null = null;
+
   private loadTableData(routeData: any): void {
     const groups: string[] =
       routeData['groups'] ||
       this._activatedRoute.snapshot.parent?.data?.['groups'] ||
       [];
     this.scopedByGroups = groups.length > 0;
+    this.typesDue = groups.length ? () => this.loadTableData(routeData) : null;
 
     // Without groups the types only give the labels.
     const typesOf = (group?: string) =>
@@ -253,10 +296,11 @@ export class DfManageServicesTableComponent
         switchMap(types => {
           this.nameTypes(types);
           this.serviceTypes = groups.length ? types : [];
+          this.typesDue = null;
           return this.serviceService.getAll<GenericListResponse<Service>>({
             ...IN_PLACE,
             sort: 'name',
-            filter: this.withScope(),
+            filter: this.withScope(this.searchFilter()),
           });
         })
       )
@@ -288,35 +332,57 @@ export class DfManageServicesTableComponent
         },
         error: () => this.dropColumn('keys'),
       });
-    const day = (ago: number) =>
-      new Date(Date.now() - ago * DAY_MS).toISOString().slice(0, 10);
-    this.http
-      .get<{
-        resource?: Array<{ serviceId: number | null; value: number }>;
-      }>(`${BASE_URL}/system/statistics/daily`, {
-        params: {
-          view: 'calls',
-          group_by: 'service',
-          from: day(6),
-          to: day(0),
-        },
-        context: silent(),
-      })
-      .pipe(untilDestroyed(this))
+    const since = daysAgo(CALL_DAYS);
+    this.callCounts
+      .perApi(since)
+      .pipe(
+        switchMap(counted =>
+          counted
+            ? of({
+                rows: [...countBy(counted.rows, 'api')].map(
+                  ([name, { calls, tested }]) => ({ name, calls, tested })
+                ),
+                counted,
+              })
+            : this.news.apiCalls(CALL_DAYS).pipe(
+                map(({ rows, missing }) => {
+                  if (missing.length && !rows.length) throw new Error();
+                  return {
+                    rows: rows.map(row => ({ ...row, tested: false })),
+                    counted: null,
+                  };
+                })
+              )
+        ),
+        untilDestroyed(this)
+      )
       .subscribe({
-        next: ({ resource }) => {
-          const calls = new Map<number, number>();
-          for (const { serviceId, value } of resource ?? []) {
-            if (serviceId) {
-              calls.set(serviceId, (calls.get(serviceId) ?? 0) + Number(value));
-            }
-          }
-          this.calls = calls;
+        next: ({ rows, counted }) => {
+          this.calls = new Map(
+            rows.map(({ name, calls, tested }) => [
+              name,
+              {
+                api: name,
+                since: counted?.madeAt.get(name)?.toISOString(),
+                calls,
+                tested,
+                text: calls ? countText(calls, counted?.atLeast) : '',
+              },
+            ])
+          );
+          this.callsNote = counted
+            ? knownSince({ since }, counted.recorded)
+            : '';
           this.dataSource.data = [...this.dataSource.data];
         },
         // Not every instance counts calls.
         error: () => this.dropColumn('calls'),
       });
+  }
+
+  override callsOf(row: ServiceRow): CallsCell | null {
+    const cell = this.listsApis && this.calls?.get(row.name);
+    return cell && (cell.calls || cell.tested) ? cell : null;
   }
 
   private dropColumn(name: string): void {
@@ -332,7 +398,7 @@ export class DfManageServicesTableComponent
     const scope = this.serviceTypes.length
       ? `(type in ("${this.serviceTypes.map(type => type.name).join('","')}"))`
       : this.scopedByGroups
-        ? '(id = -1)'
+        ? '(id = 0)'
         : '';
     return (
       [filter && `(${filter})`, this.system && PLATFORM_SERVICES_FILTER, scope]
@@ -369,7 +435,8 @@ export class DfManageServicesTableComponent
     },
     {
       columnDef: 'calls',
-      cell: (row: ServiceRow) => this.calls && (this.calls.get(row.id) ?? 0),
+      cell: (row: ServiceRow) =>
+        this.calls && (this.calls.get(row.name)?.calls ?? 0),
       header: 'services.list.calls',
     },
     {
@@ -381,6 +448,25 @@ export class DfManageServicesTableComponent
       columnDef: 'changed',
       cell: (row: ApiRow) => row.changed,
       header: 'services.list.changed',
+    },
+    {
+      columnDef: 'apis',
+      cell: (row: ServerRow) => row.apis,
+      header: 'services.list.apis',
+    },
+    {
+      columnDef: 'tools',
+      cell: (row: ServerRow) =>
+        row.tools === null
+          ? this.transloco.translate('services.list.onDemand')
+          : row.tools,
+      header: 'services.list.tools',
+    },
+    {
+      columnDef: 'lastCall',
+      cell: (row: ServerRow) =>
+        shortTime(row.lastCall ? new Date(row.lastCall) : null),
+      header: 'services.list.lastCall',
     },
     {
       columnDef: 'health',
@@ -399,7 +485,7 @@ export class DfManageServicesTableComponent
       ? 'deleteNote.signOn'
       : this.section === 'mcp'
         ? 'deleteNote.mcp'
-        : 'deleteNote.service';
+        : apiNote(this.serviceGroup);
 
   private eventScripts: Service[] = [];
 
@@ -423,10 +509,56 @@ export class DfManageServicesTableComponent
         row.health = this.score(row, this.healthContext);
       }
       this.probeRow(row);
+      if (this.agentServers) this.describeServer(row, service);
       return row;
     });
     this.addScriptColumn(rows);
     return rows;
+  }
+
+  /** What a server offers and when it was last used, tests left out. */
+  private describeServer(row: ServerRow, service: Service): void {
+    const exposed: unknown = service.config?.['exposedServices'];
+    if (Array.isArray(exposed) && exposed.length) {
+      const more = exposed.length - NAMED_APIS;
+      row.apis =
+        exposed.slice(0, NAMED_APIS).join(', ') + (more > 0 ? ` +${more}` : '');
+    }
+    const repaint = () => {
+      if (this.dataSource.data.includes(row)) {
+        this.dataSource.data = [...this.dataSource.data];
+      }
+    };
+    if (row.active) {
+      this.servers
+        .catalog(row.name, {})
+        .pipe(untilDestroyed(this))
+        .subscribe(catalog => {
+          if (!catalog) return;
+          row.tools = catalog.count;
+          repaint();
+        });
+    }
+    this.toolCalls
+      .tools(row.name, { limit: NEWEST_CALLS, console: false })
+      .pipe(untilDestroyed(this))
+      .subscribe(page => {
+        if (!page) {
+          // Not every instance lists them.
+          this.dropColumn('lastCall');
+          return;
+        }
+        const own = ownToolCalls();
+        row.lastCall = page.rows
+          .find(
+            ({ traceId, client }) =>
+              client !== CONSOLE_KEY &&
+              !isTestId(traceId) &&
+              !own.has(traceId ?? '')
+          )
+          ?.at.getTime();
+        repaint();
+      });
   }
 
   /**
@@ -443,9 +575,13 @@ export class DfManageServicesTableComponent
       return;
     }
     this.probeService
-      .probe(row.name, this.serviceGroup)
+      .probe(row.name, this.serviceGroup, row.type)
       .pipe(untilDestroyed(this))
       .subscribe(result => {
+        if (this.agentServers && result.state === 'unsupported') {
+          // This server does not tell.
+          this.dropColumn('health');
+        }
         row.probe = result.state;
         row.health = this.healthService.withProbe(
           row.health,
@@ -471,11 +607,36 @@ export class DfManageServicesTableComponent
   filterQuery = getFilterQuery('services');
 
   override deleteRow(row: ServiceRow): void {
-    this.serviceService
-      .delete(row.id, { snackbarSuccess: `emptyState.${this.section}.deleted` })
-      .subscribe(() => {
-        this.refreshTable();
-      });
+    this.remove(row).subscribe(() => this.refreshTable());
+  }
+
+  private remove(
+    row: ServiceRow,
+    options: Partial<RequestOptions> = {}
+  ): Observable<unknown> {
+    return this.serviceService.delete(row.id, {
+      ...options,
+      snackbarSuccess: `emptyState.${this.section}.deleted`,
+    });
+  }
+
+  /** Keys stay when their API goes, so the question names them. */
+  override confirmDelete(row: ServiceRow): void {
+    if (!this.listsApis && !this.agentServers) {
+      super.confirmDelete(row);
+      return;
+    }
+    this.deletion
+      .ask(
+        {
+          id: row.id,
+          name: row.name,
+          server: this.agentServers,
+          message: this.deleteNote(),
+        },
+        options => this.remove(row, options)
+      )
+      .subscribe(() => this.refreshTable());
   }
 
   refreshTable(
@@ -484,6 +645,8 @@ export class DfManageServicesTableComponent
     filter = this.searchFilter(),
     refresh?: true
   ): void {
+    // A search that is quicker than the types is part of the first read.
+    if (this.typesDue) return this.typesDue();
     this.fetchTable(this.serviceService, {
       limit,
       offset,
@@ -536,7 +699,6 @@ export class DfManageServicesTableComponent
           const existingNames = allServices.resource.map(s => s.name);
 
           const dialogRef = this.dialog.open(DfDuplicateDialogComponent, {
-            width: '400px',
             data: {
               title: 'services.duplicate.title',
               message: 'services.duplicate.message',

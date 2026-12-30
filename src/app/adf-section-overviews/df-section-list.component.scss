@@ -1,0 +1,40 @@
+@use '../../styles/screens' as *;
+
+li {
+  display: flex;
+  gap: var(--df-gap-item);
+  align-items: center;
+}
+
+.section-card {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, var(--df-field-m)) minmax(0, 1fr);
+  gap: var(--df-gap-word) var(--df-gap-block);
+  align-items: center;
+  min-height: var(--df-row);
+  text-decoration: none;
+}
+
+.title {
+  text-decoration: underline;
+  text-decoration-color: var(--df-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.section-card:hover .title {
+  text-decoration-color: currentColor;
+}
+
+.section-card__meta {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+@include phone {
+  .section-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--df-gap-control) 0;
+  }
+}

@@ -1,4 +1,3 @@
-import { Clipboard } from '@angular/cdk/clipboard';
 import { TextFieldModule } from '@angular/cdk/text-field';
 import {
   CurrencyPipe,
@@ -14,7 +13,9 @@ import {
   Inject,
   OnInit,
   ViewChild,
+  computed,
   inject,
+  signal,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -22,15 +23,14 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { DfRulesService } from 'src/app/shared/rules/df-rules.service';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
 import {
@@ -44,11 +44,24 @@ import {
 } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { UsageService, n } from 'src/app/adf-ai-usage/services/usage.service';
+import { Caller } from 'src/app/shared/access/access.types';
+import { DfCallerValuesComponent } from 'src/app/shared/access/df-caller-values.component';
+import type { Who } from 'src/app/shared/access/real-values';
+import { DfCallersService } from 'src/app/shared/access/df-callers.service';
+import { CallFilter } from 'src/app/shared/calls/calls.types';
+import { daysAgo } from 'src/app/shared/calls/df-call-counts.service';
+import { KEY_CALL_DAYS, sinceKey } from '../df-manage-apps/key-calls.service';
+import { DfCallsComponent } from 'src/app/shared/calls/df-calls.component';
+import { parseDfDate } from 'src/app/shared/utilities/access-usage';
+import { onlyThese } from 'src/app/shared/setup/setup.logic';
+import { SetupLink } from 'src/app/shared/setup/setup.types';
+import { sharedWith } from 'src/app/shared/access/sharing';
 import {
   AlertType,
   DfAlertComponent,
 } from 'src/app/shared/components/df-alert/df-alert.component';
-import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
+import { DfCopyComponent } from 'src/app/shared/components/df-copy/df-copy.component';
 import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
 import {
   DfAccessWordsComponent,
@@ -64,6 +77,7 @@ import {
   SERVICES_SERVICE_TOKEN,
   SERVICE_TYPE_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
 import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { DfScopeService } from 'src/app/shared/services/df-scope.service';
@@ -81,13 +95,27 @@ import {
   normalizeError,
 } from 'src/app/shared/utilities/app-error';
 import { isBuiltIn } from 'src/app/shared/utilities/built-in-key';
-import { generateApiKey } from 'src/app/shared/utilities/hash';
 import { AppPayload, AppType } from '../../shared/types/apps';
+import { DfKeyControlService } from '../key-control/df-key-control.service';
+import { DfKeyAddressesComponent } from '../df-key-addresses/df-key-addresses.component';
+import {
+  DfKeyHandoverDialogComponent,
+  HandoverData,
+} from '../df-key-handover/df-key-handover-dialog.component';
+import {
+  DfKeyTextsDialogComponent,
+  KeyTextsData,
+} from '../df-key-handover/df-key-texts-dialog.component';
+import type { KeyLink } from 'src/app/shared/key-link/df-key-links.service';
+import { DfKeyLinkListComponent } from 'src/app/shared/key-link/df-key-link-list.component';
+import { DfCallProofComponent } from 'src/app/adf-activity/df-call-proof.component';
+import { DfKeyOwnerComponent } from '../df-key-owner/df-key-owner.component';
 import { DfKeyPanelComponent } from '../df-key-panel/df-key-panel.component';
 import { DfKeyStateComponent } from '../df-key-state/df-key-state.component';
 
 /** One rate limit governing this key's role, resolved to a live meter. */
 interface RoleLimitMeter {
+  id: number;
   name: string;
   consumed: number;
   cap: number;
@@ -104,12 +132,17 @@ interface KeyUsage {
   requests: number;
 }
 
+/** What the address can ask this page to do. Whatever takes something away
+ *  asks first. */
+const ASKED_FOR = ['replace', 'delete', 'stop', 'start', 'copy'] as const;
+
 @Component({
   selector: 'df-app-details',
   templateUrl: './df-app-details.component.html',
   styleUrls: ['./df-app-details.component.scss'],
   standalone: true,
   imports: [
+    DfCallerValuesComponent,
     MatDialogModule,
     CurrencyPipe,
     DecimalPipe,
@@ -122,15 +155,19 @@ interface KeyUsage {
     MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
-    MatIconModule,
+    DfCopyComponent,
     MatInputModule,
     MatRadioModule,
     MatSelectModule,
-    MatSlideToggleModule,
     TranslocoPipe,
     DfAlertComponent,
     DfDisclosureComponent,
     DfAccessWordsComponent,
+    DfCallProofComponent,
+    DfCallsComponent,
+    DfKeyOwnerComponent,
+    DfKeyAddressesComponent,
+    DfKeyLinkListComponent,
     DfKeyPanelComponent,
     DfKeyStateComponent,
     DfScopeMapComponent,
@@ -139,7 +176,22 @@ interface KeyUsage {
 export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
   readonly isBuiltIn = isBuiltIn;
   private destroyRef = inject(DestroyRef);
+  private keyControl = inject(DfKeyControlService);
+  private callers = inject(DfCallersService);
+  private server = inject(DfServerAddressService);
+  private rules = inject(DfRulesService);
+  private reached = signal<readonly string[]>([]);
+  /** Paid databases it reaches, in which nobody has looked. */
+  readonly unsearched = computed(() =>
+    this.rules
+      .unsearched(this.reached())
+      .map(({ label }) => label)
+      .join(', ')
+  );
   @ViewChild('nameInput') private nameInput?: ElementRef<HTMLInputElement>;
+  @ViewChild(DfKeyStateComponent) private keyState?: DfKeyStateComponent;
+  @ViewChild(DfKeyPanelComponent) private keyPanel?: DfKeyPanelComponent;
+  @ViewChild(DfAccessWordsComponent) private words?: DfAccessWordsComponent;
   @ViewChild('rolesInput') rolesInput: ElementRef<HTMLInputElement>;
   appForm: FormGroup;
   roles: RoleType[] = [];
@@ -147,7 +199,8 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
 
   trackById = (_: number, item: { id: number }): number => item.id;
   editApp: AppType;
-  urlOrigin: string;
+  /** The key, as the switch for its values asks for it. */
+  keyWho: Who | null = null;
   /** File services an app can be stored on. Loaded when that is chosen. */
   fileServices: Service[] = [];
   /** Hosting is rarely used with a key; it opens when set, or when it has a
@@ -162,15 +215,32 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
   selectedRoleId: number | null = null;
   reachSummary: ScopeMapSummary | null = null;
   /** What that role allows, in words. */
-  access: RoleAccess | null = null;
+  /** By the saved role: another one that is only chosen changes nothing yet. */
+  access: { roleId: number; is: RoleAccess } | null = null;
+  accessFailed = false;
   /** Counts up when the role may have changed on the server. */
   version = 0;
+  callFilter: CallFilter = {};
+  callsVersion = 0;
+  /** The server keeps single calls; null until it has answered. */
+  callsListed: boolean | null = null;
   /** A GET the key can make. */
   sample: string | null = null;
+  /** The newest link to the key. */
+  link: KeyLink | null = null;
   saving = false;
   /** What the form said when it was opened or saved. */
   private untouched = '';
+  /** There is something to save. */
+  dirty = false;
   roleLimits: RoleLimitMeter[] = [];
+  /** One limit opens itself, several the list with just these. */
+  limitsLink: SetupLink = { path: '' };
+  /** It was made a moment ago. */
+  readonly fresh = !!window.history.state?.fresh;
+  /** The other keys with the chosen role. */
+  sharedWith = '';
+  private keys: Caller[] = [];
   /** 30 days of AI usage, or null when there was none. */
   keyUsage: KeyUsage | null = null;
   readonly limitsRoute = `/${ROUTES.API_SECURITY}/${ROUTES.RATE_LIMITING}`;
@@ -198,16 +268,12 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
     @Inject(SERVICE_TYPE_SERVICE_TOKEN)
     private serviceTypeService: DfBaseCrudService,
     private scopeService: DfScopeService,
-    private clipboard: Clipboard,
     private dialog: MatDialog
   ) {
-    this.urlOrigin = window.location.origin;
-
     this.appForm = this.fb.group({
       name: ['', Validators.required],
       description: [''],
       defaultRole: [null],
-      active: [true],
       appLocation: ['0'], // "type" property
       storageServiceId: [null], // type 1
       storageContainer: ['applications'], // type 1
@@ -221,6 +287,16 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
       this.roles = roles.resource || [];
       this.filteredRoles = roles.resource || [];
       this.editApp = appData || null;
+      this.keyWho = this.editApp ? { key: this.editApp.id } : null;
+      // The calls that are counted above; tests have a number of their own.
+      this.callFilter = {
+        appId: this.editApp?.id,
+        since: sinceKey(
+          daysAgo(KEY_CALL_DAYS),
+          parseDfDate(this.editApp?.createdDate)
+        ),
+        console: false,
+      };
     });
     if (this.editApp) {
       this.snackbarService.setSnackbarLastEle(this.editApp.name, true);
@@ -228,7 +304,6 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
         name: this.editApp.name,
         description: this.editApp.description,
         defaultRole: this.editApp.roleByRoleId,
-        active: this.editApp.isActive,
         appLocation: `${this.editApp.type}`,
         storageServiceId: this.editApp.storageServiceId,
         storageContainer: this.editApp.storageContainer,
@@ -247,36 +322,71 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
     this.appForm.controls['defaultRole'].valueChanges.subscribe(
       (role: RoleType | null) => {
         this.selectedRoleId = role?.id ?? null;
-        this.access = null;
+        this.nameOthers();
         this.recomputeRoleLimits();
       }
     );
     this.untouched = this.state();
+    this.appForm.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => (this.dirty = this.hasUnsavedChanges()));
     if (!this.editApp) {
       this.preselectRole();
       // After the page has moved the focus.
       setTimeout(() => this.nameInput?.nativeElement.focus());
     }
     this.loadMetering();
+    if (this.editApp) this.server.load().subscribe();
+    this.callers
+      .all()
+      .pipe(
+        catchError(() => of([])),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(keys => {
+        this.keys = keys;
+        this.nameOthers();
+      });
     // Search asks for it, also while this page is open.
     this.activatedRoute.queryParamMap
       ?.pipe(
-        filter(query => !!this.editApp && query.has('replace')),
+        map(query => ASKED_FOR.find(action => query.has(action))),
+        filter(action => !!this.editApp && !!action),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(() => {
+      .subscribe(action => {
         // A dialog closes when the address changes, so that comes first.
         void this.router
           .navigate([], {
             relativeTo: this.activatedRoute,
-            queryParams: { replace: null },
+            queryParams: {
+              replace: null,
+              delete: null,
+              stop: null,
+              start: null,
+              copy: null,
+            },
             queryParamsHandling: 'merge',
             replaceUrl: true,
           })
           .then(() => {
-            if (!isBuiltIn(this.editApp)) this.refreshApiKey();
+            if (isBuiltIn(this.editApp)) return;
+            if (action === 'delete') this.deleteKey();
+            else if (action === 'replace') this.refreshApiKey();
+            else if (action === 'copy') this.openTexts();
+            else if (this.editApp.isActive === (action === 'stop')) {
+              this.keyState?.toggle();
+            }
           });
       });
+  }
+
+  private nameOthers(): void {
+    this.sharedWith = sharedWith(
+      this.keys,
+      this.selectedRoleId,
+      this.editApp?.id
+    );
   }
 
   /** Setup links open this form for one role. An id that is not a role changes
@@ -381,6 +491,10 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
       .filter(l => l.isActive && l.roleId === roleId)
       .map(l => this.toMeter(l))
       .filter((m): m is RoleLimitMeter => m !== null);
+    this.limitsLink =
+      this.roleLimits.length === 1
+        ? { path: `${this.limitsRoute}/${this.roleLimits[0].id}` }
+        : { path: this.limitsRoute, query: onlyThese(this.roleLimits) };
   }
 
   private toMeter(limit: LimitType): RoleLimitMeter | null {
@@ -398,6 +512,7 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
       variant = 'warning';
     }
     return {
+      id: limit.id,
       name: limit.name,
       consumed,
       cap,
@@ -426,16 +541,10 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
     const service = this.fileServices.find(({ id }) => id === storageServiceId);
     const parts =
       appLocation === '1' ? [service?.name, storageContainer, path] : [path];
-    return [this.urlOrigin, ...parts]
+    return [this.server.origin(), ...parts]
       .filter(Boolean)
       .map(part => part.replace(/^\/+|\/+$/g, ''))
       .join('/');
-  }
-
-  copyAppUrl() {
-    if (this.clipboard.copy(this.appUrl)) {
-      this.snackbarService.openSnackBar('apps.key.urlCopied', 'success');
-    }
   }
 
   triggerAlert(type: AlertType, msg: string) {
@@ -473,6 +582,7 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
         next: app => {
           this.editApp = app;
           this.version++;
+          this.callsVersion++;
         },
         error: () => undefined,
       });
@@ -483,7 +593,7 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   save() {
-    if (this.saving) return;
+    if (this.saving || (this.editApp && !this.hasUnsavedChanges())) return;
     if (this.appForm.invalid) {
       this.appForm.markAllAsTouched();
       const { path, url, storageServiceId } = this.appForm.controls;
@@ -500,8 +610,8 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
       role_id: this.appForm.value.defaultRole
         ? this.appForm.value.defaultRole.id
         : null,
-      // A saved key is stopped and started by its own button.
-      ...(this.editApp ? {} : { is_active: this.appForm.value.active }),
+      // A new key works; a saved one is stopped and started by its own button.
+      ...(this.editApp ? {} : { is_active: true }),
       url:
         this.appForm.value.appLocation === '2' ? this.appForm.value.url : null,
       storage_service_id:
@@ -531,6 +641,7 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
         )
         .subscribe(() => {
           this.untouched = this.state();
+          this.dirty = false;
           const { name } = this.appForm.value;
           this.snackbarService.setPageLabel(this.router.url, name, name);
           this.reload();
@@ -556,6 +667,8 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
           // The key is on the page of the new record.
           this.router.navigate(['../', response.resource[0].id], {
             relativeTo: this.activatedRoute,
+            // The page begins with the first call.
+            state: { fresh: true },
           });
         });
     }
@@ -571,33 +684,135 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
     return throwError(() => e);
   }
 
-  refreshApiKey() {
-    this.dialog
-      .open(DfConfirmDialogComponent, {
+  refreshApiKey(leaked = false): void {
+    const { apiKey: oldKey } = this.editApp;
+    this.keyControl.replace(this.editApp, leaked).subscribe({
+      next: ({ apiKey, hours }) => {
+        this.editApp = { ...this.editApp, apiKey, isActive: true };
+        // The page has to have the new key before it is tried.
+        setTimeout(() => {
+          this.keyState?.showReplaced(hours ? null : oldKey, this.editApp);
+          this.reload();
+        });
+      },
+      // The interceptor has said what went wrong.
+      error: () => undefined,
+    });
+  }
+
+  /** Null for a key without a role, and while it is read. */
+  get savedAccess(): RoleAccess | null {
+    const { access } = this;
+    return access && access.roleId === this.editApp?.roleId ? access.is : null;
+  }
+
+  noteAccess(is: RoleAccess): void {
+    const roleId = this.selectedRoleId;
+    if (roleId === null || roleId !== this.editApp?.roleId) return;
+    this.access = { roleId, is };
+    this.reached.set(is.apis.flatMap(({ name }) => (name ? [name] : [])));
+    this.accessFailed = false;
+  }
+
+  readAccessAgain(): void {
+    this.accessFailed = false;
+    this.words?.again();
+  }
+
+  /** Its hand-over was put off until the address is known. */
+  get waits(): boolean {
+    return this.server.waiting().includes(this.editApp?.id);
+  }
+
+  /** Whoever built with it knows how; null while that is read. */
+  hasCalls(word?: string): boolean | null {
+    return word
+      ? ['working', 'some', 'partly', 'refused', 'stoppedCalled'].includes(word)
+      : null;
+  }
+
+  /** How to call with a stopped key is of no use before it is started. */
+  wasCalled(key: DfKeyStateComponent): boolean | null {
+    return !this.editApp.isActive && !key.startsNext()
+      ? true
+      : this.hasCalls(key.state()?.word);
+  }
+
+  /** What to copy for a key that nobody has called with, or for others. */
+  openTexts(first?: 'developer'): void {
+    this.dialog.open<DfKeyTextsDialogComponent, KeyTextsData>(
+      DfKeyTextsDialogComponent,
+      {
+        ...DF_DIALOG.middle,
+        autoFocus: 'dialog',
         data: {
-          title: 'apps.key.replaceTitle',
-          message: this.editApp.isActive
-            ? 'apps.key.replaceMessage'
-            : 'apps.key.replaceStopped',
-          confirm: 'apps.key.replace',
-          item: this.editApp.name,
-          destructive: true,
+          name: this.editApp.name,
+          apiKey: this.editApp.apiKey,
+          keyId: this.editApp.id,
+          texts: () => {
+            const texts = this.keyPanel?.texts() ?? [];
+            return first ? texts.filter(({ id }) => id === first) : texts;
+          },
+          lacks: () => this.keyPanel?.lacks ?? null,
+          again: () => this.readAccessAgain(),
+          waits: () => !this.hasCalls(this.keyState?.state()?.word),
+          copied: () => this.keyState?.noteCopied(),
         },
-      })
-      .afterClosed()
-      .pipe(
-        filter(Boolean),
-        switchMap(() => {
-          const apiKey = generateApiKey();
-          return this.appsService
-            .update(
-              this.editApp.id,
-              { apiKey },
-              { snackbarSuccess: 'apps.key.replaced' }
-            )
-            .pipe(map(() => apiKey));
-        })
-      )
-      .subscribe(apiKey => (this.editApp = { ...this.editApp, apiKey }));
+      }
+    );
+  }
+
+  /** The sheet for whoever has to use the new key. */
+  handOver(active = this.editApp.isActive): void {
+    // Nobody has an older one, so everything has to be said.
+    if (!this.keyState?.way()) {
+      this.openTexts('developer');
+      return;
+    }
+    this.dialog.open<DfKeyHandoverDialogComponent, HandoverData>(
+      DfKeyHandoverDialogComponent,
+      {
+        ...DF_DIALOG.middle,
+        autoFocus: 'dialog',
+        data: {
+          name: this.editApp.name,
+          apiKey: this.editApp.apiKey,
+          keyId: this.editApp.id,
+          active,
+          oldUntil: this.keyState?.oldUntil(),
+          copied: () => this.keyState?.noteCopied(),
+        },
+      }
+    );
+  }
+
+  private deleteKey(): void {
+    const { id, name, apiKey, isActive: active } = this.editApp;
+    this.keyControl.delete({ id, name, apiKey, active }).subscribe({
+      next: done => {
+        if (done === 'stopped') {
+          this.reload();
+          return;
+        }
+        // What was typed goes with the key.
+        this.untouched = this.state();
+        this.router.navigate(['../'], { relativeTo: this.activatedRoute });
+      },
+      // The interceptor has said what went wrong.
+      error: () => undefined,
+    });
+  }
+
+  /** Goes to the copy, which has a key of its own. */
+  duplicate(): void {
+    this.keyControl.duplicate(this.editApp.id).subscribe({
+      next: id =>
+        this.router.navigate(['../', id], {
+          relativeTo: this.activatedRoute,
+          state: { fresh: true },
+        }),
+      // The interceptor has said what went wrong.
+      error: () => undefined,
+    });
   }
 }

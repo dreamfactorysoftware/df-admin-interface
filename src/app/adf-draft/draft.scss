@@ -1,0 +1,50 @@
+// What the pages of a draft have in common. Titles, fields and words to press
+// come from the shared classes in styles/_base.scss.
+:host {
+  display: block;
+  color: var(--df-text);
+}
+
+h2 {
+  margin: 0;
+  font: var(--df-type-section);
+  letter-spacing: var(--df-tracking-section);
+}
+
+p {
+  margin: 0;
+}
+
+.sub {
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-word);
+  font: var(--df-type-lead);
+
+  .act {
+    margin-left: var(--df-gap-control);
+  }
+}
+
+.small {
+  max-width: var(--df-measure);
+}
+
+.quiet {
+  color: var(--df-text-2);
+}
+
+.wrong {
+  max-width: var(--df-measure);
+  color: var(--df-danger);
+
+  .act {
+    margin-left: var(--df-gap-control);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-control) var(--df-gap-item);
+}

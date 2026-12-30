@@ -23,6 +23,7 @@ import {
   exposesService,
   overviewTotals,
 } from './semantic-catalog';
+import { isLeaving } from 'src/app/shared/utilities/route';
 
 interface IndexRow {
   service: string;
@@ -141,6 +142,7 @@ export class DfSemanticIndexComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: rows => {
+          if (isLeaving(this.router)) return;
           if (rows.length === 1) {
             // replaceUrl: Back then leaves the catalog instead of returning
             // here and being sent forward again.

@@ -89,13 +89,11 @@ import { DfImportCsvDialog } from './df-import-csv.component';
   styles: [
     `
       section + section {
-        margin-top: var(--df-space-6);
-        padding-top: var(--df-space-6);
-        border-top: 1px solid var(--df-border);
+        margin-top: var(--df-gap-section);
       }
       h2 {
-        margin: 0 0 var(--df-space-3);
-        font-size: var(--df-font-size-xl);
+        margin: 0 0 var(--df-gap-control);
+        font: var(--df-type-section);
         overflow-wrap: anywhere;
       }
       p {
@@ -105,8 +103,8 @@ import { DfImportCsvDialog } from './df-import-csv.component';
       .buttons {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--df-space-3);
-        margin: var(--df-space-4) 0;
+        gap: var(--df-gap-control);
+        margin: var(--df-gap-item) 0;
       }
     `,
   ],

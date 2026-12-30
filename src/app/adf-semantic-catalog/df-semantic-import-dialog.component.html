@@ -67,7 +67,7 @@
         {{ 'semanticCatalog.' + group.label | transloco }}
         <span class="count">{{ group.rows.length }}</span>
       </h3>
-      <ul>
+      <ul class="df-list">
         <li *ngFor="let row of group.rows">
           {{ row.name || ('semanticCatalog.unnamed' | transloco) }}
           <p class="quiet">{{ row.reason }}</p>
@@ -83,29 +83,16 @@
   role="alert"
   data-testid="semantic-import-error"
   *ngIf="invalid || error">
-  {{ invalid ? ('semanticCatalog.import.invalid' | transloco) : error }}
+  {{ invalid ? ('semanticCatalog.import.invalid' | transloco) : error
+  }}<i class="df-square no" aria-hidden="true"></i>
 </p>
 
-<mat-dialog-actions align="end">
+<mat-dialog-actions>
   <mat-progress-bar
     *ngIf="running"
     class="progress"
     aria-hidden="true"
     mode="indeterminate"></mat-progress-bar>
-  <button
-    #closeButton
-    mat-button
-    type="button"
-    data-testid="semantic-import-close"
-    [disabled]="running"
-    (click)="close()">
-    {{
-      (report
-        ? 'semanticCatalog.actions.close'
-        : 'semanticCatalog.actions.cancel'
-      ) | transloco
-    }}
-  </button>
   <button
     *ngIf="!report"
     #runButton
@@ -121,6 +108,20 @@
         ? 'semanticCatalog.import.run'
         : 'semanticCatalog.import.runNone'
       ) | transloco: { count: entryCount }
+    }}
+  </button>
+  <button
+    #closeButton
+    mat-button
+    type="button"
+    data-testid="semantic-import-close"
+    [disabled]="running"
+    (click)="close()">
+    {{
+      (report
+        ? 'semanticCatalog.actions.close'
+        : 'semanticCatalog.actions.cancel'
+      ) | transloco
     }}
   </button>
 </mat-dialog-actions>

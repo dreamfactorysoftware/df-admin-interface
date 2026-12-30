@@ -17,7 +17,7 @@
   </div>
   <!-- Phones: the four filters do not fit one line, so one compact select. -->
   <mat-select
-    class="dm-select filter-select"
+    class="df-select filter-select"
     [value]="store.activityFilter"
     (valueChange)="setFilter($event)"
     [aria-label]="'aauth.activity.filter' | transloco"
@@ -27,12 +27,12 @@
     }}</mat-option>
   </mat-select>
   <button
-    mat-stroked-button
+    class="act"
     type="button"
     (click)="store.loadActivity()"
     [disabled]="store.activityRefreshing"
     data-testid="aa-activity-refresh">
-    {{ 'aauth.activity.refresh' | transloco }}
+    {{ 'readAgain' | transloco }}
   </button>
 </div>
 
@@ -112,7 +112,11 @@
             r.person
           }}</ng-container>
         </span>
-        <span role="cell" class="cell scope" [class.blank]="!r.scope">
+        <span
+          role="cell"
+          class="cell scope"
+          [class.blank]="!r.scope"
+          [title]="r.scope || ''">
           <span class="chip" *ngIf="r.scope; else dash">{{ r.scope }}</span>
         </span>
         <span

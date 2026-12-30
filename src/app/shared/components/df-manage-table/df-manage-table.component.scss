@@ -1,14 +1,11 @@
+@use '../../../../styles/screens' as *;
+
 .top-action-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 16px;
-
-  /* Nothing in it, so no gap either. */
-  &:empty {
-    display: none;
-  }
+  /* A field has its name above it, so everything stands on one line below. */
+  align-items: flex-end;
+  gap: var(--df-gap-control);
   > mat-form-field {
     margin-left: auto;
 
@@ -17,33 +14,22 @@
     }
   }
   .search-input {
-    width: 260px;
-
-    .mat-icon {
-      width: 16px;
-      height: 16px;
-      padding: 0 8px 0 12px;
-      box-sizing: content-box;
-      color: var(--df-text-2);
-    }
+    width: var(--df-field-m);
   }
   .df-usage-filter {
-    width: 160px;
+    width: var(--df-field-m);
   }
 }
-:host-context(.small) .top-action-bar {
-  .df-usage-filter {
-    flex: 1 1 140px;
+@include phone {
+  .top-action-bar > mat-form-field {
+    flex: 1 1 var(--df-field-s);
   }
-  .search-input {
-    flex: 1 1 200px;
+  .top-action-bar > .search-input {
+    flex-basis: 100%;
   }
 }
 
 .table-container {
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
   overflow-x: auto;
   transition: opacity 0s 0.15s;
 
@@ -54,19 +40,20 @@
 /* Laid over the table's top hairline, so rows never shift. */
 .table-loading-bar {
   height: 2px;
+  /* design: the chosen line covers the one below */
   margin-bottom: -2px;
   z-index: 1;
 }
 
 .table-error {
-  margin-bottom: 16px;
+  margin-bottom: var(--df-gap-item);
 
   button {
-    margin: 0 8px;
+    margin: 0 var(--df-gap-control);
   }
 }
 .empty-create {
-  margin-top: 12px;
+  margin-top: var(--df-gap-item);
 }
 
 .mat-mdc-cell,
@@ -83,29 +70,22 @@
   background: transparent;
 }
 
-.mat-mdc-cell .port {
-  vertical-align: middle;
-}
 .none {
   font-family: var(--df-font);
   color: var(--df-text-2);
 }
-.row-link {
-  text-decoration: none;
-}
 .mat-mdc-row:hover .row-link {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 
 .df-row-actions {
   width: 1%;
   text-align: right;
 
-  button {
+  .mat-mdc-icon-button {
     color: var(--df-text-2);
   }
-  button:hover,
-  button:focus-visible {
+  .mat-mdc-icon-button:is(:hover, :focus-visible) {
     color: var(--df-text);
   }
 }
@@ -114,77 +94,76 @@
   cursor: pointer;
 }
 
-.df-health-chip {
+/* A finding opens its explanation, so its word is underlined. */
+.finding {
   padding: 0;
   border: 0;
   background: none;
-  font: inherit;
   color: inherit;
-  cursor: pointer;
-}
-.log-warning {
-  color: var(--df-danger);
+  font: inherit;
+
+  ::ng-deep .df-badge__label {
+    text-decoration: underline;
+    text-decoration-color: var(--df-border-strong);
+    text-underline-offset: 4px;
+  }
+  &:hover ::ng-deep .df-badge__label {
+    text-decoration-color: currentColor;
+  }
 }
 
 .no-data-row td {
-  padding: 56px 24px;
-  text-align: center;
+  padding: var(--df-gap-block) 0;
   color: var(--df-text-2);
 }
-.bottom-action-bar {
-  border-top: 1px solid var(--df-border-2);
+.calls-note {
+  margin: var(--df-gap-control) 0 0;
+  font: var(--df-type-note);
+  color: var(--df-text-2);
 }
 
-/* A phone has room for the name, one more column and the row menu. The state
-   light stands in front of the name there. */
+/* A phone has room for the name, one more column and the row menu. A state that
+   is not "on" stands below the name there. */
 .narrow-only {
   display: none;
 }
-@media (max-width: 599px) {
+@include phone {
   .wide-only {
     display: none;
   }
   .narrow-only {
-    display: inline;
-  }
-  .row-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    display: block;
+    color: var(--df-text-2);
   }
   .mat-mdc-cell {
+    overflow: visible; /* what is pressed is higher than its word */
     white-space: normal;
     overflow-wrap: anywhere;
 
-    /* Links and lights in a cell can be touched over its whole height. */
-    a:not(.mat-mdc-icon-button),
-    .df-health-chip {
+    /* A word that acts stays in one piece. */
+    &.df-row-actions {
+      white-space: nowrap;
+      overflow-wrap: normal;
+    }
+
+    /* Links in a cell can be touched over its whole height. */
+    a,
+    .finding {
       position: relative;
 
       &::before {
         position: absolute;
-        inset: -14px;
+        inset: calc(-1 * var(--df-inset) - 1px) calc(-1 * var(--df-inset));
         content: '';
       }
-    }
-  }
-  .mat-mdc-cell,
-  .mat-mdc-header-cell {
-    padding: 4px 8px;
-
-    &:first-child,
-    &.wide-only:first-child + * {
-      padding-left: 16px;
     }
   }
 }
 
 /* Text must not show through the fixed menu column. */
 :host table .mat-mdc-table-sticky {
-  background-color: var(--df-surface);
-  box-shadow: -8px 0 8px -4px var(--df-surface);
+  background-color: var(--df-bg);
 }
 :host table .mat-mdc-row:hover .mat-mdc-table-sticky {
-  box-shadow: none;
   background-image: linear-gradient(var(--df-hover), var(--df-hover));
 }

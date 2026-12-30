@@ -1,3 +1,4 @@
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import {
   Component,
   ElementRef,
@@ -9,10 +10,8 @@ import { NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
@@ -38,10 +37,8 @@ export const ALL_SCOPES = '__all__';
     FormsModule,
     MatButtonModule,
     MatDialogModule,
-    MatIconModule,
     MatSelectModule,
     MatSlideToggleModule,
-    MatTooltipModule,
     TranslocoPipe,
     DfEmptyStateComponent,
     DfSkeletonComponent,
@@ -148,6 +145,7 @@ export class DfAaServersComponent implements OnInit {
     const name = this.displayName(s);
     this.dialog
       .open(DfAaConfirmDialogComponent, {
+        ...DF_DIALOG.small,
         autoFocus: 'dialog',
         data: {
           title: this.store.t('servers.confirmRemove.title', { name }),

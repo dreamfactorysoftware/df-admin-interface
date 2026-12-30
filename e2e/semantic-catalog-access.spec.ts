@@ -47,13 +47,12 @@ async function openService(page: Page, request: APIRequestContext) {
   });
   // The Schema link sits beside the link to the catalog.
   await expect(
-    page.locator('mat-sidenav-content a', { hasText: /^\s*Schema\s*$/ })
+    page.locator('main.shell-content a', { hasText: /^\s*Schema\s*$/ })
   ).toBeVisible({ timeout: 20_000 });
 }
 
 async function expectNoEntryPoints(page: Page, request: APIRequestContext) {
-  const group = page.getByTestId('nav-group-ai');
-  await group.click();
+  await page.getByTestId('menu-everything').click();
   await expect(page.getByTestId('nav-ai-mcp')).toBeVisible();
   await expect(page.getByTestId('nav-ai-semantic-catalog')).toHaveCount(0);
   await openService(page, request);
@@ -124,7 +123,7 @@ test.describe('semantic catalog access', () => {
     const error = page.getByTestId('semantic-error');
     await expect(error).toContainText('The catalog is down.');
     await page.unrouteAll();
-    await error.getByRole('button', { name: 'Retry' }).click();
+    await error.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByTestId('semantic-drafts')).toBeVisible();
   });
 

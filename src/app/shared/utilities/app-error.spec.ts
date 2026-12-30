@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { FormControl, FormGroup } from '@angular/forms';
 import {
   applyServerErrorsToForm,
@@ -35,6 +35,14 @@ describe('normalizeError', () => {
     );
     expect(normalizeError('plain failure').message).toBe('plain failure');
     expect(normalizeError(undefined).message).toBe('errors.unknown');
+  });
+
+  it('has the request number of the answer, where it has one', () => {
+    const failed = (headers?: HttpHeaders) =>
+      normalizeError(new HttpErrorResponse({ status: 500, headers })).trace;
+    const headers = new HttpHeaders({ 'X-DreamFactory-Trace-Id': 'abc-1' });
+    expect(failed(headers)).toBe('abc-1');
+    expect(failed()).toBeUndefined();
   });
 
   it('maps status 0 / ProgressEvent to network kind', () => {

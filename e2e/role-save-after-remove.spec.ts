@@ -107,6 +107,12 @@ test('Roles: save after adding then removing an access row', async ({
     await expect(rows).toHaveCount(2);
     expect(writes, 'removing a row must not save the role').toEqual([]);
 
+    // The same as before is nothing to save.
+    await page.getByRole('button', { name: /^(update|save)$/i }).click();
+    await expect(page.getByText('Nothing was changed')).toBeVisible();
+    expect(writes).toEqual([]);
+
+    await page.locator('[formcontrolname="description"]').fill('changed');
     await save(page);
     expect(pageErrors).toEqual([]);
     expect(await role.accessRows()).toHaveLength(2);

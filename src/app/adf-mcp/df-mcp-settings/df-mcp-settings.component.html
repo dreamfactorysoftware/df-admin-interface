@@ -37,12 +37,12 @@
     </mat-form-field>
 
     <div class="mcp-set-active">
-      <mat-slide-toggle
+      <mat-checkbox
         color="primary"
         [checked]="store.draftIsActive"
         (change)="setActive($event)"
         data-testid="mcp-set-active"
-        >Active</mat-slide-toggle
+        >Active</mat-checkbox
       >
       <span class="mcp-hint" *ngIf="activeText" data-testid="mcp-active-text">
         {{ activeText }}
@@ -52,30 +52,31 @@
 
   <section class="df-section">
     <h2>Sign-in</h2>
+    <p *ngIf="adminLine as text" data-testid="mcp-settings-admin">{{ text }}</p>
     <ul class="df-list">
       <li>
-        <mat-slide-toggle
+        <mat-checkbox
           color="primary"
           [checked]="store.cfg.requireRoleAccess"
           (change)="setRequireRoleAccess($event)"
           data-testid="mcp-require-role-toggle"
-          >Only roles with access can connect</mat-slide-toggle
+          >Only roles with access can connect</mat-checkbox
         >
         <p class="mcp-hint">
           {{
             store.cfg.requireRoleAccess
-              ? 'Administrators always can.'
+              ? 'Administrators always can connect.'
               : 'Off: everyone who signs in can connect. Their role still limits what they reach.'
           }}
         </p>
       </li>
       <li>
-        <mat-slide-toggle
+        <mat-checkbox
           color="primary"
           [checked]="store.cfg.allowApiKeyAuth"
           (change)="setAllowApiKey($event)"
           data-testid="mcp-apikey-toggle"
-          >Allow API keys</mat-slide-toggle
+          >Allow API keys</mat-checkbox
         >
         <p class="mcp-hint">
           The URL and a valid key connect without a sign-in. The key's role
@@ -92,7 +93,7 @@
           type="button"
           (click)="regenerateSecret()"
           data-testid="mcp-regenerate-secret">
-          Regenerate secret…
+          Replace secret
         </button>
       </li>
     </ul>
@@ -107,11 +108,11 @@
         *ngFor="let uri of store.cfg.redirectUris; let i = index">
         <code>{{ uri }}</code>
         <button
-          mat-icon-button
+          class="act"
           type="button"
           (click)="removeRedirect(i)"
           [attr.aria-label]="'Remove ' + uri">
-          <mat-icon svgIcon="close"></mat-icon>
+          Remove
         </button>
       </li>
     </ul>
@@ -121,7 +122,7 @@
         shows.
       </p>
     </ng-template>
-    <div class="mcp-redirect-addrow">
+    <div class="df-field-row mcp-redirect-addrow">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Redirect URI</mat-label>
         <input
@@ -145,17 +146,39 @@
     </p>
   </section>
 
+  <section class="df-section" *ngIf="store.draftsOnly !== null">
+    <h2 id="mcp-drafts-title">{{ 'mcpDrafts.title' | transloco }}</h2>
+    <mat-radio-group
+      class="mcp-toolstyle"
+      aria-labelledby="mcp-drafts-title"
+      [value]="store.draftsOnly"
+      (change)="store.setDraftsOnly($event.value)">
+      <mat-radio-button [value]="true" data-testid="mcp-drafts-only">
+        {{ 'mcpDrafts.prepares' | transloco }}
+      </mat-radio-button>
+      <mat-radio-button [value]="false" data-testid="mcp-drafts-live">
+        {{ 'mcpDrafts.changes' | transloco }}
+      </mat-radio-button>
+    </mat-radio-group>
+    <p class="mcp-hint">
+      {{
+        (store.draftsOnly ? 'mcpDrafts.preparesHint' : 'mcpDrafts.changesHint')
+          | transloco
+      }}
+    </p>
+  </section>
+
   <!-- system_mcp serves no databases or files: nothing here applies to it. -->
   <section class="df-section" *ngIf="!store.isSystemMcp">
     <h2>Data</h2>
     <ul class="df-list">
       <li>
-        <mat-slide-toggle
+        <mat-checkbox
           color="primary"
           [checked]="store.cfg.allowWrites"
           (change)="setAllowWrites($event)"
           data-testid="mcp-allow-writes-toggle"
-          >Allow writes</mat-slide-toggle
+          >Allow writes</mat-checkbox
         >
         <p class="mcp-hint" data-testid="mcp-allow-writes-hint">
           {{
@@ -168,12 +191,12 @@
         </p>
       </li>
       <li>
-        <mat-slide-toggle
+        <mat-checkbox
           color="primary"
           [checked]="store.cfg.semanticCatalog"
           (change)="setSemanticCatalog($event)"
           data-testid="mcp-semantic-catalog-toggle"
-          >Send the semantic catalog</mat-slide-toggle
+          >Send the semantic catalog</mat-checkbox
         >
         <ng-container *ngIf="catalogs as list">
           <ul
@@ -202,25 +225,25 @@
         </ng-container>
       </li>
       <li>
-        <mat-slide-toggle
+        <mat-checkbox
           color="primary"
           [checked]="store.cfg.semanticTools"
           [disabled]="!store.cfg.semanticCatalog"
           (change)="setSemanticTools($event)"
           data-testid="mcp-semantic-tools-toggle"
-          >Offer its metrics and queries as tools</mat-slide-toggle
+          >Offer its metrics and queries as tools</mat-checkbox
         >
         <p class="mcp-hint" *ngIf="!store.cfg.semanticCatalog">
           Needs the semantic catalog.
         </p>
       </li>
       <li>
-        <mat-slide-toggle
+        <mat-checkbox
           color="primary"
           [checked]="store.cfg.compactResults"
           (change)="setCompactResults($event)"
           data-testid="mcp-compact-results-toggle"
-          >Return smaller results</mat-slide-toggle
+          >Return smaller results</mat-checkbox
         >
         <p class="mcp-hint">
           Table reads default to 50 rows, aggregates to 100 groups. Agents can

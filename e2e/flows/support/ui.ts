@@ -3,9 +3,9 @@ import { expect } from './expect';
 
 /** Building blocks for driving the admin UI the way a person does. */
 
-/** The routed page, without the side navigation and the top bar. */
+/** The routed page, without what stands around it. */
 export const content = (page: Page): Locator =>
-  page.locator('mat-sidenav-content').first();
+  page.getByTestId('shell-content');
 
 /** A dotted token that looks like an untranslated transloco key. */
 const RAW_KEY = /^[a-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9_-]*){1,5}$/;
@@ -277,18 +277,23 @@ export function field(scope: Page | Locator, label: string | RegExp): Locator {
     .first();
 }
 
-/** A slide toggle by its label. Sets it to `on` and verifies. */
+/** A switch counts at once, a checkbox with Save; both by their label. */
+const toggleOf = (scope: Page | Locator, name: string | RegExp): Locator =>
+  scope
+    .getByRole('switch', { name })
+    .or(scope.getByRole('checkbox', { name }))
+    .first();
+
+/** Sets it to `on` and verifies. */
 export async function setToggle(
   scope: Page | Locator,
   label: string | RegExp,
   on: boolean
 ): Promise<void> {
-  const toggle = scope.getByRole('switch', { name: label }).first();
+  const toggle = toggleOf(scope, label);
   await expect(toggle).toBeVisible();
-  if (((await toggle.getAttribute('aria-checked')) === 'true') !== on) {
-    await toggle.click();
-  }
-  await expect(toggle).toHaveAttribute('aria-checked', String(on));
+  if ((await toggle.isChecked()) !== on) await toggle.click();
+  await expect(toggle).toBeChecked({ checked: on });
 }
 
 export async function expectToggle(
@@ -296,9 +301,7 @@ export async function expectToggle(
   label: string | RegExp,
   on: boolean
 ): Promise<void> {
-  await expect(
-    scope.getByRole('switch', { name: label }).first()
-  ).toHaveAttribute('aria-checked', String(on));
+  await expect(toggleOf(scope, label)).toBeChecked({ checked: on });
 }
 
 /** The full text of an Ace editor (not only the lines on screen). */

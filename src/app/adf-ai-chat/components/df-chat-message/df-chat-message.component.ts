@@ -1,15 +1,15 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
   Output,
-  inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { DfCopyComponent } from 'src/app/shared/components/df-copy/df-copy.component';
 import { ChatMessage, ToolCall } from '../../types/chat';
 import { DfChatToolResultComponent } from '../df-chat-tool-result/df-chat-tool-result.component';
 import { estimateCost, formatUSD } from 'src/app/adf-ai-usage/utils/cost';
@@ -42,7 +42,7 @@ interface ParsedContent {
   // OnPush is safe here: the parent never mutates a ChatMessage in place —
   // messages always arrive as fresh objects from the API poll (or a fresh
   // optimistic object), so the `message` input reference changes whenever
-  // content changes. Local view state (showRaw, copied) flips only from this
+  // content changes. Local view state (showRaw) flips only from this
   // component's own handlers, which mark it dirty under OnPush.
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
@@ -50,6 +50,8 @@ interface ParsedContent {
     DfChatToolResultComponent,
     MatButtonModule,
     MatIconModule,
+    MatMenuModule,
+    DfCopyComponent,
   ],
   template: `
     <ng-container [ngSwitch]="message.role">
@@ -127,39 +129,39 @@ interface ParsedContent {
         <div class="msg__foot">
           <!-- Metered values; the cost needs a known price. -->
           <span *ngIf="hasUsage" class="msg__meter">
-            <span *ngIf="message.input_tokens != null"
+            <span *ngIf="known(message.input_tokens)"
               >{{ fmtNum(message.input_tokens) }} in</span
             >
-            <span *ngIf="message.output_tokens != null"
+            <span *ngIf="known(message.output_tokens)"
               >{{ fmtNum(message.output_tokens) }} out</span
             >
             <span *ngIf="costText" [title]="costTitle">{{ costText }}</span>
-            <span *ngIf="message.latency_ms != null">{{
+            <span *ngIf="known(message.latency_ms)">{{
               fmtLatency(message.latency_ms)
             }}</span>
           </span>
+          <df-copy
+            *ngIf="message.content as answer"
+            [text]="answer"
+            name="answer"></df-copy>
           <button
             mat-icon-button
             type="button"
-            [attr.aria-label]="copied ? 'Copied' : 'Copy answer'"
-            (click)="copy()">
-            <mat-icon [svgIcon]="copied ? 'check' : 'content_copy'"></mat-icon>
+            aria-label="More for this answer"
+            [matMenuTriggerFor]="more">
+            <mat-icon svgIcon="more_vert"></mat-icon>
           </button>
-          <button
-            mat-icon-button
-            type="button"
-            aria-label="Ask again"
-            (click)="regenerate.emit(message)">
-            <mat-icon svgIcon="refresh"></mat-icon>
-          </button>
-          <button
-            mat-icon-button
-            type="button"
-            aria-label="Plain text"
-            [attr.aria-pressed]="showRaw"
-            (click)="showRaw = !showRaw">
-            <mat-icon svgIcon="code"></mat-icon>
-          </button>
+          <mat-menu #more="matMenu">
+            <button
+              mat-menu-item
+              type="button"
+              (click)="regenerate.emit(message)">
+              Ask again
+            </button>
+            <button mat-menu-item type="button" (click)="showRaw = !showRaw">
+              {{ showRaw ? 'Show formatted' : 'Show plain text' }}
+            </button>
+          </mat-menu>
         </div>
       </div>
 
@@ -172,8 +174,7 @@ interface ParsedContent {
         display: block;
       }
       p {
-        margin: 0 0 8px;
-        line-height: 1.55;
+        margin: 0 0 var(--df-gap-control);
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
@@ -187,45 +188,43 @@ interface ParsedContent {
         width: fit-content;
         max-width: 80%;
         margin-left: auto;
-        padding: 10px 16px;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius);
-        background: var(--df-surface);
+        padding: var(--df-gap-control) var(--df-inset);
+        /* A ground, no frame: it tells the question from the answer. */
+        background: var(--df-surface-2);
       }
       .msg__empty {
         color: var(--df-text-2);
       }
       .msg__raw {
         margin: 0;
-        font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
+        font: var(--df-type-code);
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
       .msg__inline-code {
-        padding: 1px 4px;
-        border-radius: var(--df-radius-sm);
+        padding: 0 var(--df-gap-word);
         background: var(--df-surface-2);
       }
       .msg__code {
-        margin: 8px 0;
+        margin: var(--df-gap-control) 0;
       }
       .msg__tool-call {
-        margin-top: 8px;
+        margin-top: var(--df-gap-control);
         color: var(--df-text-2);
-        font-size: var(--df-font-size-xs);
+        font: var(--df-type-small);
       }
       .msg__tool-call pre {
-        margin-top: 4px;
+        margin-top: var(--df-gap-word);
       }
       .msg__suggestions {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 12px;
+        gap: var(--df-gap-control);
+        margin-top: var(--df-gap-item);
       }
       .msg__suggestion {
-        min-height: var(--df-control-height);
-        padding: 6px 12px;
+        min-height: var(--df-control);
+        padding: var(--df-gap-control) var(--df-inset);
         border: 1px solid var(--df-border-strong);
         border-radius: var(--df-radius-sm);
         background: none;
@@ -240,19 +239,17 @@ interface ParsedContent {
       .msg__foot {
         display: flex;
         align-items: center;
-        margin-top: 4px;
+        gap: var(--df-gap-control);
+        margin-top: var(--df-gap-word);
         color: var(--df-text-2);
       }
       .msg__meter {
         display: flex;
         flex-wrap: wrap;
-        gap: 0 12px;
-        margin-right: 12px;
-        font-size: var(--df-font-size-xs);
+        gap: 0 var(--df-gap-item);
+        margin-right: var(--df-gap-control);
+        font: var(--df-type-small);
         font-variant-numeric: tabular-nums;
-      }
-      [aria-pressed='true'] {
-        background: var(--df-accent-soft);
       }
     `,
   ],
@@ -271,10 +268,7 @@ export class DfChatMessageComponent {
   /** A suggestion chip was clicked; its text becomes the next user message. */
   @Output() suggestionSelected = new EventEmitter<string>();
 
-  private cdr = inject(ChangeDetectorRef);
-
   showRaw = false;
-  copied = false;
 
   /** Memo for argsText: JSON parse/stringify per template evaluation (it is
    *  called twice per tool call per CD cycle) is a CD storm during the chat
@@ -360,6 +354,11 @@ export class DfChatMessageComponent {
     return `Estimated from ${provider} rates`;
   }
 
+  /** A server without metering sends null, an older one leaves it out. */
+  known(value: number | null | undefined): value is number {
+    return typeof value === 'number';
+  }
+
   fmtNum(n: number | null | undefined): string {
     return (n ?? 0).toLocaleString('en-US');
   }
@@ -372,23 +371,6 @@ export class DfChatMessageComponent {
       return `${(ms / 1000).toFixed(ms >= 10000 ? 0 : 1)}s`;
     }
     return `${ms}ms`;
-  }
-
-  copy(): void {
-    const text = this.message.content ?? '';
-    const done = () => {
-      this.copied = true;
-      this.cdr.markForCheck();
-      setTimeout(() => {
-        this.copied = false;
-        this.cdr.markForCheck();
-      }, 1500);
-    };
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).then(done, () => {
-        /* clipboard denied: no-op */
-      });
-    }
   }
 
   /** Memo for segments + suggestions: without it the getter returned a fresh

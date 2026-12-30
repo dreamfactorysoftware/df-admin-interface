@@ -40,7 +40,7 @@
       [class.blocked]="a.status === 'blocked'"
       [attr.data-testid]="'aa-agent-' + a.id">
       <span role="cell" class="cell who" [title]="a.name || a.agentId">
-        <span class="who-name">{{ a.name || a.agentId }}</span>
+        <span class="who-name df-name">{{ a.name || a.agentId }}</span>
         <df-aa-agent-mark
           [agentId]="a.agentId"
           [issuer]="issuer"></df-aa-agent-mark>

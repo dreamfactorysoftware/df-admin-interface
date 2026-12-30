@@ -53,13 +53,18 @@ interface Entry {
       <dl>
         <ng-container *ngFor="let entry of entries; trackBy: trackByName">
           <dt>
-            {{ entry.name }}
+            <span class="df-name">{{ entry.name }}</span>
             <small>{{ entry.field?.dbType }}</small>
           </dt>
           <dd class="panel-value">
-            <span *ngIf="entry.hidden" class="is-hidden">{{
-              t('dataExplorer.personal.hidden')
-            }}</span>
+            <i
+              *ngIf="entry.hidden"
+              class="df-real"
+              role="img"
+              [attr.aria-label]="t('dataExplorer.personal.hidden')"
+              [title]="t('dataExplorer.personal.hidden')"
+              >{{ 'valuesState.word' | transloco }}</i
+            >
             <pre
               *ngIf="entry.json && !entry.hidden; else plain"
               class="df-code"><code [dfCodeText]="entry.text"></code></pre>
@@ -77,7 +82,7 @@ interface Entry {
                 entry.field?.refTable as table
               "
               type="button"
-              class="panel-link"
+              class="df-link df-name"
               (click)="navigateToTable.emit(table)">
               {{ table }}.{{ entry.field?.refField }}
             </button>

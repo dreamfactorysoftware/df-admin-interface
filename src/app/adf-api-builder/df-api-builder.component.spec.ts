@@ -4,7 +4,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { DfApiBuilderComponent } from './df-api-builder.component';
@@ -149,5 +149,177 @@ describe('DfApiBuilderComponent', () => {
     button('Add source').click();
     await settle();
     expect(document.activeElement).toBe(select);
+  });
+});
+
+describe('DfApiBuilderComponent with something to save', () => {
+  const REL = 'Visits_by_member_id';
+  const DRAFT = {
+    service: 'claims',
+    table: 'members',
+    fields: ['id', 'plan'],
+    path: '/members',
+    limit: 50,
+    order: 'id DESC',
+    filter: "(plan = '007')",
+    related: [{ name: REL, fields: ['day'] }],
+  };
+  let fixture: ComponentFixture<DfApiBuilderComponent>;
+  let http: HttpTestingController;
+  let posts: Array<{ url: string; body: string | object }>;
+  let links: object[];
+  let endpointFails: boolean;
+
+  const answer = (method: string, url: string): object => {
+    if (method === 'POST') return { resource: [{ id: 9 }] };
+    if (url.endsWith('/system/service')) return { resource: [CLAIMS, BILLS] };
+    if (url.endsWith('/apis')) return { resource: [API] };
+    if (url.endsWith('_builder/services')) return { resource: links };
+    if (url.endsWith('/_schema/members')) {
+      return {
+        field: [
+          { name: 'id', type: 'id' },
+          { name: 'plan', type: 'string' },
+          { name: 'ssn', type: 'string' },
+        ],
+        related: [{ name: REL, type: 'has_many', refTable: 'visits' }],
+      };
+    }
+    if (url.endsWith('/_schema/visits')) {
+      return { field: [{ name: 'day' }, { name: 'room' }] };
+    }
+    return { resource: [] };
+  };
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) {
+      fixture.detectChanges();
+      for (const { request, flush } of http
+        .match(() => true)
+        .filter(r => !r.cancelled)
+        .map(r => ({ request: r.request, flush: r.flush.bind(r) }))) {
+        if (request.method === 'POST') posts.push(request);
+        if (
+          endpointFails &&
+          /POST.*endpoints/.test(request.method + request.url)
+        )
+          flush({}, { status: 500, statusText: 'Error' });
+        else flush(answer(request.method, request.url));
+      }
+      await new Promise(resolve => setTimeout(resolve));
+    }
+    fixture.detectChanges();
+  };
+  async function open() {
+    history.replaceState({ endpoint: DRAFT }, '');
+    TestBed.configureTestingModule({
+      imports: [
+        DfApiBuilderComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+        RouterTestingModule,
+        TranslocoTestingModule.forRoot({ langs: { en: {} } }),
+      ],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              routeConfig: { path: 'create' },
+              paramMap: convertToParamMap({}),
+            },
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const go = jest
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    fixture = TestBed.createComponent(DfApiBuilderComponent);
+    await settle();
+    return { page: fixture.componentInstance, go };
+  }
+  beforeEach(() => {
+    posts = [];
+    links = [];
+    endpointFails = false;
+  });
+  afterEach(() => history.replaceState(null, ''));
+  const sent = (part: string) =>
+    posts
+      .filter(({ url }) => url.endsWith(part))
+      .map(({ body }) =>
+        typeof body === 'string' ? JSON.parse(body).resource[0] : body
+      );
+
+  it('makes the API and the endpoint in one press', async () => {
+    const { page, go } = await open();
+    expect(page.apiForm.value.basePath).toBe('claims-api');
+    page.saveEndpoint();
+    await settle();
+    expect(sent('/apis')).toHaveLength(1);
+    const [endpoint] = sent('/endpoints');
+    expect(endpoint).toMatchObject({ api_id: 9, path: '/members' });
+    expect(endpoint.execution_plan.steps[0]).toMatchObject({
+      service: 'claims',
+      resource: '_table/members',
+      params: {
+        fields: 'id,plan',
+        related: REL,
+        // As the database writes it.
+        [`${REL}_fields`]: 'day',
+        filter: "plan = '007'",
+        order: 'id DESC',
+        limit: '50',
+      },
+    });
+    expect(
+      Object.keys(endpoint.response_schema.properties.resource.items.properties)
+    ).toEqual(['id', 'plan', REL]);
+    expect(go).toHaveBeenLastCalledWith(
+      [page.builderPath, 9],
+      expect.objectContaining({ state: { opened: 9 } })
+    );
+  });
+
+  it('makes no second API when only the endpoint failed', async () => {
+    const { page } = await open();
+    endpointFails = true;
+    page.saveEndpoint();
+    await settle();
+    endpointFails = false;
+    page.saveEndpoint();
+    await settle();
+    expect(sent('/apis')).toHaveLength(1);
+    expect(sent('/endpoints')).toHaveLength(2);
+  });
+
+  it('offers the APIs that take this source', async () => {
+    const { page } = await open();
+    expect(page.draftApis.map(({ id }) => id)).toEqual([4]);
+    // A new one is chosen, and the field says so.
+    expect(
+      fixture.nativeElement.querySelector('[data-testid=draft-api]').textContent
+    ).toContain('draft.new');
+    page.chooseDraftApi(4);
+    page.saveEndpoint();
+    await settle();
+    expect(sent('/apis')).toHaveLength(0);
+    expect(sent('/endpoints')[0].api_id).toBe(4);
+  });
+
+  it('offers none that is made for other sources', async () => {
+    links = [{ apiId: 4, serviceId: 11 }];
+    const { page } = await open();
+    expect(page.draftApis).toEqual([]);
+  });
+
+  it('leaves out a related table without a column', async () => {
+    const { page } = await open();
+    page.toggleRelatedField(REL, 'room', true);
+    expect(page.relatedFields[REL]).toEqual(['day', 'room']);
+    page.toggleRelatedField(REL, 'room', false);
+    page.toggleRelatedField(REL, 'day', false);
+    expect(page.endpointForm.value.executionPlan).not.toContain(REL);
   });
 });

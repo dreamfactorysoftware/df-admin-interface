@@ -1,3 +1,4 @@
+@use '../../../styles/screens' as *;
 @use '../aa-grid' as *;
 @include aa-grid;
 
@@ -8,7 +9,7 @@
 .row {
   grid-template-columns:
     minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, 1.1fr)
-    110px 80px 64px;
+    110px 80px 64px; /* design: a time, a number, a switch */
 }
 
 .agent-id {
@@ -27,7 +28,7 @@
 
 // Phones: name and its switch lead; id and provider sit under the name;
 // last seen and the request count share the last line.
-@media (max-width: 600px) {
+@include phone {
   .row:not(.head) {
     grid-template-areas:
       'who allow'

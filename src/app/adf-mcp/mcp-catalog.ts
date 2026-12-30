@@ -17,6 +17,8 @@ export interface McpToolDef {
   verb: string;
   title: string;
   description: string;
+  /** The server offers it to agents with a key of their own, to nobody else. */
+  agentsOnly?: boolean;
 }
 
 export interface McpVerbGroup {
@@ -54,7 +56,7 @@ export const DB_VERB_GROUPS: readonly McpVerbGroup[] = [
       {
         verb: 'get_tables',
         title: 'Get Tables',
-        description: 'List tables available in the database',
+        description: 'Table names. Covered by get_data_model',
       },
       {
         verb: 'get_table_schema',
@@ -64,12 +66,12 @@ export const DB_VERB_GROUPS: readonly McpVerbGroup[] = [
       {
         verb: 'get_table_fields',
         title: 'Get Table Fields',
-        description: 'Retrieve field definitions for a table',
+        description: 'Columns of one table. Covered by get_data_model',
       },
       {
         verb: 'get_table_relationships',
         title: 'Get Table Relationships',
-        description: 'Retrieve relationships definition for a table',
+        description: 'Relationships of one table. Covered by get_data_model',
       },
       {
         verb: 'get_database_resources',
@@ -205,7 +207,9 @@ export const GLOBAL_TOOLS: readonly McpToolDef[] = [
   {
     verb: 'request_access',
     title: 'Request Access',
-    description: 'Ask an administrator for more access',
+    description:
+      'Ask an administrator for more access. Only for agents with a key of their own',
+    agentsOnly: true,
   },
   {
     verb: 'list_apis',
@@ -215,12 +219,12 @@ export const GLOBAL_TOOLS: readonly McpToolDef[] = [
   {
     verb: 'search',
     title: 'Search',
-    description: 'Returns nothing. Some clients refuse to connect without it',
+    description: 'Returns nothing. ChatGPT asks for it',
   },
   {
     verb: 'fetch',
     title: 'Fetch',
-    description: 'Returns nothing. Some clients refuse to connect without it',
+    description: 'Returns nothing. ChatGPT asks for it',
   },
 ];
 
@@ -324,6 +328,20 @@ export function serviceKindOf(
 
 export function verbGroupsFor(kind: McpServiceKind): readonly McpVerbGroup[] {
   return kind === 'db' ? DB_VERB_GROUPS : FILE_VERB_GROUPS;
+}
+
+const DB_GROUPS_WITH_SEMANTICS: readonly McpVerbGroup[] = DB_VERB_GROUPS.map(
+  g => (g.key === 'schema' ? { ...g, verbs: [...g.verbs, SEMANTICS_TOOL] } : g)
+);
+
+/** The groups as this server registers them: get_semantics is an opt-in. */
+export function groupsOf(
+  cfg: { semanticCatalog: boolean },
+  kind: McpServiceKind
+): readonly McpVerbGroup[] {
+  return kind === 'db' && cfg.semanticCatalog
+    ? DB_GROUPS_WITH_SEMANTICS
+    : verbGroupsFor(kind);
 }
 
 export function verbsFor(kind: McpServiceKind): McpToolDef[] {

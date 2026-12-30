@@ -1,3 +1,6 @@
+import { TableReadersService } from 'src/app/adf-data-explorer/services/table-readers.service';
+import { PersonalScan } from 'src/app/adf-data-explorer/table-readers';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DATA,
@@ -7,6 +10,7 @@ import {
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { TranslocoTestingModule } from '@ngneat/transloco';
+import { McpPaidService } from 'src/app/adf-mcp/mcp-paid.service';
 import { Subject, of, throwError } from 'rxjs';
 import {
   DfSemanticEntryDialogComponent,
@@ -48,7 +52,13 @@ describe('DfSemanticEntryDialogComponent', () => {
   let api: jest.Mocked<
     Pick<
       SemanticCatalogApiService,
-      'create' | 'update' | 'approve' | 'unapprove' | 'table' | 'list'
+      | 'create'
+      | 'update'
+      | 'approve'
+      | 'unapprove'
+      | 'table'
+      | 'list'
+      | 'values'
     >
   >;
   let close: jest.Mock;
@@ -63,6 +73,14 @@ describe('DfSemanticEntryDialogComponent', () => {
     types: { id: 'id', status: 'string', customer_id: 'integer' },
   };
 
+  let scan: PersonalScan | null = null;
+  let asks = false;
+  const agree = jest.fn(() => (asks = false));
+  beforeEach(() => {
+    scan = null;
+    asks = false;
+  });
+
   function setup(
     data: Record<string, unknown>,
     table: SchemaTableInfo | null = orders
@@ -76,6 +94,11 @@ describe('DfSemanticEntryDialogComponent', () => {
         .mockReturnValue(of({ ...approvedQuery, status: 'draft' })),
       list: jest.fn().mockReturnValue(of([])),
       table: jest.fn().mockReturnValue(of(table)),
+      values: jest
+        .fn()
+        .mockImplementation(() =>
+          of({ more: false, values: [{ value: 'late', count: 7 }] })
+        ),
     };
     close = jest.fn();
     backdrop = new Subject();
@@ -84,6 +107,7 @@ describe('DfSemanticEntryDialogComponent', () => {
     open = jest.fn(() => ({ afterClosed: () => of(confirm()) }));
     TestBed.configureTestingModule({
       imports: [
+        HttpClientTestingModule,
         DfSemanticEntryDialogComponent,
         NoopAnimationsModule,
         TranslocoTestingModule.forRoot(translocoEn),
@@ -99,6 +123,14 @@ describe('DfSemanticEntryDialogComponent', () => {
           },
         },
         { provide: SemanticCatalogApiService, useValue: api },
+        {
+          provide: McpPaidService,
+          useValue: { asksFirstBy: () => of(asks), agree },
+        },
+        {
+          provide: TableReadersService,
+          useValue: { personal: () => of(scan) },
+        },
         { provide: ActivatedRoute, useValue: {} },
       ],
     });
@@ -128,6 +160,47 @@ describe('DfSemanticEntryDialogComponent', () => {
     expect(api.approve).not.toHaveBeenCalled();
     expect(api.unapprove).not.toHaveBeenCalled();
     expect(close).toHaveBeenCalledWith(undefined);
+  });
+
+  const term = {
+    service: 'db',
+    kind: 'term',
+    target: { table: 'orders', field: 'status' },
+  };
+
+  it('shows what a column holds, to pick the value a term is about', () => {
+    setup(term);
+    fixture.detectChanges();
+    const value = el('semantic-editor-values')!.querySelector('button')!;
+    expect(value.textContent).toMatch(/late\s*7/);
+    value.click();
+    expect(component.mapMode).toBe('value');
+    expect(component.mapValue).toBe('late');
+  });
+
+  it('reads the values of a personal column only when asked', () => {
+    scan = new Map([['orders', [{ name: 'status', tier: 'pii' }]]]) as never;
+    setup(term);
+    fixture.detectChanges();
+    expect(api.values).not.toHaveBeenCalled();
+    el('semantic-editor-values-show')!.click();
+    fixture.detectChanges();
+    expect(el('semantic-editor-values')!.textContent).toContain('late');
+  });
+
+  it('reads no values of a database that costs money before a yes', () => {
+    asks = true;
+    setup(term);
+    fixture.detectChanges();
+    expect(el('semantic-editor-costs')!.textContent).toContain('cost money');
+    el('semantic-editor-paid-show')!.click();
+    expect(api.values).not.toHaveBeenCalled();
+    el('semantic-editor-know')!.querySelector('input')!.click();
+    fixture.detectChanges();
+    el('semantic-editor-paid-show')!.click();
+    fixture.detectChanges();
+    expect(agree).toHaveBeenCalledWith([{ name: 'db' }]);
+    expect(el('semantic-editor-values')!.textContent).toContain('late');
   });
 
   it('keeps one control for the columns while they are read', () => {
@@ -162,7 +235,7 @@ describe('DfSemanticEntryDialogComponent', () => {
 
     it('has Save, which keeps it approved', () => {
       setup({ service: 'db', kind: 'query', entry: approvedQuery });
-      expect(buttons()).toEqual(['Cancel', 'Move to drafts', 'Save']);
+      expect(buttons()).toEqual(['Save', 'Move to drafts', 'Cancel']);
       api.update.mockReturnValue(of(draft));
       const again = { ...approvedQuery, description: 'x' };
       api.approve.mockReturnValue(of(again));
@@ -183,7 +256,7 @@ describe('DfSemanticEntryDialogComponent', () => {
 
     it('any other has Save draft, Save and approve', () => {
       setup({ service: 'db', kind: 'query', entry: draft });
-      expect(buttons()).toEqual(['Cancel', 'Save draft', 'Save and approve']);
+      expect(buttons()).toEqual(['Save and approve', 'Save draft', 'Cancel']);
     });
   });
 

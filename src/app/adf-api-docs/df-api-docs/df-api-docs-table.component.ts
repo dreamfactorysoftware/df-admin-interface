@@ -12,6 +12,7 @@ import { TranslocoService } from '@ngneat/transloco';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { Service, ServiceType } from 'src/app/shared/types/service';
 import { getFilterQuery } from 'src/app/shared/utilities/filter-queries';
+import { isAutoProvisionedService } from 'src/app/shared/utilities/user-services';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { Actions } from 'src/app/shared/types/table';
 
@@ -82,7 +83,11 @@ export class DfApiDocsTableComponent extends DfManageTableComponent<ApiDocsRowDa
   override mapDataToTable(data: Service[]): ApiDocsRowData[] {
     const filteredData = data
       .filter(val => val.isActive === true)
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          Number(isAutoProvisionedService(a)) -
+            Number(isAutoProvisionedService(b)) || a.name.localeCompare(b.name)
+      );
     return filteredData.map(val => {
       const type = this.getServiceType(val.type);
       return {

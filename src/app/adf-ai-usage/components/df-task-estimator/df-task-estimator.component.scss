@@ -1,7 +1,7 @@
 :host {
   display: grid;
-  gap: 20px;
-  max-width: 720px;
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
 }
 p {
   margin: 0;
@@ -10,33 +10,29 @@ p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 .task__budget {
-  width: 240px;
+  max-width: var(--df-field-m);
 }
 .task__picker {
-  max-width: 360px;
+  max-width: var(--df-field-l);
 }
 .task__hint {
   color: var(--df-text-2);
 }
-.task__warn {
-  color: var(--df-warning);
-}
 .task__error {
   color: var(--df-danger);
 }
-.task__phase,
-.task__verdict {
+.task__phase {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--df-gap-control);
 }
 .task__facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 8px 24px;
+  gap: var(--df-gap-control) var(--df-gap-item);
   margin: 0;
 
   dt {
@@ -45,17 +41,16 @@ p {
   dd {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 12px;
+    gap: var(--df-gap-word) var(--df-gap-item);
     margin: 0;
     font-variant-numeric: tabular-nums;
   }
 }
 .task__answer {
-  max-height: 240px;
-  padding: 16px;
+  max-height: var(--df-scroll);
+  padding: var(--df-gap-item) 0;
   overflow-y: auto;
-  border: 1px solid var(--df-border);
-  border-radius: var(--df-radius);
-  background: var(--df-surface);
+  border-top: 1px solid var(--df-text);
+  border-bottom: 1px solid var(--df-border);
   white-space: pre-wrap;
 }

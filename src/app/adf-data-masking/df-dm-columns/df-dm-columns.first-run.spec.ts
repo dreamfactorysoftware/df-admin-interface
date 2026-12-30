@@ -1,3 +1,4 @@
+import { provideRealValues } from 'src/app/shared/access/real-values.fixture';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
@@ -6,9 +7,9 @@ import { DfDmColumnsComponent } from './df-dm-columns.component';
 import { DataMaskingStore, summarize } from '../data-masking.store';
 import { DfDataMaskingApiService } from '../data-masking-api.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
-import { column, dmTransloco } from '../dm-testing';
+import { NO_COST, column, dmTransloco } from '../dm-testing';
 import { MaskingOverview } from '../data-masking.types';
-import { DmUndoToastService } from '../df-dm-undo-toast/df-dm-undo-toast.component';
+import { DfUndoToastService } from 'src/app/shared/components/df-undo-toast/df-undo-toast.component';
 
 const overview = (over: Partial<MaskingOverview> = {}): MaskingOverview => ({
   mode: 'off',
@@ -44,6 +45,8 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
     TestBed.configureTestingModule({
       imports: [DfDmColumnsComponent, NoopAnimationsModule, dmTransloco()],
       providers: [
+        provideRealValues(),
+        NO_COST,
         provideRouter([]),
         DataMaskingStore,
         { provide: DfDataMaskingApiService, useValue: api },
@@ -52,7 +55,7 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
           useValue: { openSnackBar: jest.fn(), openError: jest.fn() },
         },
         {
-          provide: DmUndoToastService,
+          provide: DfUndoToastService,
           useValue: { open: jest.fn(), close: jest.fn() },
         },
       ],
@@ -73,31 +76,10 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
     expect(q('dm-search')).toBeNull();
   });
 
-  it('first run offers one primary action and a baseline per framework', () => {
+  it('first run offers one primary action', () => {
     const buttons = el().querySelectorAll('[data-testid="empty-state-action"]');
     expect(buttons.length).toBe(1);
     expect(buttons[0].textContent).toContain('Scan databases');
-    const chips = Array.from(
-      el().querySelectorAll('[data-testid^="dm-baseline-"]')
-    ).map(b => b.textContent?.replace(/\s+/g, ' ').trim());
-    expect(chips).toEqual([
-      'HIPAA',
-      'PCI DSS',
-      'GLBA',
-      'CJIS',
-      'GDPR',
-      'SOC 2',
-      'ISO 27001',
-    ]);
-  });
-
-  it('a baseline chip opens Compliance on that baseline', () => {
-    const router = TestBed.inject(Router);
-    const nav = jest.spyOn(router, 'navigate').mockResolvedValue(true);
-    q('dm-baseline-pci_dss')!.click();
-    expect(nav).toHaveBeenCalledWith(['/', 'api-security', 'compliance'], {
-      queryParams: { baseline: 'pci_dss' },
-    });
   });
 
   it('with no SQL database to scan, the first step is adding one', () => {
@@ -108,8 +90,6 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
     fixture.detectChanges();
     expect(q('dm-no-scan')).toBeNull();
     expect(q('dm-no-databases')!.textContent).toContain('No SQL databases yet');
-    // Baselines still apply ahead of any data.
-    expect(q('dm-first-run-baselines')).toBeTruthy();
     q('empty-state-action')!.click();
     expect(nav).toHaveBeenCalledWith([
       '/',
@@ -209,39 +189,24 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       fixture.detectChanges();
     });
 
-    it('lists uncovered services last, muted and not selectable', () => {
-      const group = q('dm-rail-uncovered')!;
-      expect(group).toBeTruthy();
-      expect(group.querySelector('h2')?.textContent).toContain('Not covered');
+    it('lists databases that cannot be masked, and says so', () => {
       const rows = Array.from(
-        group.querySelectorAll('[data-testid="dm-rail-uncovered-row"]')
+        el().querySelectorAll('[data-testid="dm-uncovered-row"]')
       );
-      expect(rows.map(r => r.querySelector('.rail-name')?.textContent)).toEqual(
-        ['Event store', 'Session cache']
-      );
-      // Not a button and never part of the table selection.
-      expect(rows[0].tagName).toBe('LI');
-      expect(group.querySelector('button')).toBeNull();
-      // The explanation is spoken, not only hovered.
-      expect(rows[0].textContent).toContain("Data masking can't mask");
-      // It is the last group in the rail.
-      const rail = el().querySelector('nav.rail')!;
-      expect(rail.lastElementChild).toBe(group);
+      expect(rows.map(r => r.textContent?.trim().split(':')[0])).toEqual([
+        'Event store',
+        'Session cache',
+      ]);
+      expect(rows[0].textContent).toContain('cannot be masked');
+      expect(rows[0].querySelector('button')).toBeNull();
     });
 
     it('offers a per-service scan for a covered service never scanned', () => {
-      const pending = q('dm-rail-unscanned')!;
+      const pending = q('dm-unscanned-row')!;
       expect(pending.textContent).toContain('HR (SQL Server)');
       expect(pending.textContent).toContain('Not scanned yet');
       (pending.querySelector('button') as HTMLButtonElement).click();
       expect(api.scan).toHaveBeenCalledWith('hr');
-    });
-
-    it('search narrows the uncovered list too', () => {
-      const cmp = fixture.componentInstance;
-      cmp.search = 'couch';
-      cmp.onSearch();
-      expect(cmp.uncovered.map(u => u.service)).toEqual(['cache']);
     });
 
     it('a rule-matches filter hides coverage rows', () => {
@@ -303,58 +268,30 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       fixture.detectChanges();
     });
 
-    it('stay listed under Masked: nothing sensitive, no tables', () => {
-      const rows = Array.from(
-        el().querySelectorAll('[data-testid="dm-rail-quiet-row"]')
-      ).map(
-        r =>
-          `${r.querySelector('.rail-name')?.textContent?.trim()}: ${r
-            .querySelector('.rail-note')
-            ?.textContent?.trim()}`
-      );
-      expect(rows).toEqual([
-        'Inventory: Nothing recognized',
-        'Local SQL Database: No tables',
-      ]);
-    });
-
     it('a database the scan could not read is listed with Retry', () => {
-      const failed = q('dm-rail-failed')!;
-      expect(failed.textContent).toContain("Couldn't scan");
+      const failed = q('dm-failed-row')!;
       expect(failed.textContent).toContain('HR');
       expect(failed.textContent).toContain('Login failed for user');
-      expect(q('dm-rail-unscanned')).toBeNull();
+      expect(q('dm-unscanned-row')).toBeNull();
       (failed.querySelector('button') as HTMLButtonElement).click();
       expect(api.scan).toHaveBeenCalledWith('hr');
     });
 
-    it('opening a nothing-sensitive database shows it under All', () => {
-      (
-        el().querySelector(
-          'button[data-testid="dm-rail-quiet-row"]'
-        ) as HTMLElement
-      ).click();
-      fixture.detectChanges();
-      const cmp = fixture.componentInstance;
-      expect(cmp.filter).toBe('all');
-      expect(cmp.selectedTable).toBe('w');
-    });
-
-    it('new results keep the filter and the selected table', () => {
+    it('new results keep the filter and the database', () => {
       const cmp = fixture.componentInstance;
       cmp.setFilter('all');
-      cmp.select(cmp.railKeys[1]);
-      const list = store.columns.get('crm')!;
+      cmp.setService('crm');
       store.services = [
         ...store.services,
         { service: 'new', label: 'New', scannedAt: null, tables: [] },
       ];
       store.structure++;
-      void list;
       fixture.detectChanges();
       expect(cmp.filter).toBe('all');
-      expect(cmp.selectedTable).toBe('w');
-      expect(q('dm-rail-unscanned')!.textContent).toContain('New');
+      expect(cmp.service).toBe('crm');
+      cmp.setService(null);
+      fixture.detectChanges();
+      expect(q('dm-unscanned-row')!.textContent).toContain('New');
     });
   });
 
@@ -396,19 +333,20 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       return fixture.componentInstance;
     }
 
-    it('selects its first table, under a filter that lists it', () => {
+    it('lists only that database, under a filter that lists it', () => {
       const cmp = openOn('inv');
-      expect(cmp.selectedTable).toBe('w');
+      expect(cmp.service).toBe('inv');
       expect(cmp.filter).toBe('all');
-      expect(q('dm-place')).toBeNull();
+      expect(cmp.rows.map(c => c.id)).toEqual(['inv.w.sku']);
+      expect(q('dm-databases')).toBeNull();
     });
 
-    it('offers the scan it still needs, then opens its first table', () => {
+    it('offers the scan it still needs, then lists its columns', () => {
       const cmp = openOn('hr');
-      const place = q('dm-place')!;
-      expect(place.textContent).toContain('HR');
-      expect(place.textContent).toContain('Not scanned yet');
-      place.querySelector('button')!.click();
+      const row = q('dm-unscanned-row')!;
+      expect(row.textContent).toContain('HR');
+      expect(row.textContent).toContain('Not scanned yet');
+      row.querySelector('button')!.click();
       expect(api.scan).toHaveBeenCalledWith('hr');
 
       const hr = [{ ...sku('masked'), id: 'hr.staff.ssn', service: 'hr' }];
@@ -425,29 +363,20 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       store.structure++;
       store.version++;
       fixture.detectChanges();
-      expect(q('dm-place')).toBeNull();
-      expect(cmp.selected).toContain('hr');
+      expect(q('dm-unscanned-row')).toBeNull();
+      expect(cmp.rows.map(c => c.id)).toEqual(['hr.staff.ssn']);
     });
 
     it('says what an uncovered database means', () => {
       openOn('events');
-      expect(q('dm-place')!.textContent).toContain('Event store');
-      expect(q('dm-place')!.textContent).toContain("can't mask this database");
-      expect(q('dm-place')!.querySelector('button')).toBeNull();
-    });
-
-    it('choosing a table or a filter leaves it', () => {
-      const cmp = openOn('hr');
-      cmp.setFilter('all');
-      fixture.detectChanges();
-      expect(q('dm-place')).toBeNull();
-      expect(cmp.selectedTable).toBe('a');
+      expect(q('dm-uncovered-row')!.textContent).toContain('Event store');
+      expect(fixture.componentInstance.rows).toEqual([]);
+      expect(el().querySelector('df-empty-state')).toBeNull();
     });
 
     it('an unknown name changes nothing', () => {
       const cmp = openOn('nope');
-      expect(q('dm-place')).toBeNull();
-      expect(cmp.selectedTable).toBe('a');
+      expect(cmp.service).toBeNull();
       expect(cmp.filter).toBe('masked');
     });
   });
@@ -496,8 +425,6 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       expect(
         el().querySelector('[data-testid="empty-state-action"]')
       ).toBeNull();
-      // The rest of the first-run screen still works.
-      expect(q('dm-first-run-baselines')).toBeTruthy();
     });
 
     it("an entry's scan_unknown alone is enough", () => {
@@ -541,9 +468,9 @@ describe('DfDmColumnsComponent (first run and coverage)', () => {
       });
       fixture.componentInstance.reset();
       fixture.detectChanges();
-      // Results still show; the rail says the history is unreadable.
+      // Results still show; a line says the history is unreadable.
       expect(q('dm-search')).toBeTruthy();
-      expect(q('dm-rail-unscanned')).toBeNull();
+      expect(q('dm-unscanned-row')).toBeNull();
       expect(q('dm-scan-unknown')!.textContent).toContain(LINE);
       expect(el().textContent).not.toContain('Not scanned yet');
     });

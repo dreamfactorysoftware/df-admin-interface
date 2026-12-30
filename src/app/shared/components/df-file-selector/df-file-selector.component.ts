@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
+import { DF_DIALOG } from '../../constants/dialog';
 import { FileApiService } from '../../services/df-file-api.service';
 import { DfFieldInfoComponent } from '../df-field-info/df-field-info.component';
 import { DfFileSelectorDialogComponent } from './df-file-selector-dialog.component';
@@ -47,10 +48,7 @@ export interface SelectedFile {
   ],
   template: `
     <span class="label">{{ label }}</span>
-    <code *ngIf="selectedFile as file; else none">{{ file.path }}</code>
-    <ng-template #none>
-      <span class="none">{{ 'noFileSelected' | transloco }}</span>
-    </ng-template>
+    <code *ngIf="selectedFile as file">{{ file.path }}</code>
     <button mat-stroked-button type="button" (click)="openFileSelector()">
       {{ 'fileSelector.choose' | transloco }}
     </button>
@@ -72,16 +70,18 @@ export interface SelectedFile {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
+        gap: var(--df-gap-word) var(--df-gap-item);
+      }
+      .label,
+      df-field-info {
+        flex: 1 0 100%;
       }
       .label {
-        margin-right: 8px;
-      }
-      .none,
-      code {
-        flex: 1 1 200px;
-        min-width: 0;
         color: var(--df-text-2);
+        font: var(--df-type-small);
+      }
+      code {
+        min-width: 0;
         overflow-wrap: anywhere;
       }
     `,
@@ -117,8 +117,7 @@ export class DfFileSelectorComponent implements OnInit {
   openFileSelector(): void {
     this.dialog
       .open(DfFileSelectorDialogComponent, {
-        width: '640px',
-        maxWidth: '92vw',
+        ...DF_DIALOG.middle,
         data: {
           fileApis: this.fileApis,
           allowedExtensions: this.allowedExtensions,

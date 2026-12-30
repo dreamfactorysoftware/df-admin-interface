@@ -1,48 +1,38 @@
 :host {
   display: block;
 }
-
 fieldset {
-  border: 0;
-  margin: 0;
   min-width: 0;
+  margin: 0;
   padding: 0;
+  border: 0;
 }
-
 legend {
-  align-items: center;
-  display: flex;
-  gap: var(--df-space-1);
-  min-height: var(--df-control-height);
   padding: 0;
 }
-
 .scroll {
-  margin-bottom: var(--df-space-2);
+  margin-top: var(--df-gap-control);
   overflow-x: auto;
 }
-
 table {
+  width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  width: 100%;
 }
-
 th {
+  padding: 0 var(--df-gap-control) var(--df-gap-word) 0;
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
-  font-weight: 400;
-  padding: 0 var(--df-space-2) var(--df-space-1) 0;
+  font: var(--df-type-small);
   text-align: left;
 }
-
 td {
-  padding: var(--df-space-1) var(--df-space-2) var(--df-space-1) 0;
+  padding: 0 var(--df-gap-control) var(--df-gap-control) 0;
   vertical-align: top;
 }
-
 .remove {
+  width: var(--df-control);
   padding-right: 0;
-  vertical-align: middle;
-  width: var(--df-control-height);
+}
+fieldset > button {
+  margin-top: var(--df-gap-control);
 }

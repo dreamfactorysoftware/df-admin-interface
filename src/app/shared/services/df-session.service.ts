@@ -1,3 +1,4 @@
+import { DF_DIALOG } from '../constants/dialog';
 import { DOCUMENT, Location } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -20,6 +21,7 @@ import type { DfSessionDialogComponent } from '../components/df-session-dialog/d
 import { URLS } from '../constants/urls';
 import { ROUTES } from '../types/routes';
 import { UserSession } from '../types/user';
+import { isKeyLink } from '../utilities/key-link-page';
 import { silent } from '../utilities/http-contexts';
 import { DfUserDataService } from './df-user-data.service';
 
@@ -48,9 +50,11 @@ export class DfSessionService {
   private asking?: Observable<string | null>;
   private ref?: MatDialogRef<DfSessionDialogComponent, string>;
 
-  /** A page is open for someone who has not chosen to leave it. */
+  /** A page is open for someone who has not chosen to leave it. The one that
+   *  shows a key needs no session. */
   get active(): boolean {
     return (
+      !isKeyLink(this.router.url) &&
       !!this.userData.userData &&
       !this.userData.signingOut &&
       !this.router.url.startsWith(`/${ROUTES.AUTH}`)
@@ -123,8 +127,7 @@ export class DfSessionService {
     }).pipe(
       switchMap(({ DfSessionDialogComponent }) => {
         this.ref = this.dialog.open(DfSessionDialogComponent, {
-          width: '400px',
-          maxWidth: 'calc(100vw - 32px)',
+          ...DF_DIALOG.small,
           disableClose: true,
           closeOnNavigation: false,
         });

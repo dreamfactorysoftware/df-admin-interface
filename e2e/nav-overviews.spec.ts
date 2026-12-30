@@ -2,107 +2,88 @@ import { readFileSync } from 'node:fs';
 import { Locator, Page, expect, test } from '@playwright/test';
 import { loginAsAdmin, waitForAppReady } from './fixtures/admin-login';
 
+import { NavPage } from './fixtures/nav';
+import { mockNotEmpty } from './fixtures/rules-mock';
+
 /**
- * The overview pages of the side navigation. An overview is a list of its
- * pages. Home has its own tests in setup-track.spec.ts. Nothing is saved.
+ * Everything: each page once, by what it is for and by its usual name. The
+ * addresses of the overview pages of earlier versions lead there, to their
+ * group. Nothing is saved.
  */
 const APP = '/dreamfactory/dist/#';
 
-/** Page title, and pages its list must lead to. */
-const OVERVIEWS: { path: string; title: string; pages: [string, string][] }[] =
-  [
-    {
-      path: '/api-connections',
-      title: 'APIs',
-      pages: [
-        ['All APIs', '/api-connections/api-types'],
-        ['API docs', '/api-connections/api-docs'],
-        ['Data explorer', '/api-connections/data-explorer'],
-        ['Schema', '/admin-settings/schema'],
-        ['Files', '/admin-settings/files'],
-      ],
-    },
-    {
-      path: '/api-connections/api-types',
-      title: 'All APIs',
-      pages: [
-        ['Database', '/api-connections/api-types/database'],
-        ['Network', '/api-connections/api-types/network'],
-        ['File', '/api-connections/api-types/file'],
-        ['Scripting', '/api-connections/api-types/scripting'],
-      ],
-    },
-    {
-      path: '/api-security',
-      title: 'Protection',
-      pages: [
-        ['Data masking', '/api-security/data-masking'],
-        ['Compliance', '/api-security/compliance'],
-        ['Rate limits', '/api-security/rate-limiting'],
-        ['Schema contracts', '/admin-settings/schema-contracts'],
-      ],
-    },
-    {
-      path: '/system-settings',
-      title: 'System',
-      pages: [
-        ['System info', '/system-settings/config/system-info'],
-        ['Cache', '/system-settings/config/cache'],
-        ['Scheduler', '/system-settings/scheduler'],
-        ['Logs', '/admin-settings/logs'],
-      ],
-    },
-    {
-      path: '/admin-settings',
-      title: 'Access',
-      pages: [
-        ['Keys', '/api-connections/api-keys'],
-        ['Roles', '/api-connections/role-based-access'],
-        ['Users', '/admin-settings/users'],
-        ['Admins', '/admin-settings/admins'],
-        ['Single sign-on', '/api-security/authentication'],
-        ['CORS', '/system-settings/config/cors'],
-      ],
-    },
-    {
-      path: '/ai',
-      title: 'AI',
-      pages: [
-        ['Connections', '/ai/connections'],
-        ['MCP servers', '/ai/mcp'],
-        ['Conversations', '/ai/chat'],
-        ['AI usage', '/ai/usage'],
-      ],
-    },
-  ];
+/** Old address, the group it stands for, and pages of that group. */
+const OVERVIEWS: { path: string; group: string; pages: string[] }[] = [
+  {
+    path: '/api-connections',
+    group: 'data',
+    pages: [
+      '/api-connections/api-types',
+      '/api-connections/api-docs',
+      '/api-connections/data-explorer',
+      '/api-security/data-masking',
+      '/admin-settings/schema',
+      '/admin-settings/files',
+    ],
+  },
+  {
+    path: '/api-security',
+    group: 'limits',
+    pages: ['/api-security/rate-limiting', '/system-settings/config/cors'],
+  },
+  {
+    path: '/system-settings',
+    group: 'server',
+    pages: [
+      '/system-settings/config/system-info',
+      '/system-settings/config/cache',
+    ],
+  },
+  {
+    path: '/admin-settings',
+    group: 'callers',
+    pages: [
+      '/api-connections/api-keys',
+      '/api-connections/role-based-access',
+      '/admin-settings/users',
+      '/admin-settings/admins',
+      '/api-security/authentication',
+    ],
+  },
+  { path: '/ai', group: 'callers', pages: ['/ai/mcp'] },
+];
 
 const heading = (page: Page, title: string) =>
   page.getByRole('heading', { level: 1, name: title, exact: true });
 
-/** A page's row in an overview, by the name the row has. */
+/** A page's row in a list, by the name the row has. */
 const sectionRow = (page: Page, name: string) =>
-  page.locator('mat-sidenav-content').getByRole('link', { name, exact: true });
+  page.getByTestId('shell-content').getByRole('link', { name, exact: true });
 
 const hashOf = (route: string) => new RegExp(`#${route}$`);
 
-test.describe('the overview pages', () => {
+test.describe('Everything', () => {
   test.beforeEach(async ({ page }) => {
+    await mockNotEmpty(page);
     await loginAsAdmin(page);
     await waitForAppReady(page);
   });
 
-  test('parent nav entries route to overview pages without redirecting to first child', async ({
+  test('an old overview address opens Everything at its group', async ({
     page,
   }) => {
-    for (const { path, title, pages } of OVERVIEWS) {
+    const nav = new NavPage(page);
+    for (const { path, group, pages } of OVERVIEWS) {
       await page.goto(`${APP}${path}`);
-      await expect(heading(page, title)).toBeVisible();
+      await expect(heading(page, 'Everything')).toBeVisible();
       await expect(page).toHaveURL(hashOf(path));
-      for (const [name, route] of pages) {
+      const section = page.locator(`section[aria-labelledby="group-${group}"]`);
+      await expect(section.locator('h2')).toBeFocused();
+      for (const one of pages) {
         await expect(
-          sectionRow(page, name),
-          `${path}: ${name}`
-        ).toHaveAttribute('href', `#${route}`);
+          section.locator(nav.link(one)),
+          `${path}: ${one}`
+        ).toBeVisible();
       }
     }
   });
@@ -117,8 +98,8 @@ test.describe('the overview pages', () => {
       await row.click({ position: { x: box.width - 12, y: box.height / 2 } });
     };
 
-    await page.goto(`${APP}/api-connections`);
-    await clickRowEnd(sectionRow(page, 'All APIs'));
+    await page.goto(`${APP}/everything`);
+    await clickRowEnd(new NavPage(page).link('/api-connections/api-types'));
     await expect(page).toHaveURL(hashOf('/api-connections/api-types'));
 
     await clickRowEnd(sectionRow(page, 'Database'));
@@ -153,49 +134,33 @@ test.describe('the overview pages', () => {
     await popup.close();
   });
 
-  test('every page is in the sidebar once, in the section it belongs to', async ({
-    page,
-  }) => {
-    await page.goto(`${APP}/admin-settings`);
-    const nav = page.locator('mat-sidenav');
-    const access = page.getByTestId('nav-api-connections-api-keys');
-    await expect(access).toBeVisible();
-    await expect(access).toHaveAttribute(
-      'href',
-      /#\/api-connections\/api-keys$/
-    );
-    await expect(
-      page.getByTestId('nav-system-settings-config-cors')
-    ).toBeVisible();
-
-    const hrefs = await nav
-      .locator('a[data-testid^="nav-"]')
+  test('every page is there once', async ({ page }) => {
+    await page.goto(`${APP}/everything`);
+    await expect(heading(page, 'Everything')).toBeVisible();
+    const hrefs = await page
+      .locator('main a[data-testid^="nav-"]')
       .evaluateAll(links => links.map(a => a.getAttribute('href')));
     expect(hrefs.length).toBeGreaterThan(20);
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect(hrefs.filter(h => h?.endsWith('/admin-settings/logs'))).toHaveLength(
-      1
-    );
   });
 
   test('search finds a page by another name and opens it with Enter', async ({
     page,
   }) => {
     await page.goto(`${APP}/home`);
-    await expect(page.getByTestId('nav-group-ai')).toBeVisible();
     for (const [text, label, route] of [
       ['keys', 'Keys', '/api-connections/api-keys'],
       ['throttle', 'Rate limits', '/api-security/rate-limiting'],
       ['swagger', 'API docs', '/api-connections/api-docs'],
     ]) {
       await page.keyboard.press('Control+k');
-      await page.locator('.palette-search__input').fill(text);
+      await page.getByTestId('line').fill(text);
       await expect(
         page.locator('.palette-option.active .palette-option__label')
       ).toHaveText(label);
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(hashOf(route));
-      await expect(page.locator('df-command-palette')).toHaveCount(0);
+      await expect(page.locator('.palette-option')).toHaveCount(0);
     }
   });
 

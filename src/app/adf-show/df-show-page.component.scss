@@ -1,0 +1,386 @@
+@use '../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+
+p {
+  margin: 0;
+}
+
+.sub {
+  margin-top: var(--df-gap-control);
+}
+
+.small {
+  font: var(--df-type-note);
+}
+
+.quiet {
+  color: var(--df-text-2);
+}
+
+.wrong {
+  color: var(--df-danger);
+}
+
+// The record as the caller of the headline gets it.
+.record {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-item) var(--df-gap-section);
+  margin: var(--df-gap-block) 0 0;
+  padding: var(--df-gap-item) 0;
+  border-top: 1px solid var(--df-text);
+  border-bottom: 1px solid var(--df-text);
+
+  div {
+    display: flex;
+    flex-direction: column;
+    max-width: 100%;
+  }
+
+  dd {
+    max-width: var(--df-field-l);
+    margin: 0;
+    overflow: hidden;
+    font: var(--df-type-section);
+    letter-spacing: var(--df-tracking-section);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  dt {
+    color: var(--df-text-2);
+    font: var(--df-type-small);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  margin-top: var(--df-gap-block);
+}
+
+.wide {
+  margin: var(--df-gap-section) calc(var(--df-page-edge) * -1) 0;
+  padding: 0 var(--df-page-edge);
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+th,
+td {
+  padding: 0 var(--df-gap-item) 0 0;
+  font: var(--df-type-body);
+  text-align: left;
+}
+
+small {
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+thead th {
+  padding-bottom: var(--df-gap-control);
+  border-bottom: 1px solid var(--df-text);
+  overflow-wrap: anywhere;
+  vertical-align: bottom;
+
+  small {
+    display: block;
+  }
+}
+
+tbody th,
+tbody td {
+  height: var(--df-row-dense);
+  border-bottom: 1px solid var(--df-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// A bar has no letters to cut off.
+tbody td:has(df-covered) {
+  text-overflow: clip;
+}
+
+// A date and its time go over two lines, a long text over three.
+tbody td .text {
+  display: -webkit-box;
+  padding: var(--df-row-fit) 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+tbody th {
+  color: var(--df-text-2);
+
+  small {
+    margin-left: var(--df-gap-control);
+  }
+}
+
+.band {
+  th {
+    color: var(--df-text);
+  }
+
+  .black {
+    position: relative;
+    /* design: the line inside the black band */
+    border-bottom-color: var(--df-cover-edge);
+    background: var(--df-cover);
+    color: var(--df-cover-text);
+    print-color-adjust: exact;
+  }
+
+  td:not(.black) + .black {
+    padding-left: var(--df-gap-control);
+  }
+
+  // Up to the edge of the page.
+  .black:last-child {
+    overflow: visible;
+
+    &::after {
+      position: absolute;
+      top: 0;
+      /* design: over the line below, which it hides */
+      bottom: -1px;
+      left: 100%;
+      width: var(--df-page-edge);
+      background: var(--df-cover);
+      content: '';
+      print-color-adjust: exact;
+    }
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-word) var(--df-gap-block);
+  margin-top: var(--df-gap-control);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+
+  df-covered {
+    margin-right: var(--df-gap-word);
+  }
+}
+
+.foot {
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-item);
+
+  &.quiet {
+    margin-top: var(--df-gap-word);
+    font: var(--df-type-note);
+  }
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-item);
+  align-items: flex-end;
+  margin-top: var(--df-gap-section);
+
+  .act {
+    min-height: var(--df-control);
+  }
+}
+
+.know {
+  margin-top: var(--df-gap-item);
+}
+
+// ---- the sheet ----
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--df-field-s);
+  gap: var(--df-gap-section);
+  align-items: start;
+}
+
+.side {
+  display: grid;
+  gap: var(--df-gap-control);
+
+  .tools {
+    display: grid;
+    margin-top: var(--df-gap-item);
+  }
+}
+
+.paper {
+  // The band runs to the edge of the sheet.
+  --df-page-edge: var(--df-gap-section);
+
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--df-gap-block) var(--df-page-edge) var(--df-gap-section);
+  border: 1px solid var(--df-border);
+  background: var(--df-field);
+
+  h2 {
+    margin: var(--df-gap-block) 0 var(--df-gap-control);
+    font: var(--df-type-lead);
+  }
+
+  .what {
+    max-width: var(--df-measure);
+    margin-top: var(--df-gap-word);
+  }
+
+  .for {
+    margin-top: var(--df-gap-control);
+    color: var(--df-text-2);
+
+    input {
+      width: var(--df-field-s);
+      margin: 0 var(--df-gap-word);
+    }
+  }
+
+  .wide {
+    margin-top: var(--df-gap-item);
+  }
+
+  .small {
+    margin-top: var(--df-gap-control);
+    color: var(--df-text-2);
+  }
+
+  tbody th small:not(.keep) {
+    display: none;
+  }
+
+  li {
+    display: flex;
+    gap: var(--df-gap-control) var(--df-gap-block);
+    justify-content: space-between;
+    padding: var(--df-gap-control) 0;
+
+    span:first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    span + span {
+      flex: none;
+      color: var(--df-text-2);
+    }
+  }
+}
+
+@media screen {
+  @include narrow {
+    .desk {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--df-gap-block);
+    }
+
+    .side {
+      display: flex;
+      flex-wrap: wrap;
+      order: -1;
+
+      .tools {
+        display: flex;
+        flex-basis: 100%;
+        margin-top: 0;
+      }
+    }
+  }
+
+  @include narrow {
+    tbody th {
+      padding-block: var(--df-row-fit);
+    }
+
+    // Its name in the table goes below, where there is room for all of it.
+    tbody th small {
+      display: block;
+      margin-left: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  @include phone {
+    .paper {
+      --df-page-edge: var(--df-gap-item);
+
+      li {
+        flex-direction: column;
+        gap: 0;
+      }
+
+      li span + span {
+        flex: auto;
+      }
+    }
+  }
+}
+
+@media print {
+  .paper {
+    --df-page-edge: 0px;
+
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .paper .wide {
+    overflow: visible;
+  }
+
+  .paper table {
+    min-width: 0 !important;
+  }
+
+  .paper h1 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .paper h2 {
+    margin-top: 18px;
+    padding-bottom: 5px;
+  }
+
+  .paper .what,
+  .paper li,
+  .paper tbody td {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .paper li {
+    padding: 5px 0 4px;
+  }
+
+  // A heading and its lines go to the next page together.
+  .paper h2 {
+    break-after: avoid;
+  }
+
+  .paper ul {
+    break-inside: avoid;
+  }
+}

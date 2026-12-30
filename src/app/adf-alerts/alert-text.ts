@@ -4,6 +4,12 @@ export type Light = 'ok' | 'open' | 'idle';
 export interface EventOption {
   label: string;
   pattern: string;
+  /** Watched in the logs of the server; has settings. */
+  condition?: boolean;
+  settings?: string[];
+  defaults?: { count?: number; minutes?: number };
+  /** The server also asks the APIs itself, every so many minutes. */
+  asks_every?: number;
 }
 export interface SentAlert {
   event_name: string;
@@ -12,17 +18,28 @@ export interface SentAlert {
   response_code: number | null;
   error_message: string | null;
   created_at: string;
+  /** Newer servers list the test messages, too. */
+  is_test?: boolean;
+  /** Why it was not sent: no address existed yet, or the channel was off. */
+  skipped?: 'nobody' | 'channel_off' | null;
 }
 
 export const ALERT_STATES: Record<string, [label: string, light: Light]> = {
   sent: ['Sent', 'ok'],
   skipped: ['Not sent', 'open'],
+  nobody: ['Nobody to tell', 'idle'],
   failed: ['Failed', 'open'],
   throttled: ['Held back', 'idle'],
 };
 const CHANGES: Record<string, string> = {
   modified: 'edited',
 };
+
+/** `unset`: the channel has no address to this day. */
+export const statusOf = (row: SentAlert, unset = false): string =>
+  row.status === 'skipped' && (row.skipped ? row.skipped === 'nobody' : unset)
+    ? 'nobody'
+    : row.status;
 
 export function alertState(status: string): [label: string, light: Light] {
   return ALERT_STATES[status] ?? [status, 'idle'];
@@ -32,6 +49,7 @@ export function eventLabel(
   pattern: string,
   events: EventOption[] = []
 ): string {
+  if (pattern === 'test') return 'Test message';
   const known = events.find(e => e.pattern === pattern);
   if (known) {
     return known.label;
@@ -49,10 +67,23 @@ export function eventLabel(
       }`;
 }
 
+/** The conditions, by the names the server has for them. */
+const CONDITIONS: Record<string, string> = {
+  'Key — used after it was stopped or replaced':
+    'Stopped or replaced key is used',
+  'Key — refused repeatedly': 'Key is refused repeatedly',
+  'Service — failing': 'API is failing',
+  'Key — stopped, started, replaced or deleted':
+    'Key is stopped, started, replaced or deleted',
+  'Server — problem with database, cache, disk or scheduler':
+    'The server has a problem',
+};
+
 /** "Role — created" as "Role created", "Role — any change" as "Any role
  *  change". */
 export function tidyLabel(label: string): string {
   const [name, change] = label.split(' — ');
+  if (label in CONDITIONS) return CONDITIONS[label];
   if (!change) {
     return label;
   }
@@ -62,20 +93,28 @@ export function tidyLabel(label: string): string {
     : `${what} ${change}`;
 }
 
-/** The role, service or user an alert was about. */
+/** The key, role, service or user an alert was about. */
 export function subjectOf(payload: string | null): string {
   try {
     const p = JSON.parse(payload ?? '{}');
-    return String(p.role_name ?? p.service ?? p.email ?? '');
+    return String(p.key_name ?? p.role_name ?? p.service ?? p.email ?? '');
   } catch {
     return '';
   }
 }
 
-export function reasonOf(row: SentAlert): string {
-  switch (row.status) {
+/** Two rules saw the same thing, and one message told it for both. */
+export const inAnother = (row: SentAlert): boolean =>
+  row.status === 'sent' && /^In the message of /.test(row.error_message ?? '');
+
+export function reasonOf(row: SentAlert, status = row.status): string {
+  switch (status) {
+    case 'nobody':
+      return '';
     case 'skipped':
-      return 'channel off or without URL';
+      return row.skipped === 'channel_off'
+        ? 'channel off'
+        : 'channel off or without URL';
     case 'throttled':
       return 'rate limit';
     case 'failed':
@@ -86,7 +125,8 @@ export function reasonOf(row: SentAlert): string {
         .filter(Boolean)
         .join(', ');
     default:
-      return '';
+      // It went out, but one of the recipients was not accepted.
+      return row.error_message ?? '';
   }
 }
 
@@ -110,7 +150,9 @@ export function eventsMatching(
     .map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const rule = new RegExp(`^${escaped.join('.*')}$`);
   return events
-    .filter(e => !e.pattern.includes('*') && rule.test(e.pattern))
+    .filter(
+      e => !e.condition && !e.pattern.includes('*') && rule.test(e.pattern)
+    )
     .map(e => e.label);
 }
 
@@ -123,7 +165,15 @@ export interface ChannelType {
   hint?: string;
 }
 
-/** Every type gets the same message: a POST with { "text": "…" }. */
+/** Where the server can send it. */
+export const EMAIL_TYPE: ChannelType = {
+  value: 'email',
+  label: 'E-mail',
+  field: 'E-mail addresses',
+  example: 'you@example.com',
+};
+
+/** Each of these gets a POST. */
 export const CHANNEL_TYPES: ChannelType[] = [
   {
     value: 'slack',

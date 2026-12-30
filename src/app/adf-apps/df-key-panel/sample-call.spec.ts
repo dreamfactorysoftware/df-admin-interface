@@ -1,4 +1,10 @@
-import { sampleCall, SampleGrant, SampleService } from './sample-call';
+import {
+  sampleCall,
+  SampleGrant,
+  SampleService,
+  onlyRead,
+  writeCall,
+} from './sample-call';
 
 const services: SampleService[] = [
   { id: 3, name: 'system', type: 'system' },
@@ -12,6 +18,16 @@ const grant = (
   verbMask = 1,
   requestorMask = 1
 ): SampleGrant => ({ serviceId, component, verbMask, requestorMask });
+
+describe('writeCall', () => {
+  it('names a table the key may add to, and nothing else', () => {
+    expect(writeCall([grant(10, '_table/claims', 3)], services)).toBe(
+      'claims/_table/claims'
+    );
+    expect(writeCall([grant(10, '_table/claims')], services)).toBeNull();
+    expect(writeCall([grant(10, '_table/*', 3)], services)).toBeNull();
+  });
+});
 
 describe('sampleCall', () => {
   it.each([
@@ -49,5 +65,25 @@ describe('sampleCall', () => {
     expect(sampleCall([grant(10, '*', 2)], services)).toBeNull();
     expect(sampleCall([grant(10, '*', 1, 2)], services)).toBeNull();
     expect(sampleCall([grant(99, '*')], services)).toBeNull();
+  });
+});
+
+describe('onlyRead', () => {
+  const row = (component: string, verbMask: number) => ({
+    service: 'claims',
+    component,
+    verbMask,
+    requestorMask: 1,
+  });
+
+  it('is a table that can be read and changed in no way', () => {
+    const rows = [
+      row('_table/claims/*', 3),
+      row('_table/payers/*', 17),
+      row('_table/members/*', 1),
+    ] as never;
+    const tables = ['vault', 'claims', 'payers', 'members'];
+    expect(onlyRead(rows, 'claims', tables)).toBe('members');
+    expect(onlyRead(rows, 'claims', ['vault', 'claims', 'payers'])).toBeNull();
   });
 });

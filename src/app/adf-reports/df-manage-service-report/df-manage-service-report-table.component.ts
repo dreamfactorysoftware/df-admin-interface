@@ -23,6 +23,7 @@ import { NEWEST_FIRST } from '../resolvers/service-report.resolver';
     '../../shared/components/df-manage-table/df-manage-table.component.html',
   styleUrls: [
     '../../shared/components/df-manage-table/df-manage-table.component.scss',
+    './df-manage-service-report-table.component.scss',
   ],
   standalone: true,
   imports: DfManageTableModules,
@@ -54,7 +55,7 @@ export class DfManageServiceReportTableComponent extends DfManageTableComponent<
     {
       columnDef: 'serviceName',
       cell: (row: ServiceReportData) => row.serviceName,
-      header: 'service',
+      header: 'api',
     },
     {
       columnDef: 'userEmail',

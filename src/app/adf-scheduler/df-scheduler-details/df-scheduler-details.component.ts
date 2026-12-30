@@ -32,7 +32,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { RunPhase, durationSeconds, runPhase } from '../utils/run-status';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Service } from 'src/app/shared/types/service';
@@ -66,7 +66,7 @@ const RUN_HISTORY_TAB_INDEX = 1;
     MatPaginatorModule,
     DatePipe,
     MatSelectModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     NgIf,
     NgFor,
     NgSwitch,

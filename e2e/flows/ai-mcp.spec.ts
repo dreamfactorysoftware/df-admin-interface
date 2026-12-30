@@ -3,7 +3,7 @@ import { loginAsRoot, waitForShell } from './support/login';
 import { uniqueName } from './support/names';
 import { SERVICE_ENDPOINT, SERVICE_LISTS } from './support/services';
 import { expectNoWrite, openRoute, routeOf } from './support/system';
-import { ListPage, expectRealText, expectSnackbar } from './support/ui';
+import { expectRealText, expectSnackbar } from './support/ui';
 
 /**
  * MCP servers (`/ai/mcp`): create with validation and service search, the
@@ -44,12 +44,11 @@ test('MCP server: create with a service found by search, edit in Settings, deact
   const exposed = 'gate_trino_01';
 
   await loginAsRoot(page);
-  const list = new ListPage(page, SERVICE_ENDPOINT);
 
   await test.step('open the create page from the list', async () => {
     await openRoute(page, LIST);
-    await list.ready();
-    await list.createButton.click();
+    await page.waitForURL(u => routeOf(u) === '/agents');
+    await page.getByTestId('agents-connect').click();
     await page.waitForURL(u => routeOf(u) === `${LIST}/create`);
     await expect(page.getByTestId('mcp-create-page')).toBeVisible({
       timeout: 30_000,
@@ -104,6 +103,11 @@ test('MCP server: create with a service found by search, edit in Settings, deact
     );
     await row.click();
     await search.fill('');
+    // A new role would outlive the server.
+    await page
+      .getByTestId('mcp-create-new-role')
+      .getByRole('checkbox')
+      .uncheck();
     const consequence = page.getByTestId('mcp-create-consequence');
     await expect(consequence).toContainText(/Agents will get \d+ tools/);
     expectRealText(await consequence.innerText(), 'create consequence line');
@@ -207,7 +211,7 @@ test('MCP server: create with a service found by search, edit in Settings, deact
   });
 
   await test.step('deactivate: the page warns, the API agrees', async () => {
-    await page.getByTestId('mcp-set-active').getByRole('switch').click();
+    await page.getByTestId('mcp-set-active').getByRole('checkbox').click();
     await expect(page.getByTestId('mcp-settings-tab')).toContainText(
       'It stops when you save'
     );
@@ -244,10 +248,11 @@ test('MCP server: create with a service found by search, edit in Settings, deact
     await page.getByTestId('mcp-confirm-action').click();
     expect((await deleted).ok()).toBe(true);
     await expectSnackbar(page, /server deleted/i);
-    await page.waitForURL(u => routeOf(u) === LIST);
-    await list.ready();
-    await list.search(name);
-    await expect(list.row(name)).toHaveCount(0);
+    await page.waitForURL(u => routeOf(u) === '/agents');
+    await expect(page.getByTestId('agents-connected')).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: editedLabel, exact: true })
+    ).toHaveCount(0);
     expect(await api.findByName('service', name)).toBeNull();
   });
 });

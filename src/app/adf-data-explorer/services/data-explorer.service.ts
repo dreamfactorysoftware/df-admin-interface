@@ -1,9 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, forkJoin, of } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
 import { BASE_URL } from '../../shared/constants/urls';
-import { VERBATIM_KEYS, toastOff } from '../../shared/utilities/http-contexts';
+import {
+  VERBATIM_KEYS,
+  silent,
+  toastOff,
+} from '../../shared/utilities/http-contexts';
 import { MaskingNotice, readMaskingNotice } from '../masking-notice';
 
 // toast-off on every request: the data explorer components render their own
@@ -79,6 +83,8 @@ export interface RelatedInfo {
   junctionTable?: string;
   junctionField?: string;
   junctionRefField?: string;
+  /** Another connection, where the related table is in one. */
+  refServiceId?: number;
 }
 
 export interface TableSchemaResponse {
@@ -142,6 +148,21 @@ export class DataExplorerService {
     );
   }
 
+  /** Whether calls can be built here; a server can come without that part. */
+  hasApiBuilder(): Observable<boolean> {
+    return (this.builder ??= this.http
+      .get<{ resource?: unknown[] }>(`${BASE_URL}/system/service`, {
+        params: { filter: 'name=api_builder', fields: 'id' },
+        context: silent(),
+      })
+      .pipe(
+        map(({ resource }) => !!resource?.length),
+        catchError(() => of(false)),
+        shareReplay(1)
+      ));
+  }
+  private builder?: Observable<boolean>;
+
   getSchema(serviceName: string): Observable<TableInfo[]> {
     return this.http
       .get<SchemaResponse>(`${BASE_URL}/${serviceName}/_schema`, {
@@ -167,22 +188,9 @@ export class DataExplorerService {
   getTableData(
     serviceName: string,
     tableName: string,
-    limit = 50,
-    offset = 0,
-    order?: string,
-    filter?: string
+    /** As the page writes them into the address. */
+    params: Record<string, string>
   ): Observable<TableDataResponse> {
-    const params: any = {
-      limit: limit.toString(),
-      offset: offset.toString(),
-      include_count: 'true',
-    };
-    if (order) {
-      params.order = order;
-    }
-    if (filter) {
-      params.filter = filter;
-    }
     return this.http
       .get<TableDataResponse>(
         `${BASE_URL}/${serviceName}/_table/${encodeURIComponent(tableName)}`,

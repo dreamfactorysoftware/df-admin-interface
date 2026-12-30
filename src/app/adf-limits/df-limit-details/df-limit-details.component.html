@@ -2,7 +2,12 @@
   <div class="df-form">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'limits.name' | transloco }}</mat-label>
-      <input matInput type="text" formControlName="limitName" required />
+      <input
+        matInput
+        type="text"
+        class="df-name"
+        formControlName="limitName"
+        required />
       <mat-error>{{ errorOf('limitName') | transloco }}</mat-error>
     </mat-form-field>
     <div class="df-form-row">
@@ -29,7 +34,7 @@
           <mat-option
             *ngFor="let service of serviceDropdownOptions; trackBy: trackById"
             [value]="service.id"
-            >{{ service.name }}</mat-option
+            ><span class="df-name">{{ service.name }}</span></mat-option
           >
         </mat-select>
         <mat-error>{{ errorOf('serviceId') | transloco }}</mat-error>
@@ -39,7 +44,12 @@
         appearance="outline"
         subscriptSizing="dynamic">
         <mat-label>{{ 'limits.endpoint' | transloco }}</mat-label>
-        <input matInput type="text" formControlName="endpoint" required />
+        <input
+          matInput
+          type="text"
+          class="df-name"
+          formControlName="endpoint"
+          required />
         <mat-hint>{{ 'limits.endpointHint' | transloco }}</mat-hint>
         <mat-error>{{ errorOf('endpoint') | transloco }}</mat-error>
       </mat-form-field>
@@ -52,10 +62,13 @@
           <mat-option
             *ngFor="let role of roleDropdownOptions; trackBy: trackById"
             [value]="role.id"
-            >{{ role.name }}</mat-option
+            ><span class="df-name">{{ role.name }}</span></mat-option
           >
         </mat-select>
-        <mat-hint>{{ 'limits.roleHint' | transloco }}</mat-hint>
+        <mat-hint data-testid="limit-shared-by">{{
+          (sharing ? 'limits.roleKeys' : 'limits.roleHint')
+            | transloco: { names: sharing }
+        }}</mat-hint>
         <mat-error>{{ errorOf('roleId') | transloco }}</mat-error>
       </mat-form-field>
       <mat-form-field
@@ -126,9 +139,22 @@
           formControlName="description"></textarea>
       </mat-form-field>
     </div>
-    <mat-slide-toggle color="primary" formControlName="active">{{
+    <p class="counts" data-testid="limit-counts">
+      {{ 'limits.counts' | transloco }}
+    </p>
+    <mat-checkbox formControlName="active">{{
       'limits.active' | transloco
-    }}</mat-slide-toggle>
+    }}</mat-checkbox>
+  </div>
+  <df-rehearsal
+    class="rehearsal"
+    [change]="change"
+    (rehearsed)="rehearsed = $event"></df-rehearsal>
+  <div *ngIf="watched && !change" class="rehearsal">
+    <df-rehearsal-since [watched]="watched"></df-rehearsal-since>
+    <button mat-button type="button" data-testid="limit-undo" (click)="undo()">
+      {{ 'limits.undo' | transloco }}
+    </button>
   </div>
   <div class="df-actions">
     <df-alert

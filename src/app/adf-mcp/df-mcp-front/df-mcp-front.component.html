@@ -1,0 +1,37 @@
+<div class="top">
+  <div class="said">
+    <df-back [to]="page.cameFrom() ?? above"></df-back>
+    <h1 class="df-title df-headline" tabindex="-1" data-testid="mcp-headline">
+      <df-sentence [words]="words()" [mark]="mark()"></df-sentence>
+    </h1>
+    <p *ngIf="leaves() as text" class="leaves" data-testid="mcp-leaves">
+      {{ text }}
+    </p>
+    <p *ngIf="!on()" class="df-lead lead">
+      Stopped{{ stopped ? ' ' + stopped : '' }}: clients cannot connect.
+    </p>
+    <p *ngIf="values() as text" class="df-lead lead" data-testid="mcp-values">
+      {{ text }}
+    </p>
+    <p *ngIf="unless() as text" class="df-lead lead" data-testid="mcp-unless">
+      {{ text }}
+    </p>
+  </div>
+  <div class="press">
+    <a
+      mat-stroked-button
+      data-testid="mcp-did"
+      [routerLink]="[]"
+      [queryParams]="{ tab: 'activity' }"
+      queryParamsHandling="merge"
+      >What it did</a
+    >
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="mcp-switch-server"
+      (click)="switchServer.emit()">
+      {{ (on() ? 'Stop ' : 'Start ') + label() }}
+    </button>
+  </div>
+</div>

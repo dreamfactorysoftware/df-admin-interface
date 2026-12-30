@@ -1,6 +1,6 @@
 mat-dialog-content {
   display: grid;
-  gap: 12px;
+  gap: var(--df-inset);
 }
 
 .bar,
@@ -8,11 +8,10 @@ mat-dialog-content {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--df-gap-control);
 }
 nav {
   flex: 1;
-  margin-left: -12px;
 }
 .folder mat-form-field {
   flex: 1 1 200px;
@@ -29,10 +28,9 @@ p {
 li button {
   display: flex;
   align-items: center;
-  gap: 12px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: var(--df-row);
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
@@ -45,7 +43,9 @@ li button {
     background: var(--df-hover);
   }
   &[aria-pressed='true'] {
-    box-shadow: inset 2px 0 var(--df-text);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
   }
   &:disabled {
     color: var(--df-text-2);
@@ -53,10 +53,5 @@ li button {
   }
   &:focus-visible {
     outline-offset: -2px;
-  }
-  .mat-icon {
-    width: 16px;
-    height: 16px;
-    color: var(--df-text-2);
   }
 }

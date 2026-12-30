@@ -1,4 +1,5 @@
 import {
+  Injector,
   Component,
   DoCheck,
   Input,
@@ -19,14 +20,19 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AsyncPipe, NgFor, NgIf } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { MatIconModule } from '@angular/material/icon';
 import { DfFieldInfoComponent } from '../df-field-info/df-field-info.component';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { Observable, map, startWith } from 'rxjs';
-import { ActivatedRoute } from '@angular/router';
+import {
+  BehaviorSubject,
+  Observable,
+  combineLatest,
+  map,
+  startWith,
+} from 'rxjs';
+import { systemEvents } from 'src/app/adf-services/resolvers/system-events.resolver';
 import { addGroupEntries } from '../../utilities/eventScripts';
 import { DfPresentationService } from '../../services/df-presentation.service';
 import { isSecretFieldName } from '../../utilities/mask';
@@ -46,12 +52,11 @@ import {
     MatInputModule,
     NgIf,
     MatSelectModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     ReactiveFormsModule,
     NgFor,
     MatButtonModule,
     TranslocoPipe,
-    MatIconModule,
     DfFieldInfoComponent,
     MatAutocompleteModule,
     AsyncPipe,
@@ -74,7 +79,7 @@ export class DfDynamicFieldComponent implements OnInit, DoCheck, AfterViewInit {
 
   constructor(
     @Optional() @Self() public controlDir: NgControl,
-    private activedRoute: ActivatedRoute,
+    private injector: Injector,
     public presentation: DfPresentationService
   ) {
     controlDir.valueAccessor = this;
@@ -139,7 +144,8 @@ export class DfDynamicFieldComponent implements OnInit, DoCheck, AfterViewInit {
     this.secretRevealed = !this.secretRevealed;
   }
 
-  eventList: string[] = [];
+  private events$ = new BehaviorSubject<string[]>([]);
+  private eventsAsked = false;
   filteredEventList: Observable<string[]>;
 
   trackByOptionName(_index: number, option: { name: string }): string {
@@ -152,21 +158,30 @@ export class DfDynamicFieldComponent implements OnInit, DoCheck, AfterViewInit {
 
   ngOnInit(): void {
     if (this.schema.type === 'event_picklist') {
-      this.activedRoute.data.subscribe((data: any) => {
-        if (data.systemEvents && data.systemEvents.resource) {
-          this.eventList = addGroupEntries(data.systemEvents.resource);
-        }
-      });
-      this.filteredEventList = this.control.valueChanges.pipe(
-        startWith(''),
-        map((value: string) => {
-          if (!value || !this.eventList) return [];
-          return this.eventList.filter(event =>
-            event.toLowerCase().includes(value.toLowerCase())
-          );
-        })
+      this.filteredEventList = combineLatest([
+        this.control.valueChanges.pipe(startWith('')),
+        this.events$,
+      ]).pipe(
+        map(([value, events]) =>
+          value
+            ? events.filter(event =>
+                event.toLowerCase().includes(`${value}`.toLowerCase())
+              )
+            : []
+        )
       );
     }
+  }
+
+  /** The server asks every database for it, so only typing here does. */
+  readEvents(): void {
+    if (this.eventsAsked) return;
+    this.eventsAsked = true;
+    systemEvents(this.injector).subscribe({
+      next: ({ resource }) => this.events$.next(addGroupEntries(resource)),
+      // An event can be typed as well.
+      error: () => (this.eventsAsked = false),
+    });
   }
 
   ngDoCheck(): void {

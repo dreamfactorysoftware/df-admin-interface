@@ -30,6 +30,8 @@ export interface DuplicateDialogData {
   existingNames?: string[];
 }
 
+import { DF_DIALOG } from '../../constants/dialog';
+
 @Component({
   selector: 'df-duplicate-dialog',
   templateUrl: './df-duplicate-dialog.component.html',
@@ -53,6 +55,7 @@ export class DfDuplicateDialogComponent {
     public dialogRef: MatDialogRef<DfDuplicateDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: DuplicateDialogData
   ) {
+    dialogRef.updateSize?.(DF_DIALOG.small.width);
     this.nameControl = new FormControl('', [
       Validators.required,
       this.uniqueNameValidator.bind(this),

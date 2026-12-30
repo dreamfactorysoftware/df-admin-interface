@@ -20,7 +20,7 @@ export interface SummaryCell {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgFor, NgIf, DfSparklineComponent],
   template: `
-    <dl class="summary">
+    <dl class="summary" [class.summary--many]="cells.length > 4">
       <div
         *ngFor="let c of cells; trackBy: trackCell"
         class="summary__cell"
@@ -36,42 +36,35 @@ export interface SummaryCell {
   `,
   styles: [
     `
+      @use '../../../../styles/screens' as *;
       :host {
         display: block;
       }
-      /* Each cell draws its right and bottom hairline, so they follow every
-         wrap. The strip clips the outer ones. */
+      /* Figures side by side. The space between them parts them. */
       .summary {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+        gap: var(--df-gap-block) var(--df-gap-item);
         margin: 0;
-        overflow: hidden;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius);
-        background: var(--df-surface);
       }
       .summary__cell {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: var(--df-gap-word);
         min-width: 0;
-        padding: 16px;
-        box-shadow:
-          1px 0 0 var(--df-border-2),
-          0 1px 0 var(--df-border-2);
       }
       dt,
       .summary__note {
         color: var(--df-text-2);
-        font-size: var(--df-font-size-xs);
+        font: var(--df-type-small);
       }
       dd {
         margin: 0;
       }
       .summary__value {
-        font-size: var(--df-font-size-xl);
-        line-height: 1.2;
-        letter-spacing: var(--df-tracking-tight);
+        font: var(--df-type-section);
+        letter-spacing: var(--df-tracking-section);
         overflow-wrap: anywhere;
       }
       .summary__cell--failed .summary__value {
@@ -79,11 +72,18 @@ export interface SummaryCell {
       }
       .summary__trend {
         margin-top: auto;
-        padding-top: 8px;
+        padding-top: var(--df-gap-control);
       }
-      @media (max-width: 600px) {
+      @include narrow {
+        .summary--many {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-auto-flow: row;
+        }
+      }
+      @include phone {
         .summary {
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-auto-flow: row;
         }
       }
     `,

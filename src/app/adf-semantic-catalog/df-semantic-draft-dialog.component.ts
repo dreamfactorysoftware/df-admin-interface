@@ -23,7 +23,6 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
@@ -75,7 +74,6 @@ const ONLY_ALL: PickerId[] = [ALL_TABLES];
     MatCheckboxModule,
     MatDialogModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
@@ -303,7 +301,9 @@ export class DfSemanticDraftDialogComponent implements OnInit, OnDestroy {
         error: err => {
           this.stop();
           this.error = serverMessage(err, this.t);
-          this.problem = explainProviderFailure(this.error);
+          this.problem = explainProviderFailure(this.error, key =>
+            this.transloco.translate(key)
+          );
           // "has no default model": the one answer that asks for an option.
           if (/default model/i.test(this.error) && !this.model.trim()) {
             this.moreOptions = true;

@@ -1,5 +1,4 @@
-@use '../adf-data-masking/dm-controls' as *;
-@include dm-field('explorer-search');
+@use '../../styles/screens' as *;
 
 /* The height is set from the room left in the window; rows scroll inside. */
 :host {
@@ -8,24 +7,23 @@
 
 .explorer {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  gap: var(--df-space-6);
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--df-gap-section);
   height: 100%;
 }
 
 .explorer-nav {
   display: flex;
   flex-direction: column;
-  gap: var(--df-space-2);
+  gap: var(--df-gap-control);
   min-height: 0;
 }
 .explorer-back {
   align-self: flex-start;
-  margin-left: -12px;
 }
 .explorer-service {
-  margin: 0 0 var(--df-space-2);
-  font-size: var(--df-font-size-xl);
+  margin: 0;
+  font: var(--df-type-section);
   overflow-wrap: anywhere;
 }
 .explorer-search {
@@ -35,7 +33,7 @@
 .explorer-choose,
 .explorer-list p {
   margin: 0;
-  padding: var(--df-space-2) 0;
+  padding: var(--df-gap-control) 0;
   color: var(--df-text-2);
 }
 .explorer-list {
@@ -48,12 +46,13 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-control);
   width: 100%;
-  min-height: 34px;
-  padding: 7px var(--df-space-2);
+  min-height: var(--df-row-dense);
+  /* design: a line of 20 in a row of 32 with its hairline */
+  padding: 6px 0 5px;
   border: 0;
-  border-radius: var(--df-radius-sm);
+  border-bottom: 1px solid var(--df-border);
   background: none;
   color: var(--df-text);
   font: inherit;
@@ -64,16 +63,23 @@
   &:hover {
     background: var(--df-hover);
   }
+  /* Here you are. */
   &[aria-current] {
-    background: var(--df-shell-active-bg);
+    border-bottom-color: transparent;
+    box-shadow: inset 0 -2px var(--df-text);
   }
   &:focus-visible {
     outline-offset: -2px;
   }
+
+  @include touch {
+    min-height: var(--df-control);
+    align-items: center;
+  }
 }
 .db-type {
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-note);
   white-space: nowrap;
 }
 
@@ -84,11 +90,11 @@
 
 .explorer-error df-database-problem {
   display: block;
-  margin-bottom: var(--df-space-2);
+  margin-bottom: var(--df-gap-control);
 }
 
 /* One step at a time where both columns do not fit. */
-@media (max-width: 900px) {
+@include narrow {
   .explorer {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -99,9 +105,11 @@
   .explorer--empty {
     align-content: start;
   }
-  .db-item,
-  .table-item {
-    min-height: 44px;
-    align-items: center;
+}
+
+/* On a phone the page scrolls; the grid takes a good part of the screen. */
+@include phone {
+  :host {
+    height: auto !important;
   }
 }

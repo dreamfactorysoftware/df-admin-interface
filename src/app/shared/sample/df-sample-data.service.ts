@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Injector, inject, signal } from '@angular/core';
 import {
   Observable,
   ReplaySubject,
@@ -7,11 +7,13 @@ import {
   concatMap,
   defer,
   finalize,
+  from,
   map,
   of,
   switchMap,
   tap,
   throwError,
+  timeout,
 } from 'rxjs';
 import { BASE_URL } from '../constants/urls';
 import { silent, toastOff } from '../utilities/http-contexts';
@@ -27,18 +29,22 @@ type Created = { id: number; name: string };
 type List<T> = { resource?: T[] };
 
 /** What is being made right now, in order. */
-export type SampleStep = 'api' | 'tables' | 'members' | 'claims';
+export type SampleStep = 'api' | 'tables' | 'members' | 'claims' | 'scan';
 export const SAMPLE_STEPS: SampleStep[] = [
   'api',
   'tables',
   'members',
   'claims',
+  'scan',
 ];
+/** The sample is there without it, too. */
+const SCAN_MS = 15_000;
 
 /** A small made-up database, for people without one at hand. */
 @Injectable({ providedIn: 'root' })
 export class DfSampleDataService {
   private http = inject(HttpClient);
+  private injector = inject(Injector);
   private running?: ReplaySubject<Created>;
 
   /** The step in progress, or null when nothing is being made. */
@@ -68,6 +74,7 @@ export class DfSampleDataService {
       concatMap(name => this.createService(name)),
       concatMap(service =>
         this.fill(service.name).pipe(
+          concatMap(() => this.at('scan', () => this.scan(service.name))),
           map(() => service),
           catchError(error =>
             this.remove(service).pipe(switchMap(() => throwError(() => error)))
@@ -98,6 +105,41 @@ export class DfSampleDataService {
           this.post(`${url}/_table/claims`, SAMPLE_CLAIMS)
         )
       )
+    );
+  }
+
+  /** So that the first look at it shows what is masked for others. Never
+   *  fails: not every server masks. */
+  private scan(name: string): Observable<unknown> {
+    return from(import('../access/df-personal-columns.service')).pipe(
+      switchMap(({ DfPersonalColumnsService }) =>
+        this.injector.get(DfPersonalColumnsService).scan(name, true, true)
+      ),
+      switchMap(() => this.decide(name)),
+      timeout(SCAN_MS),
+      catchError(() => of(null))
+    );
+  }
+
+  /** What the scan is not sure about is known here: the rest of these columns
+   *  tells nothing about a person. */
+  private decide(name: string): Observable<unknown> {
+    return from(
+      import('src/app/adf-data-masking/data-masking-api.service')
+    ).pipe(
+      switchMap(({ DfDataMaskingApiService }) => {
+        const masking = this.injector.get(DfDataMaskingApiService);
+        return masking.columns(name, silent()).pipe(
+          switchMap(columns => {
+            const open = columns
+              .filter(({ stands }) => stands === 'decide')
+              .map(({ id }) => id);
+            return open.length
+              ? masking.decideMany(open, null, 'Made-up data', true)
+              : of(null);
+          })
+        );
+      })
     );
   }
 
@@ -148,7 +190,7 @@ export class DfSampleDataService {
         .pipe(catchError(() => of(null)));
     return drop(`${name}/_schema/claims`).pipe(
       concatMap(() => drop(`${name}/_schema/members`)),
-      concatMap(() => drop(`system/service/${id}`))
+      concatMap(() => drop(`system/service/${id}?sample_file=true`))
     );
   }
 

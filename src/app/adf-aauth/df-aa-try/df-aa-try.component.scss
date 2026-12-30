@@ -1,11 +1,9 @@
-@use '../../adf-data-masking/dm-controls' as *;
-@include dm-field('url');
-@include dm-select;
+@use '../../../styles/screens' as *;
 
 :host {
   // Sequence diagram geometry (see below): strip width, lane x positions.
   --seq-strip: 192px;
-  --seq-gap: var(--df-space-3);
+  --seq-gap: var(--df-gap-item);
   --seq-line: var(--df-border);
   --x-agent: 20px;
   --x-api: 90px;
@@ -17,28 +15,32 @@
 .send {
   align-items: center;
   display: grid;
-  gap: var(--df-space-2);
-  grid-template-columns: 112px minmax(0, 1fr) auto auto;
-  margin-bottom: var(--df-space-5);
+  gap: var(--df-gap-control);
+  grid-template-columns: 112px minmax(0, 1fr) auto auto; /* design: the longest method */
+
+  // A word beside the framed button.
+  > [mat-button] {
+    margin-left: var(--df-gap-control);
+  }
+  margin-bottom: var(--df-gap-block);
 }
 
 .method {
-  font-family: var(--df-font-mono);
-  height: var(--df-control-height);
-  line-height: 32px;
+  font: var(--df-type-code);
+  height: var(--df-control);
   width: 100%;
 
   ::ng-deep .mat-mdc-select-trigger {
-    height: 32px;
+    height: var(--df-control);
   }
 }
 
 .url {
   cursor: text;
-  font-family: var(--df-font-mono);
+  font: var(--df-type-code);
   gap: 0;
   min-width: 0;
-  padding: 0 var(--df-space-3);
+  padding: 0 var(--df-inset);
 
   .origin {
     flex-shrink: 1;
@@ -65,8 +67,7 @@
 }
 
 .body textarea {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-code);
 }
 
 // ------------------------------------------------------ sequence diagram
@@ -90,7 +91,7 @@
 // cards beside it stay uncovered).
 .lanes {
   background: var(--df-bg);
-  height: 28px;
+  height: var(--df-control-word);
   width: calc(var(--seq-strip) + var(--seq-gap));
   position: sticky;
   top: 0;
@@ -109,8 +110,7 @@
 
 .lane-name {
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
-  line-height: 16px;
+  font: var(--df-type-small);
   position: absolute;
   top: 0;
   transform: translateX(-50%);
@@ -143,12 +143,12 @@
 }
 
 .row {
-  // Centre line of the row's first 40px: where its arrow runs.
-  --y: 20px;
+  // Centre line of a closed step: where its arrow runs.
+  --y: calc(var(--df-row) / 2);
   column-gap: var(--seq-gap);
   display: grid;
   grid-template-columns: var(--seq-strip) minmax(0, 1fr);
-  padding-bottom: var(--df-space-2);
+  padding-bottom: var(--df-gap-control);
   position: relative;
 
   // Lifelines span the whole row, gap included, so they never break.
@@ -183,7 +183,7 @@
   --to: var(--x-agent);
   --tone: var(--df-text-2);
   display: block;
-  min-height: 40px;
+  min-height: var(--df-row);
   position: relative;
 
   &[data-lane='api'] {
@@ -251,7 +251,7 @@
 .to {
   background: var(--tone);
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--df-bg);
+  box-shadow: 0 0 0 2px var(--df-bg); /* design: part of the drawing */
   height: 8px;
   left: calc(var(--to) - 3.5px);
   top: calc(var(--y) - 4px);
@@ -276,7 +276,7 @@
 
   .to {
     background: var(--df-bg);
-    border: 2px solid var(--tone);
+    border: 2px solid var(--tone); /* design: part of the drawing */
     box-sizing: border-box;
     height: 9px;
     left: calc(var(--to) - 4px);
@@ -322,7 +322,7 @@
 }
 
 .hook-line {
-  border-top: 1.5px dashed var(--df-text);
+  border-top: 1.5px dashed var(--df-text); /* design: part of the drawing */
   left: calc(var(--x-ps) + 6px);
   position: absolute;
   top: calc(var(--y) - 0.75px);
@@ -333,7 +333,7 @@
 .node {
   align-items: center;
   background: var(--df-bg);
-  border: 1px solid var(--tone);
+  border: 1px solid var(--tone); /* design: part of the drawing */
   border-radius: 50%;
   box-sizing: border-box;
   color: var(--tone);
@@ -346,7 +346,7 @@
   width: 20px;
 
   mat-icon {
-    font-size: 14px;
+    font: var(--df-type-body);
     height: 14px;
     width: 14px;
   }
@@ -405,39 +405,29 @@
 // ----------------------------------------------- what the run came to
 
 .approve {
-  background: var(--df-field);
-  border: 1px solid var(--df-text);
-  border-radius: var(--df-radius);
+  border-block: 1px solid var(--df-text);
   display: grid;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-item);
   min-width: 0;
-  padding: var(--df-space-4);
+  padding: var(--df-gap-item) 0;
 }
 
 .approve-main {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-3) var(--df-space-2);
+  gap: var(--df-gap-item);
 }
 
 // The code people match on the consent page.
 .code {
-  font-family: var(--df-font-mono);
-  font-size: var(--df-font-size-2xl);
-  letter-spacing: 0.06em;
-  line-height: 1;
+  font: var(--df-type-code);
   white-space: nowrap;
-}
-
-.approve-btn {
-  margin-left: auto;
 }
 
 .tl-note,
 .tl-error {
-  line-height: 24px;
-  padding: 8px 0;
+  padding: var(--df-gap-control) 0;
 }
 
 .tl-note {
@@ -447,29 +437,25 @@
 .tl-error {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--df-space-3);
+  gap: 0 var(--df-gap-item);
   overflow-wrap: anywhere;
-}
-
-.bad {
-  color: var(--df-danger);
 }
 
 .result-card {
   min-width: 0;
-  padding-top: var(--df-space-2);
+  padding-top: var(--df-gap-control);
 
   header {
     align-items: center;
     display: flex;
-    gap: var(--df-space-3);
-    margin-bottom: var(--df-space-3);
-    min-height: 32px;
+    gap: var(--df-gap-item);
+    margin-bottom: var(--df-gap-item);
+    min-height: var(--df-control);
   }
 }
 
 .result-label {
-  font-size: var(--df-font-size-lg);
+  font: var(--df-type-lead);
   margin: 0;
 }
 
@@ -480,10 +466,10 @@
 
 // ---------------------------------------------------------------- phone
 
-@media (max-width: 719px) {
+@include narrow {
   :host {
     --seq-strip: 31px;
-    --seq-gap: var(--df-space-2);
+    --seq-gap: var(--df-gap-control);
   }
 
   .lanes,
@@ -501,7 +487,7 @@
   // Three lanes on a hairline track; the empty stops stay visible.
   .dots {
     display: flex;
-    gap: 5px;
+    gap: var(--df-gap-word);
     left: 0;
     position: absolute;
     top: calc(var(--y) - 3.5px);
@@ -518,7 +504,7 @@
 
     span {
       background: var(--df-bg);
-      border: 1px solid var(--df-text-faint);
+      border: 1px solid var(--df-text-faint); /* design: part of the drawing */
       border-radius: 50%;
       box-sizing: border-box;
       height: 7px;
@@ -533,7 +519,7 @@
   .strip[data-lane='api'] [data-dot='api'],
   .strip[data-lane='ps'] [data-dot='ps'] {
     background: var(--tone);
-    border-color: var(--tone);
+    border-color: var(--tone); /* design: part of the drawing */
   }
 
   .strip[data-tone='accent'][data-lane='api'] [data-dot='api'],
@@ -552,7 +538,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@include phone {
   .send {
     grid-template-columns: 100px minmax(0, 1fr) auto;
   }
@@ -568,11 +554,10 @@
   }
 
   .code {
-    font-size: var(--df-font-size-xl);
+    font: var(--df-type-section);
   }
 
   .approve-btn {
-    margin-left: 0;
     width: 100%;
   }
 }

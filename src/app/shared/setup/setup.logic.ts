@@ -1,19 +1,31 @@
-import { AccessRow, canCall } from '../access/access-rule';
+import {
+  Decided,
+  NOTHING_DECIDED,
+  isUnlimited,
+  realColumns,
+} from '../decisions/decisions.logic';
+import { AgentRecord, AiAgent, aiAgents } from '../access/ai-agents';
+import type { RealValues } from '../access/real-values';
+import {
+  joinLines,
+  lineOf,
+  newKeysMasked,
+  readersAt,
+} from '../access/values-state';
 import { ROUTES } from '../types/routes';
 import { filterUserServices } from '../utilities/user-services';
 import {
   API_PORTS,
   ApiPort,
   ApiRow,
+  FollowedCheck,
   PersonalData,
   PlatformPort,
   PortCell,
-  RowStep,
   SetupId,
   SetupItem,
   SetupLink,
   SetupState,
-  StepState,
 } from './setup.types';
 
 /** What the server told us. null = the read failed or is not allowed. */
@@ -26,18 +38,22 @@ export interface SetupFacts {
   roles: RoleFact[] | null;
   apps: AppFact[] | null;
   usage: UsageFact[] | null;
+  /** APIs that a key called from outside this interface; null without a log
+   *  of calls. */
+  outside?: string[] | null;
   limits: LimitFact[] | null;
   masking: MaskingFact | null;
-  baselines: Array<{ adopted?: boolean }> | null;
+  baselines: BaselineFact[] | null;
   mcp: McpFact[] | null;
+  /** The list of agents; null where there is none. */
+  agents?: Array<Omit<AgentRecord, 'active'> & { isActive?: boolean }> | null;
   admins: number | null;
   catalog: number | null;
-  channels: Array<{ isActive?: boolean; target?: string }> | null;
+  /** Somebody is told what no admin should have to find out alone. */
+  alerts: boolean | null;
   scripts: number | null;
   tasks: number | null;
   aauth: { enabled?: boolean } | null;
-  /** Tools that agents have called. */
-  agentCalls: number | null;
   /** Items the licence or build lacks. */
   locked: SetupId[];
 }
@@ -64,6 +80,7 @@ export interface RoleFact {
 export interface AppFact {
   id: number;
   name: string;
+  description?: string | null;
   isActive?: boolean;
   roleId?: number | null;
   createdById?: number | null;
@@ -86,7 +103,8 @@ export interface LimitFact {
   roleId?: number | null;
 }
 export interface MaskingFact {
-  mode?: string;
+  /** Who gets what of it, as the server says. */
+  values: RealValues;
   /** service name -> counts; a database that is covered but never scanned has
    *  scanned: false. Services masking cannot cover are absent. */
   services: Record<
@@ -94,11 +112,21 @@ export interface MaskingFact {
     {
       scanned: boolean;
       masked: number;
+      /** Columns that probably are personal and wait for a decision. */
       review?: number;
-      /** Tables with personal data in them. */
-      tables?: Array<{ name: string; masked: number }>;
+      /** There are more of those than `review` says. */
+      reviewCut?: boolean;
     }
   >;
+}
+export interface BaselineFact {
+  id?: string;
+  name?: string;
+  adopted?: boolean;
+  /** The one this instance goes by; an older server does not keep it. */
+  chosen?: boolean;
+  /** Only of the one that is followed: what can be checked, open ones first. */
+  checks?: FollowedCheck[];
 }
 export interface McpFact {
   id: number;
@@ -107,7 +135,13 @@ export interface McpFact {
   isActive?: boolean;
   /** The APIs on the server's list; null or empty without one. */
   exposed: string[] | null;
+  /** The APIs whose keys it lets in as well. */
+  letsIn?: string[];
 }
+
+/** The baseline that is followed: the one that was chosen, else applied. */
+export const followedOf = (list: BaselineFact[] | null) =>
+  list?.find(b => b.chosen) ?? list?.find(b => b.adopted);
 
 /** Service groups that are APIs in their own right, and where they live. */
 const API_GROUPS: Record<string, string> = {
@@ -176,12 +210,13 @@ export function apiRowKey(port: ApiPort, api: string): string {
   return `${port}:${api}`;
 }
 
-/** Every light, count and dot in the setup panel comes from this function. */
+/** What every page says about the setup comes from this function. */
 export function deriveSetup(
   facts: SetupFacts,
-  dismissed: ReadonlySet<string>
+  dismissed: ReadonlySet<string>,
+  decided: Decided = NOTHING_DECIDED
 ): SetupState {
-  const rows = apiRows(facts, dismissed);
+  const rows = apiRows(facts, dismissed, decided);
   const items = ORDER.map(id => {
     if (id === 'api') return firstApi(facts, rows);
     return isApiPort(id)
@@ -228,7 +263,7 @@ function apiItem(
   dismissed: ReadonlySet<string>
 ): SetupItem | null {
   const known: Record<ApiPort, unknown> = {
-    call: facts.usage,
+    call: facts.usage || facts.outside,
     role: facts.roles,
     key: facts.apps && facts.roles,
     limit: facts.limits,
@@ -266,16 +301,12 @@ function platformItem(
     facts.services &&
     facts.services.some(s => groups.includes(facts.groups[s.type]));
   const done: Record<PlatformPort, boolean | null> = {
-    baseline: facts.baselines && facts.baselines.some(b => b.adopted),
+    baseline: facts.baselines && !!followedOf(facts.baselines),
     sso: inGroup(SSO_GROUPS),
     admin: facts.admins === null ? null : facts.admins > 1,
     ai: inGroup(['AI']),
     catalog: facts.catalog === null ? null : facts.catalog > 0,
-    alert:
-      facts.channels &&
-      facts.channels.some(
-        c => c.isActive !== false && !!c.target && c.target !== 'not configured'
-      ),
+    alert: facts.alerts ?? null,
     script: facts.scripts === null ? null : facts.scripts > 0,
     task: facts.tasks === null ? null : facts.tasks > 0,
     aauth: facts.aauth && !!facts.aauth.enabled,
@@ -297,7 +328,11 @@ function platformItem(
   };
 }
 
-function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
+function apiRows(
+  facts: SetupFacts,
+  dismissed: ReadonlySet<string>,
+  decided: Decided
+): ApiRow[] {
   const apis = filterUserServices(facts.services).filter(
     s => s.isActive !== false && API_GROUPS[facts.groups[s.type]]
   );
@@ -332,12 +367,14 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
   // This interface calls every API too, as "admin".
   const callers = (facts.usage ?? []).filter(app => app.name !== 'admin');
   const called = new Set(
-    callers.flatMap(app => app.topServices ?? []).map(s => s.service)
+    facts.outside ??
+      callers.flatMap(app => app.topServices ?? []).map(s => s.service)
   );
-  const usageCutOff = callers.some(
-    app => (app.topServices?.length ?? 0) >= TOP_SERVICES
-  );
+  const usageCutOff =
+    !facts.outside &&
+    callers.some(app => (app.topServices?.length ?? 0) >= TOP_SERVICES);
   const limits = (facts.limits ?? []).filter(l => l.isActive !== false);
+  const agentsOfAll = agentsOf(facts).filter(({ active }) => active);
 
   return apis.map(api => {
     const roles = activeRoles.filter(role => reaches(role, api));
@@ -353,12 +390,23 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
           l.serviceId === api.id) ||
         (l.type === 'instance.role' && !!l.roleId && roleIds.has(l.roleId))
     );
-    const limited = applied.length > 0;
+    // A limit on roles counts for the keys with these roles only.
+    const byRole =
+      applied.length > 0 && applied.every(l => l.type === 'instance.role');
+    const limitedKeys = byRole
+      ? keys.filter(key => applied.some(l => l.roleId === key.roleId)).length
+      : undefined;
+    // Whoever made one knows that they exist; the others were left on purpose.
+    const limited = applied.length > 0 && (limitedKeys !== 0 || !keys.length);
+    const unlimited =
+      keys.length > 0 && keys.every(key => isUnlimited(decided, key));
     const mask = facts.masking?.services[api.name];
-    const agents = (facts.mcp ?? []).filter(
-      m =>
-        m.isActive !== false &&
-        (!m.exposed?.length || m.exposed.includes(api.name))
+    const personal =
+      mask && personalData(mask, facts.masking?.values, api.name, decided);
+    const agents = agentsOfAll.filter(({ kind, exposed, roleId }) =>
+      kind === 'server'
+        ? !exposed || exposed.includes(api.name)
+        : roleId !== null && roleIds.has(roleId)
     );
     const cell = (
       port: ApiPort,
@@ -381,14 +429,14 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
         'call',
         { path: `${SETUP_NAV.call}/${api.name}` },
         called.has(api.name),
-        !facts.usage || usageCutOff ? 'unknown' : undefined
+        !(facts.usage || facts.outside) || usageCutOff ? 'unknown' : undefined
       ),
       role: cell(
         'role',
         roles.length === 1
           ? { path: `${ROLES}/${roles[0].id}` }
           : roles.length
-            ? { path: ROLES }
+            ? { path: ROLES, query: onlyThese(roles) }
             : { path: `${ROLES}/create`, query: { service: api.id } },
         roles.length > 0,
         facts.roles ? undefined : 'unknown',
@@ -399,7 +447,7 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
         keys.length === 1
           ? { path: `${KEYS}/${keys[0].id}` }
           : keys.length
-            ? { path: KEYS }
+            ? { path: KEYS, query: onlyThese(keys) }
             : { path: `${KEYS}/create`, query: { role: roles[0]?.id } },
         keys.length > 0,
         !facts.apps ? 'unknown' : roles.length ? undefined : 'needsRole',
@@ -411,15 +459,21 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
           ? { path: SETUP_NAV.limit }
           : { path: `${SETUP_NAV.limit}/create`, query: { service: api.id } },
         limited,
-        facts.limits ? undefined : 'unknown'
+        !facts.limits ? 'unknown' : unlimited ? 'decided' : undefined
       ),
       mask: cell(
         'mask',
         { path: SETUP_NAV.mask, query: { service: api.name } },
         !!mask &&
           mask.scanned &&
-          (mask.masked === 0 || facts.masking?.mode === 'on'),
-        !facts.masking ? 'unknown' : mask ? undefined : 'na',
+          (!!personal?.masked || (!mask.masked && !personal?.readable)),
+        !facts.masking
+          ? 'unknown'
+          : !mask
+            ? 'na'
+            : personal && isDecided(personal, decided)
+              ? 'decided'
+              : undefined,
         mask?.masked
       ),
       mcp: cell(
@@ -432,12 +486,11 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
           : facts.mcp?.length
             ? { path: SETUP_NAV.mcp }
             : { path: `${SETUP_NAV.mcp}/create`, query: { service: api.name } },
-        agents.length > 0,
+        agents.some(({ kind }) => kind === 'server'),
         facts.mcp ? undefined : 'unknown'
       ),
     };
     if (wide && ports.role.state === 'ok') ports.role.warn = true;
-    const personal = mask && personalData(mask, facts, api, keys);
     return {
       id: api.id,
       name: api.name,
@@ -447,84 +500,89 @@ function apiRows(facts: SetupFacts, dismissed: ReadonlySet<string>): ApiRow[] {
       link: `/api-connections/api-types/${API_GROUPS[facts.groups[api.type]]}/${api.id}`,
       ports,
       open: API_PORTS.filter(port => ports[port].state === 'open').length,
-      steps: rowSteps(ports, personal),
       keys: keys.map(({ id, name }) => ({ id, name })),
       limits: applied,
-      agents: agents.map(({ id, name, label }) => ({
-        id,
-        name: label || name,
-      })),
+      ...(limitedKeys !== undefined && { limitedKeys }),
+      agents: agents.map(({ name, path }) => ({ name, path })),
       personal,
     };
   });
 }
 
+/** Opens a list on exactly these records. */
+export const onlyThese = (records: Array<{ id: number }>) => ({
+  only: records.map(({ id }) => id).join(),
+});
+
+function agentsOf(facts: SetupFacts): AiAgent[] {
+  const { mcp, apps, roles, services, agents } = facts;
+  const servers = mcp ?? [];
+  const byName = new Map(services?.map(({ id, name }) => [name, id]));
+  const letsIn = (server: McpFact, roleId?: number | null) => {
+    const open = [
+      server.id,
+      ...(server.letsIn ?? []).map(name => byName.get(name)),
+    ];
+    return !!roles
+      ?.find(({ id }) => id === roleId)
+      ?.roleServiceAccessByRoleId?.some(
+        ({ serviceId, verbMask }) =>
+          verbMask > 0 && (!serviceId || open.includes(serviceId))
+      );
+  };
+  return aiAgents(
+    servers.map(({ isActive, ...server }) => ({
+      ...server,
+      active: isActive !== false,
+    })),
+    (apps ?? []).map(({ id, name, description, roleId, isActive }) => ({
+      id,
+      name,
+      description,
+      roleId: roleId ?? null,
+      active: isActive !== false,
+      servers: servers.filter(s => letsIn(s, roleId)).map(s => s.id),
+    })),
+    (agents ?? []).map(({ isActive, ...record }) => ({
+      ...record,
+      active: isActive !== false,
+    }))
+  );
+}
+
 function personalData(
   mask: MaskingFact['services'][string],
-  facts: SetupFacts,
-  api: ServiceFact,
-  keys: AppFact[]
+  values: RealValues | undefined,
+  service: string,
+  decided: Decided
 ): PersonalData {
-  const masked = facts.masking?.mode === 'on';
-  const readers = keys.map(key =>
-    accessRows(
-      facts.roles?.find(role => role.id === key.roleId),
-      facts
-    )
-  );
-  const readable = (mask.tables ?? []).filter(table =>
-    readers.some(rows => canCall(rows, api.name, 'GET', `_table/${table.name}`))
-  );
+  const { open, onPurpose } = values
+    ? realColumns(values, decided, service)
+    : { open: [], onPurpose: [] };
+  const { all, columns } = values
+    ? readersAt(values, service)
+    : { all: [], columns: 0 };
+  const line = values ? lineOf(values, service) : joinLines([]);
+  const newMasked = !!values && newKeysMasked(values, service);
   return {
     scanned: mask.scanned,
     columns: mask.masked,
     review: mask.review ?? 0,
-    readable: masked ? 0 : readable.reduce((sum, t) => sum + t.masked, 0),
-    masked,
+    ...(mask.reviewCut && { reviewCut: true }),
+    readable: columns,
+    undecided: open.length,
+    onPurpose,
+    readers: all.length,
+    masked:
+      line.state === 'masked' ||
+      (line.state === 'none' && (all.length > 0 || newMasked)),
+    line,
   };
 }
 
-function accessRows(role: RoleFact | undefined, facts: SetupFacts) {
-  return (role?.roleServiceAccessByRoleId ?? []).flatMap((row): AccessRow[] => {
-    const service = facts.services?.find(s => s.id === row.serviceId);
-    // A row for an API that is gone must not read as "every API".
-    if (row.serviceId && !service) return [];
-    return [
-      {
-        service: service?.name ?? null,
-        component: row.component ?? null,
-        verbMask: row.verbMask,
-        requestorMask: row.requestorMask ?? 1,
-      },
-    ];
-  });
-}
-
-/** The same facts as steps: one for access, two for personal data. */
-function rowSteps(
-  ports: Record<ApiPort, PortCell>,
-  personal?: PersonalData
-): Record<RowStep, StepState> {
-  const of = (cell: PortCell): StepState =>
-    cell.state === 'ok' ? 'done' : cell.state === 'open' ? 'open' : 'none';
-  const covered = personal && ports.mask.state !== 'idle';
-  return {
-    // A key waits for a role, so together they are one step.
-    access: ports.key.idle === 'needsRole' ? of(ports.role) : of(ports.key),
-    call: of(ports.call),
-    limit: of(ports.limit),
-    scan: !covered
-      ? 'none'
-      : personal.scanned && !personal.review
-        ? 'done'
-        : 'open',
-    mask: !covered
-      ? 'none'
-      : personal.masked
-        ? 'done'
-        : personal.columns
-          ? 'open'
-          : 'none',
-    mcp: of(ports.mcp),
-  };
-}
+/** Somebody gets some of it as it is stored, and somebody wanted that. */
+const isDecided = (
+  { scanned, readable, undecided, readers, masked }: PersonalData,
+  { newKeys }: Decided
+): boolean =>
+  scanned && !undecided && !masked && (readable > 0 || (!readers && !!newKeys));

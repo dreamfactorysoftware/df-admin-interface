@@ -9,10 +9,12 @@ import {
   OnDestroy,
   Output,
   SimpleChanges,
+  Type,
   ViewChild,
   inject,
 } from '@angular/core';
 import {
+  NgComponentOutlet,
   NgFor,
   NgIf,
   NgSwitch,
@@ -22,33 +24,32 @@ import {
 import {
   HttpClient,
   HttpErrorResponse,
-  HttpHeaders,
   HttpResponse,
 } from '@angular/common/http';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@ngneat/transloco';
 import {
-  Observable,
   Subscription,
   catchError,
   defaultIfEmpty,
-  from,
   map,
   of,
-  switchMap,
   take,
   timeout,
 } from 'rxjs';
-import { DfMaskedValueComponent } from 'src/app/adf-data-masking/df-masked-value/df-masked-value.component';
-import {
-  MASKED_FIELDS_HEADER,
-  readMaskingNotice,
-} from 'src/app/adf-data-explorer/masking-notice';
+import { takeFirstRows } from './first-rows';
+import { DfArrivesComponent } from 'src/app/shared/access/df-arrives.component';
+import { arrivedAs } from 'src/app/shared/access/what-arrives';
+import { isLikely } from 'src/app/adf-data-masking/column-state';
+import type { MaskedColumn } from 'src/app/adf-data-masking/data-masking.types';
+import { readMaskingNotice } from 'src/app/adf-data-explorer/masking-notice';
 import { canCall } from '../access/access-rule';
+import { listed } from '../news/news.logic';
+import type { Sent } from '../access/answers';
+import { DfStatusMeaningComponent } from '../access/df-status-meaning.component';
 import { Caller } from '../access/access.types';
 import { DfAllowTableService } from 'src/app/shared/access/df-allow-table.service';
 import {
@@ -57,25 +58,34 @@ import {
   personalByScan,
 } from 'src/app/shared/access/personal-data';
 import {
+  forgetShown,
   rememberShown,
   wasShown,
 } from 'src/app/adf-data-explorer/shown-values';
-import { SAMPLE_NAME } from 'src/app/shared/sample/sample-data';
+import { SAMPLE_NAME } from 'src/app/shared/sample/sample-name';
+import { stateLink } from '../access/values-state';
+import { DfServerAddressService } from '../access/df-server-address.service';
 import { DfCallersService } from '../access/df-callers.service';
 import { DfErrorDetailComponent } from '../components/df-error-detail/df-error-detail.component';
-import { API_KEY_HEADER } from '../constants/http-headers';
 import { BASE_URL } from '../constants/urls';
 import { ROUTES } from '../types/routes';
+import { DfUserDataService } from '../services/df-user-data.service';
 import { AppError, headlineOf, normalizeError } from '../utilities/app-error';
-import { VERBATIM_KEYS, silent } from '../utilities/http-contexts';
+import { SHARED_READ, VERBATIM_KEYS, silent } from '../utilities/http-contexts';
 import {
   Answer,
   Viewer,
+  WRONG_KEY,
   curlFor,
   openingOrder,
+  jsonOf,
   readRows,
   requestPath,
+  tablesPath,
+  ListedTable,
 } from './live-data';
+import { askAs } from './ask-as';
+import { LastLook, keepLook, lastLook } from './last-look';
 import { noteOwnCall } from './own-calls';
 
 interface TableRow {
@@ -86,16 +96,19 @@ interface TableRow {
 
 interface KeyTab {
   caller: Caller;
+  /** Its role lets it. */
   reads: boolean;
 }
 
-/** Keys beside each other; with more of them, a few and a menu. */
-const MAX_TABS = 5;
-const TABS_WITH_MENU = 3;
+/** The table of the sample with people in it. */
+const SAMPLE_TABLE = 'members';
+/** Keys beside each other; the others are in a menu. */
+const MAX_TABS = 3;
 const FILTER_FROM = 12;
 /** Empty tables skipped while looking for one with rows to open on. */
 const MAX_SKIPS = 3;
 const SLOW_MS = 3000;
+/** Cells that do not say what is stored. */
 /** After this the names of the columns decide what is covered. */
 const SCAN_MS = 5000;
 const CONNECTION_ERRORS = [
@@ -113,22 +126,27 @@ const BUSY_ERRORS = ['errors.unavailable', 'errors.timeout'];
   templateUrl: './df-live-data.component.html',
   styleUrls: ['./df-live-data.component.scss'],
   imports: [
+    NgComponentOutlet,
     NgFor,
     NgIf,
     NgSwitch,
     NgSwitchCase,
     NgTemplateOutlet,
     MatButtonModule,
-    MatIconModule,
     MatMenuModule,
     RouterLink,
     TranslocoDirective,
     DfErrorDetailComponent,
-    DfMaskedValueComponent,
+    DfArrivesComponent,
+    DfStatusMeaningComponent,
   ],
 })
 export class DfLiveDataComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) serviceName = '';
+  /** What people call the API. */
+  @Input() label = '';
+  /** Opens on the comparison of this table; empty means of the first one. */
+  @Input() compare: string | null = null;
   /** Raise it to read tables and callers again. */
   @Input() version = 0;
   /** Opens as this key. */
@@ -147,7 +165,9 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
   private callersService = inject(DfCallersService);
   private accessService = inject(DfAllowTableService);
   private clipboard = inject(Clipboard);
+  private server = inject(DfServerAddressService);
   private cdr = inject(ChangeDetectorRef);
+  private user = inject(DfUserDataService);
 
   readonly filterFrom = FILTER_FROM;
   readonly roleLink = ['/', ROUTES.API_CONNECTIONS, ROUTES.ROLE_BASED_ACCESS];
@@ -165,9 +185,19 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
   viewer: Viewer = 'you';
   table = '';
   answer: Answer | null = null;
+  /** Somebody pressed something that shows rows. Until then none are read. */
+  asked = false;
   slow = false;
   copied = false;
   query = '';
+  /** The records as text, not as a table. */
+  json = '';
+  hasJson = false;
+  asJson = false;
+  comparing = false;
+  /** Its code loads when somebody compares. */
+  comparison: Type<unknown> | null = null;
+  comparisonInputs: Record<string, unknown> = {};
 
   /** What the template draws; see `refresh()`. */
   shown: TableRow[] = [];
@@ -175,18 +205,30 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
   tabs: KeyTab[] = [];
   more: KeyTab[] = [];
   request = '';
+  readonly arrivedAs = arrivedAs;
   /** Columns whose personal values stay covered until someone asks. */
   covered = new Set<string>();
   hasPersonal = false;
+  /** Those known to be personal, by name, for the sentence about them. */
+  personal = '';
+  /** Those nobody has decided about. */
+  toCheck: string[] = [];
+  toCheckNames = '';
+  checkLink: ReturnType<typeof stateLink> | null = null;
   uncovered = false;
   /** Undefined until the scan has answered; null when there is none. */
   private scan?: Map<string, string[]> | null;
+  /** Table -> its columns that wait for a decision. */
+  private waiting = new Map<string, Set<string>>();
 
   private answers = new Map<string, Answer>();
   private reading = new Map<string, Subscription>();
   private lists = new Subscription();
   private wanted: number | null = null;
   private callersRead = false;
+  private views = new Set<string>();
+  /** What this person looked at the last time, until it is shown. */
+  private kept: LastLook = {};
   /** Until someone picks a table, the box may move on to a better one. */
   private tableByHand = false;
   private skips = 0;
@@ -196,12 +238,18 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['keyId']) {
       this.wanted = this.keyId;
+      if (this.keyId !== null) {
+        this.comparing = false;
+        this.asked = true;
+      }
     }
     if (changes['serviceName']) {
+      this.asked = this.keyId !== null || takeFirstRows(this.serviceName);
+      this.kept = lastLook(this.userId, this.serviceName);
       this.viewer = 'you';
-      this.table = '';
+      this.table = this.kept.table ?? '';
       this.query = '';
-      this.tableByHand = false;
+      this.tableByHand = !!this.table;
       this.tables = null;
       this.callers = [];
       this.settingsLink = null;
@@ -213,6 +261,24 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
         ROUTES.CREATE,
       ];
     }
+    if (changes['compare'] && this.compare !== null) {
+      this.table = this.compare;
+      this.tableByHand = !!this.compare;
+      void this.openComparison();
+    }
+    // What others get of the sample is what it is there to show.
+    const { table, viewer } = this.kept;
+    if (
+      changes['serviceName'] &&
+      this.serviceName.startsWith(SAMPLE_NAME) &&
+      !table &&
+      viewer === undefined &&
+      this.keyId === null &&
+      this.compare === null
+    ) {
+      this.table = SAMPLE_TABLE;
+      void this.openComparison();
+    }
     if (changes['serviceName'] || changes['version']) {
       this.load(!!changes['version'] && !changes['version'].firstChange);
     } else if (changes['keyId'] && this.tables) {
@@ -222,6 +288,7 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    forgetShown();
     this.forget();
     this.lists.unsubscribe();
     clearTimeout(this.copiedTimer);
@@ -244,22 +311,25 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
     this.watchTime();
     this.lists.add(
       this.http
-        .get<{ resource?: Array<string | { name?: string }> }>(
-          `${BASE_URL}/${encodeURIComponent(this.serviceName)}/_table`,
+        .get<{ resource?: ListedTable[] }>(
+          `${BASE_URL}/${tablesPath(this.serviceName)}`,
           {
-            params: {
-              fields: 'name',
-              // The server remembers the list; a new table needs a new look.
-              ...(fromDatabase ? { refresh: true } : {}),
-            },
-            context: silent(),
+            // The server remembers the list; a new table needs a new look.
+            params: fromDatabase ? { refresh: true } : {},
+            context: silent().set(SHARED_READ, !fromDatabase),
           }
         )
         .subscribe({
           next: res => {
-            this.tables = (res?.resource ?? [])
-              .map(t => (typeof t === 'string' ? t : t?.name))
-              .filter((name): name is string => !!name);
+            const listed = (res?.resource ?? [])
+              .map(t => (typeof t === 'string' ? { name: t } : t))
+              .filter(
+                (t): t is { name: string; isView?: boolean } => !!t?.name
+              );
+            this.tables = listed.map(({ name }) => name);
+            this.views = new Set(
+              listed.filter(t => t.isView).map(({ name }) => name)
+            );
             if (!this.tables.includes(this.table)) {
               this.table = '';
               this.tableByHand = false;
@@ -284,6 +354,7 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
   /** What the last scan marked as personal; else the names have to do. */
   private loadScan(): void {
     this.scan = undefined;
+    this.waiting = new Map();
     this.lists.add(
       this.http
         .get<{ resource?: ScannedColumn[] }>(
@@ -295,13 +366,22 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
           catchError(() => of(null))
         )
         .subscribe(res => {
-          this.scan = res && personalByScan(res.resource ?? []);
+          const columns = res?.resource ?? [];
+          this.scan = res && personalByScan(columns);
+          this.waiting = new Map();
+          for (const found of columns) {
+            // As every page counts those to check.
+            if (!isLikely(found as MaskedColumn)) continue;
+            const { table, column } = found;
+            const names = this.waiting.get(table) ?? new Set();
+            this.waiting.set(table, names.add(column.toLowerCase()));
+          }
           this.refresh();
         })
     );
   }
 
-  /** For this table, until the session ends; the data explorer knows too. */
+  /** For this table, until the page is left. */
   toggleValues(): void {
     rememberShown(this.serviceName, this.table, !this.uncovered);
     this.refresh();
@@ -321,7 +401,28 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
           (found ? names.has(name.toLowerCase()) : looksPersonal(name))) &&
         answer?.rows.some(row => row[i].kind === 'text')
     );
-    this.hasPersonal = personal.length > 0;
+    // While the scan is read everything is covered, whatever it is.
+    this.hasPersonal = this.scan !== undefined && personal.length > 0;
+    const waits = this.waiting.get(table);
+    const open = (name: string) => !!waits?.has(name.toLowerCase());
+    // What comes covered needs no decision for this caller.
+    this.toCheck = (answer?.columns ?? []).filter(
+      (name, i) =>
+        open(name) &&
+        answer?.rows.every(({ [i]: { kind } }) => kind !== 'masked')
+    );
+    this.toCheckNames = listed(personal.filter(open));
+    this.personal = listed(personal.filter(name => !open(name)));
+    const { path, query } = stateLink(
+      'check',
+      this.serviceName,
+      typeof this.viewer === 'number'
+        ? { kind: 'key', id: `${this.viewer}` }
+        : { kind: 'admins', id: 'admins' }
+    );
+    this.checkLink = this.toCheck.length
+      ? { path, query: { ...query, table } }
+      : null;
     this.covered = new Set(this.uncovered ? [] : personal);
   }
 
@@ -395,10 +496,25 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
       }
       if (this.caller(this.wanted)) {
         this.viewer = this.wanted;
+        // Its rows are asked for, not what it may not read.
+        if (!this.reads(this.table)) this.tableByHand = false;
         setTimeout(() => this.revealViewer());
       }
       this.wanted = null;
+      this.kept = {};
     }
+    const { viewer } = this.kept;
+    if (typeof viewer === 'number') {
+      if (!this.callersRead) {
+        this.refresh();
+        return;
+      }
+      if (this.caller(viewer)?.active) {
+        this.viewer = viewer;
+        setTimeout(() => this.revealViewer());
+      }
+    }
+    this.kept = {};
     if (this.tables?.length) {
       this.settleTable();
       this.look();
@@ -412,32 +528,75 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
     if (this.table && (this.tableByHand || this.reads(this.table))) {
       return;
     }
-    const order = openingOrder(this.tables ?? []);
+    const order = this.openingOrder();
     this.table = order.find(t => this.reads(t)) ?? (this.table || order[0]);
   }
 
-  pickViewer(viewer: Viewer): void {
-    this.viewer = viewer;
-    // Someone chose; a key that arrives late no longer takes over.
+  private openingOrder(): string[] {
+    // The sample opens on the people that Home has shown of it.
+    const about = this.serviceName.startsWith(SAMPLE_NAME)
+      ? SAMPLE_TABLE
+      : this.serviceName;
+    return openingOrder(this.tables ?? [], this.views, about);
+  }
+
+  async openComparison(): Promise<void> {
+    this.comparing = true;
     this.wanted = null;
-    this.settleTable();
+    this.kept = {};
+    // No table is struck out for a caller who is not on screen.
+    this.viewer = 'you';
+    this.asked = true;
+    // Without a table that somebody picked, one with rows is looked for.
+    if (this.tables?.length) this.look();
+    this.refresh();
+    const { DfComparePanelComponent } =
+      await import('../compare/df-compare-panel.component');
+    this.comparison = DfComparePanelComponent;
+    this.cdr.markForCheck();
+  }
+
+  toggleJson(): void {
+    this.asJson = !this.asJson;
+    this.refresh();
+  }
+
+  /** The first press: the rows of the table on screen. */
+  readRows(): void {
+    this.asked = true;
     this.look();
   }
 
-  /** The table someone chose to look at, if they did. */
-  get picked(): string | undefined {
-    return this.tableByHand ? this.table : undefined;
+  pickViewer(viewer: Viewer): void {
+    this.asked = true;
+    this.comparing = false;
+    this.viewer = viewer;
+    // Someone chose; a key that arrives late no longer takes over.
+    this.wanted = null;
+    this.kept = {};
+    this.settleTable();
+    // Nobody comes back to look at a refusal.
+    keepLook(this.userId, this.serviceName, {
+      viewer: viewer === 'none' || viewer === 'wrong' ? 'you' : viewer,
+    });
+    this.look();
+  }
+
+  /** The table on screen. */
+  get shownTable(): string | undefined {
+    return this.table || undefined;
   }
 
   pickTable(table: string): void {
+    this.asked = true;
     this.table = table;
     this.tableByHand = true;
+    keepLook(this.userId, this.serviceName, { table });
     this.look();
   }
 
   readAgain(): void {
     this.answers.delete(this.view);
-    // Asked for by hand, the server answers, also where the answer is known.
     this.look(true);
   }
 
@@ -448,12 +607,20 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
       .allowRead(caller, this.serviceName, table)
       .subscribe(done => {
         if (!done) return;
+        // The choice of masked or real values holds for all tables of the key.
         [...this.answers.keys()]
-          .filter(view => view.endsWith(`/${table}`))
+          .filter(
+            view =>
+              view.endsWith(`/${table}`) || view.startsWith(`${this.viewer}/`)
+          )
           .forEach(view => this.answers.delete(view));
         this.loadCallers(true);
         this.changed.emit();
       });
+  }
+
+  private get userId(): number | undefined {
+    return this.user.userData?.id;
   }
 
   private get view(): string {
@@ -461,33 +628,24 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
   }
 
   /** Shows the view from memory, or asks the server once. */
-  private look(ask = false): void {
+  private look(again = false): void {
     this.copied = false;
     this.answer = this.answers.get(this.view) ?? null;
     this.stopTime();
-    if (!this.answer) {
+    // The comparison reads the same rows by itself. Without a table of its own
+    // it waits for one that has some.
+    const readsItself =
+      this.comparing && (this.tableByHand || this.table === SAMPLE_TABLE);
+    if (this.asked && !this.answer && !readsItself) {
       this.watchTime();
-      this.read(this.viewer, this.table, ask);
+      this.read(this.viewer, this.table, again);
     }
     this.refresh();
   }
 
-  private read(viewer: Viewer, table: string, ask = false): void {
+  private read(viewer: Viewer, table: string, again: boolean): void {
     const view = this.view;
     if (this.reading.has(view)) {
-      return;
-    }
-    if (!ask && typeof viewer === 'number' && !this.allowed(viewer, table)) {
-      // The answer is known, and asking would be recorded as the key's refusal.
-      const refused: Answer = {
-        state: 'refused',
-        status: 0,
-        ms: 0,
-        columns: [],
-        rows: [],
-      };
-      this.answers.set(view, refused);
-      this.show(refused);
       return;
     }
     const started = performance.now();
@@ -496,9 +654,15 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
       viewer === 'you'
         ? this.http.get<unknown>(url, {
             observe: 'response',
-            context: silent().set(VERBATIM_KEYS, true),
+            // The comparison shows the same rows.
+            context: silent()
+              .set(VERBATIM_KEYS, true)
+              .set(SHARED_READ, again ? 'again' : true),
           })
-        : this.fetchAs(url, this.caller(viewer)?.apiKey);
+        : askAs(
+            url,
+            viewer === 'wrong' ? WRONG_KEY : this.caller(viewer)?.apiKey
+          );
     // Entered first: an answer can arrive before subscribe() returns.
     const sub = new Subscription();
     this.reading.set(view, sub);
@@ -531,7 +695,7 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
       this.skips < MAX_SKIPS
     ) {
       this.skips++;
-      const next = openingOrder(this.tables ?? []).find(
+      const next = this.openingOrder().find(
         t => this.reads(t) && !this.answers.has(`${this.viewer}/${t}`)
       );
       if (next) {
@@ -548,55 +712,6 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
     this.refresh();
   }
 
-  /**
-   * The call with nothing but the key. HttpClient would add the session of the
-   * admin to it, and the answer would be the admin's.
-   */
-  private fetchAs(
-    url: string,
-    apiKey?: string
-  ): Observable<HttpResponse<unknown>> {
-    return from(
-      fetch(url, {
-        headers: {
-          Accept: 'application/json',
-          ...(apiKey ? { [API_KEY_HEADER]: apiKey } : {}),
-        },
-        credentials: 'omit',
-      })
-    ).pipe(
-      switchMap(res =>
-        from(res.text()).pipe(
-          map(text => {
-            const body = parse(text);
-            const { status, statusText } = res;
-            if (!res.ok) {
-              throw new HttpErrorResponse({
-                status,
-                statusText,
-                error: body,
-                url,
-              });
-            }
-            const masked = res.headers.get(MASKED_FIELDS_HEADER);
-            return new HttpResponse({
-              status,
-              body,
-              headers: new HttpHeaders(
-                masked ? { [MASKED_FIELDS_HEADER]: masked } : {}
-              ),
-            });
-          })
-        )
-      ),
-      catchError((error: unknown) => {
-        throw error instanceof HttpErrorResponse
-          ? error
-          : new HttpErrorResponse({ status: 0, error, url });
-      })
-    );
-  }
-
   private toAnswer(res: unknown, viewer: Viewer): Answer {
     const none = { ms: 0, columns: [], rows: [] };
     if (res instanceof HttpResponse) {
@@ -606,6 +721,7 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
           ...none,
           state: records.length ? 'rows' : 'empty',
           status: res.status,
+          records,
           ...readRows(records, readMaskingNotice(res.headers)),
         };
       }
@@ -614,9 +730,12 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
     const status =
       error.status || (res instanceof HttpResponse ? res.status : 0);
     const refused =
-      status === 401 || status === 403 || (viewer === 'none' && status === 400);
+      status === 401 ||
+      status === 403 ||
+      ((viewer === 'none' || viewer === 'wrong') && status === 400);
     return {
       ...none,
+      body: res instanceof HttpErrorResponse ? res.error : undefined,
       state: refused && viewer !== 'you' ? 'refused' : 'failed',
       status,
       error,
@@ -647,7 +766,7 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
       return (
         viewer === 'you' ||
         !(this.tables ?? []).some(
-          t => this.answers.get(`none/${t}`)?.state === 'refused'
+          t => this.answers.get(`${viewer}/${t}`)?.state === 'refused'
         )
       );
     }
@@ -667,6 +786,16 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
 
   private refresh(): void {
     this.cover();
+    const { answer } = this;
+    this.hasJson =
+      !!answer?.records || (!!answer?.body && typeof answer.body === 'object');
+    this.json = this.asJson && answer ? jsonOf(answer, this.covered) : '';
+    this.comparisonInputs = {
+      service: this.serviceName,
+      table: this.table,
+      label: this.label,
+      version: this.version,
+    };
     this.rows = (this.tables ?? []).map(name => ({
       name,
       blocked: !this.reads(name),
@@ -676,10 +805,7 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
       caller,
       reads: !!this.table && this.reads(this.table, caller.keyId),
     }));
-    this.tabs = tabs.slice(
-      0,
-      tabs.length > MAX_TABS ? TABS_WITH_MENU : MAX_TABS
-    );
+    this.tabs = tabs.slice(0, MAX_TABS);
     const chosen = tabs.find(t => t.caller.keyId === this.viewer);
     if (chosen && !this.tabs.includes(chosen)) {
       this.tabs = [...this.tabs.slice(0, -1), chosen];
@@ -730,13 +856,10 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
       : index === 0;
   }
 
-  get light(): string {
+  /** The table was read, with rows or without. */
+  get answered(): boolean {
     const state = this.answer?.state;
-    return !state
-      ? 'idle'
-      : state === 'rows' || state === 'empty'
-        ? 'ok'
-        : 'bad';
+    return state === 'rows' || state === 'empty';
   }
 
   get headline(): string {
@@ -757,12 +880,31 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
     );
   }
 
+  /** What the call was sent with, which the number in the answer is about. */
+  get sent(): Sent {
+    if (this.viewer === 'none' || this.viewer === 'wrong') return this.viewer;
+    return this.current?.active === false ? 'off' : 'key';
+  }
+
+  /** Where the server has to refuse this key: a table with personal columns
+   *  before all others. Null: it reads everything, or stands on one. */
+  get forbidden(): string | null {
+    if (typeof this.viewer !== 'number') return null;
+    const blocked = this.rows.filter(row => row.blocked);
+    if (blocked.some(({ name }) => name === this.table)) return null;
+    return (
+      blocked.find(({ name }) => this.scan?.get(name)?.length)?.name ??
+      blocked[0]?.name ??
+      null
+    );
+  }
+
   get limited(): boolean {
     return typeof this.viewer === 'number' && this.answer?.status === 429;
   }
 
   copy(): void {
-    const url = `${window.location.origin}${BASE_URL}/${this.request}`;
+    const url = `${this.server.origin()}${BASE_URL}/${this.request}`;
     this.copied = this.clipboard.copy(
       curlFor(url, this.viewer, this.current?.apiKey)
     );
@@ -798,12 +940,4 @@ export class DfLiveDataComponent implements OnChanges, OnDestroy {
   trackByName = (_: number, row: TableRow) => row.name;
   trackByKey = (_: number, tab: KeyTab) => tab.caller.keyId;
   trackByIndex = (index: number) => index;
-}
-
-function parse(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
 }

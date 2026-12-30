@@ -1,0 +1,192 @@
+<p
+  *ngIf="verdict() as v"
+  class="verdict"
+  role="status"
+  data-testid="key-use-verdict"
+  [attr.data-odd]="v.odd">
+  {{ v.text }}<i *ngIf="v.odd" class="df-square un" aria-hidden="true"></i>
+</p>
+<table class="df-numeric" data-testid="key-facts">
+  <thead>
+    <tr>
+      <td></td>
+      <th *ngFor="let p of periods(); trackBy: trackPeriod" scope="col">
+        {{ 'apps.use.' + p.id | transloco }}
+      </th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">{{ 'apps.calls' | transloco }}</th>
+      <td *ngFor="let p of periods(); trackBy: trackPeriod">
+        <ng-container *ngIf="p.figures as f">
+          <a
+            routerLink="/activity"
+            [queryParams]="{
+              tests: noTests,
+              key: p.params['key'],
+              since: p.params['since'],
+            }"
+            [attr.data-testid]="
+              p.id === 'week' ? 'key-calls-count' : 'key-calls-today'
+            "
+            >{{ f.calls }}</a
+          >&ngsp;<small *ngIf="f.refused"
+            ><a
+              routerLink="/activity"
+              [queryParams]="{
+                key: p.params['key'],
+                since: p.params['since'],
+                outcome: 'refused',
+                tests: noTests,
+              }"
+              [attr.data-testid]="
+                p.id === 'week' ? 'key-refused-count' : 'key-refused-today'
+              "
+              >{{
+                'apps.facts.refusedToo' | transloco: { count: f.refused }
+              }}</a
+            ></small
+          >&ngsp;<small *ngIf="f.limited"
+            ><a
+              routerLink="/activity"
+              [queryParams]="{
+                key: p.params['key'],
+                since: p.params['since'],
+                outcome: 'limited',
+                tests: noTests,
+              }"
+              data-testid="key-limited-count"
+              >{{
+                'apps.facts.limitedToo' | transloco: { count: f.limited }
+              }}</a
+            ></small
+          >
+        </ng-container>
+      </td>
+    </tr>
+    <tr *ngIf="has().rows">
+      <th scope="row">{{ 'apps.use.rows' | transloco }}</th>
+      <td *ngFor="let p of periods(); trackBy: trackPeriod">
+        {{ p.figures?.rows }}
+      </td>
+    </tr>
+    <tr *ngIf="has().addresses" data-testid="key-use-addresses">
+      <th scope="row">{{ 'apps.use.addresses' | transloco }}</th>
+      <td *ngFor="let p of periods(); trackBy: trackPeriod">
+        <ng-container *ngIf="p.addresses as a"
+          >{{ a.count }}&ngsp;<small *ngIf="a.names">{{ a.names }}</small
+          >&ngsp;<small *ngIf="a.without">{{
+            'apps.use.without' | transloco: { n: a.without }
+          }}</small></ng-container
+        >
+      </td>
+    </tr>
+    <tr *ngIf="has().personal" data-testid="key-use-personal">
+      <th scope="row">{{ 'apps.use.personal' | transloco }}</th>
+      <td *ngFor="let p of periods(); trackBy: trackPeriod">
+        <ng-container *ngIf="p.personal as d">
+          <ng-container *ngIf="d.real.length">
+            <a
+              routerLink="/activity"
+              [queryParams]="{
+                key: p.params['key'],
+                since: p.params['since'],
+                personal: 'real',
+                tests: noTests,
+              }"
+              >{{ 'apps.use.real' | transloco }}</a
+            >&ngsp;<small *ngIf="!named(p)">{{ d.real.join(', ') }}</small>
+          </ng-container>
+          <ng-container *ngIf="d.masked.length">
+            <br *ngIf="d.real.length" />
+            {{ 'apps.use.masked' | transloco }}&ngsp;<small *ngIf="!named(p)">{{
+              d.masked.join(', ')
+            }}</small>
+          </ng-container>
+          <ng-container *ngIf="d.nothing.length">
+            <br *ngIf="d.real.length || d.masked.length" />
+            {{ 'apps.use.nothing' | transloco }}&ngsp;<small
+              *ngIf="!named(p)"
+              >{{ d.nothing.join(', ') }}</small
+            >
+          </ng-container>
+          <ng-container *ngIf="!d.of">–</ng-container>
+          <ng-container
+            *ngIf="
+              d.of && !d.real.length && !d.masked.length && !d.nothing.length
+            "
+            >{{
+              (!d.unknown
+                ? 'apps.use.none'
+                : d.unknown === d.of
+                  ? 'apps.use.unknown'
+                  : 'apps.use.noneOf'
+              ) | transloco: { n: d.of - d.unknown }
+            }}</ng-container
+          >
+          <small *ngIf="d.unknown && d.unknown < d.of" class="line">{{
+            'apps.use.unknownFor' | transloco: { n: d.unknown, of: d.of }
+          }}</small>
+        </ng-container>
+      </td>
+    </tr>
+    <tr *ngIf="has().tests">
+      <th scope="row">{{ 'apps.use.tests' | transloco }}</th>
+      <td *ngFor="let p of periods(); trackBy: trackPeriod">
+        <a
+          *ngIf="p.figures?.tests as n"
+          routerLink="/activity"
+          [queryParams]="{
+            key: p.params['key'],
+            since: p.params['since'],
+            tests: 1,
+          }"
+          [attr.data-testid]="
+            p.id === 'week' ? 'key-tests-count' : 'key-tests-today'
+          "
+          >{{ n }}</a
+        >
+      </td>
+    </tr>
+    <tr>
+      <th scope="row">{{ 'apps.facts.lastUsed' | transloco }}</th>
+      <td colspan="2">
+        {{
+          week.last ||
+            ('apps.facts.noneSince' | transloco: { since: week.known })
+        }}
+      </td>
+    </tr>
+  </tbody>
+</table>
+<ng-container *ngIf="readToday().length">
+  <p id="key-read-today">{{ 'apps.use.read.today' | transloco }}</p>
+  <ul aria-labelledby="key-read-today" data-testid="key-read-today">
+    <li *ngFor="let line of readToday(); trackBy: trackTable">
+      <span class="df-name">{{ line.table }}</span
+      >&ngsp;<small>{{ line.text }}</small>
+    </li>
+  </ul>
+  <p *ngIf="unread() as names" data-testid="key-could-read">
+    {{ 'apps.use.read.could' | transloco: { names } }}
+  </p>
+</ng-container>
+<p *ngIf="shared() as address" data-testid="key-use-shared">
+  {{
+    (oneForAll() ? 'apps.use.oneForAll' : 'apps.use.shared')
+      | transloco: { address }
+  }}
+</p>
+<p *ngIf="has().personal && newest() as n">
+  {{ 'apps.use.newest' | transloco: { n } }}
+</p>
+<p *ngIf="since() as text" data-testid="key-since">{{ text }}</p>
+<button
+  mat-stroked-button
+  type="button"
+  class="summary"
+  data-testid="key-summary"
+  (click)="copySummary()">
+  {{ 'apps.summary.copy' | transloco }}
+</button>

@@ -60,7 +60,10 @@
           <tr
             *ngFor="let row of visibleRows; trackBy: trackByRoleId"
             data-testid="scope-matrix-row">
-            <th class="scope-matrix__role" scope="row" [title]="row.roleName">
+            <th
+              class="scope-matrix__role df-name"
+              scope="row"
+              [title]="row.roleName">
               {{ row.roleName }}
             </th>
             <td *ngFor="let v of verbs; trackBy: trackByVerb">
@@ -75,12 +78,7 @@
                 [title]="t('state.' + row.verbs[v])"
                 (click)="onCellClick(row, v)">
                 <ng-container *ngIf="row.verbs[v] !== 'none'; else none">
-                  <span class="port" data-st="ok" aria-hidden="true"
-                    ><i class="lk"></i><i class="ac"></i
-                  ></span>
-                  <span *ngIf="row.verbs[v] === 'filtered'">{{
-                    t('partly')
-                  }}</span>
+                  {{ t(row.verbs[v] === 'filtered' ? 'partly' : 'all') }}
                 </ng-container>
                 <ng-template #none>–</ng-template>
               </button>

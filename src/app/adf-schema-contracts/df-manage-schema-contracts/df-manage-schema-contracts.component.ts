@@ -1,4 +1,5 @@
 import { DatePipe, NgFor, NgIf } from '@angular/common';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { Component, OnInit, inject } from '@angular/core';
 import {
   FormControl,
@@ -330,7 +331,7 @@ export class DfManageSchemaContractsComponent implements OnInit {
   viewDiff(row: TableEntry, mode: DiffDialogMode): void {
     this.dialog
       .open(DfTableDiffDialogComponent, {
-        width: '900px',
+        ...DF_DIALOG.large,
         restoreFocus: dialogOpener(),
         data: { service: this.serviceControl.value, table: row.name, mode },
       })
@@ -340,7 +341,7 @@ export class DfManageSchemaContractsComponent implements OnInit {
 
   viewHistory(row: TableEntry): void {
     this.dialog.open(DfSnapshotHistoryDialogComponent, {
-      width: '900px',
+      ...DF_DIALOG.large,
       restoreFocus: dialogOpener(),
       data: { service: this.serviceControl.value, table: row.name },
     });
@@ -348,7 +349,7 @@ export class DfManageSchemaContractsComponent implements OnInit {
 
   viewOpenApi(row: TableEntry): void {
     this.dialog.open(DfOpenApiDialogComponent, {
-      width: '800px',
+      ...DF_DIALOG.large,
       restoreFocus: dialogOpener(),
       data: { service: this.serviceControl.value, table: row.name },
     });

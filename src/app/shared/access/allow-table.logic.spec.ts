@@ -54,6 +54,20 @@ describe('rowsToRead', () => {
     expect(verbsFor(rows, 'claims', '_table/events', 2)).toBe(31);
   });
 
+  it('is for scripts too only where the role is', () => {
+    const scripts = (requestorMask: number) =>
+      verbsFor(
+        saved([row('_table/claims/*', 1, { requestorMask })]),
+        'claims',
+        '_table/events',
+        2
+      );
+    expect(scripts(1)).toBe(0);
+    expect(scripts(3)).toBe(1);
+    // Nothing is said of this API yet.
+    expect(verbsFor(saved([]), 'claims', '_table/events', 2)).toBe(1);
+  });
+
   it('copes with a row for the root of an API', () => {
     const rows = saved([row(null, 1), row('_table/claims/*', 1)]);
     expect(canCall(rows, 'claims', 'GET', '_table/events')).toBe(true);

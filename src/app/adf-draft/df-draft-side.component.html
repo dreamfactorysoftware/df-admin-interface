@@ -1,0 +1,128 @@
+<section
+  *ngFor="let one of blocked(); trackBy: byIndex"
+  data-testid="draft-blocked">
+  <h2>
+    {{
+      'draft.real.blocked.' + (one.columns === 1 ? 'one' : 'other')
+        | transloco: { who: one.who, n: one.columns, table: one.table }
+    }}
+  </h2>
+  <button mat-stroked-button type="button" (click)="choose.emit(one)">
+    {{ 'draft.real.choose' | transloco: { who: one.who } }}
+  </button>
+</section>
+
+<section
+  *ngFor="let one of unseen(); trackBy: byIndex"
+  data-testid="draft-unseen">
+  <h2>
+    {{ 'draft.unseen.title' | transloco: { tables: one.tables.join(', ') } }}
+  </h2>
+  <p class="small">
+    {{
+      (one.costs ? 'draft.unseen.costs' : 'draft.unseen.failed')
+        | transloco: { api: one.label }
+    }}
+  </p>
+  <button
+    mat-stroked-button
+    type="button"
+    (click)="store.lookAnyway(one.api, one.tables)">
+    {{ (one.costs ? 'draft.unseen.look' : 'draft.again') | transloco }}
+  </button>
+</section>
+
+<section *ngIf="left() as n" data-testid="draft-open">
+  <h2>
+    {{ 'draft.open.title.' + (n === 1 ? 'one' : 'other') | transloco: { n } }}
+  </h2>
+  <p class="small quiet">{{ named() }}</p>
+  <p *ngIf="writers() as who" class="small" data-testid="draft-writers">
+    {{ 'draft.open.writers' | transloco: { who } }}
+  </p>
+  <button
+    *ngFor="let one of open(); trackBy: byIndex"
+    mat-stroked-button
+    type="button"
+    data-testid="draft-decide"
+    (click)="choose.emit(one)">
+    {{
+      (one.who ? 'rules.columns.decide' : 'draft.open.decide')
+        | transloco: { who: one.who }
+    }}
+  </button>
+  <button
+    *ngIf="canName() && !asking()"
+    type="button"
+    class="act"
+    data-testid="draft-ask"
+    (click)="ask()">
+    {{ 'rules.columns.ask' | transloco }}
+  </button>
+  <ng-container *ngIf="canName() && asking()">
+    <div class="two">
+      <label class="df-field"
+        >{{ 'draft.open.decides' | transloco }}
+        <input
+          list="draft-people"
+          autocomplete="off"
+          data-testid="draft-decider"
+          [value]="store.decider().name"
+          (input)="setDecider({ name: $any($event.target).value })"
+      /></label>
+      <label class="df-field"
+        >{{ 'draft.mail' | transloco }}
+        <input
+          type="email"
+          autocomplete="off"
+          [value]="store.decider().email"
+          (input)="setDecider({ email: $any($event.target).value })"
+      /></label>
+    </div>
+    <ng-container *ngIf="store.decider().name.trim() as who">
+      <label class="df-field"
+        >{{ 'draft.open.whatFor' | transloco }}
+        <input
+          autocomplete="off"
+          [value]="store.whatFor()"
+          (input)="store.whatFor.set($any($event.target).value)"
+      /></label>
+      <p class="small quiet">
+        {{
+          (store.parts().mail === 'ready' && store.decider().email
+            ? 'draft.open.goes'
+            : 'draft.open.copy'
+          ) | transloco: { who }
+        }}
+      </p>
+    </ng-container>
+  </ng-container>
+</section>
+
+<section *ngIf="newKey() && canName()">
+  <h2>{{ 'draft.receiver.title' | transloco }}</h2>
+  <div class="two">
+    <label class="df-field"
+      >{{ 'draft.name' | transloco }}
+      <input
+        list="draft-people"
+        autocomplete="off"
+        data-testid="draft-receiver"
+        [value]="store.receiver().name"
+        (input)="setReceiver({ name: $any($event.target).value })"
+    /></label>
+    <label class="df-field"
+      >{{ 'draft.mail' | transloco }}
+      <input
+        type="email"
+        autocomplete="off"
+        [value]="store.receiver().email"
+        (input)="setReceiver({ email: $any($event.target).value })"
+    /></label>
+  </div>
+  <p class="small quiet">{{ 'draft.receiver.text' | transloco }}</p>
+</section>
+
+<datalist id="draft-people">
+  <option *ngFor="let one of known() ?? []" [value]="one.name"></option>
+</datalist>

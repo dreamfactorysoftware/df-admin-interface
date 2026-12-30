@@ -3,6 +3,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { Event, NavigationError, Router } from '@angular/router';
 import { Location } from '@angular/common';
+import { MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 import { DfErrorService } from './shared/services/df-error.service';
@@ -16,6 +17,7 @@ describe('AppComponent', () => {
         RouterTestingModule,
         HttpClientTestingModule,
         AppComponent,
+        MatDialogModule,
         MatSnackBarModule,
         NoopAnimationsModule,
       ],

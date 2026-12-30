@@ -1,4 +1,5 @@
 import { ConfigSchema } from 'src/app/shared/types/service';
+import { Outgoing } from 'src/app/shared/types/system';
 
 type Values = Record<string, unknown>;
 
@@ -18,7 +19,8 @@ export function connectionRequest(
   fields: ConfigSchema[],
   values: Values,
   wrong: string[],
-  translate: (key: string, params?: Record<string, unknown>) => string
+  translate: (key: string, params?: Record<string, unknown>) => string,
+  outgoing?: Outgoing | null
 ): string {
   const lines = fields
     .filter(field => isOpen(field, values, wrong))
@@ -27,11 +29,21 @@ export function connectionRequest(
       const value = values[name];
       return value ? translate('wrong', { label, value }) : label;
     });
+  const port = values['port'];
+  const address = outgoing?.known ? outgoing.address : null;
+  const from = `${
+    !address
+      ? 'fromUnknown'
+      : outgoing?.known === 'set'
+        ? 'from'
+        : 'fromNetwork'
+  }${port ? 'Port' : ''}`;
   return [
     translate('intro', { type }),
     '',
     ...lines.map(line => `- ${line}`),
     '',
     translate('user'),
+    translate(from, { address, port }),
   ].join('\n');
 }

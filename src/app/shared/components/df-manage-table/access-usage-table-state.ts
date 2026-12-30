@@ -9,6 +9,7 @@ import {
   NOT_USED_FILTER_OPTIONS,
   accessUsageSortValue,
   matchesNotUsedFilter,
+  parseDfDate,
 } from '../../utilities/access-usage';
 
 /** columnDef shared by every table's "Last used" / "Last active" column. */
@@ -27,7 +28,11 @@ export class AccessUsageTableState {
     nonNullable: true,
   });
   readonly filterOptions = NOT_USED_FILTER_OPTIONS;
+  /** A table that shows the last use from another source filters and sorts by
+   *  the same. */
+  lastOf?: (id: number) => Date | null;
   private rows = new Map<number, AccessUsageRow>();
+  private corrected = new Map<number, AccessUsageRow>();
 
   /** @param label Key of the column, which also names the filter. */
   constructor(readonly label = 'accessUsage.lastUsed') {}
@@ -47,6 +52,7 @@ export class AccessUsageTableState {
   apply(result: AccessUsageResult): void {
     this.available = result.available;
     this.rows = result.rows;
+    this.corrected.clear();
     this.staleDays = result.meta?.staleDays ?? null;
     this.trackingStartedAt = result.meta?.trackingStartedAt ?? null;
   }
@@ -58,12 +64,36 @@ export class AccessUsageTableState {
   matches(id: number | null | undefined, now = Date.now()): boolean {
     return (
       !this.available ||
-      matchesNotUsedFilter(this.get(id), this.filter.value, now)
+      matchesNotUsedFilter(this.shown(id), this.filter.value, now)
     );
   }
 
   sortValue(id: number | null | undefined): number {
-    return accessUsageSortValue(this.get(id));
+    return accessUsageSortValue(this.shown(id));
+  }
+
+  /** What the cell says, by the same source. */
+  shown(id: number | null | undefined): AccessUsageRow | undefined {
+    const row = this.get(id);
+    if (id == null || !this.lastOf) return row;
+    const last = this.lastOf(id);
+    if (row && last?.getTime() === parseDfDate(row.lastUsedAt)?.getTime()) {
+      return row;
+    }
+    const lastUsedAt = last?.toISOString() ?? null;
+    let shown = this.corrected.get(id);
+    if (!shown || shown.lastUsedAt !== lastUsedAt) {
+      // The rest of the record is about another call.
+      shown = {
+        ...row,
+        lastUsedAt,
+        lastService: null,
+        lastStatus: null,
+        requests30d: null,
+      } as AccessUsageRow;
+      this.corrected.set(id, shown);
+    }
+    return shown;
   }
 }
 

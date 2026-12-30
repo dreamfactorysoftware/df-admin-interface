@@ -4,19 +4,13 @@
   novalidate
   (ngSubmit)="submit()">
   <section>
-    <mat-button-toggle-group
-      class="mcp-create-clients"
-      name="client"
-      aria-label="Client to connect"
-      [value]="client"
-      (change)="setClient($event.value)">
-      <mat-button-toggle
-        *ngFor="let c of clients"
-        [value]="c.id"
-        [attr.data-testid]="'mcp-create-client-' + c.id"
-        >{{ c.label }}</mat-button-toggle
-      >
-    </mat-button-toggle-group>
+    <df-mcp-client-choice
+      [client]="client"
+      [modelHere]="modelHere"
+      [origin]="origin"
+      [endpoint]="'/mcp/' + (name || '…')"
+      (clientChange)="setClient($event)"
+      (modelHereChange)="modelHere = $event"></df-mcp-client-choice>
   </section>
 
   <section class="df-section" *ngIf="serverType === 'mcp'">
@@ -81,19 +75,66 @@
           </mat-checkbox>
           <span class="mcp-row-end">{{ group.all.length }}</span>
         </div>
-        <div
-          class="mcp-row mcp-create-api"
-          *ngFor="let s of group.shown; trackBy: trackByName">
-          <mat-checkbox
-            [checked]="isSelected(s.name)"
-            (change)="toggle(s.name)"
-            [attr.data-testid]="'mcp-create-svc-' + s.name">
-            {{ s.label }}
-          </mat-checkbox>
-          <code class="mcp-row-end">{{ s.name }}</code>
-        </div>
+        <ng-container *ngFor="let s of group.shown; trackBy: trackByName">
+          <div class="mcp-row mcp-create-api">
+            <mat-checkbox
+              [checked]="isSelected(s.name)"
+              (change)="toggle(s.name)"
+              [attr.data-testid]="'mcp-create-svc-' + s.name">
+              {{ s.label }}
+            </mat-checkbox>
+            <ng-container *ngIf="tablesOf(s).length; else apiName">
+              <button
+                *ngIf="newRoleOn; else tableCount"
+                type="button"
+                class="mcp-link mcp-row-end"
+                [attr.aria-expanded]="isOpened(s)"
+                [attr.aria-label]="s.label + ', ' + openLabel(s)"
+                (click)="toggleTables(s)"
+                [attr.data-testid]="'mcp-create-tables-' + s.name">
+                {{ openLabel(s) }}
+              </button>
+              <ng-template #tableCount>
+                <span
+                  class="mcp-row-end"
+                  [attr.data-testid]="'mcp-create-tables-' + s.name"
+                  >{{ tablesLabel(s) }}</span
+                >
+              </ng-template>
+            </ng-container>
+            <ng-template #apiName>
+              <code class="mcp-row-end">{{ s.name }}</code>
+            </ng-template>
+          </div>
+          <ul
+            class="mcp-create-tables"
+            *ngIf="isOpened(s) && tablesOf(s) as names"
+            [attr.aria-label]="'Tables ' + newRoleName + ' reads'">
+            <li *ngFor="let table of names; trackBy: trackByTable">
+              <mat-checkbox
+                [checked]="isOpenTable(s.name, table)"
+                (change)="setTable(s.name, table, $event.checked)"
+                [attr.data-testid]="'mcp-create-table-' + s.name + '-' + table"
+                >{{ table }}</mat-checkbox
+              >
+              <span
+                class="mcp-create-personal"
+                *ngIf="personalColumns(s.name, table) as columns">
+                Personal: {{ columns
+                }}<span class="df-square un" aria-hidden="true"></span>
+              </span>
+            </li>
+          </ul>
+        </ng-container>
       </ng-container>
     </div>
+    <mat-checkbox
+      *ngIf="meanings?.total as total"
+      [checked]="passOn"
+      (change)="setPassOn($event.checked)"
+      data-testid="mcp-create-meanings">
+      Pass on {{ total }} approved {{ total === 1 ? 'meaning' : 'meanings' }}
+    </mat-checkbox>
     <p class="mcp-note" *ngIf="!instanceLoaded">Loading APIs…</p>
     <p class="mcp-note" *ngIf="q.trim() && !groups.length">
       No service matches '{{ q }}'.
@@ -126,26 +167,7 @@
       </mat-button-toggle-group>
     </div>
     <ng-container *ngIf="who === 'roles'">
-      <div class="df-list mcp-create-list" *ngIf="roles.length">
-        <div class="mcp-row" *ngFor="let role of roles; trackBy: trackByRole">
-          <mat-checkbox
-            [checked]="pickedRoles.has(role.id)"
-            (change)="toggleRole(role.id)"
-            [attr.data-testid]="'mcp-create-role-' + role.id">
-            {{ role.name }}
-          </mat-checkbox>
-          <span
-            class="mcp-row-end"
-            [attr.data-testid]="'mcp-create-does-' + role.id">
-            <ng-container *ngFor="let d of roleDoes[role.id]; let last = last"
-              ><ng-container *ngIf="d.api">{{ d.api }}: </ng-container
-              >{{ d.words.key | transloco: d.words.params
-              }}<ng-container *ngIf="!last">, </ng-container></ng-container
-            >
-          </span>
-        </div>
-      </div>
-      <div class="mcp-create-new" *ngIf="serverType === 'mcp'">
+      <div class="mcp-create-new" *ngIf="newRoleFits">
         <mat-checkbox
           [checked]="newRole"
           (change)="setNewRole($event.checked)"
@@ -165,22 +187,84 @@
           </mat-form-field>
           <mat-checkbox
             *ngIf="personalHere.length"
-            [checked]="leaveOutPersonal"
-            (change)="leaveOutPersonal = $event.checked; describe()"
+            [checked]="personalOpen === 0"
+            [indeterminate]="
+              personalOpen > 0 && personalOpen < personalHere.length
+            "
+            (change)="setLeaveOut($event.checked)"
             data-testid="mcp-create-leave-personal">
             Leave out {{ personalHere.length }}
             {{ personalHere.length === 1 ? 'table' : 'tables' }} with personal
             data
           </mat-checkbox>
+          <div
+            class="mcp-create-values"
+            *ngIf="asksValues"
+            data-testid="mcp-create-values">
+            <span>Personal data</span>
+            <df-values-choice
+              label="Personal data for this role"
+              [value]="newRoleValues"
+              [locked]="!canGrant"
+              (valueChange)="setValues($event)"></df-values-choice>
+          </div>
           <mat-checkbox
             [checked]="newRoleKey"
-            (change)="setNewRoleKey($event.checked)"
+            (change)="newRoleKey = $event.checked"
             data-testid="mcp-create-new-role-key">
             With an API key
           </mat-checkbox>
+          <mat-form-field
+            *ngIf="newRoleKey && keysEnd"
+            appearance="outline"
+            subscriptSizing="dynamic">
+            <mat-label>{{ 'keyLife.label' | transloco }}</mat-label>
+            <mat-select
+              name="keyHours"
+              [(ngModel)]="keyHours"
+              data-testid="mcp-create-key-life">
+              <mat-option *ngFor="let hours of keyLives" [value]="hours">{{
+                'keyLife.' +
+                  (hours === 0 ? 'always' : hours === 1 ? 'hour' : 'hours')
+                  | transloco: { hours }
+              }}</mat-option>
+            </mat-select>
+            <mat-hint *ngIf="keyHours">{{
+              'keyLife.after' | transloco
+            }}</mat-hint>
+          </mat-form-field>
         </div>
       </div>
-      <p class="mcp-hint" *ngIf="pickedRoles.size === 0 && !newRole">
+      <details
+        class="mcp-create-roles"
+        *ngIf="roles.length"
+        [open]="!newRoleOn || pickedRoles.size > 0"
+        data-testid="mcp-create-roles">
+        <summary>
+          {{ newRoleFits ? 'Existing roles' : 'Roles' }}
+          <span class="mcp-count">{{ roles.length }}</span>
+        </summary>
+        <div class="df-list mcp-create-list">
+          <div class="mcp-row" *ngFor="let role of roles; trackBy: trackByRole">
+            <mat-checkbox
+              [checked]="pickedRoles.has(role.id)"
+              (change)="toggleRole(role.id)"
+              [attr.data-testid]="'mcp-create-role-' + role.id">
+              {{ role.name }}
+            </mat-checkbox>
+            <span
+              class="mcp-row-end"
+              [attr.data-testid]="'mcp-create-does-' + role.id">
+              <ng-container *ngFor="let d of roleDoes[role.id]; let last = last"
+                ><ng-container *ngIf="d.api">{{ d.api }}: </ng-container
+                >{{ d.words.key | transloco: d.words.params
+                }}<ng-container *ngIf="!last">, </ng-container></ng-container
+              >
+            </span>
+          </div>
+        </div>
+      </details>
+      <p class="mcp-hint" *ngIf="pickedRoles.size === 0 && !newRoleOn">
         No role selected: only administrators can connect.
       </p>
     </ng-container>
@@ -188,9 +272,8 @@
       A caller's role still decides which data it can read.
     </p>
     <mat-checkbox
-      *ngIf="serverType === 'mcp'"
+      *ngIf="serverType === 'mcp' && !(newRoleOn && newRoleKey)"
       [checked]="allowKeys"
-      [disabled]="who === 'roles' && newRole && newRoleKey"
       (change)="allowKeys = $event.checked"
       data-testid="mcp-create-allow-keys">
       Accept API keys, not only a sign-in
@@ -269,25 +352,54 @@
         data-testid="mcp-create-type-system">
         Serve the DreamFactory system API instead of your APIs
       </mat-checkbox>
+      <div *ngIf="serverType === 'system_mcp' && draftsOnly !== null">
+        <p id="mcp-create-drafts">{{ 'mcpDrafts.title' | transloco }}</p>
+        <mat-radio-group
+          class="mcp-create-drafts"
+          aria-labelledby="mcp-create-drafts"
+          [value]="draftsOnly"
+          (change)="draftsOnly = $event.value">
+          <mat-radio-button [value]="true" data-testid="mcp-create-drafts-only">
+            {{ 'mcpDrafts.prepares' | transloco }}
+          </mat-radio-button>
+          <mat-radio-button
+            [value]="false"
+            data-testid="mcp-create-drafts-live">
+            {{ 'mcpDrafts.changes' | transloco }}
+          </mat-radio-button>
+        </mat-radio-group>
+        <p class="mcp-hint">
+          {{
+            (draftsOnly ? 'mcpDrafts.preparesHint' : 'mcpDrafts.changesHint')
+              | transloco
+          }}
+        </p>
+      </div>
     </div>
   </df-disclosure>
 
-  <div class="mcp-create-reach" *ngIf="reach" role="status">
-    <p data-testid="mcp-create-reach">{{ reach }}</p>
-    <df-mcp-personal
-      [tables]="personal"
-      [maskingOn]="maskingOn"
-      [withApi]="selected.size > 1"></df-mcp-personal>
-  </div>
   <p
     *ngIf="instanceLoaded"
     class="mcp-create-consequence"
     data-testid="mcp-create-consequence">
     {{ consequenceMain() }}
   </p>
-  <p class="mcp-hint" *ngIf="reach">
-    search and fetch, which ChatGPT asks for, return nothing yet.
+  <p
+    *ngIf="instanceLoaded && toolNames() as tools"
+    class="mcp-create-names"
+    data-testid="mcp-create-tool-names">
+    <code>{{ tools.names.join(', ') }}</code
+    ><ng-container *ngIf="tools.more"> and {{ tools.more }} more</ng-container>
   </p>
+
+  <df-mcp-personal
+    *ngIf="reach"
+    class="mcp-create-warn"
+    [tables]="personal"
+    [masked]="masked"
+    [client]="subject"
+    [withApi]="selected.size > 1"
+    [link]="!asksValues"></df-mcp-personal>
 
   <div class="df-actions">
     <df-alert
@@ -302,11 +414,27 @@
       mat-flat-button
       color="primary"
       type="submit"
-      [disabled]="!instanceLoaded"
+      [disabled]="!instanceLoaded || reading"
       [attr.aria-disabled]="saving || null"
       data-testid="mcp-create-submit">
-      {{ saving ? 'Creating…' : 'Create MCP server' }}
+      {{ saving ? 'Creating…' : connectLabel }}
     </button>
     <button mat-button type="button" (click)="cancel()">Cancel</button>
+    <p
+      class="mcp-create-reach"
+      role="status"
+      *ngIf="reach"
+      data-testid="mcp-create-reach">
+      {{ reach }}
+      <span *ngIf="goes as to" data-testid="mcp-goes-to">{{
+        to.key | transloco: to.params
+      }}</span>
+      <span
+        class="mcp-create-admin"
+        *ngIf="adminReach"
+        data-testid="mcp-create-admin-reach"
+        >{{ adminReach }}</span
+      >
+    </p>
   </div>
 </form>

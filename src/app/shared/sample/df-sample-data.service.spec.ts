@@ -33,7 +33,7 @@ describe('DfSampleDataService', () => {
   const fail = (request: TestRequest) =>
     request.flush(null, { status: 500, statusText: 'x' });
 
-  it('makes the API, both tables and their rows, step by step', () => {
+  it('makes the API, both tables and their rows, and has them scanned', async () => {
     const done = jest.fn();
     service.create().subscribe(done);
     expect(service.step()).toBe('api');
@@ -49,6 +49,16 @@ describe('DfSampleDataService', () => {
     members.flush({ resource: [] });
     expect(service.step()).toBe('claims');
     next('POST', 'sample_claims/_table/claims').flush({ resource: [] });
+    expect(service.step()).toBe('scan');
+    await import('../access/df-personal-columns.service');
+    await new Promise(resolve => setTimeout(resolve));
+    const scan = next('POST', 'system/data_masking/scan');
+    expect(scan.request.body).toEqual({
+      service: 'sample_claims',
+      made_up: true,
+    });
+    // A server that masks nothing: the sample is there all the same.
+    scan.flush(null, { status: 404, statusText: 'x' });
     expect(done).toHaveBeenCalledWith({ id: 40, name: 'sample_claims' });
     expect(service.step()).toBeNull();
   });
@@ -65,7 +75,7 @@ describe('DfSampleDataService', () => {
   const expectCleanUp = () => {
     fail(next('DELETE', 'sample_claims/_schema/claims'));
     next('DELETE', 'sample_claims/_schema/members').flush({});
-    next('DELETE', 'system/service/40').flush({});
+    next('DELETE', 'system/service/40?sample_file=true').flush({});
   };
 
   it('removes the API again when a table did not come back', () => {

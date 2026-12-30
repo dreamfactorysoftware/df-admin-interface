@@ -1,0 +1,32 @@
+// Words somebody wrote, each with what it was taken for below it.
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+
+  > span {
+    display: inline-flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  b {
+    border-bottom: 1px solid var(--df-text);
+    font: var(--df-type-body);
+    overflow-wrap: anywhere;
+  }
+
+  b.plain {
+    border-color: transparent;
+    color: var(--df-text-2);
+  }
+
+  b.lost {
+    border-bottom-style: dashed;
+  }
+
+  em {
+    color: var(--df-text-2);
+    font: var(--df-type-small);
+  }
+}

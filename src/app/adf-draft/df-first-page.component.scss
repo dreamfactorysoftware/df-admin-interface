@@ -1,0 +1,204 @@
+@use '../../styles/screens' as *;
+
+:host {
+  // The black band runs to the edge of the window.
+  --edge: var(--df-page-edge);
+}
+
+table {
+  width: 100%;
+  margin-top: var(--df-gap-block);
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+th,
+td {
+  box-sizing: border-box;
+  height: var(--df-row-dense);
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
+  border-bottom: 1px solid var(--df-border);
+  font: var(--df-type-body);
+  text-align: left;
+  vertical-align: middle;
+}
+
+thead th {
+  padding-bottom: var(--df-gap-control);
+  border-bottom-color: var(--df-text);
+  vertical-align: top;
+}
+
+tbody th {
+  color: var(--df-text-2);
+  overflow-wrap: anywhere;
+}
+
+small,
+.note {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+
+.note {
+  margin-left: var(--df-gap-word);
+}
+
+small {
+  display: block;
+  font: var(--df-type-small);
+}
+
+// What the whole page is about, so it may be read from further away.
+.example :is(th, td) {
+  height: var(--df-row);
+}
+
+.example td {
+  font: var(--df-type-lead);
+}
+
+.black {
+  th {
+    color: var(--df-text);
+  }
+
+  .bar {
+    position: relative;
+    padding-left: var(--df-gap-control);
+    /* design: the line inside the black band is black */
+    border-color: var(--df-cover);
+    background: var(--df-cover);
+    color: var(--df-cover-text);
+
+    &:last-child {
+      padding-left: 0;
+      /* design: the black band goes on to the edge */
+      box-shadow: var(--edge) 0 0 var(--df-cover);
+    }
+  }
+}
+
+.ways {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--df-gap-section);
+  margin-top: var(--df-gap-section);
+
+  section:only-child {
+    grid-column: 1 / -1;
+    max-width: var(--df-measure);
+  }
+}
+
+section {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--df-gap-item);
+
+  .df-field,
+  .df-form,
+  .box,
+  .which {
+    width: 100%;
+  }
+}
+
+.df-form span::first-letter {
+  text-transform: uppercase;
+}
+
+.which .actions {
+  margin-top: var(--df-gap-control);
+}
+
+.type {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--df-gap-word);
+}
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+  align-items: center;
+  color: var(--df-text-2);
+
+  .df-link {
+    min-height: var(--df-control-word);
+    align-content: center;
+    color: var(--df-text);
+  }
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--df-gap-word);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--df-gap-block);
+  margin: var(--df-gap-block) 0 var(--df-gap-item);
+
+  .words:not(.box) {
+    margin-top: var(--df-gap-word);
+  }
+}
+
+// What was read from a pasted connection.
+.box {
+  box-sizing: border-box;
+  padding: var(--df-inset);
+  border: 1px solid var(--df-border);
+  background: var(--df-field);
+}
+
+.words {
+  color: var(--df-text);
+}
+
+.now {
+  margin-top: var(--df-gap-section);
+}
+
+@include phone {
+  .ways,
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  // Three of the five: the row in words, what I get, and what an agent gets.
+  .example {
+    th:nth-child(n + 4),
+    td:nth-child(n + 4),
+    .bar:last-child {
+      display: none;
+    }
+
+    td {
+      font: var(--df-type-body);
+    }
+
+    .bar {
+      /* design: the black band goes on to the edge */
+      box-shadow: var(--edge) 0 0 var(--df-cover);
+    }
+  }
+
+  .now {
+    tr:not(.rows) > th:nth-child(2),
+    tr:not(.rows) > td:nth-child(2) {
+      display: none;
+    }
+  }
+
+  section .mat-mdc-unelevated-button {
+    width: 100%;
+  }
+}

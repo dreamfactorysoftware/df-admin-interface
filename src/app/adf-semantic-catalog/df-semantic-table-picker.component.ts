@@ -56,7 +56,7 @@ import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
         autocomplete="off"
         spellcheck="false"
         [id]="inputId"
-        [class.sem-table-picker__name]="!labels[value]"
+        [class.df-name]="!labels[value]"
         [attr.aria-label]="label"
         [attr.data-testid]="testId"
         [name]="name"
@@ -87,9 +87,7 @@ import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
             *ngFor="let t of matches"
             [value]="t"
             (mousedown)="$event.preventDefault()"
-            ><span [class.sem-table-picker__name]="!labels[t]">{{
-              shown(t)
-            }}</span
+            ><span [class.df-name]="!labels[t]">{{ shown(t) }}</span
             ><span class="sem-table-picker__about" *ngIf="descriptions[t]">{{
               descriptions[t]
             }}</span></mat-option
@@ -110,6 +108,8 @@ import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
   `,
   styles: [
     `
+      @use '../../styles/drawings' as *;
+
       :host {
         display: block;
         min-width: 0;
@@ -117,28 +117,23 @@ import { TABLE_PICKER_LIMIT, filterTables } from './semantic-catalog';
       .sem-table-picker {
         width: 100%;
       }
-      /* The same triangle as in a mat-select. */
+      /* The same arrow as in a select. */
       .sem-table-picker__arrow {
         display: block;
-        padding: 16px 16px 16px 8px;
+        /* The field brings its own edge. */
+        padding-left: var(--df-gap-control);
       }
       .sem-table-picker__arrow::before {
         display: block;
-        width: 10px;
-        height: 5px;
-        background: var(--mat-select-enabled-arrow-color);
-        clip-path: polygon(0 0, 100% 0, 50% 100%);
+        @include arrow;
+        @include arrow-down;
         content: '';
-      }
-      .sem-table-picker__name:not(:placeholder-shown) {
-        font-family: var(--df-font-mono);
       }
       .sem-table-picker__about {
         display: -webkit-box;
         overflow: hidden;
         color: var(--df-text-2);
-        font-size: var(--df-font-size-xs);
-        line-height: var(--df-lh-base);
+        font: var(--df-type-note);
         overflow-wrap: anywhere;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 3;

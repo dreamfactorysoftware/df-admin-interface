@@ -23,7 +23,10 @@ import {
 } from './services/data-explorer.service';
 import { DfDataGridComponent } from './df-data-grid.component';
 import { DfDatabaseProblemComponent } from './df-database-problem.component';
+import { forgetShown } from './shown-values';
 import { DfNoTablesComponent } from './df-no-tables.component';
+import { costsPerUse } from 'src/app/shared/rules/charged';
+import { isLeaving } from 'src/app/shared/utilities/route';
 
 /** The database this browser opened last. */
 const LAST_KEY = 'df-data-explorer-service';
@@ -31,7 +34,7 @@ const LAST_KEY = 'df-data-explorer-service';
 /**
  * Databases, then their tables, then rows. The URL holds the place
  * (`?service=&table=&filter=`), so a reload, a shared link and the browser's
- * back button all work.
+ * back button all work. Rows are only read of a table that somebody chose.
  */
 @Component({
   selector: 'df-data-explorer',
@@ -72,7 +75,7 @@ export class DfDataExplorerComponent
   shownDatabases: DatabaseService[] = [];
   shownTables: TableInfo[] = [];
 
-  /** Opened without a place in the URL: go on to the first table. */
+  /** Opened without a place in the URL: go on to the tables of a database. */
   opening = false;
 
   private request?: Subscription;
@@ -110,6 +113,7 @@ export class DfDataExplorerComponent
       this.service = service;
       this.table = q.get('table') ?? '';
       this.filter = q.get('filter') ?? undefined;
+      this.askReaders = q.has('readers');
       this.nameService();
       if (changed) {
         this.tables = null;
@@ -126,6 +130,9 @@ export class DfDataExplorerComponent
     });
   }
 
+  /** The link asks who can read the table. */
+  askReaders = false;
+
   ngAfterViewInit(): void {
     // The rows scroll inside the grid, so the explorer takes the height that
     // is left in the window.
@@ -141,6 +148,7 @@ export class DfDataExplorerComponent
   }
 
   ngOnDestroy(): void {
+    forgetShown();
     this.destroy$.next();
     this.destroy$.complete();
     this.request?.unsubscribe();
@@ -165,10 +173,8 @@ export class DfDataExplorerComponent
             this.loading = false;
             this.search(this.query);
             localStorage.setItem(LAST_KEY, this.service);
-            if (this.opening) {
-              this.opening = false;
-              if (tables.length) this.go(this.service, tables[0].name);
-            }
+            // Rows are read when somebody chooses a table, not before.
+            this.opening = false;
           },
           error: failed,
         })
@@ -176,10 +182,12 @@ export class DfDataExplorerComponent
           next: databases => {
             this.setDatabases(databases);
             const last = localStorage.getItem(LAST_KEY);
+            // One that can cost money opens when somebody chooses it.
+            const free = databases.filter(d => !costsPerUse(d));
             const first =
-              databases.find(d => d.name === last) ??
-              databases.find(d => d.createdById) ??
-              databases[0];
+              free.find(d => d.name === last) ??
+              free.find(d => d.createdById) ??
+              free[0];
             if (this.opening && first) {
               // Still loading: its tables come next.
               this.go(first.name);
@@ -212,10 +220,11 @@ export class DfDataExplorerComponent
   }
 
   /** Steps the page takes by itself leave no entry in the history. */
-  private go(service: string, table?: string): void {
+  private go(service: string): void {
+    if (isLeaving(this.router)) return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { service, table },
+      queryParams: { service },
       replaceUrl: true,
     });
   }

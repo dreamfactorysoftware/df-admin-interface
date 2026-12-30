@@ -1,0 +1,42 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.all,
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  min-height: var(--df-row);
+  margin: 0;
+}
+.name {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding-block: var(--df-gap-control);
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+}
+.all mat-checkbox {
+  flex: 1 1 240px;
+}
+.acts {
+  display: inline-flex;
+  gap: var(--df-gap-item);
+}
+.said {
+  color: var(--df-text-2);
+}
+.wrong {
+  margin: var(--df-gap-control) 0 0;
+}

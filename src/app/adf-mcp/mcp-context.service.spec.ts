@@ -39,7 +39,27 @@ describe('identitiesOf', () => {
   });
 
   it('does not use a key that is off', () => {
-    expect(list([role(1)], [key(1, { active: false })])[0].apiKey).toBe('');
+    const [off] = list([role(1)], [key(1, { active: false })]);
+    expect(off).toMatchObject({ apiKey: '', stopped: true, keyId: 5 });
+    expect(identityLabel(off)).toBe('Portal, as role 1 (stopped)');
+    // Another key of the same role runs: nothing has to be started.
+    const both = [key(1, { active: false }), key(1, { keyId: 6 })];
+    expect(list([role(1)], both).map(i => i.keyId)).toEqual([6]);
+  });
+
+  it('has the name of a key that ends by itself, and when it ends', () => {
+    const ends = new Date();
+    const ending = new Map([['agent:1', { name: 'Helper', ends }]]);
+    const [found] = identitiesOf(
+      9,
+      true,
+      [role(1)],
+      [key(1, { name: 'Helper', agentId: 1 })],
+      new Map([[9, 'agent']]),
+      ending
+    );
+    expect(found).toMatchObject({ keyName: 'Helper', ends });
+    expect(list([role(1)], [key(1)])[0]).not.toHaveProperty('ends');
   });
 
   it('says a name once when key and role share it', () => {
@@ -57,14 +77,14 @@ describe('personalText', () => {
 
   it('names the columns of a single table', () => {
     expect(personalText([table('members')], false, false)).toBe(
-      'members holds personal data (email), readable in full.'
+      'members holds personal data (email). The client gets the real values.'
     );
   });
 
-  it('says that it is masked, or only that it is there', () => {
+  it('says that it is covered, or only that it is there', () => {
     const two = [table('a'), table('b')];
     expect(personalText(two, true, true)).toBe(
-      'Personal data in claims.a and claims.b is masked for agents.'
+      'The client gets the personal data in claims.a and claims.b covered.'
     );
     expect(personalText(two, null, false)).toBe('a and b hold personal data.');
     expect(personalText([], false, false)).toBe('');

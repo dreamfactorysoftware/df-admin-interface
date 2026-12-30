@@ -1,10 +1,21 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Injectable, inject } from '@angular/core';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  take,
+  throwError,
+} from 'rxjs';
 import {
   maskingNoteFor,
   readMaskingNotice,
 } from 'src/app/adf-data-explorer/masking-notice';
+import { reaches } from 'src/app/shared/access/access-rule';
+import { DfCallersService } from 'src/app/shared/access/df-callers.service';
 import { BASE_URL } from 'src/app/shared/constants/urls';
 import { parseMcpConfig } from 'src/app/adf-mcp/mcp-effective';
 import {
@@ -14,6 +25,7 @@ import {
 } from 'src/app/shared/utilities/http-contexts';
 import {
   AiConnectionRow,
+  PlannedTools,
   SemanticDefinition,
   SemanticDraftReport,
   SemanticDraftRequest,
@@ -51,6 +63,8 @@ interface SchemaName {
   alias?: string | null;
 }
 
+const ROLES_ASKED = 5;
+
 const apiName = (o: SchemaName) => o.alias || o.name;
 
 /**
@@ -59,12 +73,22 @@ const apiName = (o: SchemaName) => o.alias || o.name;
  * resolvers read). Catalog calls are toast-off: every failure is shown
  * inline next to what caused it, using the server's 400 message.
  */
+/** More different values than this are no list of codes. */
+const MOST_VALUES = 12;
+
+export interface ColumnValues {
+  values: Array<{ value: string; count: number }>;
+  more: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SemanticCatalogApiService {
   private readonly base = `${BASE_URL}/system/semantic`;
 
   /** Database names of aliased tables, per service: _schema/{table} needs them. */
   private tableNames: Record<string, Map<string, string>> = {};
+
+  private readonly callers = inject(DfCallersService);
 
   constructor(private http: HttpClient) {}
 
@@ -264,12 +288,102 @@ export class SemanticCatalogApiService {
               label: s.label || s.name,
               isActive: s.isActive !== false,
               semanticCatalog: cfg.semanticCatalog,
+              semanticTools: cfg.semanticTools,
+              hasLookup: ![...cfg.disabledTools].some(tool =>
+                tool.endsWith('get_semantics')
+              ),
               exposes: unscoped ? null : names,
             };
           })
         ),
         catchError(() => of(null))
       );
+  }
+
+  /**
+   * How many tools an agent has on this server now and once these entries are
+   * approved. Asked for a few roles that read the database, as one of them may
+   * get nothing new. Null where nothing changes, or where the server cannot
+   * say it beforehand.
+   */
+  plannedTools(
+    server: SemanticMcpServer,
+    service: string,
+    ids: number[]
+  ): Observable<PlannedTools | null> {
+    const ask = (role: number): Observable<PlannedTools | null> =>
+      this.http
+        .get<{
+          count?: number;
+          planned?: { count: number; added: unknown[] };
+        }>('/_internal/ai/mcp-catalog', {
+          params: {
+            service: server.name,
+            role_id: String(role),
+            semantic_catalog: 'true',
+            approve: ids.join(','),
+          },
+          context: silent(),
+        })
+        .pipe(
+          map(({ count, planned }) =>
+            planned?.added?.length && typeof count === 'number'
+              ? { server: server.label, from: count, to: planned.count }
+              : null
+          ),
+          catchError(() => of(null))
+        );
+    return this.rolesReading(service).pipe(
+      switchMap(some => (some.length ? forkJoin(some.map(ask)) : of([]))),
+      map(all => all.find(one => one) ?? null),
+      catchError(() => of(null))
+    );
+  }
+
+  /** A few of the roles whose keys read the database. */
+  private rolesReading(service: string): Observable<number[]> {
+    return this.callers.all().pipe(
+      take(1),
+      map(callers => {
+        const roles = callers
+          .filter(
+            ({ active, roleActive, rows }) =>
+              active && roleActive && reaches(rows, service)
+          )
+          .flatMap(({ roleId }) => (roleId === null ? [] : [roleId]));
+        return [...new Set(roles)].slice(0, ROLES_ASKED);
+      })
+    );
+  }
+
+  /** The tool that hands the catalog out there. Null where no role reads the
+   *  database, or where the catalog is no tool of its own. */
+  catalogTool(
+    server: SemanticMcpServer,
+    service: string
+  ): Observable<string | null> {
+    return this.rolesReading(service).pipe(
+      switchMap(([role]) =>
+        role === undefined
+          ? of(null)
+          : this.http
+              .get<{ tools?: Array<{ name: string }> }>(
+                '/_internal/ai/mcp-catalog',
+                {
+                  params: { service: server.name, role_id: String(role) },
+                  context: silent(),
+                }
+              )
+              .pipe(
+                map(
+                  ({ tools }) =>
+                    tools?.find(({ name }) => name.endsWith('get_semantics'))
+                      ?.name ?? null
+                )
+              )
+      ),
+      catchError(() => of(null))
+    );
   }
 
   /** Turn one MCP service's catalog switch; nothing else in its config changes. */
@@ -279,6 +393,87 @@ export class SemanticCatalogApiService {
       { config: { semantic_catalog: on } },
       { context: toastOff() }
     );
+  }
+
+  /**
+   * The different values of a column with their number of rows, the most first.
+   * Null when they could not be read; `more` when there are too many to list.
+   */
+  values(
+    service: string,
+    table: string,
+    field: string
+  ): Observable<ColumnValues | null> {
+    return this.http
+      .get<{ resource?: Array<Record<string, unknown>> }>(
+        `${BASE_URL}/${encodeURIComponent(service)}/_table/${encodeURIComponent(table)}`,
+        {
+          params: {
+            fields: `${field},COUNT(${field})`,
+            group: field,
+            limit: MOST_VALUES + 1,
+          },
+          // Columns keep the names they have in the database.
+          context: silent().set(VERBATIM_KEYS, true),
+        }
+      )
+      .pipe(
+        map(res => {
+          const rows = res?.resource ?? [];
+          return {
+            more: rows.length > MOST_VALUES,
+            values: rows
+              .filter(row => row[field] !== null && row[field] !== undefined)
+              .map(row => ({
+                value: String(row[field]),
+                count: Number(
+                  Object.entries(row).find(([name]) => name !== field)?.[1] ?? 0
+                ),
+              }))
+              .sort((a, b) => b.count - a.count),
+          };
+        }),
+        catchError(() => of(null))
+      );
+  }
+
+  /** Lets roles read what the catalog is sent with, and nothing else. */
+  allowSpec(service: string, roleIds: number[]): Observable<unknown> {
+    return this.http
+      .get<{
+        resource?: Array<{ id: number; name: string }>;
+      }>(`${BASE_URL}/system/service`, {
+        params: { fields: 'id,name', limit: '1000' },
+        context: toastOff(),
+      })
+      .pipe(
+        switchMap(res => {
+          const id = res?.resource?.find(
+            ({ name }) => name.toLowerCase() === service.toLowerCase()
+          )?.id;
+          if (!id) return throwError(() => new Error(service));
+          return forkJoin(
+            roleIds.map(role =>
+              this.http.patch(
+                `${BASE_URL}/system/role/${role}`,
+                {
+                  role_service_access_by_role_id: [
+                    {
+                      service_id: id,
+                      component: '_spec',
+                      verb_mask: 1,
+                      requestor_mask: 1,
+                      filters: [],
+                      filter_op: 'AND',
+                    },
+                  ],
+                },
+                { context: toastOff() }
+              )
+            )
+          );
+        })
+      );
   }
 
   /** The REST request behind an entry, with its params filled in. */

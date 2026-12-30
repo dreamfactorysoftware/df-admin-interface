@@ -8,7 +8,7 @@
       <div class="df-form">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'scheduler.form.label.name' | transloco }}</mat-label>
-          <input matInput formControlName="name" required />
+          <input matInput class="df-name" formControlName="name" required />
           <mat-error>{{ errorOf('name') | transloco }}</mat-error>
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -30,7 +30,7 @@
                   trackBy: trackById
                 "
                 [value]="service.id"
-                >{{ service.name }}</mat-option
+                ><span class="df-name">{{ service.name }}</span></mat-option
               >
             </mat-select>
             <mat-error>{{ errorOf('serviceId') | transloco }}</mat-error>
@@ -95,14 +95,16 @@
             <mat-label>{{
               'scheduler.form.label.appId' | transloco
             }}</mat-label>
-            <mat-select formControlName="appId">
+            <mat-select
+              formControlName="appId"
+              [placeholder]="'scheduler.form.none' | transloco">
               <mat-option [value]="null">{{
                 'scheduler.form.none' | transloco
               }}</mat-option>
               <mat-option
                 *ngFor="let app of runAsApps; trackBy: trackById"
                 [value]="app.id"
-                >{{ app.name }}</mat-option
+                ><span class="df-name">{{ app.name }}</span></mat-option
               >
             </mat-select>
             <mat-hint>{{ 'scheduler.form.appHint' | transloco }}</mat-hint
@@ -129,9 +131,9 @@
             <mat-error>{{ errorOf('userId') | transloco }}</mat-error>
           </mat-form-field>
         </div>
-        <mat-slide-toggle color="primary" formControlName="active">{{
+        <mat-checkbox formControlName="active">{{
           'scheduler.form.label.active' | transloco
-        }}</mat-slide-toggle>
+        }}</mat-checkbox>
       </div>
       <div class="df-actions">
         <df-alert
@@ -238,7 +240,7 @@
               <td class="fit">
                 <button
                   type="button"
-                  mat-stroked-button
+                  mat-button
                   *ngIf="run.output"
                   [attr.aria-expanded]="expandedRuns.has(run.id)"
                   (click)="toggleRun(run.id)">

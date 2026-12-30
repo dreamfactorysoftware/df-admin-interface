@@ -11,6 +11,7 @@
     {{ emptyStateActionLabel || 'create' | transloco }}
   </button>
   <ng-content select="[topActions]"></ng-content>
+  <df-only-these (ids)="showOnly($event)"></df-only-these>
   <ng-container *ngIf="!isEmpty">
     <ng-container *ngIf="accessUsage as usage">
       <mat-form-field
@@ -19,11 +20,13 @@
         data-testid="access-usage-filter"
         appearance="outline"
         subscriptSizing="dynamic">
-        <mat-label>{{ usage.label | transloco }}</mat-label>
-        <mat-select [formControl]="usage.filter">
-          <mat-select-trigger>{{
-            usage.chosenLabel | transloco
-          }}</mat-select-trigger>
+        <mat-select
+          [formControl]="usage.filter"
+          [aria-label]="usage.label | transloco">
+          <mat-select-trigger
+            >{{ usage.label | transloco }}:
+            {{ usage.chosenLabel | transloco }}</mat-select-trigger
+          >
           <mat-option
             *ngFor="let option of usage.filterOptions"
             [value]="option.value">
@@ -46,6 +49,10 @@
         [formControl]="currentFilter" />
     </mat-form-field>
   </ng-container>
+</div>
+<div *ngIf="stopped as key" class="stopped" data-testid="key-just-stopped">
+  <span>{{ 'apps.watch.isStopped' | transloco: { name: key.name } }}</span>
+  <df-key-watch [key]="key"></df-key-watch>
 </div>
 <mat-progress-bar
   *ngIf="tableState === 'loading'"
@@ -85,6 +92,7 @@
   <table
     mat-table
     [dataSource]="dataSource"
+    [trackBy]="trackRow"
     matSort
     (matSortChange)="announceSortChange($event)">
     <ng-container *ngFor="let column of columns">
@@ -95,7 +103,6 @@
           mat-header-cell
           *matHeaderCellDef
           mat-sort-header
-          class="df-eyebrow"
           [class.wide-only]="isWide(column.columnDef)"
           [attr.sortActionDescription]="
             sortDescription(column.header!) | async
@@ -110,8 +117,8 @@
             <ng-container *ngSwitchCase="'active'">
               <ng-container
                 *ngTemplateOutlet="
-                  light;
-                  context: { $implicit: row, words: true }
+                  keyState;
+                  context: { $implicit: row }
                 "></ng-container>
             </ng-container>
             <ng-container *ngSwitchCase="'role'">
@@ -121,6 +128,7 @@
                   '/api-connections/role-based-access',
                   row.roleId,
                 ]"
+                class="df-link df-name"
                 (click)="$event.stopPropagation()"
                 >{{ row.role }}</a
               >
@@ -129,18 +137,30 @@
               }}</ng-container>
             </ng-container>
             <span *ngSwitchCase="'apiKey'" class="key">
-              <df-secret [value]="row.apiKey"></df-secret>
+              <code
+                data-testid="api-key-value"
+                [class.covered]="!isShown(row)"
+                >{{ keyText(row) }}</code
+              >
               <button
                 *ngIf="row.apiKey"
-                mat-icon-button
+                mat-button
                 type="button"
-                data-testid="api-key-copy"
+                data-testid="api-key-show"
                 [attr.aria-label]="
-                  'apps.key.copyOf' | transloco: { name: row.name }
+                  (isShown(row) ? 'apps.key.hideOf' : 'apps.key.showOf')
+                    | transloco: { name: row.name }
                 "
-                (click)="copyKey(row); $event.stopPropagation()">
-                <mat-icon svgIcon="content_copy"></mat-icon>
+                (click)="toggleKey(row); $event.stopPropagation()">
+                {{ (isShown(row) ? 'hide' : 'show') | transloco }}
               </button>
+              <df-copy
+                *ngIf="row.apiKey"
+                testId="api-key-copy"
+                [text]="row.apiKey"
+                [name]="
+                  'apps.key.of' | transloco: { name: row.name }
+                "></df-copy>
             </span>
             <ng-container *ngSwitchCase="'tokens'">
               <span *ngIf="row.tokens !== null; else none" class="df-numeric">{{
@@ -155,43 +175,110 @@
               >
             </ng-container>
             <ng-container *ngSwitchCase="'calls'">
-              <span
-                *ngIf="column.cell?.(row) as calls; else none"
-                class="df-numeric"
-                >{{ $any(calls) | number }}</span
-              >
+              <ng-container *ngIf="calls; else counted">
+                <ng-container
+                  *ngIf="callCells.get(row.id) as cell; else tested">
+                  <a
+                    class="df-numeric"
+                    routerLink="/activity"
+                    [queryParams]="{ key: row.id, tests: noTests }"
+                    [attr.data-testid]="'key-calls-' + row.id"
+                    [attr.aria-label]="
+                      'apps.facts.callsOf'
+                        | transloco: { name: row.name, count: cell.calls }
+                    "
+                    (click)="$event.stopPropagation()"
+                    >{{ cell.calls }}</a
+                  >
+                  <a
+                    *ngIf="cell.refused"
+                    class="refused"
+                    routerLink="/activity"
+                    [queryParams]="{
+                      key: row.id,
+                      outcome: 'refused',
+                      tests: noTests,
+                    }"
+                    data-testid="key-refused-count"
+                    (click)="$event.stopPropagation()"
+                    >{{
+                      'apps.facts.refusedToo'
+                        | transloco: { count: cell.refused }
+                    }}</a
+                  >
+                  <a
+                    *ngIf="cell.limited"
+                    class="refused"
+                    routerLink="/activity"
+                    [queryParams]="{
+                      key: row.id,
+                      outcome: 'limited',
+                      tests: noTests,
+                    }"
+                    data-testid="key-limited-count"
+                    (click)="$event.stopPropagation()"
+                    >{{
+                      'apps.facts.limitedToo'
+                        | transloco: { count: cell.limited }
+                    }}</a
+                  >
+                </ng-container>
+              </ng-container>
+              <ng-template #tested>
+                <a
+                  *ngIf="onlyTested(row.id); else none"
+                  routerLink="/activity"
+                  [queryParams]="{ key: row.id, tests: 1 }"
+                  (click)="$event.stopPropagation()"
+                  >{{ 'apps.facts.tests' | transloco }}</a
+                >
+              </ng-template>
+              <ng-template #counted>
+                <ng-container *ngIf="calls === null">
+                  <span
+                    *ngIf="column.cell?.(row) as count; else none"
+                    class="df-numeric"
+                    >{{ $any(count) | number }}</span
+                  >
+                </ng-container>
+              </ng-template>
             </ng-container>
-            <df-access-usage-cell
-              *ngSwitchCase="'lastUsed'"
-              [usage]="accessUsage?.get(row.id)"
-              [staleDays]="accessUsage?.staleDays ?? null"
-              [trackingStartedAt]="
-                accessUsage?.trackingStartedAt ?? null
-              "></df-access-usage-cell>
+            <ng-container *ngSwitchCase="'lastUsed'">
+              <ng-container *ngIf="calls; else usedLast">
+                <ng-container *ngIf="lastText(row.id) as at; else none">{{
+                  at
+                }}</ng-container>
+              </ng-container>
+              <ng-template #usedLast>
+                <df-access-usage-cell
+                  *ngIf="calls === null"
+                  [usage]="accessUsage?.get(row.id)"
+                  [staleDays]="accessUsage?.staleDays ?? null"
+                  [trackingStartedAt]="
+                    accessUsage?.trackingStartedAt ?? null
+                  "></df-access-usage-cell>
+              </ng-template>
+            </ng-container>
             <ng-container *ngSwitchDefault>
               <ng-container *ngIf="column === titleColumn; else plain">
                 <span class="row-title"
-                  ><span class="narrow-only" *ngIf="activeColumn">
-                    <ng-container
-                      *ngTemplateOutlet="
-                        light;
-                        context: { $implicit: row, words: false }
-                      "></ng-container>
-                  </span>
-                  <a
+                  ><a
                     *ngIf="isClickable(row) && linkOf(row) as link; else plain"
-                    class="row-link"
+                    class="row-link df-link df-name"
                     [routerLink]="link"
                     (click)="$event.stopPropagation()"
                     >{{ cellText(column, row) }}</a
                   >
                 </span>
-                <ng-container *ngIf="stateOf(row) as state">
-                  <span class="narrow-only word" *ngIf="refuses(state)">{{
-                    'apps.state.' + state.word + '.word' | transloco
-                  }}</span>
-                </ng-container></ng-container
-              >
+                <ng-container *ngIf="knownState(row) as state">
+                  <span class="narrow-only" *ngIf="refuses(state)">
+                    <ng-container
+                      *ngTemplateOutlet="
+                        keyState;
+                        context: { $implicit: row }
+                      "></ng-container
+                  ></span> </ng-container
+              ></ng-container>
               <ng-template #plain>
                 <ng-container
                   *ngIf="cellText(column, row) as text; else none"
@@ -205,7 +292,7 @@
       <ng-container
         [matColumnDef]="column.columnDef"
         *ngIf="column.columnDef === 'meter'">
-        <th mat-header-cell *matHeaderCellDef class="df-eyebrow wide-only">
+        <th mat-header-cell *matHeaderCellDef class="wide-only">
           {{ column.header | transloco }}
         </th>
         <td mat-cell *matCellDef="let row" class="wide-only">
@@ -218,10 +305,16 @@
                 class="df-meter-fill"
                 [style.width.%]="row.meter.ratio * 100"></span>
             </span>
-            {{
-              'apps.virtualKey.meter'
-                | transloco: { used: row.meter.label, period: row.meter.period }
-            }}
+            <a
+              [routerLink]="['/api-security/rate-limiting', row.meter.id]"
+              data-testid="key-limit"
+              (click)="$event.stopPropagation()"
+              >{{
+                'apps.virtualKey.meter'
+                  | transloco
+                    : { used: row.meter.label, period: row.meter.period }
+              }}</a
+            >
           </span>
           <ng-template #noCap>{{
             'apps.virtualKey.noCap' | transloco
@@ -240,7 +333,7 @@
             (click)="$event.stopPropagation()"
             [attr.aria-label]="'actionsFor' | transloco: { name: rowName(row) }"
             type="button">
-            <fa-icon [icon]="faEllipsisV" size="xs"></fa-icon>
+            <mat-icon svgIcon="more_vert"></mat-icon>
           </button>
           <mat-menu #actionsMenu="matMenu">
             <button
@@ -254,9 +347,10 @@
               }}
             </button>
             <button
-              *ngFor="let action of actions.additional"
+              *ngFor="let action of menuActions"
               type="button"
               mat-menu-item
+              [class.df-menu-last]="action.label === 'delete'"
               (click)="action.function(row)"
               [disabled]="isActionDisabled(action, row)">
               {{ action.label | transloco }}
@@ -300,21 +394,21 @@
   </div>
 </div>
 
-<ng-template #light let-row let-words="words">
-  <span class="state" *ngIf="stateOf(row) as state">
-    <span
-      class="port"
-      [attr.data-st]="state.light"
-      [attr.role]="words ? null : 'img'"
-      [attr.aria-hidden]="words ? true : null"
-      [attr.aria-label]="
-        words ? null : ('apps.state.' + state.word + '.word' | transloco)
-      "
-      ><i class="lk"></i><i class="ac"></i
-    ></span>
-    <ng-container *ngIf="words">{{
-      'apps.state.' + state.word + '.word' | transloco
-    }}</ng-container>
-  </span>
+<p
+  *ngIf="calls?.since as since"
+  class="since wide-only"
+  data-testid="keys-refused-since">
+  {{ since }}
+</p>
+
+<ng-template #keyState let-row>
+  <ng-container *ngIf="knownState(row) as state"
+    >{{ 'apps.state.' + state.word + '.word' | transloco: { n: state.refused }
+    }}<i
+      *ngIf="squareOf(state) as tone"
+      class="df-square"
+      [class]="tone"
+      aria-hidden="true"></i
+  ></ng-container>
 </ng-template>
 <ng-template #none><span class="none">–</span></ng-template>

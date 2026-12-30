@@ -7,7 +7,7 @@
     class="catalog__error"
     role="alert"
     data-testid="semantic-error">
-    {{ loadError() }}
+    <p>{{ loadError() }}<i class="df-square no" aria-hidden="true"></i></p>
     <button mat-stroked-button type="button" (click)="retry()">
       {{ 'semanticCatalog.actions.retry' | transloco }}
     </button>
@@ -37,7 +37,7 @@
 
   <ng-container *ngSwitchCase="'ready'">
     <div class="bar" *ngIf="entries().length">
-      <label class="bar__search">
+      <label class="df-search bar__search">
         <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
         <input
           type="search"
@@ -53,8 +53,7 @@
         type="button"
         data-testid="semantic-page-menu"
         [matMenuTriggerFor]="pageMenu"
-        [attr.aria-label]="'semanticCatalog.actions.more' | transloco"
-        [matTooltip]="'semanticCatalog.actions.more' | transloco">
+        [attr.aria-label]="'semanticCatalog.actions.more' | transloco">
         <mat-icon svgIcon="more_vert"></mat-icon>
       </button>
       <mat-menu #pageMenu="matMenu" xPosition="before">
@@ -69,16 +68,20 @@
         <button
           mat-menu-item
           type="button"
-          data-testid="semantic-json-open"
-          (click)="openJson()">
-          {{ 'semanticCatalog.json.title' | transloco }}
-        </button>
-        <button
-          mat-menu-item
-          type="button"
           data-testid="semantic-export"
           (click)="exportJson()">
           {{ 'semanticCatalog.page.menu.export' | transloco }}
+        </button>
+        <button
+          *ngIf="deletable().length > 1 && !needle() && !bulk()"
+          mat-menu-item
+          type="button"
+          data-testid="semantic-delete-all"
+          (click)="deleteAll()">
+          {{
+            'semanticCatalog.actions.deleteAll'
+              | transloco: { count: deletable().length }
+          }}
         </button>
       </mat-menu>
     </div>
@@ -131,14 +134,6 @@
             </ng-container>
             <ng-template #idle>
               <button
-                *ngIf="deletable().length > 1 && !needle()"
-                mat-button
-                type="button"
-                data-testid="semantic-delete-all"
-                (click)="deleteAll()">
-                {{ 'semanticCatalog.actions.deleteAll' | transloco }}
-              </button>
-              <button
                 *ngIf="drafts().length > 1 && !needle()"
                 mat-stroked-button
                 type="button"
@@ -152,6 +147,27 @@
               <df-semantic-add [seeding]="seeding()" (add)="add($event)">
               </df-semantic-add>
             </ng-template>
+          </div>
+          <div class="side__tools" *ngIf="!drafts().length">
+            <button
+              *ngIf="comments() as count"
+              mat-flat-button
+              color="primary"
+              type="button"
+              data-testid="semantic-add-comments"
+              [attr.aria-disabled]="seeding() || null"
+              (click)="add('comments')">
+              {{
+                'semanticCatalog.page.' +
+                  (count === 1 ? 'useComment' : 'useComments')
+                  | transloco: { count }
+              }}
+            </button>
+            <df-semantic-add
+              [seeding]="seeding()"
+              [commentsBeside]="!!comments()"
+              (add)="add($event)">
+            </df-semantic-add>
           </div>
         </header>
 
@@ -174,14 +190,14 @@
           {{ 'semanticCatalog.page.noMatch' | transloco: { query: query() } }}
         </p>
 
-        <ng-container *ngIf="!drafts().length">
-          <df-semantic-add
-            layout="rows"
-            [comments]="comments()"
-            [seeding]="seeding()"
-            (add)="add($event)">
-          </df-semantic-add>
-        </ng-container>
+        <df-semantic-gaps
+          [startOpen]="costs() !== undefined && !drafts().length"
+          [costs]="costs() !== false"
+          [label]="label()"
+          [service]="service()"
+          [entries]="entries()"
+          (add)="openEditor('term', undefined, $event)">
+        </df-semantic-gaps>
       </section>
 
       <section
@@ -190,13 +206,6 @@
         data-testid="semantic-agents">
         <header class="side__head">
           <h2 id="semantic-agents" tabindex="-1">
-            <span
-              *ngIf="approved().length && sending() !== null"
-              class="port"
-              [attr.data-st]="sending() ? 'ok' : 'idle'"
-              aria-hidden="true"
-              ><i class="lk"></i><i class="ac"></i
-            ></span>
             {{ 'semanticCatalog.' + agentsTitle() | transloco }}
             <span class="count" *ngIf="approved().length">{{
               approved().length
@@ -208,9 +217,23 @@
             aria-labelledby="semantic-agents"
             [service]="service()"
             [servers]="servers"
+            [begun]="begun()"
             (switched)="switched($event)">
           </df-semantic-switches>
         </header>
+        <button
+          *ngIf="approved().length"
+          class="act json"
+          type="button"
+          data-testid="semantic-json-open"
+          (click)="openJson()">
+          {{ 'semanticCatalog.json.title' | transloco }}
+        </button>
+        <df-semantic-reach
+          [service]="service()"
+          [servers]="serving()"
+          [entries]="approvedEntries()">
+        </df-semantic-reach>
 
         <df-semantic-list
           *ngIf="approvedShown().length"

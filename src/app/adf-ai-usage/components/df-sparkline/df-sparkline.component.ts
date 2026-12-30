@@ -25,7 +25,7 @@ import {
     `
       :host {
         display: block;
-        height: 24px;
+        height: 24px; /* design: a picture, not a control */
       }
       svg {
         display: block;

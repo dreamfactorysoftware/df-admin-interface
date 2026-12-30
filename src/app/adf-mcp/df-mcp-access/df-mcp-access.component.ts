@@ -6,13 +6,19 @@
  * a role, add an existing one or edit a role's reach. Role writes are
  * immediate system/role saves — independent of the page's dirty bar.
  */
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { CommonModule } from '@angular/common';
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { forkJoin } from 'rxjs';
+import { exhaustMap, filter, forkJoin, of } from 'rxjs';
+import {
+  Connection,
+  connectionsOf,
+} from 'src/app/adf-data-explorer/table-readers';
+import { TableReadersService } from 'src/app/adf-data-explorer/services/table-readers.service';
 import { describeAccess } from 'src/app/shared/access/access-words';
 import {
   TranslatableText,
@@ -20,6 +26,7 @@ import {
 } from 'src/app/shared/utilities/access-usage';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
+import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
 import { AccessEditorMode, serverGrantRows, specsFor } from '../mcp-access';
 import {
   DfMcpAccessApiService,
@@ -31,6 +38,12 @@ import { McpContextService, savedApis } from '../mcp-context.service';
 import { McpBackendService } from '../mcp-effective';
 import { rowsThroughServer, toAccessRows } from '../mcp-reach';
 import { McpEditorStore } from '../mcp-store';
+import { DfCallerValuesComponent } from 'src/app/shared/access/df-caller-values.component';
+import {
+  DfRealValuesService,
+  RealValues,
+  Who,
+} from 'src/app/shared/access/df-real-values.service';
 import {
   DfMcpAccessEditorComponent,
   McpAccessEditorData,
@@ -45,6 +58,10 @@ export interface AccessListRow {
   denied: number;
   lastSeen: Date | null;
   keyName: string | null;
+  /** Its only keys are stopped. */
+  keyStopped?: boolean;
+  /** Keys and people that come in with this role. */
+  through?: string;
   /** False for ids mcp-access still reports but that were deleted ("#14"). */
   exists: boolean;
 }
@@ -60,7 +77,10 @@ export function buildAccessRows(
   roles: McpRole[],
   apps: McpApp[]
 ): AccessListRow[] {
-  const keyOf = (id: number) => apps.find(a => a.roleId === id)?.name ?? null;
+  const keyOf = (id: number) => {
+    const app = apps.find(a => a.roleId === id);
+    return { keyName: app?.name ?? null, keyStopped: !!app?.stopped };
+  };
   const out = new Map<number, AccessListRow>();
   for (const r of access?.roles ?? []) {
     out.set(r.role_id, {
@@ -70,7 +90,7 @@ export function buildAccessRows(
       requests: r.requests ?? 0,
       denied: r.denied ?? 0,
       lastSeen: parseDfDate(r.last_seen),
-      keyName: keyOf(r.role_id),
+      ...keyOf(r.role_id),
       exists: roles.some(x => x.id === r.role_id),
     });
   }
@@ -84,13 +104,27 @@ export function buildAccessRows(
       requests: 0,
       denied: 0,
       lastSeen: null,
-      keyName: keyOf(role.id),
+      ...keyOf(role.id),
       exists: true,
     });
   }
   return [...out.values()].sort((a, b) =>
     a.granted === b.granted ? b.requests - a.requests : a.granted ? -1 : 1
   );
+}
+
+/** "key Portal, Paula signed in", or the stopped key where nobody comes in. */
+export function throughRole(
+  row: Pick<AccessListRow, 'roleId' | 'keyName' | 'keyStopped'>,
+  connections: Connection[]
+): string {
+  const words = connections
+    .filter(c => c.roleIds.includes(row.roleId))
+    .map(c => (c.by === 'key' ? `key ${c.name}` : `${c.name} signed in`));
+  if (!words.length && row.keyName) {
+    words.push(`key ${row.keyName}${row.keyStopped ? ' (stopped)' : ''}`);
+  }
+  return words.join(', ');
 }
 
 interface RoleDoes {
@@ -108,6 +142,7 @@ interface RoleDoes {
     MatDialogModule,
     RouterLink,
     TranslocoPipe,
+    DfCallerValuesComponent,
   ],
   templateUrl: './df-mcp-access.component.html',
   styleUrls: ['./df-mcp-access.component.scss'],
@@ -124,13 +159,19 @@ export class DfMcpAccessComponent implements OnChanges {
   granting: number | null = null;
   /** Role -> what it can do through this server, per API. */
   does: Record<number, RoleDoes[]> = {};
+  /** Role -> somebody who comes in with it; they all get the same. */
+  who: Record<number, Who> = {};
+  private known: RealValues | null = null;
+  readonly admin: Who = { admin: null, ai: true };
   readonly trackByRole = (_: number, r: AccessListRow): number => r.roleId;
 
   constructor(
     private api: DfMcpAccessApiService,
     private dialog: MatDialog,
     private snackbar: DfSnackbarService,
-    private contexts: McpContextService
+    private contexts: McpContextService,
+    private readers: TableReadersService,
+    private values: DfRealValuesService
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -142,14 +183,32 @@ export class DfMcpAccessComponent implements OnChanges {
     if (id == null) return;
     this.loading = true;
     forkJoin({
-      access: this.api.access(id),
+      access: this.api.access(this.store.service),
       roles: this.api.roles(),
       apps: this.api.apps(),
-    }).subscribe(({ access, roles, apps }) => {
+      sources: this.readers.sources(true),
+      values: this.values.read(),
+    }).subscribe(({ access, roles, apps, sources, values }) => {
+      this.who = {};
+      this.known = values;
+      for (const caller of values?.callers ?? []) {
+        if (caller.roleId && caller.id.startsWith(`mcp:${id}:`)) {
+          this.who[caller.roleId] ??= { agent: caller.id };
+        }
+      }
       this.access = access;
       this.roles = roles;
       this.apps = apps;
-      this.rows = buildAccessRows(id, access, roles, apps);
+      const { savedCfg } = this.store;
+      const connections = connectionsOf(sources, {
+        name: this.store.service.name,
+        asksRole: savedCfg.requireRoleAccess,
+        takesKeys: savedCfg.allowApiKeyAuth,
+      });
+      this.rows = buildAccessRows(id, access, roles, apps).map(row => ({
+        ...row,
+        through: throughRole(row, connections),
+      }));
       this.loading = false;
       this.describe();
     });
@@ -236,21 +295,35 @@ export class DfMcpAccessComponent implements OnChanges {
       roles: this.roles,
       role: row ? this.roles.find(r => r.id === row.roleId) : undefined,
       grantedIds: new Set(this.granted.map(r => r.roleId)),
+      values: this.known,
     };
-    this.dialog
-      .open(DfMcpAccessEditorComponent, {
-        data,
-        width: '720px',
-        maxWidth: '95vw',
-        // Unsaved picks (and a shown-once key) must not vanish on a stray click.
-        disableClose: true,
-      })
-      .afterClosed()
-      .subscribe(saved => {
-        if (!saved) return;
-        this.contexts.load(this.store, true);
-        this.store.touch(); // Connect may now show a created key
-        this.load();
-      });
+    const ref = this.dialog.open(DfMcpAccessEditorComponent, {
+      data,
+      ...DF_DIALOG.middle,
+      // Unsaved picks must not vanish on a stray click or key.
+      disableClose: true,
+    });
+    const { componentInstance: editor } = ref;
+    ref
+      .keydownEvents()
+      .pipe(
+        filter(({ key }) => key === 'Escape' && !editor.saving),
+        exhaustMap(() =>
+          editor.unsaved
+            ? mcpConfirm(this.dialog, {
+                title: 'Leave without saving?',
+                text: 'What you chose for this role is lost.',
+                action: 'Leave',
+              })
+            : of(true)
+        )
+      )
+      .subscribe(leave => leave && ref.close(editor.done));
+    ref.afterClosed().subscribe(saved => {
+      if (!saved) return;
+      this.contexts.load(this.store, true);
+      this.store.touch(); // Connect may now show a created key
+      this.load();
+    });
   }
 }

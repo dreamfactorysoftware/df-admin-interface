@@ -23,30 +23,20 @@ const WAYS: Array<{ way: SemanticAddWay; label: string }> = [
   { way: 'import', label: 'page.ways.import' },
 ];
 
-/**
- * The ways to put something in the catalog: spelled out where there is room
- * (nothing waits for review), behind an Add button where there is not.
- */
+/** The ways to put something in the catalog, behind an Add button. */
 @Component({
   selector: 'df-semantic-add',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgIf, NgFor, MatButtonModule, MatMenuModule, TranslocoPipe],
   templateUrl: './df-semantic-add.component.html',
-  styleUrls: ['./df-semantic-add.component.scss'],
 })
 export class DfSemanticAddComponent {
-  @Input() layout: 'menu' | 'rows' = 'menu';
-  /** How many drafts the column comments would give; null = not known. */
-  @Input() comments: number | null = null;
+  /** The column comments have a button of their own next to this one. */
+  @Input() commentsBeside = false;
   /** The column comments are being added right now. */
   @Input() seeding = false;
   @Output() add = new EventEmitter<SemanticAddWay>();
 
-  blocked(way: SemanticAddWay) {
-    return way === 'comments' && this.seeding;
-  }
-
-  /** Always all of them: a way that came and went would look lost. */
   readonly ways = WAYS;
 }

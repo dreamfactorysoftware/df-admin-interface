@@ -1,0 +1,77 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+  scroll-margin-top: var(--df-gap-block);
+}
+
+section {
+  padding: 0 0 var(--df-gap-block);
+}
+
+// It stays in sight while one walks through a long table below it, where there
+// is room for both. Its height keeps the head of the table below it.
+@include roomy {
+  :host {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    margin: calc(-1 * var(--df-gap-block)) calc(-1 * var(--df-page-edge)) 0;
+    padding: var(--df-gap-block) var(--df-page-edge) 0;
+    background: var(--df-bg);
+  }
+}
+
+// A list of columns is longer than what can stay in sight.
+:host:has(df-cell-columns) {
+  position: static;
+}
+
+h1 {
+  text-wrap: pretty;
+}
+
+.made {
+  margin: var(--df-gap-word) 0 0;
+  font: var(--df-type-lead);
+  overflow-wrap: anywhere;
+
+  code {
+    font: var(--df-type-code);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  align-items: center;
+  min-height: var(--df-control);
+  margin-top: var(--df-gap-item);
+}
+
+.close {
+  align-self: flex-start;
+  margin-left: auto;
+}
+
+kbd {
+  margin-left: var(--df-gap-control);
+  padding: 0 var(--df-gap-word);
+  border: 1px solid var(--df-border-strong);
+  border-radius: var(--df-radius-sm);
+  font: var(--df-type-label);
+  text-transform: none;
+}
+/* A telephone has no such key. */
+@include touch {
+  kbd {
+    display: none;
+  }
+}
+
+@media print {
+  .actions {
+    display: none;
+  }
+}

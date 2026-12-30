@@ -10,9 +10,15 @@
       <mat-card-title role="heading" aria-level="1">
         {{ 'userManagement.login' | transloco }}
       </mat-card-title>
+      <mat-card-subtitle data-testid="login-about">
+        {{ 'userManagement.about' | transloco }}
+      </mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
-      <form name="login-form" [formGroup]="loginForm" (ngSubmit)="login()">
+      <form
+        name="login-form"
+        [formGroup]="loginForm"
+        (ngSubmit)="waiting === 'no' && login()">
         <mat-form-field appearance="outline" *ngIf="ldapServices.length">
           <mat-label>
             {{
@@ -84,9 +90,30 @@
             {{ 'userManagement.controls.password.errors.required' | transloco }}
           </mat-error>
         </mat-form-field>
-        <button mat-flat-button color="primary" type="submit">
-          {{ 'userManagement.login' | transloco }}
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          data-testid="login-submit"
+          [attr.aria-disabled]="waiting !== 'no' || null">
+          {{
+            (waiting === 'no'
+              ? 'userManagement.login'
+              : 'userManagement.loggingIn'
+            ) | transloco
+          }}
         </button>
+        <p role="status" data-testid="login-waits">
+          <ng-container *ngIf="waiting === 'long'"
+            >{{ 'userManagement.noAnswer' | transloco }}&ngsp;<button
+              type="button"
+              class="act"
+              data-testid="login-again"
+              (click)="login()">
+              {{ 'userManagement.again' | transloco }}
+            </button></ng-container
+          >
+        </p>
       </form>
       <ng-container
         *ngTemplateOutlet="
@@ -96,7 +123,7 @@
       <ng-container
         *ngTemplateOutlet="authServices; context: { services: samlServices }" />
       <div class="action-links">
-        <a mat-button [routerLink]="fpRoute" target="_self">{{
+        <a class="act" [routerLink]="fpRoute" target="_self">{{
           'userManagement.forgotPassword' | transloco
         }}</a>
       </div>

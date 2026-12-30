@@ -1,3 +1,5 @@
+import { DfServerAddressComponent } from 'src/app/shared/access/df-server-address.component';
+import { DfRequestTextComponent } from 'src/app/shared/components/df-request-text/df-request-text.component';
 import { Component, Inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,7 +19,6 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRadioModule } from '@angular/material/radio';
 import { NgIf, NgFor } from '@angular/common';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { DfProfileDetailsComponent } from '../../shared/components/df-profile-details/df-profile-details.component';
 import { DfAlertComponent } from '../../shared/components/df-alert/df-alert.component';
 import { DfErrorDetailComponent } from '../../shared/components/df-error-detail/df-error-detail.component';
@@ -43,7 +44,6 @@ import {
     DfErrorDetailComponent,
     ReactiveFormsModule,
     DfProfileDetailsComponent,
-    MatSlideToggleModule,
     NgIf,
     MatRadioModule,
     MatButtonModule,
@@ -56,6 +56,8 @@ import {
     DfLookupKeysComponent,
     RouterLink,
     DfPasswordToggleComponent,
+    DfRequestTextComponent,
+    DfServerAddressComponent,
     TranslocoPipe,
   ],
 })

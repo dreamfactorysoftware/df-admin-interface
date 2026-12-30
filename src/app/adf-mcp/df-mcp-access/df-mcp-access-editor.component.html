@@ -6,7 +6,6 @@
     <div mat-dialog-content>
       <p>Role {{ name }} can now connect.</p>
       <ng-container *ngIf="apiKey; else noKey">
-        <p>Copy the API key now. It is not shown again.</p>
         <div class="mcp-acc-keybox">
           <df-secret data-testid="mcp-access-key" [value]="apiKey"></df-secret>
           <button mat-stroked-button type="button" (click)="copyKey()">
@@ -19,10 +18,16 @@
         </p>
       </ng-container>
       <ng-template #noKey>
-        <p>The API key could not be created. Add one under API keys.</p>
+        <p *ngIf="unmasked; else keyFailed" role="alert">
+          It could not be covered, so it has no key yet. Its values are set
+          under Data masking.
+        </p>
+        <ng-template #keyFailed>
+          <p>The API key could not be created. Add one under API keys.</p>
+        </ng-template>
       </ng-template>
     </div>
-    <div mat-dialog-actions align="end">
+    <div mat-dialog-actions>
       <button
         mat-flat-button
         color="primary"
@@ -69,6 +74,16 @@
           data-testid="mcp-access-createkey">
           Also create an API key
         </mat-checkbox>
+        <span
+          class="mcp-hint"
+          *ngIf="
+            mode === 'create' &&
+            createKey &&
+            !data.store.savedCfg.allowApiKeyAuth
+          "
+          data-testid="mcp-access-lets-keys">
+          The server will accept API keys from then on.
+        </span>
 
         <a
           *ngIf="mode === 'edit' && data.role"
@@ -186,19 +201,26 @@
         </ng-container>
       </ng-container>
 
+      <div class="mcp-acc-values" *ngIf="values">
+        <span>Personal data</span>
+        <df-values-choice
+          [value]="values"
+          [locked]="!canGrant"
+          label="Personal data for this role"
+          (valueChange)="values = $event"></df-values-choice>
+      </div>
       <p class="mcp-acc-summary" data-testid="mcp-access-summary">
         {{ summaryText }}
       </p>
-      <p class="mcp-acc-error" role="alert" *ngIf="error">{{ error }}</p>
+      <p class="mcp-acc-error" role="alert" *ngIf="error">
+        {{ error | transloco }}
+      </p>
     </div>
 
-    <div mat-dialog-actions align="end">
+    <div mat-dialog-actions>
       <span class="mcp-foot-note" *ngIf="touchesApis">
         This changes the role everywhere, not only through MCP.
       </span>
-      <button mat-button type="button" (click)="dialogRef.close()">
-        Cancel
-      </button>
       <button
         mat-flat-button
         color="primary"
@@ -207,6 +229,9 @@
         [disabled]="!canSave"
         (click)="save()">
         {{ saving ? 'Saving…' : mode === 'create' ? 'Create role' : 'Save' }}
+      </button>
+      <button mat-button type="button" (click)="dialogRef.close()">
+        Cancel
       </button>
     </div>
   </ng-container>

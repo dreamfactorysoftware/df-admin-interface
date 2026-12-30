@@ -1,0 +1,82 @@
+@use '../../../styles/screens' as *;
+
+:host {
+  display: block;
+}
+table {
+  border-collapse: collapse;
+  max-width: 100%;
+}
+th,
+td {
+  padding: var(--df-gap-control) var(--df-gap-section) var(--df-gap-control) 0;
+  text-align: left;
+  vertical-align: baseline;
+  font-weight: 400;
+}
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+tbody th {
+  color: var(--df-text-2);
+}
+thead {
+  border-bottom: 1px solid var(--df-text);
+
+  th {
+    font: var(--df-type-small);
+    color: var(--df-text-2);
+  }
+}
+tbody tr {
+  border-bottom: 1px solid var(--df-border);
+}
+small {
+  margin-left: var(--df-gap-item);
+  font: var(--df-type-note);
+  color: var(--df-text-2);
+  overflow-wrap: anywhere;
+}
+.line {
+  display: block;
+  margin-left: 0;
+}
+ul {
+  margin: var(--df-gap-word) 0 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  padding: var(--df-gap-word) 0;
+}
+p {
+  max-width: var(--df-measure);
+  margin: var(--df-gap-item) 0 0;
+  color: var(--df-text-2);
+}
+.verdict {
+  margin: 0 0 var(--df-gap-item);
+  color: var(--df-text);
+}
+.summary {
+  margin-top: var(--df-gap-item);
+}
+
+@include phone {
+  table {
+    width: 100%;
+    table-layout: fixed;
+  }
+  thead td {
+    width: 80px;
+  }
+  th,
+  td {
+    padding-right: var(--df-gap-item);
+  }
+  small {
+    display: block;
+    margin-left: 0;
+  }
+}

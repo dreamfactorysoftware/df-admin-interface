@@ -8,6 +8,7 @@
       <input
         #param
         class="run__input"
+        [class.df-input]="p.type !== 'boolean'"
         autocomplete="off"
         spellcheck="false"
         data-testid="semantic-run-param"
@@ -35,33 +36,19 @@
       <span class="run__unit" *ngIf="single.unit">{{ single.unit }}</span>
     </span>
     <button
-      mat-stroked-button
       type="button"
-      class="run__go"
+      class="act run__go"
       data-testid="semantic-run"
-      [class.run__go--icon]="view()?.single"
       [disabled]="!target"
       [attr.aria-busy]="running() || null"
+      [attr.aria-disabled]="(costs() && !knowsCost()) || null"
       [attr.aria-label]="
         name
           ? ('semanticCatalog.run.entry' | transloco: { name })
           : ('semanticCatalog.actions.run' | transloco)
       "
-      [matTooltip]="
-        name
-          ? ('semanticCatalog.run.entry' | transloco: { name })
-          : ('semanticCatalog.actions.run' | transloco)
-      "
-      [matTooltipDisabled]="!view()?.single"
       (click)="press()">
-      <mat-icon
-        *ngIf="view()?.single; else word"
-        class="run__icon"
-        aria-hidden="true"
-        svgIcon="refresh"></mat-icon>
-      <ng-template #word>{{
-        'semanticCatalog.actions.run' | transloco
-      }}</ng-template>
+      {{ 'semanticCatalog.actions.run' | transloco }}
       <mat-progress-bar
         *ngIf="running()"
         class="run__progress"
@@ -71,22 +58,27 @@
     <button
       *ngIf="view() as v"
       type="button"
-      class="run__copy"
+      class="act run__copy"
       data-testid="semantic-run-copy"
-      [matTooltip]="
-        (copied()
-          ? 'semanticCatalog.run.copied'
-          : 'semanticCatalog.run.request'
-        ) | transloco
-      "
       [attr.aria-label]="'semanticCatalog.run.request' | transloco"
       (click)="copy(v)">
-      <mat-icon
-        class="run__icon"
-        aria-hidden="true"
-        [svgIcon]="copied() ? 'check' : 'content_copy'"></mat-icon>
+      {{
+        'semanticCatalog.run.' + (copied() ? 'copied' : 'request') | transloco
+      }}
     </button>
   </span>
+</div>
+
+<div *ngIf="costs()" class="run__costs" data-testid="semantic-run-costs">
+  <p class="run__part">
+    {{ 'semanticCatalog.costs.say' | transloco: { name: service } }}
+  </p>
+  <mat-checkbox
+    data-testid="semantic-run-know"
+    [checked]="knowsCost()"
+    (change)="knowsCost.set($event.checked)"
+    >{{ 'semanticCatalog.costs.know' | transloco }}</mat-checkbox
+  >
 </div>
 
 <ng-container *ngIf="view()?.table as table">
@@ -134,5 +126,5 @@
 </p>
 
 <p class="run__error" data-testid="semantic-run-error" *ngIf="error()">
-  {{ error() }}
+  {{ error() }}<i class="df-square no" aria-hidden="true"></i>
 </p>

@@ -1,0 +1,157 @@
+<section
+  *ngIf="
+    state === 'failed' ||
+    (state === 'ready' && (rows.length || testCount || !quietWhenNone))
+  "
+  data-testid="mcp-tool-calls">
+  <h2 *ngIf="!tests && !bare">{{ title }}</h2>
+
+  <p *ngIf="state === 'failed'" class="problem" role="alert">
+    <span
+      >The tool calls could not be read<i
+        class="df-square no"
+        aria-hidden="true"></i
+    ></span>
+    <button class="act" type="button" (click)="load()">Try again</button>
+  </p>
+
+  <div
+    *ngIf="!tests && !bare && (only || rows.length)"
+    class="df-segments"
+    role="group"
+    aria-label="Which tool calls">
+    <button
+      *ngFor="let one of choices; trackBy: trackByIndex"
+      type="button"
+      [attr.data-testid]="'mcp-tool-calls-' + (one.is || 'all')"
+      [attr.aria-pressed]="only === one.is"
+      (click)="choose(one.is)">
+      {{ one.text }}
+    </button>
+  </div>
+
+  <ng-container *ngIf="state === 'ready'">
+    <ol *ngIf="rows.length; else noRows" class="df-list lines">
+      <li
+        *ngFor="let row of rows; trackBy: trackById"
+        class="tool"
+        data-testid="mcp-tool-call">
+        <div class="head">
+          <code class="name">{{ row.tool }}</code>
+          <span class="who df-name">{{ row.who }}</span>
+          <span>
+            {{ row.ending }}
+            <span *ngIf="row.preview" class="quiet"
+              >preview on the Connect tab</span
+            >
+          </span>
+          <span class="when quiet df-numeric">{{ row.when }}</span>
+        </div>
+        <p *ngIf="row.error" class="error">{{ row.error }}</p>
+        <p *ngIf="row.asked" class="quiet error" data-testid="mcp-tool-asked">
+          Asked for {{ row.asked }}
+        </p>
+        <p *ngIf="row.args" class="quiet error">{{ row.args }}</p>
+        <ul
+          *ngIf="row.calls.length; else noCalls"
+          class="made"
+          tabindex="-1"
+          [attr.aria-label]="'Data calls of ' + row.tool">
+          <li
+            *ngFor="
+              let call of row.calls | slice: 0 : row.shown;
+              trackBy: trackByIndex
+            ">
+            <code>{{ call.path }}</code>
+            <span
+              >{{ call.asked }}{{ call.asked && call.values ? ', ' : ''
+              }}{{ call.values }}</span
+            >
+            <span class="df-numeric">{{ call.ending }}</span>
+            <df-found-nothing
+              *ngIf="call.noRows"
+              [of]="call.noRows"></df-found-nothing>
+          </li>
+        </ul>
+        <ng-template #noCalls>
+          <p *ngIf="row.unknown" class="quiet">
+            The server recorded no data call for it, so what it read is not
+            known.
+          </p>
+        </ng-template>
+        <button
+          *ngIf="row.calls.length > row.shown"
+          class="act"
+          type="button"
+          (click)="showAll(row, $event)">
+          {{ row.calls.length - row.shown }} more data calls
+        </button>
+        <button
+          *ngIf="row.filter || row.told"
+          class="act more"
+          type="button"
+          data-testid="mcp-tool-call-more"
+          [attr.aria-expanded]="opened === row.id"
+          [attr.aria-label]="
+            (opened === row.id ? 'Close' : row.opens) +
+            ', ' +
+            row.tool +
+            ', ' +
+            row.when
+          "
+          (click)="opened = opened === row.id ? null : row.id">
+          {{ opened === row.id ? 'Close' : row.opens }}
+        </button>
+        <p
+          *ngIf="opened === row.id && row.told"
+          class="error"
+          data-testid="mcp-tool-told">
+          The model got: {{ row.told }}
+        </p>
+        <df-calls
+          *ngIf="opened === row.id && row.filter as filter"
+          class="data"
+          [filter]="filter"
+          [only]="notItself"
+          [open]="true"></df-calls>
+      </li>
+    </ol>
+    <ng-template #noRows>
+      <p *ngIf="only || !testCount" class="none">{{ none }}</p>
+    </ng-template>
+
+    <p *ngIf="olderFailed" class="problem" role="alert">
+      Older tool calls could not be read.
+    </p>
+    <button
+      *ngIf="before !== null"
+      mat-stroked-button
+      type="button"
+      class="older"
+      data-testid="mcp-tool-calls-older"
+      [attr.aria-disabled]="reading || null"
+      (click)="readOlder()">
+      Older
+    </button>
+    <p *ngIf="testCount && !only" class="tried">
+      {{ rows.length ? '' : none.replace(ending, '.') }}
+      <button
+        type="button"
+        class="df-fold"
+        data-testid="mcp-tool-calls-tests"
+        [attr.aria-expanded]="testsShown"
+        (click)="showTests(!testsShown)">
+        {{ testCount }}{{ testsMore ? '+' : '' }}
+        {{ testCount === 1 ? 'test' : 'tests' }}
+      </button>
+    </p>
+    <df-mcp-tool-calls
+      *ngIf="testCount && testsShown && !only"
+      [server]="server"
+      [tests]="true"
+      [version]="version"></df-mcp-tool-calls>
+    <p *ngIf="rows.length && !tests" class="foot">
+      Fields and conditions are kept, values are not. {{ since }} {{ zone }}
+    </p>
+  </ng-container>
+</section>

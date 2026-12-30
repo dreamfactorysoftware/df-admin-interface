@@ -8,7 +8,7 @@ import {
   verbsFor,
 } from './access-rule';
 
-const CHANGES = ALL_VERBS & ~VERB.GET;
+const CHANGES = VERB.POST | VERB.PUT | VERB.PATCH;
 /** One path of every part of an API; whoever may use them all has it whole. */
 const PARTS = ['', '_table/a/1', '_schema/a/1', '_proc/a/1', '_func/a/1'];
 
@@ -33,10 +33,23 @@ function some(
     : { size: 'Some', params: { count: chosen.length, total } };
 }
 
+/** Its paths are no data: whoever reaches it uses the tools it offers. */
+export const hasTools = (type: string): boolean =>
+  type === 'mcp' || type === 'system_mcp';
+
+/** The same for a service of any type. */
+export const describeService = (
+  type: string,
+  ...[rows, service, tables, caller]: Parameters<typeof describeAccess>
+): TranslatableText =>
+  hasTools(type) && reaches(rows, service, caller)
+    ? text('tools')
+    : describeAccess(rows, service, tables, caller);
+
 /**
  * What a role can do with an API in a few plain words, as a translation key
- * and its values: "Reads 4 of 8 tables", "Reads and changes claims",
- * "Everything". `tables` is empty for an API without tables, or while its
+ * and its values: "Reads 4 of 8 tables", "Reads and writes claims",
+ * "Reads, writes and deletes everything". `tables` is empty for an API without tables, or while its
  * tables are not known.
  */
 export function describeAccess(
@@ -53,30 +66,60 @@ export function describeAccess(
   if (least === ALL_VERBS) return text('everything');
 
   if (!tables.length) {
-    if (least & VERB.GET) {
-      return text(least & CHANGES ? 'readsAndChanges' : 'reads');
-    }
-    return text('parts');
+    if (!(least & VERB.GET)) return text('parts');
+    if (least === VERB.GET) return text('reads');
+    if (!(least & CHANGES)) return text('parts');
+    return text(least & VERB.DELETE ? 'everything' : 'readsAndChanges');
   }
 
-  const read = tables.filter((_, i) => verbs[i] & VERB.GET);
-  const changed = tables.filter((_, i) => verbs[i] & CHANGES);
-  if (!read.length && !changed.length) return text('noTables');
-  if (!changed.length) {
+  const may = (mask: number) => tables.filter((_, i) => verbs[i] & mask);
+  const [read, changed, deleted] = [VERB.GET, CHANGES, VERB.DELETE].map(may);
+  if (!read.length && !changed.length && !deleted.length) {
+    return text('noTables');
+  }
+  if (!changed.length && !deleted.length) {
     // Tables to alter, or procedures to run with what they need.
-    if (parts.slice(2).some(mask => mask & CHANGES)) {
+    if (parts.slice(2).some(mask => mask & ~VERB.GET)) {
       return text('readsMore', { count: read.length, total: tables.length });
     }
     const { size, params } = some(read, tables.length);
     return text(`reads${size}`, params);
   }
-  const { size, params } = some(changed, tables.length);
-  if (!read.length) return text(`changes${size}`, params);
-  return read.join('/') === changed.join('/')
-    ? text(`readsAndChanges${size}`, params)
-    : text('mixed', {
-        reads: read.length,
-        changes: changed.length,
-        total: tables.length,
-      });
+  const same = (a: string[], b: string[]) => a.join('/') === b.join('/');
+  if (
+    (!read.length || same(read, changed)) &&
+    (!deleted.length || same(deleted, changed))
+  ) {
+    const { size, params } = some(changed, tables.length);
+    return text(
+      (read.length ? 'readsAndChanges' : 'changes') +
+        (deleted.length ? 'Deletes' : '') +
+        size,
+      params
+    );
+  }
+  // What it can change is named as long as that is short.
+  const [first, second = ''] = changed;
+  const reads = read.length === tables.length ? 'mixedAll' : 'mixed';
+  if (!deleted.length && changed.length <= 2) {
+    return text(`${reads}${second ? 'Two' : 'One'}`, {
+      reads: read.length,
+      total: tables.length,
+      first,
+      second,
+    });
+  }
+  if (changed.length === 1 && same(deleted, changed)) {
+    return text(`${reads}DeletesOne`, {
+      reads: read.length,
+      total: tables.length,
+      first,
+    });
+  }
+  return text(deleted.length ? 'mixedDeletes' : 'mixed', {
+    reads: read.length,
+    changes: changed.length,
+    deletes: deleted.length,
+    total: tables.length,
+  });
 }

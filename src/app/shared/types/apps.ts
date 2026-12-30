@@ -32,6 +32,9 @@ export interface AppType {
   lastModifiedById?: number;
   launchUrl: string;
   roleByRoleId?: RoleType;
+  /** The key before this one goes on until then, in UTC; null when none does.
+   *  Absent on a server that ends it at once. */
+  oldKeyUntil?: string | null;
 }
 
 export interface AppPayload {

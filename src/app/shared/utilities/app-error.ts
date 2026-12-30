@@ -45,6 +45,8 @@ export interface AppError {
   url?: string; // failing request URL
   method?: string;
   timestamp: string; // ISO
+  /** Number of the call; the log of the server marks its lines with it. */
+  trace?: string;
   raw: unknown; // original body (or Error) for the detail expander
   /**
    * @deprecated Transitional bridge only: the original response body, kept so
@@ -130,7 +132,7 @@ const ENTITIES: Record<string, string> = {
 };
 
 /** Some server messages arrive HTML-escaped; they are shown as plain text. */
-function decodeEntities(text: string): string {
+export function decodeEntities(text: string): string {
   return text.replace(/&(?:quot|#039|lt|gt|amp);/g, entity => ENTITIES[entity]);
 }
 
@@ -144,7 +146,7 @@ const DB_WRITE_CAUSES = [
 ];
 
 /** Stop leaking database driver internals; the raw text stays in `raw`. */
-function friendlyMessage(escaped: string, method?: string): string {
+export function friendlyMessage(escaped: string, method?: string): string {
   const message = describeMessage(escaped);
   return method === 'GET' && DB_WRITE_CAUSES.includes(message)
     ? 'errors.databaseRead'
@@ -314,6 +316,7 @@ export function normalizeError(
     };
   }
 
+  const trace = err.headers?.get('X-DreamFactory-Trace-Id');
   const body: unknown = err.error;
   let message: string | null = null;
   let code: string | undefined;
@@ -388,6 +391,7 @@ export function normalizeError(
     url,
     method,
     timestamp,
+    ...(trace && { trace }),
     raw: body ?? err.message,
     error: bridge,
   };

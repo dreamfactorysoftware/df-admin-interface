@@ -1,3 +1,4 @@
+@use '../../../../styles/screens' as *;
 @use '../df-rows' as *;
 
 :host {
@@ -6,8 +7,8 @@
 }
 
 h3 {
-  margin: 0 0 16px;
-  font-size: var(--df-font-size-lg);
+  margin: 0 0 var(--df-gap-item);
+  font: var(--df-type-lead);
 }
 .note {
   color: var(--df-text-2);
@@ -28,13 +29,13 @@ h3 {
 }
 
 /* A phone shows service, path, verbs and rows; the verbs wrap. */
-@media (max-width: 599px) {
+@include phone {
   .wide .rows {
     min-width: 0;
 
     th,
     td {
-      padding-right: 8px;
+      padding-right: var(--df-gap-control);
     }
     td:last-child {
       white-space: nowrap;
@@ -47,12 +48,12 @@ h3 {
 
 .compact .rows td,
 .compact .rows tbody th {
-  padding-block: 4px;
+  padding-block: var(--df-gap-word);
 }
 
 .denied {
   display: block;
-  margin-top: 32px;
+  margin-top: var(--df-gap-section);
 }
 .names {
   margin: 0;
@@ -61,10 +62,10 @@ h3 {
   columns: 220px;
 
   li {
-    padding: 4px 0;
+    padding: var(--df-gap-word) 0;
   }
 }
 
 .words {
-  margin-bottom: 24px;
+  margin-bottom: var(--df-gap-block);
 }

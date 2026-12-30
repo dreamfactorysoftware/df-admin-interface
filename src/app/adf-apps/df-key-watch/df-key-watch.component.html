@@ -1,0 +1,132 @@
+<ng-container *ngIf="alerts()">
+  <p *ngIf="watched() as w; else offer" data-testid="key-watched">
+    <span role="status">
+      {{
+        (replaced ? 'apps.watch.onOld' : 'apps.watch.on')
+          | transloco: { to: w.to }
+      }}
+      <ng-container *ngIf="w.late; else delivery">{{
+        'apps.watch.late' | transloco
+      }}</ng-container>
+      <ng-template #delivery>
+        <ng-container *ngIf="w.failed; else arrived">{{
+          'apps.watch.failed' | transloco: { to: w.to }
+        }}</ng-container>
+        <ng-template #arrived>
+          <ng-container *ngIf="tested()">{{
+            'apps.watch.sent' | transloco
+          }}</ng-container>
+          <ng-container *ngIf="w.untested">{{
+            'apps.watch.untested' | transloco: { to: w.to }
+          }}</ng-container>
+        </ng-template>
+      </ng-template>
+    </span>
+    <a mat-button routerLink="/alerts">{{ 'apps.watch.alerts' | transloco }}</a>
+  </p>
+  <p *ngIf="also() as more; else moreAdded" data-testid="key-watch-also">
+    <span>{{ 'apps.watch.also.ask' | transloco: { what: more.what } }}</span>
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-disabled]="busy() || null"
+      (click)="alsoTell(more)">
+      {{ 'apps.watch.also.turnOn' | transloco }}
+    </button>
+  </p>
+  <ng-template #moreAdded>
+    <p *ngIf="added()" role="status">
+      {{ 'apps.watch.also.added' | transloco }}
+    </p>
+  </ng-template>
+
+  <ng-template #offer>
+    <p *ngIf="!asking()">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="key-watch"
+        [attr.aria-disabled]="busy() || null"
+        (click)="tell()">
+        {{
+          (replaced ? 'apps.watch.replaced' : 'apps.watch.stopped') | transloco
+        }}
+      </button>
+      <span *ngIf="to()" class="quiet">{{ to() }}</span>
+    </p>
+    <ng-container *ngIf="asking()">
+      <p id="key-watch-title">
+        {{
+          (replaced ? 'apps.watch.replaced' : 'apps.watch.stopped') | transloco
+        }}
+      </p>
+      <form
+        *ngIf="mailReady(); else noMail"
+        #form="ngForm"
+        novalidate
+        aria-labelledby="key-watch-title"
+        (ngSubmit)="saveEmail(form.valid)">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ 'apps.watch.email' | transloco }}</mat-label>
+          <input
+            matInput
+            type="email"
+            email
+            required
+            autocomplete="email"
+            name="email"
+            data-testid="key-watch-email"
+            [(ngModel)]="email" />
+        </mat-form-field>
+        <button
+          *ngIf="mine && !email"
+          mat-button
+          type="button"
+          data-testid="key-watch-mine"
+          (click)="email = mine">
+          {{ 'apps.watch.mine' | transloco }}
+          <span class="df-name">{{ mine }}</span>
+        </button>
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          data-testid="key-watch-save"
+          [attr.aria-disabled]="busy() || null">
+          {{ 'apps.watch.save' | transloco }}
+        </button>
+        <ng-container [ngTemplateOutlet]="cancel"></ng-container>
+        <a mat-button routerLink="/alerts">{{
+          'apps.watch.other' | transloco
+        }}</a>
+      </form>
+      <ng-template #noMail>
+        <p class="mail" data-testid="key-watch-no-mail">
+          <span>{{ alerts()?.mail?.reason }}</span>
+          <a
+            mat-stroked-button
+            [routerLink]="link().path"
+            [queryParams]="link().query"
+            >{{ 'apps.watch.setUpMail' | transloco }}</a
+          >
+          <a mat-button routerLink="/alerts">{{
+            'apps.watch.other' | transloco
+          }}</a>
+          <ng-container [ngTemplateOutlet]="cancel"></ng-container>
+        </p>
+      </ng-template>
+      <ng-template #cancel>
+        <button
+          mat-button
+          type="button"
+          data-testid="key-watch-cancel"
+          (click)="stopAsking()">
+          {{ 'cancel' | transloco }}
+        </button>
+      </ng-template>
+    </ng-container>
+  </ng-template>
+  <p *ngIf="error() as text" class="wrong" role="alert">
+    {{ text | transloco }}
+  </p>
+</ng-container>

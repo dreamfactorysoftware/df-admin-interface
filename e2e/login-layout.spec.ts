@@ -14,9 +14,7 @@ async function openAuthCard(page: Page, path: string) {
 
 async function paneOverflow(page: Page) {
   return page.evaluate(() => {
-    const pane =
-      document.querySelector('mat-sidenav-content') ||
-      document.querySelector('.sidenav-content');
+    const pane = document.querySelector('main.shell-content');
     if (!pane) {
       return { overflowing: true, reason: 'missing pane' };
     }

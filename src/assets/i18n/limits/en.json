@@ -10,7 +10,6 @@
   "user": "User",
   "verb": "Verb",
   "active": "Active",
-  "refresh": "Refresh",
   "createSuccessMessage": "Rate limit created",
   "updateSuccessMessage": "Rate limit saved",
   "deleteSuccessMessage": "Rate limit deleted",
@@ -40,5 +39,9 @@
   "target": "Target",
   "reset": "Reset counter",
   "resetSuccessMessage": "Counter reset",
-  "roleHint": "All keys with this role share it"
+  "roleHint": "All keys with this role share it",
+  "roleKeys": "Shared by all keys with this role: {{names}}",
+  "counts": "Every call that key and role let through counts, also one that ends in an error. Refused calls and calls of administrators do not.",
+  "undo": "Undo, delete this limit",
+  "undone": "Undone"
 }

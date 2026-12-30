@@ -92,6 +92,7 @@ export const unsavedChangesGuard: CanDeactivateFn<HasUnsavedChanges | null> = (
       title: 'unsavedChanges.title',
       message: 'unsavedChanges.message',
       confirm: 'unsavedChanges.leave',
+      cancel: 'unsavedChanges.stay',
       destructive: true,
     },
   });

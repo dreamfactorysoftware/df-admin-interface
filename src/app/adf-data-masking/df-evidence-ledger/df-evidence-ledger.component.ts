@@ -1,9 +1,21 @@
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+} from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { Evidence, EvidenceLine, MaskedColumn } from '../data-masking.types';
+import { decidedKey } from '../column-state';
 import { relTime } from '../dm-time';
-import { ColumnState, UncheckedWhy, uncheckedWhy } from '../column-state';
+import {
+  ColumnGroup,
+  UncheckedWhy,
+  groupOf,
+  uncheckedWhy,
+} from '../column-state';
 
 const clampScore = (n: number) => Math.max(0, Math.min(100, n));
 
@@ -33,6 +45,9 @@ export function receiptLines(
 })
 export class DfEvidenceLedgerComponent {
   @Input({ required: true }) column!: MaskedColumn;
+  /** The server keeps why a column was marked not sensitive. */
+  @Input() canReason = false;
+  @Output() editReason = new EventEmitter<void>();
 
   get total(): number {
     return clampScore(this.column.evidence?.total ?? 0);
@@ -45,20 +60,24 @@ export class DfEvidenceLedgerComponent {
     };
   }
 
+  private get scanned(): MaskedColumn {
+    return { ...this.column, source: 'detected' };
+  }
+
   /** Why nothing could be said, or null. */
   get why(): UncheckedWhy | null {
-    return uncheckedWhy({ ...this.column, source: 'detected' });
+    return uncheckedWhy(this.scanned);
   }
 
   /** What detection alone concluded, before any admin decision. */
-  get detected(): ColumnState {
-    if (this.why) return 'unchecked';
+  get detected(): ColumnGroup {
+    if (this.why) return groupOf({ ...this.scanned, stands: undefined });
     const { review, mask } = this.thresholds;
     return this.total >= mask
       ? 'masked'
       : this.total >= review
         ? 'review'
-        : 'clear';
+        : 'none';
   }
 
   /**
@@ -72,6 +91,7 @@ export class DfEvidenceLedgerComponent {
     return receiptLines(this.column.evidence);
   }
 
+  readonly decidedKey = decidedKey;
   get decidedAgo(): string {
     return relTime(this.column.decidedAt);
   }

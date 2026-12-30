@@ -1,0 +1,433 @@
+<ng-container *transloco="let t; scope: 'compare'; read: 'compare.view'">
+  <ng-container *ngIf="state() === 'ready' && model() as m; else other">
+    <ng-container *ngIf="!paper(); else sheet">
+      <h1 tabindex="-1" class="df-title df-headline" data-testid="show-title">
+        {{ headline()
+        }}<df-mark
+          *ngIf="good()"
+          tone="on"
+          [quiet]="true"
+          [word]="t('askedAt', { at: time() })"></df-mark>
+      </h1>
+
+      <dl class="record" *ngIf="big().length" data-testid="show-record">
+        <div *ngFor="let one of big(); trackBy: byIndex">
+          <dd>
+            <ng-container
+              *ngTemplateOutlet="value; context: { $implicit: one.cell }">
+            </ng-container>
+          </dd>
+          <dt>{{ labelOf(one.field) }}</dt>
+        </div>
+      </dl>
+
+      <div class="actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="show-paper"
+          (click)="go({ view: 'paper' })">
+          {{ t('toPaper') }}
+        </button>
+        <button
+          type="button"
+          class="act"
+          data-testid="show-again"
+          [attr.aria-disabled]="busy() || null"
+          (click)="again()">
+          {{ t(busy() ? 'asking' : 'again') }}
+        </button>
+        <span class="small quiet" role="status">{{
+          t('askedReally', { at: time() })
+        }}</span>
+      </div>
+
+      <ng-container *ngTemplateOutlet="grid"></ng-container>
+
+      <p class="foot" *ngIf="newKeysReal()" data-testid="show-new-keys">
+        <df-new-keys-real
+          [values]="subject()?.values ?? null"
+          (changed)="read()"></df-new-keys-real>
+      </p>
+      <p class="foot" *ngIf="admins() as they">
+        {{ they.text }}
+        <a
+          *ngIf="they.real"
+          class="act"
+          data-testid="show-cover-admins"
+          [routerLink]="masking"
+          >{{ t('coverAdmins') }}</a
+        >
+      </p>
+      <p class="foot quiet" *ngFor="let one of others(); trackBy: byIndex">
+        {{ one.name }} {{ one.got }}
+      </p>
+      <p class="foot quiet" *ngIf="notAsked() as names">
+        {{ t('notAsked', { names }) }}
+      </p>
+      <p class="foot quiet" *ngIf="notShown() as names">
+        {{ t('notShown', { names }) }}
+        <ng-container *ngIf="notShownReal() as real">{{
+          t('notShownReal', { names: real })
+        }}</ng-container>
+      </p>
+      <ng-container *ngTemplateOutlet="tools"></ng-container>
+    </ng-container>
+  </ng-container>
+
+  <!-- A sheet for somebody who has never seen DreamFactory. -->
+  <ng-template #sheet>
+    <div class="desk">
+      <article class="paper" data-testid="show-sheet">
+        <h1 class="df-title" tabindex="-1">
+          {{ paperTitle()
+          }}<df-mark
+            *ngIf="paperGood()"
+            tone="on"
+            [quiet]="true"
+            [word]="t('askedAt', { at: time() })"></df-mark>
+        </h1>
+        <p class="what">
+          {{ t('paper.what') }}
+          <span *ngIf="sample()">{{ t('paper.sample') }}</span>
+        </p>
+        <p class="for">
+          <span data-if-filled
+            ><label for="for-whom">{{ t('paper.for') }}</label>
+            <input
+              id="for-whom"
+              class="df-input"
+              type="text"
+              autocomplete="off"
+              maxlength="60"
+              data-testid="show-for"
+              [value]="forWhom()"
+              #whom
+              (input)="forWhom.set(whom.value)"
+          /></span>
+          {{ t('paper.from', { who: from(), day: day() }) }}
+        </p>
+        <ng-container *ngTemplateOutlet="grid"></ng-container>
+        <p class="small" *ngIf="notShown() as names">
+          {{ t('notShown', { names }) }}
+          <ng-container *ngIf="notShownReal() as real">{{
+            t('notShownReal', { names: real })
+          }}</ng-container>
+        </p>
+
+        <h2>{{ t('paper.tried') }}</h2>
+        <ul class="df-list" data-testid="show-tries">
+          <li
+            *ngFor="let one of refusedBefore(); trackBy: byIndex"
+            data-testid="show-refused-before">
+            <span
+              >{{ one.text
+              }}<df-mark
+                tone="on"
+                [quiet]="true"
+                [word]="t('refused')"></df-mark
+            ></span>
+            <span>{{ one.last }}</span>
+          </li>
+          <li *ngFor="let one of tries(); trackBy: byIndex">
+            <span
+              >{{ one.text
+              }}<df-mark
+                *ngIf="one.tone"
+                [tone]="one.tone"
+                [quiet]="true"
+                [word]="one.how"></df-mark
+            ></span>
+            <span>{{ one.how }}</span>
+          </li>
+        </ul>
+
+        <h2>{{ t('paper.readers', { table: table() }) }}</h2>
+        <ul class="df-list" data-testid="show-readers">
+          <li *ngFor="let group of groups(); trackBy: byIndex">
+            <span>{{ group.names }}</span>
+            <span>{{ t('sight.' + group.sight) }}</span>
+          </li>
+          <li *ngIf="withoutRole() as names">
+            <span>{{ t('paper.withoutRole', { names }) }}</span>
+          </li>
+        </ul>
+
+        <ng-container *ngIf="open().length">
+          <h2>{{ t('paper.open') }}</h2>
+          <ul class="df-list" data-testid="show-open">
+            <li *ngFor="let one of open(); trackBy: byIndex">
+              <span
+                >{{ one.text
+                }}<df-mark
+                  tone="un"
+                  [quiet]="true"
+                  [word]="t('paper.open')"></df-mark
+              ></span>
+              <df-new-keys-real
+                *ngIf="one.newKeys"
+                class="screen-only"
+                [bare]="true"
+                [values]="subject()?.values ?? null"
+                (changed)="read()"></df-new-keys-real>
+            </li>
+          </ul>
+        </ng-container>
+
+        <h2>{{ t('paper.not') }}</h2>
+        <ul class="df-list">
+          <li *ngIf="notAsked() as names">
+            <span>{{ t('notAsked', { names }) }}</span>
+          </li>
+          <li *ngIf="admins() as they">
+            <span>{{ they.text }}</span>
+          </li>
+          <li>
+            <span>{{ t('paper.direct') }}</span>
+          </li>
+        </ul>
+      </article>
+      <div class="side">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="show-print"
+          (click)="print()">
+          {{ t('print') }}
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="show-back"
+          (click)="go({ view: null })">
+          {{ t('back') }}
+        </button>
+        <ng-container *ngTemplateOutlet="tools"></ng-container>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #grid>
+    <div class="wide" *ngIf="model() as m">
+      <table
+        data-testid="show-table"
+        [style.min-width.px]="180 + m.columns.length * 130">
+        <thead>
+          <tr>
+            <th scope="col">
+              {{ t('everybody') }}
+              <small>{{
+                t(sample() ? 'madeUp' : 'oneOf', { table: table() })
+              }}</small>
+            </th>
+            <th
+              *ngFor="let line of m.columns; trackBy: byIndex"
+              scope="col"
+              [attr.data-testid]="'show-' + line.id">
+              {{
+                line.kind === 'none' || line.kind === 'you'
+                  ? nameOf(line)
+                  : t(many(line) ? 'get' : 'gets', { who: nameOf(line) })
+              }}
+              <small>{{ aboutOf(line) }}</small>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let row of m.rows; trackBy: byIndex"
+            [class.band]="row.band">
+            <th scope="row">
+              {{ labelOf(row.field) }}
+              <small
+                *ngIf="
+                  labelOf(row.field).toLowerCase() !== row.field.toLowerCase()
+                "
+                [class.keep]="row.kind && doubled().has(row.kind)"
+                class="df-name"
+                >{{ row.field }}</small
+              >
+            </th>
+            <td
+              *ngFor="let cell of row.cells; let i = index; trackBy: byIndex"
+              [class.black]="row.band && m.columns[i].kind !== 'you'">
+              <ng-container *ngIf="row.band && i > 0; else open">{{
+                t(cell.look === 'covered' ? 'covered' : 'cell.nothing')
+              }}</ng-container>
+              <ng-template #open>
+                <ng-container
+                  *ngTemplateOutlet="value; context: { $implicit: cell }">
+                </ng-container>
+              </ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="legend" *ngIf="looks().length" data-testid="show-legend">
+      <span *ngFor="let look of looks(); trackBy: byIndex"
+        ><df-covered [kind]="look" [chars]="4" word=""></df-covered>
+        {{ t('legend.' + look) }}</span
+      >
+    </p>
+  </ng-template>
+
+  <ng-template #tools>
+    <div class="tools screen-only">
+      <label class="df-field" *ngIf="databases().length > 1">
+        {{ t('api') }}
+        <select
+          data-testid="show-api"
+          #which
+          (change)="go({ api: which.value, table: null, caller: null })">
+          <option
+            *ngFor="let one of databases(); trackBy: byIndex"
+            [value]="one.name"
+            [selected]="one.name === service()">
+            {{ one.label }}
+          </option>
+        </select>
+      </label>
+      <label class="df-field" *ngIf="tables().length > 1">
+        {{ t('table') }}
+        <select
+          data-testid="show-table-choice"
+          #name
+          (change)="go({ table: name.value })">
+          <option
+            *ngFor="let one of tables(); trackBy: byIndex"
+            [value]="one"
+            [selected]="one === table()">
+            {{ one }}
+          </option>
+        </select>
+      </label>
+      <button
+        *ngIf="count() > 1"
+        type="button"
+        class="act"
+        data-testid="show-next"
+        [attr.aria-disabled]="busy() || null"
+        (click)="again(true)">
+        {{ t('next') }}
+      </button>
+      <button
+        *ngIf="personal() && !sample()"
+        type="button"
+        class="act"
+        data-testid="show-values"
+        [attr.aria-pressed]="shown()"
+        (click)="shown.set(!shown())">
+        {{ t(shown() ? 'cover' : 'uncover') }}
+      </button>
+      <a
+        *ngIf="hasAudit()"
+        class="df-link"
+        data-testid="show-audit"
+        [routerLink]="audit"
+        >{{ t('audit') }}</a
+      >
+    </div>
+  </ng-template>
+
+  <ng-template #value let-cell>
+    <ng-container *ngIf="cell">
+      <df-covered
+        *ngIf="cell.bar"
+        [kind]="cell.look"
+        [chars]="cell.bar"
+        [word]="t(cell.look)"></df-covered>
+      <span *ngIf="cell.look === 'text'" class="text"
+        ><ng-container
+          *ngFor="
+            let part of partsOf(cell.text);
+            let i = index;
+            trackBy: byIndex
+          "
+          ><wbr *ngIf="i" />{{ part }}</ng-container
+        ></span
+      >
+      <span *ngIf="cell.look === 'said'" [class.quiet]="!cell.refused"
+        >{{ word(cell)
+        }}<df-mark
+          *ngIf="cell.refused"
+          tone="on"
+          [quiet]="true"
+          [word]="t('refused')"></df-mark
+      ></span>
+    </ng-container>
+  </ng-template>
+
+  <ng-template #other>
+    <h1 tabindex="-1" class="df-title df-headline" data-testid="show-title">
+      {{ t('state.' + state() + '.title', { api: label(), table: table() }) }}
+    </h1>
+    <p
+      class="df-lead sub"
+      [attr.role]="state() === 'failed' ? 'alert' : 'status'">
+      {{ t('state.' + state() + '.text', { api: label(), table: table() }) }}
+    </p>
+    <ng-container *ngIf="state() === 'costs'">
+      <label class="df-check know">
+        <input
+          type="checkbox"
+          aria-describedby="show-lacks"
+          #know
+          data-testid="show-know"
+          [checked]="knows()"
+          (change)="knows.set(!knows()); knowAsked.set(false)" />
+        {{ t('know') }}
+      </label>
+      <p id="show-lacks" class="wrong" role="alert">
+        <ng-container *ngIf="knowAsked()">{{ t('knowFirst') }}</ng-container>
+      </p>
+      <div class="actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="show-agree"
+          [attr.aria-disabled]="!knows() || null"
+          (click)="agree(know)">
+          {{ t('ask') }}
+        </button>
+      </div>
+    </ng-container>
+    <div class="actions" *ngIf="state() === 'press'">
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="show-read"
+        (click)="read()">
+        {{ t('read') }}
+      </button>
+    </div>
+    <div class="actions" *ngIf="state() === 'failed'">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="show-retry"
+        (click)="again()">
+        {{ t('retry') }}
+      </button>
+    </div>
+    <div class="actions" *ngIf="state() === 'nothing'">
+      <a
+        mat-flat-button
+        color="primary"
+        [routerLink]="addData.path"
+        [queryParams]="addData.query"
+        >{{ t('addData') }}</a
+      >
+    </div>
+    <ng-container
+      *ngIf="
+        state() !== 'choosing' && state() !== 'reading' && state() !== 'nothing'
+      ">
+      <ng-container *ngTemplateOutlet="tools"></ng-container>
+    </ng-container>
+  </ng-template>
+</ng-container>

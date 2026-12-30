@@ -14,6 +14,7 @@ import { DfSnackbarService } from '../services/df-snackbar.service';
 import { DfTrialService } from '../services/df-trial.service';
 import { isDeadSessionMessage, normalizeError } from '../utilities/app-error';
 import { ERROR_HANDLING, SUCCESS_TOAST } from '../utilities/http-contexts';
+import { isKeyLink } from '../utilities/key-link-page';
 import { SESSION_TOKEN_HEADER } from '../constants/http-headers';
 import { trialLockFromError } from '../utilities/trial';
 import { ROUTES } from '../types/routes';
@@ -63,7 +64,9 @@ export const errorInterceptor: HttpInterceptorFn = (
       queryParams: returnUrl && returnUrl !== '/' ? { returnUrl } : undefined,
     });
   };
-  const onAuthPage = () => router.url.startsWith(`/${ROUTES.AUTH}`);
+  // Nor does the page that shows a key ask anybody to sign in.
+  const onAuthPage = () =>
+    router.url.startsWith(`/${ROUTES.AUTH}`) || isKeyLink();
 
   // send() is re-entered for the one retry after an ended session, so the
   // retried request gets the same handling without calling inject() again.

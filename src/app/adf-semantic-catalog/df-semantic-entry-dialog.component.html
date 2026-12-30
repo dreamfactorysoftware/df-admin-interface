@@ -87,6 +87,62 @@
             (valueChange)="onMapFieldChange($event)"></df-semantic-table-picker>
         </div>
         <ng-container *ngIf="mapTable">
+          <div
+            *ngIf="mapField && hasFields(mapTable)"
+            class="found"
+            data-testid="semantic-editor-values">
+            <ng-container [ngSwitch]="found.state">
+              <span *ngSwitchCase="'covered'">
+                {{ 'semanticCatalog.editor.personal' | transloco }}
+                <button
+                  type="button"
+                  class="act"
+                  data-testid="semantic-editor-values-show"
+                  (click)="showValues()">
+                  {{ 'semanticCatalog.editor.showValues' | transloco }}
+                </button>
+              </span>
+              <div *ngSwitchCase="'costs'" data-testid="semantic-editor-costs">
+                {{
+                  'semanticCatalog.costs.say'
+                    | transloco: { name: data.service }
+                }}
+                <mat-checkbox
+                  data-testid="semantic-editor-know"
+                  [checked]="knowsCost"
+                  (change)="knowsCost = $event.checked"
+                  >{{ 'semanticCatalog.costs.know' | transloco }}</mat-checkbox
+                >
+                <button
+                  type="button"
+                  class="act"
+                  data-testid="semantic-editor-paid-show"
+                  [attr.aria-disabled]="!knowsCost || null"
+                  (click)="showPaidValues()">
+                  {{ 'semanticCatalog.editor.showValues' | transloco }}
+                </button>
+              </div>
+              <span *ngSwitchCase="'many'">{{
+                'semanticCatalog.editor.manyValues' | transloco
+              }}</span>
+              <span *ngSwitchCase="'empty'">{{
+                'semanticCatalog.editor.noValues' | transloco
+              }}</span>
+              <ng-container *ngSwitchCase="'list'">
+                <button
+                  *ngFor="let v of found.values; trackBy: trackValue"
+                  type="button"
+                  class="found__value"
+                  [attr.aria-pressed]="
+                    mapMode === 'value' && mapValue === v.value
+                  "
+                  (click)="pickValue(v.value)">
+                  <code>{{ v.value || '""' }}</code>
+                  <span class="df-numeric">{{ v.count }}</span>
+                </button>
+              </ng-container>
+            </ng-container>
+          </div>
           <mat-button-toggle-group
             class="segments"
             name="mapMode"
@@ -224,9 +280,6 @@
             mat-icon-button
             type="button"
             class="sheet__remove"
-            [matTooltip]="
-              removeLabel(t.field ? t.table + '.' + t.field : t.table)
-            "
             [attr.aria-label]="
               removeLabel(t.field ? t.table + '.' + t.field : t.table)
             "
@@ -242,9 +295,8 @@
         </div>
         <button
           *ngIf="targets[targets.length - 1].table"
-          mat-button
           type="button"
-          class="sheet__add"
+          class="act sheet__add"
           data-testid="semantic-editor-add-target"
           (click)="addTarget(); focusLast('semantic-editor-target-table')">
           {{ 'semanticCatalog.editor.addTable' | transloco }}
@@ -314,7 +366,6 @@
             type="button"
             class="sheet__remove calc__remove"
             data-testid="semantic-editor-remove-aggregate"
-            [matTooltip]="removeLabel(calculation(a))"
             [attr.aria-label]="removeLabel(calculation(a))"
             (click)="
               removeAggregate(i); focusLast('semantic-editor-add-aggregate')
@@ -323,9 +374,8 @@
           </button>
         </div>
         <button
-          mat-button
           type="button"
-          class="sheet__add"
+          class="act sheet__add"
           data-testid="semantic-editor-add-aggregate"
           (click)="addAggregate(); focusLast('semantic-editor-agg-function')">
           {{ 'semanticCatalog.editor.addCalculation' | transloco }}
@@ -414,7 +464,6 @@
             mat-icon-button
             type="button"
             class="sheet__remove"
-            [matTooltip]="removeLabel(s.column)"
             [attr.aria-label]="removeLabel(s.column)"
             (click)="
               removeSort(i);
@@ -428,9 +477,8 @@
         </div>
         <button
           *ngIf="sorts[sorts.length - 1]?.column"
-          mat-button
           type="button"
-          class="sheet__add"
+          class="act sheet__add"
           data-testid="semantic-editor-add-sort"
           (click)="addSort(); focusLast('semantic-editor-sort-column')">
           {{ 'semanticCatalog.editor.addSort' | transloco }}
@@ -440,7 +488,7 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <input
             matInput
-            class="editor__code"
+            class="df-name"
             autocomplete="off"
             spellcheck="false"
             id="sem-order"
@@ -474,15 +522,12 @@
 
     <!-- ================= what most entries do without ================= -->
     <button
-      mat-button
       type="button"
-      class="sheet__wide more-options"
+      class="df-fold sheet__wide"
       data-testid="semantic-editor-options"
       aria-controls="sem-options"
       [attr.aria-expanded]="optionsOpen"
       (click)="optionsOpen = !optionsOpen">
-      <mat-icon
-        [svgIcon]="optionsOpen ? 'expand_less' : 'expand_more'"></mat-icon>
       {{ 'semanticCatalog.editor.options' | transloco }}
     </button>
   </div>
@@ -538,7 +583,7 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-select
             multiple
-            class="editor__code"
+            class="df-name"
             name="related"
             data-testid="semantic-editor-related"
             aria-labelledby="sem-include"
@@ -546,7 +591,7 @@
             [(ngModel)]="related">
             <mat-option
               *ngFor="let r of relatedOptions()"
-              class="editor__code"
+              class="df-name"
               [value]="r"
               >{{ r }}</mat-option
             >
@@ -601,17 +646,23 @@
     class="problem"
     role="alert"
     data-testid="semantic-editor-error">
-    {{ problem }}
+    {{ problem }}<i class="df-square no" aria-hidden="true"></i>
   </p>
 
-  <mat-dialog-actions align="end">
+  <mat-dialog-actions>
     <button
-      mat-button
+      mat-flat-button
+      color="primary"
       type="button"
       [disabled]="saving"
-      data-testid="semantic-editor-cancel"
-      (click)="dismiss()">
-      {{ 'semanticCatalog.actions.cancel' | transloco }}
+      data-testid="semantic-editor-save"
+      (click)="save(true)">
+      {{
+        (isApproved
+          ? 'semanticCatalog.editor.save'
+          : 'semanticCatalog.actions.saveApprove'
+        ) | transloco
+      }}
     </button>
     <button
       mat-stroked-button
@@ -627,18 +678,12 @@
       }}
     </button>
     <button
-      mat-flat-button
-      color="primary"
+      mat-button
       type="button"
       [disabled]="saving"
-      data-testid="semantic-editor-save"
-      (click)="save(true)">
-      {{
-        (isApproved
-          ? 'semanticCatalog.editor.save'
-          : 'semanticCatalog.actions.saveApprove'
-        ) | transloco
-      }}
+      data-testid="semantic-editor-cancel"
+      (click)="dismiss()">
+      {{ 'semanticCatalog.actions.cancel' | transloco }}
     </button>
   </mat-dialog-actions>
 </div>
@@ -715,7 +760,7 @@
     <mat-select
       multiple
       [disabled]="isReading(table)"
-      class="editor__code"
+      class="df-name"
       [id]="id"
       [attr.data-testid]="testId"
       [aria-labelledby]="labelId"
@@ -725,7 +770,7 @@
       (ngModelChange)="pickColumns(list, $event)">
       <mat-option
         *ngFor="let f of isReading(table) ? list : fieldOptions(table, list)"
-        class="editor__code"
+        class="df-name"
         [value]="f"
         >{{ f }}</mat-option
       >
@@ -764,7 +809,7 @@
           [attr.aria-label]="
             ('semanticCatalog.editor.remove' | transloco) + ' ' + s
           ">
-          <mat-icon svgIcon="cancel"></mat-icon>
+          <mat-icon svgIcon="close"></mat-icon>
         </button>
       </mat-chip-row>
       <input

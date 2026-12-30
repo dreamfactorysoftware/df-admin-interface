@@ -55,9 +55,9 @@ export async function loginAsRoot(page: Page): Promise<void> {
   await waitForShell(page);
 }
 
-/** The side navigation is painted and the route content is in place. */
+/** The top of the shell is painted and the route content is in place. */
 export async function waitForShell(page: Page): Promise<void> {
-  await expect(page.locator('mat-sidenav-container').first()).toBeVisible({
+  await expect(page.getByTestId('shell-top')).toBeVisible({
     timeout: 120_000,
   });
 }

@@ -1,32 +1,20 @@
-const KEY = 'df-shown-values';
-
-function read(): string[] {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? '[]');
-    return Array.isArray(kept) ? kept : [];
-  } catch {
-    return [];
-  }
-}
+/** Tables whose personal data someone asked to see, until the page is left. */
+const shown = new Set<string>();
 
 const nameOf = (service: string, table: string) => `${service}/${table}`;
 
-/** Whether someone asked to see the personal data of this table. Signing out
- *  empties the session storage. */
-export function wasShown(service: string, table: string): boolean {
-  return read().includes(nameOf(service, table));
-}
+/** Whether someone asked to see the personal data of this table. */
+export const wasShown = (service: string, table: string): boolean =>
+  shown.has(nameOf(service, table));
 
 export function rememberShown(
   service: string,
   table: string,
-  shown: boolean
+  is: boolean
 ): void {
-  const name = nameOf(service, table);
-  const rest = read().filter(entry => entry !== name);
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(shown ? [...rest, name] : rest));
-  } catch {
-    // Without storage the choice lasts as long as the page.
-  }
+  if (is) shown.add(nameOf(service, table));
+  else shown.delete(nameOf(service, table));
 }
+
+/** Everything is covered again. */
+export const forgetShown = (): void => shown.clear();

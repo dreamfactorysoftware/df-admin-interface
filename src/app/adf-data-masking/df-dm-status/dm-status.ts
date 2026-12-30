@@ -1,17 +1,23 @@
+import { RealValues } from 'src/app/shared/access/real-values';
+import { newKeysMasked, stateOfAll } from 'src/app/shared/access/values-state';
+import {
+  Decided,
+  NOTHING_DECIDED,
+  realColumns,
+} from 'src/app/shared/decisions/decisions.logic';
 import { MaskingOverview, ServiceTables } from '../data-masking.types';
-import { MaskingImpact } from '../masking-impact';
 
-export type StatusNext = 'turnOn' | 'review' | 'scan' | 'database';
+export type StatusNext = 'review' | 'scan' | 'database';
 
 export interface DmStatus {
-  light: 'ok' | 'warn' | 'open' | 'idle';
-  /** Text keys under dataMasking.status. */
-  title: string;
-  who?: string;
-  detail?: string;
+  /** Open: somebody gets real values that nobody chose. Idle: nothing is
+   *  wrong, and it is not finished either. */
+  light: 'ok' | 'open' | 'idle';
+  /** `holds`: there is personal data, and the sentence says who gets it. */
+  title: 'holds' | 'noneFound' | 'nothingRead' | 'neverScanned' | 'noDatabase';
   next?: StatusNext;
-  columns: number;
-  callers: number;
+  /** Columns that go out as stored and that nobody has decided about; where
+   *  nobody can say who gets what, all that wait for a decision. */
   review: number;
 }
 
@@ -19,16 +25,20 @@ export interface DmStatus {
 export function dmStatus(
   overview: MaskingOverview,
   services: ServiceTables[],
-  impact: MaskingImpact | null
+  /** Undefined while it is being read. */
+  values: RealValues | null | undefined,
+  decided: Decided = NOTHING_DECIDED,
+  /** One API; undefined: all of them. */
+  service?: string,
+  /** As the list of columns counts them, where it is there. */
+  waiting = overview.groups?.decide ?? overview.counts.review
 ): DmStatus | null {
-  const { mode, scan, counts, coverage } = overview;
+  const all = values && stateOfAll(values, service);
+  const review = all ? all.check.length : waiting;
+  const { scan, counts, coverage } = overview;
   if (scan.unknown || services.some(s => s.scanUnknown)) return null;
-  const columns = counts.masked + counts.review;
-  const total = columns + counts.clear;
-  const base = { columns, callers: 0, review: counts.review };
-  const real = mode === 'on' ? undefined : mode;
 
-  if (!total) {
+  if (!counts.masked && !counts.review && !counts.clear) {
     const none =
       coverage && !coverage.covered.length && !services.length
         ? 'noDatabase'
@@ -38,47 +48,27 @@ export function dmStatus(
       ? services.some(s => s.scannedAt || s.scanError || s.tables.length)
       : !!scan.finishedAt;
     return {
-      ...base,
+      review,
       light: 'idle',
       title: none ?? (scanned ? 'nothingRead' : 'neverScanned'),
-      detail: real,
       next: none || scanned ? 'database' : 'scan',
     };
   }
-  if (!columns) {
-    return { ...base, light: 'idle', title: 'noneFound', detail: real };
+  const next = review ? ('review' as const) : undefined;
+  if (!counts.masked && !counts.review) {
+    return { review, light: 'idle', title: 'noneFound', next };
   }
-
-  const callers = impact?.callers ?? null;
-  if (mode === 'on') {
-    const keep = callers?.filter(c => c.real.length).length ?? 0;
-    return {
-      ...base,
-      light: 'ok',
-      title: 'masked',
-      who: keep ? 'keep' : undefined,
-      callers: keep,
-      next: counts.review ? 'review' : undefined,
-    };
-  }
+  const open = values && realColumns(values, decided, service).open.length;
+  const settled =
+    values &&
+    !review &&
+    !waiting &&
+    newKeysMasked(values, service) &&
+    all?.state !== 'real';
   return {
-    ...base,
-    light: callers?.length ? 'open' : 'warn',
+    review,
     title: 'holds',
-    // Still being looked up: nothing yet, rather than "nobody".
-    who: !impact
-      ? undefined
-      : !callers
-        ? 'unknown'
-        : callers.length
-          ? callers.some(
-              c => c.real.length + c.masked.length === impact.columns.length
-            )
-            ? 'read'
-            : 'readSome'
-          : 'nobody',
-    callers: callers?.length ?? 0,
-    detail: real,
-    next: counts.review ? 'review' : 'turnOn',
+    next,
+    light: open ? 'open' : settled ? 'ok' : 'idle',
   };
 }

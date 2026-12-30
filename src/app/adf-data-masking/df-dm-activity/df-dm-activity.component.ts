@@ -5,10 +5,11 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { DfEmptyStateComponent } from 'src/app/shared/components/df-empty-state/df-empty-state.component';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
+import { DfUndoComponent } from 'src/app/shared/components/df-undo/df-undo.component';
 import { DataMaskingStore } from '../data-masking.store';
 import { ActivityEvent, ActivityKind } from '../data-masking.types';
+import { DfDmChangeTextComponent } from '../df-dm-change-text.component';
 import { relTime } from '../dm-time';
-import { MaskingPeople, SeenCaller, previewReaders } from '../masking-impact';
 import { DfDmRuleSentenceComponent } from '../df-dm-detection/df-dm-rule-sentence.component';
 
 export type ActivityFilter =
@@ -46,6 +47,8 @@ interface DayGroup {
     TranslocoPipe,
     DfEmptyStateComponent,
     DfSkeletonComponent,
+    DfUndoComponent,
+    DfDmChangeTextComponent,
     DfDmRuleSentenceComponent,
   ],
   templateUrl: './df-dm-activity.component.html',
@@ -63,41 +66,6 @@ export class DfDmActivityComponent implements OnInit {
   filter: ActivityFilter = 'all';
   private sawPreview = false;
 
-  private memo?: {
-    people: MaskingPeople | null;
-    services: unknown;
-    split: { now: SeenCaller[]; gone: SeenCaller[] };
-  };
-
-  /** Who read personal data while masking was in Preview, one line each. */
-  get seen(): { now: SeenCaller[]; gone: SeenCaller[] } {
-    const { people, services } = this.store;
-    if (this.memo?.people !== people || this.memo?.services !== services) {
-      this.memo = {
-        people,
-        services,
-        split: previewReaders(people, services),
-      };
-    }
-    return this.memo.split;
-  }
-
-  readWhat(c: SeenCaller): string {
-    return this.store.t('activity.inTables', {
-      columns: this.store.plural('columns', c.columns),
-      tables: this.store.plural('tables', c.tables.length),
-    });
-  }
-
-  tables(c: SeenCaller): string {
-    const names = c.tables.map(t => t.target);
-    return names.length > 3
-      ? `${names.slice(0, 3).join(', ')} +${names.length - 3}`
-      : names.join(', ');
-  }
-
-  trackSeen = (_: number, c: SeenCaller) => c.id;
-
   /**
    * Preview's "would mask" rows get their own chip while Preview is on, or
    * once any have been listed.
@@ -108,9 +76,7 @@ export class DfDmActivityComponent implements OnInit {
         e => e.kind === 'preview'
       );
     }
-    return this.sawPreview ||
-      this.store.mode === 'preview' ||
-      this.filter === 'preview'
+    return this.sawPreview || this.filter === 'preview'
       ? [...this.baseFilters, 'preview']
       : this.baseFilters;
   }
@@ -128,9 +94,16 @@ export class DfDmActivityComponent implements OnInit {
 
   get groups(): DayGroup[] {
     const kinds = KINDS[this.filter];
+    this.undoneHere = new Set(
+      (this.store.activity ?? [])
+        .filter(e => e.undone)
+        .flatMap(e => [e.id, ...(e.entries ?? []).map(({ id }) => id)])
+    );
     // The server filters; this only guards a list that is still loading.
     const events = (this.store.activity ?? [])
       .filter(e => !kinds || kinds.includes(e.kind))
+      // It is said beside the change that it took back.
+      .filter(e => !e.undoes || !this.undoneHere.has(e.undoes))
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id);
     const out: DayGroup[] = [];
     for (const e of events) {
@@ -140,6 +113,20 @@ export class DfDmActivityComponent implements OnInit {
       else out.push({ day, events: [e] });
     }
     return out;
+  }
+
+  /** Entries of changes that were taken back, as far as they are listed. */
+  private undoneHere = new Set<number>();
+
+  /** Once for a change; doing it again is a new change, on its own page. */
+  canUndo = ({ undo, undone, undoes }: ActivityEvent): boolean =>
+    !!undo?.possible &&
+    !undone &&
+    !undoes &&
+    (!undo.needsSuperAdmin || !!this.store.overview?.you.canGrant);
+
+  undo(e: ActivityEvent, reason: string): void {
+    this.store.undoActivity(e, reason);
   }
 
   ago(e: { at: string }): string {

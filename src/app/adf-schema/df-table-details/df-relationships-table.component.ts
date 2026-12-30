@@ -27,6 +27,7 @@ import { GenericListResponse } from 'src/app/shared/types/generic-http';
   imports: DfManageTableModules,
 })
 export class DfRelationshipsTableComponent extends DfManageTableComponent<RelationshipsRow> {
+  protected override quietCreate = true;
   dbName: string;
   tableName: string;
 

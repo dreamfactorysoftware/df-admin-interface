@@ -1,16 +1,24 @@
-<div class="mcp-activity" data-testid="mcp-activity-tab">
+<div data-testid="mcp-activity-tab">
+  <df-mcp-tool-calls
+    #toolCalls
+    class="mcp-act-part"
+    [server]="store.service.name"
+    [version]="version"
+    [quietWhenNone]="state !== 'ready'"></df-mcp-tool-calls>
+
   <p class="mcp-hint" *ngIf="state === 'loading'">Reading calls…</p>
 
-  <p class="mcp-state" *ngIf="state === 'failed'">
-    <span class="port" data-st="open" aria-hidden="true"
-      ><i class="lk"></i><i class="ac"></i
+  <p class="mcp-act-problem" *ngIf="state === 'failed'">
+    <span
+      >Calls could not be read<i class="df-square no" aria-hidden="true"></i
     ></span>
-    Calls could not be read.
-    <button type="button" class="mcp-link" (click)="load()">Try again</button>
+    <button type="button" class="act" (click)="load()">Try again</button>
   </p>
 
   <div class="mcp-activity-none" *ngIf="state === 'empty'">
-    <p>No client has called in the last 30 days.</p>
+    <p *ngIf="!toolCalls.testCount">
+      No client has called in the last 30 days.
+    </p>
     <button
       mat-flat-button
       color="primary"
@@ -21,25 +29,31 @@
   </div>
 
   <ng-container *ngIf="state === 'ready'">
-    <section *ngIf="callers.length" data-testid="mcp-activity-callers">
+    <section
+      *ngIf="callers.length"
+      class="mcp-act-list"
+      data-testid="mcp-activity-callers">
       <h2>Who called</h2>
       <ul class="df-list">
         <li class="mcp-act-row" *ngFor="let c of callers; trackBy: trackByName">
           <span class="mcp-act-name">
             <a
+              class="df-link df-name"
               *ngIf="c.roleId; else plain"
               [routerLink]="[roleRoute, c.roleId]"
               >{{ c.name }}</a
             >
-            <ng-template #plain>{{ c.name }}</ng-template>
+            <ng-template #plain
+              ><span class="df-name">{{ c.name }}</span></ng-template
+            >
             <span class="mcp-hint" *ngIf="c.through && c.through !== c.name">{{
               c.through
             }}</span>
           </span>
           <span class="df-numeric">
             {{ c.calls }} {{ c.calls === 1 ? 'call' : 'calls'
-            }}<span class="mcp-act-bad" *ngIf="c.refused"
-              >, {{ c.refused }} refused</span
+            }}<ng-container *ngIf="c.refused"
+              >, {{ c.refused }} refused</ng-container
             >
           </span>
           <span class="mcp-act-last df-numeric">{{
@@ -49,7 +63,7 @@
       </ul>
     </section>
 
-    <section class="df-section" data-testid="mcp-activity-tools">
+    <section class="df-section mcp-act-list" data-testid="mcp-activity-tools">
       <h2>Tools they used</h2>
       <p class="mcp-hint" *ngIf="!tools.length">
         Clients connected but called no tool.
@@ -59,37 +73,40 @@
           <code class="mcp-act-name">{{ t.name }}</code>
           <span class="df-numeric">
             {{ t.calls }} {{ t.calls === 1 ? 'call' : 'calls'
-            }}<span class="mcp-act-bad" *ngIf="t.failed"
-              >, {{ t.failed }} failed</span
+            }}<ng-container *ngIf="t.failed"
+              >, {{ t.failed }} failed</ng-container
             >
           </span>
           <span class="mcp-act-do">
             <button
-              mat-button
+              class="act"
               type="button"
+              [attr.aria-label]="'Try ' + t.name"
               *ngIf="store.isServedTool(t.name)"
               (click)="try(t.name)">
               Try
             </button>
             <ng-container *ngIf="store.isServedTool(t.name) as on; else off">
               <button
-                mat-button
+                class="act"
                 type="button"
+                [attr.aria-label]="'Turn off ' + t.name"
                 (click)="store.setServedTool(t.name, false)"
                 [attr.data-testid]="'mcp-tool-off-' + t.name">
-                Turn this tool off
+                Turn off
               </button>
             </ng-container>
             <ng-template #off>
               <button
-                mat-button
+                class="act"
                 type="button"
+                [attr.aria-label]="'Turn on ' + t.name"
                 *ngIf="store.isServedTool(t.name) === false; else unknown"
                 (click)="store.setServedTool(t.name, true)">
-                Off. Turn on
+                Turn on
               </button>
               <ng-template #unknown>
-                <span class="mcp-hint">no longer offered</span>
+                <span class="mcp-hint">not offered</span>
               </ng-template>
             </ng-template>
           </span>
@@ -97,15 +114,12 @@
       </ul>
       <p class="mcp-hint mcp-act-foot">
         <ng-container *ngIf="unused"
-          >{{ unused }} more {{ unused === 1 ? 'tool is' : 'tools are' }}
+          >{{ unused }}{{ tools.length ? ' more' : '' }}
+          {{ unused === 1 ? 'tool is' : 'tools are' }}
           offered and
-          {{ unused === 1 ? 'was' : 'were' }} never called.</ng-container
+          {{ unused === 1 ? 'was' : 'were' }} not called.</ng-container
         >
-        Counts of the last 30 days. Single calls and their arguments are not
-        recorded.
-        <ng-container *ngIf="own > 0"
-          >{{ own }} look-ups by this console are left out.</ng-container
-        >
+        Counts of the last 30 days.
       </p>
     </section>
   </ng-container>

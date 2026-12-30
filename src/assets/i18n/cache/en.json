@@ -7,6 +7,6 @@
   "browser": "This browser",
   "browserDesc": "Loads the interface again. You stay signed in.",
   "clearBrowser": "Clear and reload",
-  "oneService": "Clear one service",
+  "oneService": "Clear one API",
   "clear": "Clear"
 }

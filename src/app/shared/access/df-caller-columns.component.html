@@ -1,0 +1,132 @@
+<div *ngIf="blocked" class="note" data-testid="columns-blocked">
+  <p>
+    {{
+      'rules.columns.blocked.' + form(blocked)
+        | transloco: { who, table, n: blocked }
+    }}
+  </p>
+  <button type="button" class="act" (click)="unblock()">
+    {{ 'rules.columns.unblock.' + form(blocked) | transloco: { n: blocked } }}
+  </button>
+</div>
+
+<div *ngIf="open.length as n" class="note" data-testid="columns-open">
+  <p>
+    {{
+      'rules.columns.' + openKey + '.' + form(n)
+        | transloco
+          : {
+              who,
+              what: openNames || ('rules.columns.count' | transloco: { n }),
+            }
+    }}
+  </p>
+  <button
+    type="button"
+    class="act"
+    data-testid="columns-give-open"
+    (click)="forOpen('stored')">
+    {{ 'rules.columns.giveOpen.' + form(n) | transloco: { n } }}
+  </button>
+  <button
+    *ngIf="openReal"
+    type="button"
+    class="act"
+    data-testid="columns-hold-open"
+    (click)="forOpen('nothing')">
+    {{ 'rules.columns.holdOpen.' + form(n) | transloco: { n } }}
+  </button>
+  <button
+    *ngIf="canAsk"
+    type="button"
+    class="act"
+    data-testid="columns-ask"
+    (click)="ask.emit()">
+    {{ 'rules.columns.ask' | transloco }}
+  </button>
+</div>
+
+<ul
+  *ngIf="asked.length"
+  class="df-list"
+  [attr.aria-label]="'rules.columns.title' | transloco: { who, table }">
+  <ng-container
+    *ngFor="let line of asked; trackBy: byName"
+    [ngTemplateOutlet]="row"
+    [ngTemplateOutletContext]="{ $implicit: line }"></ng-container>
+</ul>
+
+<p *ngIf="asked.length" class="made-up">
+  {{ 'rules.columns.madeUp' | transloco }}
+</p>
+
+<ng-container *ngIf="rest.length as n">
+  <button
+    type="button"
+    class="df-fold"
+    data-testid="columns-rest"
+    [attr.aria-expanded]="all()"
+    [attr.aria-controls]="id"
+    (click)="all.set(!all())">
+    {{ 'rules.columns.rest.' + form(n) | transloco: { n } }}
+  </button>
+  <ul *ngIf="all()" class="df-list" [id]="id">
+    <ng-container
+      *ngFor="let line of rest; trackBy: byName"
+      [ngTemplateOutlet]="row"
+      [ngTemplateOutletContext]="{ $implicit: line }"></ng-container>
+  </ul>
+</ng-container>
+
+<p
+  *ngIf="later"
+  class="later"
+  [class.waits]="laterWaits"
+  data-testid="columns-later">
+  {{
+    'rules.columns.later.' +
+      (later.gets === 'covered' ? 'covered' : like ? 'like' : 'stored')
+      | transloco: { column: like }
+  }}
+</p>
+
+<label *ngIf="wantsReason" class="df-field">
+  {{ 'rules.columns.why' | transloco: { who } }}
+  <input
+    autocomplete="off"
+    data-testid="columns-why"
+    [value]="reason"
+    (input)="reasonChange.emit($any($event.target).value)" />
+</label>
+
+<ng-template #row let-line>
+  <li [attr.data-testid]="'column-' + line.column.name">
+    <span class="name">
+      <span class="df-name">{{ line.column.name }}</span>
+      <small *ngIf="line.tables" data-testid="column-tables">{{
+        'rules.columns.in' | transloco: { tables: line.tables }
+      }}</small>
+      <small *ngIf="line.column.why">{{ line.column.why }}</small>
+    </span>
+    <df-arrives
+      class="arrives"
+      [value]="line.arrives"
+      [say]="!!line.arrives.waits"
+      [examples]="true"></df-arrives>
+    <span
+      class="df-segments"
+      role="group"
+      [attr.aria-label]="
+        'rules.columns.label' | transloco: { column: line.column.name, who }
+      ">
+      <button
+        *ngFor="let way of line.ways; trackBy: byIndex"
+        type="button"
+        [attr.aria-pressed]="line.way === way"
+        [attr.data-testid]="'gets-' + way"
+        (click)="choose(line, way)">
+        {{ 'rules.columns.way.' + way | transloco }}
+      </button>
+    </span>
+  </li>
+</ng-template>

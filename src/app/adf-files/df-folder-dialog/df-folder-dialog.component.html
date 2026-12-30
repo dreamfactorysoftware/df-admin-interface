@@ -3,17 +3,22 @@
   <mat-dialog-content>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ 'files.folderName' | transloco }}</mat-label>
-      <input matInput formControlName="name" required cdkFocusInitial />
+      <input
+        matInput
+        class="df-name"
+        formControlName="name"
+        required
+        cdkFocusInitial />
       <mat-error>{{ errorOf('name') | transloco }}</mat-error>
     </mat-form-field>
     <p *ngIf="alertMsg" role="alert">{{ alertMsg | transloco }}</p>
   </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-button type="button" mat-dialog-close>
-      {{ 'cancel' | transloco }}
-    </button>
+  <mat-dialog-actions>
     <button class="save-btn" mat-flat-button color="primary">
       {{ 'files.createFolder' | transloco }}
+    </button>
+    <button mat-button type="button" mat-dialog-close>
+      {{ 'cancel' | transloco }}
     </button>
   </mat-dialog-actions>
 </form>

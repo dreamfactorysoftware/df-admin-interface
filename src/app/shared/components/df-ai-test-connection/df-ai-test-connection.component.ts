@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, Input, inject } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { toastOff } from 'src/app/shared/utilities/http-contexts';
 
 import { ProviderFailure, explainProviderFailure } from './provider-failure';
@@ -17,14 +18,14 @@ interface TestConnectionResponse {
 @Component({
   selector: 'df-ai-test-connection',
   standalone: true,
-  imports: [CommonModule, MatButtonModule],
+  imports: [CommonModule, MatButtonModule, TranslocoPipe],
   template: `
     <button
       type="button"
       mat-stroked-button
       [disabled]="loading"
       (click)="run()">
-      {{ loading ? 'Testing…' : 'Test connection' }}
+      {{ (loading ? 'aiTest.testing' : 'aiTest.test') | transloco }}
     </button>
     <p role="status" *ngIf="result">
       <span
@@ -35,20 +36,20 @@ interface TestConnectionResponse {
       ></span>
       <ng-container *ngIf="result.success; else failed">
         <ng-container *ngIf="modelCount === 0">
-          The provider answered but lists no models.
+          {{ 'aiTest.noModels' | transloco }}
         </ng-container>
         <ng-container *ngIf="modelCount > 0">
-          The provider answered with {{ modelCount }}
-          {{ modelCount === 1 ? 'model' : 'models'
-          }}<ng-container *ngIf="firstModelLabel"
-            >, including <code>{{ firstModelLabel }}</code></ng-container
-          >.
+          {{
+            (modelCount === 1 ? 'aiTest.model' : 'aiTest.models')
+              | transloco: { n: modelCount }
+          }}
+          <code *ngIf="firstModelLabel">{{ firstModelLabel }}</code>
         </ng-container>
       </ng-container>
       <ng-template #failed>
         {{ failure?.text }}
         <details *ngIf="failure?.detail">
-          <summary>Details</summary>
+          <summary>{{ 'errors.details' | transloco }}</summary>
           <code>{{ failure?.detail }}</code>
         </details>
       </ng-template>
@@ -60,20 +61,14 @@ interface TestConnectionResponse {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 8px 16px;
+        gap: var(--df-gap-control) var(--df-gap-item);
       }
       p {
         margin: 0;
         overflow-wrap: anywhere;
       }
       .port {
-        margin-right: 4px;
-      }
-      summary {
-        width: fit-content;
-        color: var(--df-text-2);
-        font-size: var(--df-font-size-xs);
-        cursor: pointer;
+        margin-right: var(--df-gap-word);
       }
     `,
   ],
@@ -88,6 +83,9 @@ export class DfAiTestConnectionComponent {
   @Input() serviceId: number | null = null;
 
   private http = inject(HttpClient);
+  private transloco = inject(TranslocoService);
+  private say = (key: string, params = {}): string =>
+    this.transloco.translate(key, params);
 
   loading = false;
   failure: ProviderFailure | null = null;
@@ -100,7 +98,7 @@ export class DfAiTestConnectionComponent {
     this.outcome = value;
     this.failure =
       value && !value.success
-        ? explainProviderFailure(value.error?.message)
+        ? explainProviderFailure(value.error?.message, this.say)
         : null;
   }
 
@@ -138,7 +136,7 @@ export class DfAiTestConnectionComponent {
     if (!provider) {
       this.result = {
         success: false,
-        error: { message: 'Pick a provider before testing.' },
+        error: { message: this.say('aiProvider.pick') },
       };
       return;
     }
@@ -158,7 +156,7 @@ export class DfAiTestConnectionComponent {
       this.result = {
         success: false,
         error: {
-          message: `${provider} needs an API key.`,
+          message: this.say('aiProvider.needsKey', { provider }),
         },
       };
       return;
@@ -167,7 +165,7 @@ export class DfAiTestConnectionComponent {
       this.result = {
         success: false,
         error: {
-          message: `${provider} needs a base URL, such as http://host:8090/v1.`,
+          message: this.say('aiProvider.needsUrl', { provider }),
         },
       };
       return;
@@ -209,7 +207,7 @@ export class DfAiTestConnectionComponent {
                 err?.error?.error?.message ??
                 err?.error?.message ??
                 err?.message ??
-                'The server did not answer.',
+                this.say('aiProvider.noServer'),
             },
           };
           this.loading = false;

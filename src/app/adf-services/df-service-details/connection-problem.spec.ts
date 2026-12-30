@@ -1,6 +1,6 @@
 import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { HttpErrorResponse } from '@angular/common/http';
-import { connectionProblem } from './connection-problem';
+import { connectionProblem, saidBy, trusting } from './connection-problem';
 
 const failed = (message: string) =>
   normalizeError(
@@ -12,6 +12,7 @@ const CONFIG = {
   database: 'claims',
   username: 'sample',
   password: 's3cret',
+  sslmode: 'verify-full',
 };
 
 describe('connectionProblem', () => {
@@ -62,6 +63,27 @@ describe('connectionProblem', () => {
       'address',
       ['username'],
     ],
+    ['could not find driver', 'driver', []],
+    [
+      "Required extension or module 'oci8' is not installed or loaded.",
+      'driver',
+      [],
+    ],
+    [
+      'SQLSTATE[08006] [7] connection to server at &quot;db&quot;, port 5432 failed: root certificate file &quot;/root/.postgresql/root.crt&quot; does not exist',
+      'certificate',
+      ['sslmode'],
+    ],
+    [
+      'SQLSTATE[HY000] [2002] Cannot connect to MySQL using SSL',
+      'certificate',
+      ['sslmode'],
+    ],
+    [
+      'connection to server failed: server does not support SSL, but SSL was required',
+      'plain',
+      ['sslmode'],
+    ],
   ])('reads "%s"', (message, id, fields) => {
     expect(connectionProblem(failed(message), CONFIG)).toEqual({ id, fields });
   });
@@ -77,5 +99,19 @@ describe('connectionProblem', () => {
 
   it('says nothing about a message it does not know', () => {
     expect(connectionProblem(failed('Something else'), CONFIG)).toBeNull();
+  });
+
+  it('changes only what the type needs to take a certificate as it is', () => {
+    expect(trusting('pgsql', CONFIG)).toEqual({ sslmode: 'require' });
+    expect(trusting('mysql', { options: { 2: 10 } })).toEqual({
+      options: { 2: 10, 1013: false },
+    });
+    expect(trusting('oracle', CONFIG)).toBeNull();
+  });
+
+  it('quotes the first line of the server, without the password', () => {
+    expect(
+      saidBy(failed('Odd &quot;s3cret&quot; answer\n#0 trace'), 's3cret')
+    ).toBe('Odd "••••••••" answer');
   });
 });

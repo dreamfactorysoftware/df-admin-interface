@@ -14,5 +14,25 @@
   "resetMessage": "The value set here is removed.",
   "sourceEnv": "From .env",
   "sourceOverride": "Set here, overrides {{value}}",
-  "resetConfirm": "Reset"
+  "resetConfirm": "Reset",
+  "values": {
+    "access_status_codes": {
+      "classic": "Classic: 400 wrong key, 401 not allowed",
+      "standard": "Standard: 401 wrong key, 403 not allowed"
+    },
+    "key_links": {
+      "on": "On",
+      "off": "Off"
+    }
+  },
+  "changes": {
+    "access_status_codes": {
+      "standard": "Every app gets the standard codes. One that checks for 400 or 401 has to be changed.",
+      "classic": "Every app gets the classic codes. One that checks for 403 has to be changed."
+    },
+    "key_links": {
+      "on": "Admins can make links that show a key once.",
+      "off": "No new links can be made, and open ones stop working."
+    }
+  }
 }

@@ -1,28 +1,25 @@
 <div
-  class="modes"
+  class="df-segments"
   role="radiogroup"
   [attr.aria-label]="'theme.label' | transloco">
   <button
-    *ngFor="let m of modes"
+    *ngFor="let mode of modes"
     type="button"
     role="radio"
     [attr.aria-checked]="
-      (themeService.mode$ | async) === m.mode &&
+      (themeService.mode$ | async) === mode &&
       (themeService.phosphor$ | async) === false
     "
-    [attr.aria-label]="'theme.' + m.mode | transloco"
-    [attr.data-testid]="'theme-' + m.mode"
-    (click)="pick(m.mode)">
-    <mat-icon [svgIcon]="m.icon"></mat-icon>
+    [attr.data-testid]="'theme-' + mode"
+    (click)="pick(mode)">
+    {{ 'theme.' + mode | transloco }}
   </button>
   <button
     type="button"
     role="radio"
-    class="term"
     data-testid="theme-phosphor"
     [attr.aria-checked]="themeService.phosphor$ | async"
-    [attr.aria-label]="'theme.phosphor' | transloco"
     (click)="togglePhosphor()">
-    &gt;_
+    {{ 'theme.phosphor' | transloco }}
   </button>
 </div>

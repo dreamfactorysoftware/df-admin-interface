@@ -4,9 +4,4 @@
   :host {
     display: block;
   }
-
-  // Room for the label that floats on the edge of a first field.
-  mat-dialog-content:has(> mat-form-field:first-child) {
-    padding-top: var(--df-space-2);
-  }
 }

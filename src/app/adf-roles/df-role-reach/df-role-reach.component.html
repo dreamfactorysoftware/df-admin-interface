@@ -1,21 +1,45 @@
+<!-- What it gets as stored, with the way to cover it. A role that is being
+     changed says more once it is saved. -->
+<df-caller-values
+  *ngIf="roleId"
+  cover
+  [who]="who()"
+  (changed)="readPersonal()"></df-caller-values>
 <ul class="df-list" *ngIf="entries.length; else empty">
   <li
     *ngFor="let entry of entries; trackBy: trackById"
     [attr.data-api]="entry.id"
     data-testid="role-reach-api">
     <div class="head">
-      <span class="name">{{
+      <span class="name" [class.df-name]="entry.id">{{
         entry.id ? entry.label : ('roles.reach.everyApi' | transloco)
       }}</span>
       <span class="words" data-testid="role-reach-words"
         >{{ entry.words.key | transloco: entry.words.params }}
         <ng-container *ngIf="entry.scripts">{{
           'roles.reach.scripts' | transloco
-        }}</ng-container>
-        <ng-container *ngIf="entry.filtered">{{
+        }}</ng-container
+        >&ngsp;<ng-container *ngIf="entry.filtered">{{
           'roles.reach.filtered' | transloco
-        }}</ng-container></span
-      >
+        }}</ng-container>
+        <span
+          class="last"
+          *ngIf="entry.last as last"
+          data-testid="role-api-last"
+          >{{
+            'roles.reach.api.' + last.key
+              | transloco
+                : {
+                    at: last.text,
+                    since: (last.key === 'none' && refusedSince) || since,
+                  }
+          }}</span
+        ><ng-container
+          *ngTemplateOutlet="
+            personal;
+            context: { $implicit: entry.personal, entry: entry }
+          "></ng-container
+      ></span>
       <button
         mat-button
         type="button"
@@ -75,7 +99,18 @@
           (keydown.enter)="$event.preventDefault()"
           (input)="filter(entry, query.value)" />
       </mat-form-field>
-      <div class="scroll">
+      <p
+        *ngIf="since && entry.name"
+        class="known"
+        data-testid="role-last-known">
+        {{
+          'roles.reach.lastNote' | transloco: { since: refusedSince || since }
+        }}
+        <ng-container *ngFor="let note of entry.notes"
+          >&ngsp;{{ 'roles.reach.' + note + 'Note' | transloco }}</ng-container
+        >
+      </p>
+      <div class="scroll" [class.dated]="since && entry.name">
         <table>
           <thead>
             <tr>
@@ -95,7 +130,7 @@
             <tr
               *ngFor="let line of entry.lines; trackBy: trackByPath"
               [class.wide]="line.table === null">
-              <th scope="row">
+              <th scope="row" [class.df-name]="line.table !== null">
                 {{
                   line.table ??
                     ((line.path === '*'
@@ -111,6 +146,15 @@
                 <span class="hint" *ngIf="line.filtered">{{
                   'roles.reach.filtered' | transloco
                 }}</span>
+                <ng-container
+                  *ngTemplateOutlet="
+                    personal;
+                    context: {
+                      $implicit: line.personal,
+                      entry: entry,
+                      table: line.table,
+                    }
+                  "></ng-container>
               </th>
               <td *ngFor="let action of actions; let i = index">
                 <mat-checkbox
@@ -136,11 +180,29 @@
                   (change)="
                     set(entry, line, action, $event.checked)
                   "></mat-checkbox>
+                <span
+                  *ngIf="line.last[i] as last"
+                  class="last"
+                  data-testid="role-last-used"
+                  >{{
+                    'roles.reach.last.' + last.key
+                      | transloco
+                        : { at: last.key === 'at' ? last.at : last.text }
+                  }}</span
+                >
               </td>
             </tr>
           </tbody>
         </table>
       </div>
+      <p *ngIf="entry.unscanned" class="known" data-testid="role-unscanned">
+        {{ 'roles.reach.unscanned' | transloco }}
+        <a
+          [routerLink]="maskingRoute"
+          [queryParams]="{ service: entry.name }"
+          >{{ 'roles.reach.scan' | transloco }}</a
+        >
+      </p>
       <df-skeleton
         *ngIf="!entry.tables && !entry.failed"
         variant="block"
@@ -160,6 +222,35 @@
     </div>
   </li>
 </ul>
+<ng-template #personal let-found let-entry="entry" let-table="table">
+  <ng-container *ngIf="found">
+    <button
+      *ngIf="roleId && found.key !== 'has'; else words"
+      type="button"
+      class="personal df-link"
+      data-testid="role-personal"
+      (click)="showColumns(entry, table)">
+      <ng-container *ngTemplateOutlet="says"></ng-container>
+    </button>
+    <ng-template #words>
+      <span class="personal" data-testid="role-personal"
+        ><ng-container *ngTemplateOutlet="says"></ng-container
+      ></span>
+    </ng-template>
+    <ng-template #says
+      >{{
+        'roles.reach.personal.' + found.key
+          | transloco: { columns: found.columns }
+      }}<ng-container *ngFor="let one of found.more ?? []"
+        >;
+        {{
+          'roles.reach.personal.' + one.key
+            | transloco: { columns: one.columns }
+        }}</ng-container
+      ></ng-template
+    >
+  </ng-container>
+</ng-template>
 <ng-template #empty>
   <p class="none">{{ 'roles.accessOverview.noAccessRules' | transloco }}</p>
 </ng-template>
@@ -172,6 +263,7 @@
   <mat-label>{{ 'roles.reach.add' | transloco }}</mat-label>
   <mat-select
     #picker
+    [placeholder]="'roles.reach.choose' | transloco"
     (selectionChange)="addApi($event.value); picker.value = null">
     <df-select-search #search></df-select-search>
     <mat-option
@@ -180,8 +272,8 @@
         trackBy: trackById
       "
       [value]="option.id"
-      >{{ option.label }}
-      <span class="beside" *ngIf="option.label !== option.name">{{
+      ><span class="df-name">{{ option.label }}</span>
+      <span class="beside df-name" *ngIf="option.label !== option.name">{{
         option.name
       }}</span></mat-option
     >

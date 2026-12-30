@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, Input, OnInit, inject } from '@angular/core';
 import { FormGroup } from '@angular/forms';
+import { TranslocoModule } from '@ngneat/transloco';
 import { Observable, forkJoin } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { BASE_URL } from 'src/app/shared/constants/urls';
@@ -36,35 +37,37 @@ const toItem = (s: ServiceRow): PickerItem => ({
 @Component({
   selector: 'df-ai-data-services',
   standalone: true,
-  imports: [CommonModule, DfPickerListComponent],
+  imports: [CommonModule, DfPickerListComponent, TranslocoModule],
   template: `
-    <div class="ai-head">
-      <h2>Data</h2>
-      <span *ngIf="services.length">
-        {{ selected.length || 'All' }} of {{ services.length }}
-      </span>
-    </div>
-    <p class="ai-note" *ngIf="loading">Loading data services…</p>
-    <p class="ai-note bad" *ngIf="failed">Data services could not be loaded.</p>
-    <p class="ai-note" *ngIf="!loading && !failed && !services.length">
-      No database or file API yet.
-    </p>
-    <p class="ai-note" *ngIf="services.length > 0">
-      {{
-        selected.length
-          ? "Only these, and only what the caller's role can read."
-          : "None picked: everything the caller's role can read."
-      }}
-    </p>
-    <df-picker-list
-      *ngIf="!loading && services.length > 0"
-      noun="data services"
-      testId="data-services"
-      [items]="items"
-      [selected]="selected"
-      [truncated]="truncated"
-      [remoteSearch]="searchServices"
-      (toggle)="toggle($event)"></df-picker-list>
+    <ng-container *transloco="let t; read: 'aiDataServices'">
+      <div class="ai-head">
+        <h2>{{ t('title') }}</h2>
+        <span *ngIf="services.length">
+          {{
+            selected.length
+              ? t('some', { selected: selected.length, n: services.length })
+              : t('all', { n: services.length })
+          }}
+        </span>
+      </div>
+      <p class="ai-note" *ngIf="loading">{{ t('loading') }}</p>
+      <p class="ai-note bad" *ngIf="failed">{{ t('failed') }}</p>
+      <p class="ai-note" *ngIf="!loading && !failed && !services.length">
+        {{ t('empty') }}
+      </p>
+      <p class="ai-note" *ngIf="services.length > 0">
+        {{ t(selected.length ? 'onlyThese' : 'nonePicked') }}
+      </p>
+      <df-picker-list
+        *ngIf="!loading && services.length > 0"
+        [noun]="t('noun')"
+        testId="data-services"
+        [items]="items"
+        [selected]="selected"
+        [truncated]="truncated"
+        [remoteSearch]="searchServices"
+        (toggle)="toggle($event)"></df-picker-list>
+    </ng-container>
   `,
   styles: ["@use '../df-ai-section';"],
 })

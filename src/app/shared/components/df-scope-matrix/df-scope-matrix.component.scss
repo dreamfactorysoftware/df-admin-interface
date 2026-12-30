@@ -9,13 +9,13 @@
 .scope-matrix {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--df-gap-item);
 
   &__toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--df-gap-control);
   }
   &__grid {
     overflow-x: auto;
@@ -23,7 +23,7 @@
     /* Rows scroll under the header, so the section keeps its height at 12
        roles or 1,200. */
     &--bounded {
-      max-height: 360px;
+      max-height: var(--df-scroll);
       overscroll-behavior: contain;
 
       thead th {
@@ -36,25 +36,22 @@
   }
   .rows .scope-matrix__role {
     max-width: 280px;
-    padding: 0 16px 0 0;
+    padding: 0 var(--df-gap-item) 0 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: inherit;
-    letter-spacing: normal;
-    text-transform: none;
     color: var(--df-text);
   }
   .rows td {
-    padding: 0 16px 0 0;
+    padding: 0 var(--df-gap-item) 0 0;
   }
 
   &__cell {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--df-gap-control);
     min-width: 44px;
-    min-height: 36px;
+    min-height: var(--df-row);
     padding: 0;
     border: 0;
     background: none;

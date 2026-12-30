@@ -12,26 +12,36 @@
         placeholder="https://app.example.com"
         (blur)="tidyOrigins()"
         required />
-      <mat-hint>{{ 'cors.originsHint' | transloco }}</mat-hint>
+      <mat-hint aria-live="polite">{{
+        (shortened ? 'cors.shortened' : 'cors.originsHint') | transloco
+      }}</mat-hint>
       <mat-error>{{ errorOf('origins') | transloco }}</mat-error>
     </mat-form-field>
-    <mat-slide-toggle color="primary" formControlName="enabled">
+    <mat-checkbox formControlName="enabled">
       {{ 'cors.formControls.enabled' | transloco }}
-    </mat-slide-toggle>
+    </mat-checkbox>
   </div>
   <df-disclosure
     [title]="'cors.advanced' | transloco"
     [summary]="
-      allMethods
-        ? ('cors.summaryAll' | transloco: { path: corsForm.value.path })
-        : corsForm.value.path
+      ('cors.summary.' + (allMethods ? 'all' : 'some')
+        | transloco: { path: corsForm.value.path }) +
+      ', ' +
+      ('cors.summary.' +
+        (corsForm.value.credentials ? 'credentials' : 'noCredentials')
+        | transloco)
     "
     [(open)]="advancedOpen">
     <div class="df-form">
       <div class="df-form-row">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'cors.formControls.path' | transloco }}</mat-label>
-          <input matInput type="text" formControlName="path" required />
+          <input
+            matInput
+            type="text"
+            class="df-name"
+            formControlName="path"
+            required />
           <mat-hint>{{ 'cors.pathHint' | transloco }}</mat-hint>
           <mat-error>{{ errorOf('path') | transloco }}</mat-error>
         </mat-form-field>
@@ -95,9 +105,9 @@
           formControlName="description"></textarea>
         <mat-error>{{ errorOf('description') | transloco }}</mat-error>
       </mat-form-field>
-      <mat-slide-toggle color="primary" formControlName="credentials">
+      <mat-checkbox formControlName="credentials">
         {{ 'cors.formControls.supportsCredentials' | transloco }}
-      </mat-slide-toggle>
+      </mat-checkbox>
     </div>
   </df-disclosure>
   <div class="df-actions">
@@ -114,10 +124,14 @@
       role="alert"
       data-testid="cors-existing">
       <span>{{
-        'cors.existing' | transloco: { path: entry.path, origin: entry.origin }
+        (allowed ? 'cors.allowedAlready' : 'cors.existing')
+          | transloco: { path: entry.path, origin: entry.origin }
       }}</span>
-      <button mat-stroked-button type="button" (click)="addToExisting()">
-        {{ 'cors.addToExisting' | transloco }}
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="allowed ? openExisting() : addToExisting()">
+        {{ (allowed ? 'cors.openExisting' : 'cors.addToExisting') | transloco }}
       </button>
     </div>
     <button class="save-btn" mat-flat-button color="primary" type="submit">
@@ -126,5 +140,17 @@
     <button class="cancel-btn" type="button" mat-button (click)="onCancel()">
       {{ 'cancel' | transloco }}
     </button>
+    <button
+      *ngIf="corsConfigToEdit"
+      class="delete"
+      type="button"
+      mat-button
+      data-testid="cors-delete"
+      (click)="delete()">
+      {{ 'delete' | transloco }}
+    </button>
   </div>
 </form>
+<df-cors-test
+  *ngIf="corsConfigToEdit && !corsForm.dirty"
+  [entry]="corsConfigToEdit"></df-cors-test>

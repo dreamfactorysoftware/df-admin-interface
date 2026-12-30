@@ -9,16 +9,15 @@
       (click)="openCreate()">
       {{ t('new') }}
     </button>
-    <a mat-stroked-button [routerLink]="usageLink">{{ t('viewUsage') }}</a>
+    <a mat-button [routerLink]="usageLink">{{ t('viewUsage') }}</a>
     <button
       *ngIf="view === 'ready'"
       type="button"
-      mat-icon-button
+      mat-button
       data-testid="budget-refresh"
-      [attr.aria-label]="t('refresh')"
       [disabled]="loading"
       (click)="refresh()">
-      <mat-icon svgIcon="refresh"></mat-icon>
+      {{ 'readAgain' | transloco }}
     </button>
   </div>
 
@@ -227,12 +226,12 @@
               [(ngModel)]="form.alert_webhook_auth_header" />
           </mat-form-field>
 
-          <mat-slide-toggle
+          <mat-checkbox
             *ngIf="form.has_alert_webhook_auth"
             name="clear_alert_webhook_auth"
             [(ngModel)]="form.clear_alert_webhook_auth">
             {{ t('form.webhookAuthClear') }}
-          </mat-slide-toggle>
+          </mat-checkbox>
         </ng-container>
         <ng-template #webhooksOff>
           <p class="budgets__muted" data-testid="budget-webhooks-off">
@@ -240,12 +239,12 @@
           </p>
         </ng-template>
 
-        <mat-slide-toggle
+        <mat-checkbox
           name="hard_stop"
           data-testid="budget-hard-stop"
           [(ngModel)]="form.hard_stop">
           {{ t('form.hardStop') }}
-        </mat-slide-toggle>
+        </mat-checkbox>
 
         <p
           *ngIf="form.hard_stop"
@@ -263,7 +262,7 @@
           {{ formError | transloco }}
         </p>
 
-        <div class="budgets__form-actions">
+        <div class="df-actions">
           <button
             type="submit"
             mat-flat-button
@@ -301,7 +300,7 @@
       <div *ngIf="budgets.length > 10" class="budgets__toolbar">
         <input
           type="search"
-          class="budgets__filter"
+          class="df-input budgets__filter"
           autocomplete="off"
           data-testid="budget-filter"
           [placeholder]="t('filter')"
@@ -314,7 +313,7 @@
       </div>
 
       <div class="budgets__table-wrap">
-        <table class="budgets__table" data-testid="budget-table">
+        <table class="budgets__table df-table" data-testid="budget-table">
           <thead>
             <tr>
               <th scope="col">{{ t('table.label') }}</th>
@@ -336,58 +335,79 @@
             <tr
               *ngFor="let b of visible; trackBy: trackById"
               data-testid="budget-row">
-              <td class="budgets__label">{{ b.label }}</td>
+              <td class="budgets__label df-name" [title]="b.label">
+                {{ b.label }}
+              </td>
               <td>
                 {{ t('scope.' + b.dimension_type)
                 }}<ng-container *ngIf="b.dimension_type !== 'global'"
                   >:
-                  {{
+                  <span class="df-name">{{
                     b.dimension_name ??
                       t('deletedScope', { id: b.dimension_id })
-                  }}</ng-container
+                  }}</span></ng-container
                 >
               </td>
-              <td>{{ t('period.' + b.period) }}</td>
-              <td class="num">{{ capText(b) }}</td>
-              <td class="num">{{ spentText(b) }}</td>
-              <td class="num">{{ usedText(b) }}</td>
-              <td>
+              <td [attr.data-label]="t('table.period')">
+                {{ t('period.' + b.period) }}
+              </td>
+              <td [attr.data-label]="t('table.cap')" class="num">
+                {{ capText(b) }}
+              </td>
+              <td [attr.data-label]="t('table.spent')" class="num">
+                {{ spentText(b) }}
+              </td>
+              <td [attr.data-label]="t('table.used')" class="num">
+                {{ usedText(b) }}
+              </td>
+              <td [attr.data-label]="t('table.hardStop')">
                 {{ b.hard_stop ? t('table.on') : t('table.off') }}
                 <span
                   *ngIf="b.blocking"
                   class="budgets__blocking"
                   data-testid="budget-blocking">
-                  <span class="port" data-st="open" aria-hidden="true"
-                    ><i class="lk"></i><i class="ac"></i></span
-                  >{{ t('table.blocking') }}</span
-                >
+                  {{ t('table.blocking')
+                  }}<span class="df-square no" aria-hidden="true"></span
+                ></span>
               </td>
-              <td>
+              <td [attr.data-label]="t('table.active')">
                 <mat-slide-toggle
                   [checked]="b.is_active"
                   [disabled]="isBusy(b)"
                   [attr.aria-label]="t('table.activeFor', { label: b.label })"
                   (change)="toggleActive(b, $event)"></mat-slide-toggle>
               </td>
-              <td class="budgets__row-actions">
+              <td class="budgets__row-actions fit">
                 <button
                   type="button"
                   mat-icon-button
-                  data-testid="budget-edit"
-                  [disabled]="isBusy(b)"
-                  [attr.aria-label]="t('table.edit', { label: b.label })"
-                  (click)="openEdit(b)">
-                  <mat-icon svgIcon="edit"></mat-icon>
-                </button>
-                <button
-                  type="button"
-                  mat-icon-button
-                  data-testid="budget-delete"
+                  data-testid="budget-menu"
                   [attr.aria-disabled]="isBusy(b) || null"
-                  [attr.aria-label]="t('table.delete', { label: b.label })"
-                  (click)="confirmDelete(b)">
-                  <mat-icon svgIcon="delete"></mat-icon>
+                  [matMenuTriggerFor]="menu"
+                  [attr.aria-label]="
+                    'actionsFor' | transloco: { name: b.label }
+                  ">
+                  <mat-icon svgIcon="more_vert"></mat-icon>
                 </button>
+                <mat-menu #menu="matMenu">
+                  <button
+                    type="button"
+                    mat-menu-item
+                    data-testid="budget-edit"
+                    [disabled]="isBusy(b)"
+                    (click)="openEdit(b)">
+                    {{ 'edit' | transloco }}
+                  </button>
+                  <button
+                    type="button"
+                    mat-menu-item
+                    class="df-menu-last"
+                    data-testid="budget-delete"
+                    [disabled]="isBusy(b)"
+                    (click)="confirmDelete(b)">
+                    {{ 'delete' | transloco }}
+                  </button>
+                </mat-menu>
               </td>
             </tr>
           </tbody>
@@ -411,5 +431,6 @@
         {{ t('showMore', { count: nextPage }) }}
       </button>
     </ng-container>
+    <df-ai-aliases *ngIf="!form"></df-ai-aliases>
   </ng-container>
 </div>

@@ -6,7 +6,10 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { TranslocoTestingModule } from '@ngneat/transloco';
-import { EMPTY, NEVER, of, throwError } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { EMPTY, NEVER, of, throwError, Subject } from 'rxjs';
+import { McpServerApiService } from 'src/app/adf-mcp/mcp-server-api.service';
+import { DfCallsService } from 'src/app/shared/calls/df-calls.service';
 import { DfCallersService } from 'src/app/shared/access/df-callers.service';
 import {
   SERVICES_SERVICE_TOKEN,
@@ -30,10 +33,18 @@ const LENDING = {
 describe('DfManageServicesTableComponent', () => {
   let fixture: ComponentFixture<DfManageServicesTableComponent>;
   let getEventScripts: jest.Mock;
+  let types: jest.Mock;
+  let services: jest.Mock;
+
+  beforeEach(() => {
+    types = jest.fn(() =>
+      of({ resource: [{ name: 'mysql', label: 'MySQL' }] })
+    );
+  });
 
   const create = (
     groups: string[],
-    services: object[],
+    listed: object[],
     probe: () => unknown = () => EMPTY,
     callers: () => unknown = () => NEVER
   ) => {
@@ -45,6 +56,7 @@ describe('DfManageServicesTableComponent', () => {
         ],
       })
     );
+    services = jest.fn(() => of({ resource: listed }));
     const data = of({ groups });
     TestBed.configureTestingModule({
       imports: [
@@ -66,15 +78,13 @@ describe('DfManageServicesTableComponent', () => {
         {
           provide: SERVICES_SERVICE_TOKEN,
           useValue: {
-            getAll: () => of({ resource: services }),
+            getAll: services,
             getEventScripts,
           },
         },
         {
           provide: SERVICE_TYPE_SERVICE_TOKEN,
-          useValue: {
-            getAll: () => of({ resource: [{ name: 'mysql', label: 'MySQL' }] }),
-          },
+          useValue: { getAll: types },
         },
         {
           provide: DfServiceHealthService,
@@ -98,6 +108,22 @@ describe('DfManageServicesTableComponent', () => {
   it('names the type by its label', () => {
     create(['Database'], [LENDING]);
     expect(cell('type').textContent).toContain('MySQL');
+  });
+
+  it('keeps a search that was typed before the types were read', () => {
+    const read = new Subject<unknown>();
+    types.mockReturnValue(read);
+    create(['Database'], [LENDING]);
+    fixture.componentInstance.currentFilter.setValue('lend');
+    fixture.componentInstance.refreshTable();
+    expect(services).not.toHaveBeenCalled();
+
+    read.next({ resource: [{ name: 'mysql', label: 'MySQL' }] });
+    read.complete();
+    expect(services).toHaveBeenCalledTimes(1);
+    const { filter } = services.mock.calls[0][0];
+    expect(filter).toContain('(name like "%lend%")');
+    expect(filter).toContain('(type in ("mysql"))');
   });
 
   it('links the script of a database on the first load', () => {
@@ -143,15 +169,50 @@ describe('DfManageServicesTableComponent', () => {
   it.each([
     [['MCP'], 'deleteNote.mcp'],
     [['LDAP'], 'deleteNote.signOn'],
-    [['Database'], 'deleteNote.service'],
+    [['Database'], 'deleteNote.data'],
+    [['Script'], 'deleteNote.service'],
   ])('says what stops when one of %s is deleted', (groups, message) => {
     create(groups, [LENDING]);
     const list = fixture.componentInstance;
     const open = jest
-      .spyOn(list.dialog, 'open')
+      .spyOn(MatDialog.prototype, 'open')
       .mockReturnValue({ afterClosed: () => EMPTY } as never);
     list.confirmDelete(list.dataSource.data[0]);
     expect(open.mock.calls[0][1]?.data).toMatchObject({ message });
+    open.mockRestore();
+  });
+
+  it('says what an MCP server offers and when somebody last called', () => {
+    const config = { exposedServices: ['a', 'b', 'c', 'd'] };
+    const at = new Date('2026-01-05T09:12:00');
+    jest.spyOn(DfCallsService.prototype, 'tools').mockReturnValue(
+      of({
+        rows: [
+          { traceId: 'console-1', client: null, at: new Date() },
+          { traceId: 'x', client: 'portal', at },
+        ],
+      }) as never
+    );
+    jest
+      .spyOn(McpServerApiService.prototype, 'catalog')
+      .mockReturnValue(of({ count: 12 }) as never);
+    create(['MCP'], [{ ...LENDING, type: 'mcp', config }]);
+    expect(cell('apis').textContent).toContain('a, b, c +1');
+    expect(cell('tools').textContent).toContain('12');
+    expect(cell('lastCall').textContent).toContain('Jan 5');
+    expect(cell('description')).toBeNull();
+    jest.restoreAllMocks();
+  });
+
+  it('has no column for the last call where the server lists none', () => {
+    jest
+      .spyOn(DfCallsService.prototype, 'tools')
+      .mockReturnValue(of(null) as never);
+    create(['MCP'], [{ ...LENDING, type: 'mcp' }]);
+    fixture.detectChanges();
+    expect(cell('lastCall')).toBeNull();
+    expect(cell('apis')).not.toBeNull();
+    jest.restoreAllMocks();
   });
 
   it('does not ask a service that is switched off', () => {
@@ -180,7 +241,11 @@ describe('DfManageServicesTableComponent', () => {
     });
     const counted = () =>
       TestBed.inject(HttpTestingController).expectOne(req =>
-        req.url.endsWith('/system/statistics/daily')
+        req.url.endsWith('/system/request_log')
+      );
+    const younger = () =>
+      TestBed.inject(HttpTestingController).expectOne(
+        req => req.params.get('fields') === 'name,created_date'
       );
 
     it('counts calls and the keys that work', () => {
@@ -189,11 +254,12 @@ describe('DfManageServicesTableComponent', () => {
       );
       counted().flush({
         resource: [
-          { serviceId: 11, value: 30 },
-          { serviceId: 11, value: 10 },
-          { serviceId: 10, value: 5 },
+          { service: 'lending', ok: 30, refused: 6, limited: 0, failed: 0 },
+          { service: 'lending', ok: 4, refused: 0, limited: 0, failed: 0 },
+          { service: 'claims', ok: 5, refused: 0, limited: 0, failed: 0 },
         ],
       });
+      younger().flush({ resource: [] });
       fixture.detectChanges();
       expect(cell('calls').textContent?.trim()).toBe('40');
       expect(cell('keys').textContent?.trim()).toBe('1');
@@ -203,7 +269,7 @@ describe('DfManageServicesTableComponent', () => {
       create(['Database'], [LENDING], undefined, () =>
         throwError(() => new Error())
       );
-      counted().flush({}, { status: 404, statusText: 'Not found' });
+      counted().flush({}, { status: 500, statusText: 'x' });
       fixture.detectChanges();
       expect(cell('calls')).toBeNull();
       expect(cell('keys')).toBeNull();

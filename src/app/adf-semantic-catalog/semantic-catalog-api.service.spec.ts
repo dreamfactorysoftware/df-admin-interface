@@ -8,7 +8,14 @@ import {
   ERROR_HANDLING,
   VERBATIM_KEYS,
 } from 'src/app/shared/utilities/http-contexts';
-import { SemanticDefinition, SemanticKind } from './semantic-catalog';
+import { of } from 'rxjs';
+import type { Caller } from 'src/app/shared/access/access.types';
+import { DfCallersService } from 'src/app/shared/access/df-callers.service';
+import {
+  SemanticDefinition,
+  SemanticKind,
+  SemanticMcpServer,
+} from './semantic-catalog';
 import { SemanticCatalogApiService } from './semantic-catalog-api.service';
 
 const CATALOG = '/api/v2/system/semantic';
@@ -42,6 +49,47 @@ describe('SemanticCatalogApiService', () => {
     expect(handling(req)).toBe('toast-off');
     req.flush({ resource: rows });
     expect(got).toEqual([rows]);
+  });
+
+  it('values(): what a column holds, the most first', () => {
+    let got: any;
+    api.values('lending', 'loan', 'state').subscribe(r => (got = r));
+    const req = http.expectOne(r => r.url.endsWith('/lending/_table/loan'));
+    expect(req.request.params.get('fields')).toBe('state,COUNT(state)');
+    expect(req.request.params.get('group')).toBe('state');
+    req.flush({
+      resource: [
+        { state: null, COUNT_state: 0 },
+        { state: 'L', COUNT_state: 2 },
+        { state: 'C', COUNT_state: 9 },
+      ],
+    });
+    expect(got).toEqual({
+      more: false,
+      values: [
+        { value: 'C', count: 9 },
+        { value: 'L', count: 2 },
+      ],
+    });
+  });
+
+  it('allowSpec(): one row more for each role', () => {
+    const done = jest.fn();
+    api.allowSpec('lending', [4]).subscribe(done);
+    http
+      .expectOne(r => r.url.endsWith('/system/service'))
+      .flush({ resource: [{ id: 8, name: 'lending' }] });
+    const req = http.expectOne(r => r.url.endsWith('/system/role/4'));
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body.role_service_access_by_role_id).toEqual([
+      expect.objectContaining({
+        service_id: 8,
+        component: '_spec',
+        verb_mask: 1,
+      }),
+    ]);
+    req.flush({});
+    expect(done).toHaveBeenCalled();
   });
 
   describe('mcpServers()', () => {
@@ -78,6 +126,8 @@ describe('SemanticCatalogApiService', () => {
           label: 'Data agent',
           isActive: true,
           semanticCatalog: true,
+          semanticTools: false,
+          hasLookup: true,
           exposes: ['claims', 'lending'],
         },
         {
@@ -86,6 +136,8 @@ describe('SemanticCatalogApiService', () => {
           label: 'plain',
           isActive: true,
           semanticCatalog: false,
+          semanticTools: false,
+          hasLookup: true,
           exposes: [],
         },
       ]);
@@ -284,5 +336,33 @@ describe('SemanticCatalogApiService', () => {
       { rows: [], error: 'failed' },
       { rows: [{ id: 1, name: 'ai' }], error: null },
     ]);
+  });
+
+  it('plannedTools(): says before how many tools approving adds', () => {
+    const caller = (roleId: number, service: string) => ({
+      roleId,
+      active: true,
+      roleActive: true,
+      rows: [{ service, component: '*', verbMask: 1, requestorMask: 1 }],
+    });
+    jest
+      .spyOn(TestBed.inject(DfCallersService), 'all')
+      .mockReturnValue(
+        of([
+          caller(1, 'claims'),
+          caller(2, 'claims'),
+          caller(3, 'hr'),
+        ] as unknown as Caller[])
+      );
+    let got: unknown;
+    const server = { name: 'agent', label: 'Data agent' } as SemanticMcpServer;
+    api.plannedTools(server, 'claims', [12, 15]).subscribe(p => (got = p));
+    const asked = http.match(r => r.url === '/_internal/ai/mcp-catalog');
+    expect(asked.map(r => r.request.params.get('role_id'))).toEqual(['1', '2']);
+    expect(asked[0].request.params.get('approve')).toBe('12,15');
+    // One of them gets nothing new.
+    asked[0].flush({ count: 6, planned: { count: 6, added: [] } });
+    asked[1].flush({ count: 6, planned: { count: 7, added: ['a'] } });
+    expect(got).toEqual({ server: 'Data agent', from: 6, to: 7 });
   });
 });

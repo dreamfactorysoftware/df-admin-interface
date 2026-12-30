@@ -1,3 +1,4 @@
+import { NO_TESTS } from '../../calls/activity-params';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   AfterViewInit,
@@ -6,7 +7,9 @@ import {
   inject,
   Input,
   OnInit,
+  QueryList,
   ViewChild,
+  ViewChildren,
 } from '@angular/core';
 import {
   MatPaginator,
@@ -23,11 +26,6 @@ import {
   Subscription,
 } from 'rxjs';
 import { ROUTES } from 'src/app/shared/types/routes';
-import {
-  faTrashCan,
-  faEllipsisV,
-  faTriangleExclamation,
-} from 'src/app/shared/icons';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { DfConfirmDialogComponent } from '../df-confirm-dialog/df-confirm-dialog.component';
@@ -42,9 +40,8 @@ import {
   NgTemplateOutlet,
 } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
-import { FontAwesomeModule } from 'src/app/shared/icons';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -58,12 +55,14 @@ import {
 } from 'src/app/shared/types/generic-http';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
 import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
+import { paginatorWords } from 'src/app/shared/utilities/paginator-words';
 import { keepRowFocus } from 'src/app/shared/utilities/keep-row-focus';
 import { DfAlertComponent } from '../df-alert/df-alert.component';
 import { DfEmptyStateComponent } from '../df-empty-state/df-empty-state.component';
 import { DfErrorDetailComponent } from '../df-error-detail/df-error-detail.component';
 import { DfBadgeComponent } from '../df-badge/df-badge.component';
 import { DfAccessUsageCellComponent } from '../df-access-usage-cell/df-access-usage-cell.component';
+import { DfOnlyTheseComponent } from './df-only-these.component';
 import { MatSelectModule } from '@angular/material/select';
 import { DfAccessUsageService } from 'src/app/shared/services/df-access-usage.service';
 import { AccessUsageSubject } from 'src/app/shared/types/access-usage';
@@ -73,6 +72,15 @@ import {
   withAccessUsageColumn,
 } from './access-usage-table-state';
 
+/** A number of calls and the API whose calls in Activity it counts. */
+export interface CallsCell {
+  api: string;
+  /** The API is younger than the period; its calls begin there. */
+  since?: string;
+  /** Empty where it was only tried from these pages. */
+  text: string;
+}
+
 // Re-export: subclasses consume these through the DfManageTableModules
 // array, so they must be exported from this module (NG3004).
 export { DfAlertComponent };
@@ -80,6 +88,7 @@ export { DfEmptyStateComponent };
 export { DfErrorDetailComponent };
 export { DfBadgeComponent };
 export { DfAccessUsageCellComponent };
+export { DfOnlyTheseComponent };
 
 /** For requests whose progress and failure the table shows itself. */
 export const IN_PLACE = {
@@ -97,7 +106,6 @@ export const DfManageTableModules = [
   NgTemplateOutlet,
   MatButtonModule,
   MatIconModule,
-  FontAwesomeModule,
   MatTableModule,
   NgFor,
   MatMenuModule,
@@ -115,9 +123,35 @@ export const DfManageTableModules = [
   DfErrorDetailComponent,
   DfBadgeComponent,
   DfAccessUsageCellComponent,
+  DfOnlyTheseComponent,
   MatSelectModule,
   RouterLink,
 ];
+
+interface RowState {
+  /** A translation key. */
+  word: 'active' | 'doesNotAnswer' | 'inactive';
+  /** Its mark; what is only switched on or off has none. */
+  tone?: 'no';
+}
+const STATES: Record<RowState['word'], RowState> = {
+  active: { word: 'active' },
+  doesNotAnswer: { word: 'doesNotAnswer', tone: 'no' },
+  inactive: { word: 'inactive' },
+};
+/** What people typed or programs need: l, I and 0 have to be told apart. */
+const NAMES = new Set([
+  'name',
+  'service',
+  'role',
+  'component',
+  'path',
+  'alias',
+  'field',
+  'apiKey',
+]);
+/** What is broken first, when the health column is sorted. */
+const HEALTH_ORDER = ['danger', 'warning', 'neutral', 'success'];
 
 @UntilDestroy({ checkProperties: true })
 @Component({
@@ -129,13 +163,18 @@ export abstract class DfManageTableComponent<T>
 {
   @Input() tableData?: Array<T>;
   dataSource = new MatTableDataSource<T>();
+  /** Counts that arrive later fill in a row; its open menu stays open. */
+  trackRow = (_index: number, row: T): unknown =>
+    (row as { id?: unknown }).id ?? row;
   tableLength = 0;
   pageSizes = [10, 50, 100];
-  faTrashCan = faTrashCan;
-  faEllipsisV = faEllipsisV;
-  faTriangleExclamation = faTriangleExclamation;
   allowCreate = true;
+  /** The page has a main button of its own, such as Save. */
+  protected quietCreate = false;
   allowFilter = true;
+  /** The rows are all here and the server cannot search them: what is typed
+   *  is looked for in the texts of the columns. */
+  protected searchHere = false;
   /** Keys for an empty list: one line on what this is, and the create button. */
   @Input() emptyStateMessage?: string;
   @Input() emptyStateActionLabel?: string;
@@ -168,7 +207,6 @@ export abstract class DfManageTableComponent<T>
       {
         label: 'delete',
         function: row => this.confirmDelete(row),
-        icon: faTrashCan,
       },
     ],
   };
@@ -180,10 +218,43 @@ export abstract class DfManageTableComponent<T>
     private liveAnnouncer: LiveAnnouncer,
     private translateService: TranslocoService,
     public dialog: MatDialog
-  ) {}
+  ) {
+    paginatorWords();
+  }
   themeService = inject(DfThemeService);
   private host: HTMLElement = inject(ElementRef).nativeElement;
   currentPageSize$ = this.themeService.currentTableRowNum$;
+  /** The rows that a link with a number asked for; null: all. */
+  private only: ReadonlySet<string> | null = null;
+  @ViewChild(DfOnlyTheseComponent) private onlyThese?: DfOnlyTheseComponent;
+
+  private showRows(): void {
+    const { only } = this;
+    const usage = this.accessUsage;
+    const id = (row: T) => (row as { id?: number }).id;
+    const text = this.searchHere
+      ? (this.currentFilter.value ?? '').trim().toLowerCase()
+      : '';
+    this.dataSource.filterPredicate = row =>
+      (!only || only.has(`${id(row)}`)) &&
+      (!usage || usage.matches(id(row))) &&
+      (!text ||
+        this.columns.some(column =>
+          this.cellText(column, row).toLowerCase().includes(text)
+        ));
+    // Without a text the predicate is not asked.
+    this.dataSource.filter = [
+      only ? 'only' : '',
+      usage?.filterActive ? `${usage.filter.value}` : '',
+      text,
+    ].join('');
+  }
+
+  showOnly(ids: ReadonlySet<string> | null): void {
+    this.only = ids;
+    this.showRows();
+  }
+
   ngOnInit(): void {
     this.dataSource.sortingDataAccessor = this.sortValue;
     if (!this.tableData) {
@@ -217,7 +288,8 @@ export abstract class DfManageTableComponent<T>
         // The paginator pages over all matches, so ask for every one of them
         // and start on the first page.
         this.paginator?.firstPage();
-        this.refreshTable();
+        if (this.searchHere) this.showRows();
+        else this.refreshTable();
       });
   }
 
@@ -241,6 +313,18 @@ export abstract class DfManageTableComponent<T>
     );
   }
 
+  isNameColumn(columnDef: string): boolean {
+    return NAMES.has(columnDef);
+  }
+
+  /** One that is switched on and does not answer is not in order. */
+  rowState(column: Column<T>, row: T): RowState {
+    if (!this.isCellActive(column.cell?.(row))) return STATES.inactive;
+    return (row as { probe?: string }).probe === 'failed'
+      ? STATES.doesNotAnswer
+      : STATES.active;
+  }
+
   isCellActive(cellValue: unknown): boolean {
     if (typeof cellValue === 'boolean') {
       return cellValue;
@@ -255,7 +339,9 @@ export abstract class DfManageTableComponent<T>
   // again whenever it receives a new array.
   private layout?: {
     columns: Array<Column<T>>;
+    /** Without the state, and with it behind the name. */
     ids: string[];
+    withState: string[];
     title?: Column<T>;
     active?: Column<T>;
     compact: Set<string>;
@@ -263,7 +349,7 @@ export abstract class DfManageTableComponent<T>
   private getLayout() {
     if (this.layout?.columns !== this.columns) {
       const columns = this.columns;
-      const ids = columns.map(c => c.columnDef);
+      const ids = columns.map(c => c.columnDef).filter(id => id !== 'active');
       const title =
         columns.find(c => c.columnDef === 'name') ??
         columns.find(c => c.columnDef !== 'active');
@@ -272,6 +358,9 @@ export abstract class DfManageTableComponent<T>
       this.layout = {
         columns,
         ids,
+        withState: title
+          ? ids.flatMap(id => (id === title.columnDef ? [id, 'active'] : [id]))
+          : ['active', ...ids],
         title,
         active: columns.find(c => c.columnDef === 'active'),
         compact: new Set([
@@ -284,8 +373,46 @@ export abstract class DfManageTableComponent<T>
     return this.layout as NonNullable<typeof this.layout>;
   }
 
+  @ViewChildren(MatMenuTrigger) private menus?: QueryList<MatMenuTrigger>;
+  private shownColumns: string[] = [];
+
+  /** A list whose rows are all switched on has no need to say so in each of
+   *  them, and a health column says it already. */
+  protected showsState: () => boolean = () => {
+    const { active, ids } = this.getLayout();
+    return (
+      !!active &&
+      !ids.includes('health') &&
+      this.dataSource.data.some(
+        row => this.rowState(active, row) !== STATES.active
+      )
+    );
+  };
+
+  /** A new column draws every row again and would close an open menu, so it
+   *  waits until that is closed. */
   get displayedColumns() {
-    return this.getLayout().ids;
+    if (!this.menus?.some(({ menuOpen }) => menuOpen)) {
+      const { ids, withState } = this.getLayout();
+      this.shownColumns = this.showsState() ? withState : ids;
+    }
+    return this.shownColumns;
+  }
+
+  private sorted?: { from: unknown; n?: number; actions: AdditonalAction<T>[] };
+  /** The actions of a row; what cannot be undone is the last. */
+  get menuActions(): AdditonalAction<T>[] {
+    const from = this.actions.additional;
+    if (this.sorted?.from !== from || this.sorted?.n !== from?.length) {
+      const last = ({ label }: AdditonalAction<T>) =>
+        Number(label === 'delete');
+      this.sorted = {
+        from,
+        n: from?.length,
+        actions: [...(from ?? [])].sort((a, b) => last(a) - last(b)),
+      };
+    }
+    return this.sorted!.actions;
   }
   /** The column that names the row and links to it. */
   get titleColumn() {
@@ -303,6 +430,16 @@ export abstract class DfManageTableComponent<T>
   cellText(column: Column<T>, row: T): string {
     return String(column.cell?.(row) ?? '');
   }
+
+  /** How often an API was called: the cell of a `calls` column. */
+  callsOf(row: T): CallsCell | null {
+    return null;
+  }
+
+  readonly noTests = NO_TESTS;
+
+  /** From when on calls are known, where the column promises more. */
+  callsNote = '';
 
   /** What the row is called, for its dialogs and accessible names. */
   rowName(row: T): string {
@@ -328,6 +465,13 @@ export abstract class DfManageTableComponent<T>
 
   /** The row's own value where it has one, else the text shown. */
   private sortValue = (row: T, columnDef: string): string | number => {
+    if (columnDef === 'health') {
+      const { health, active } = row as {
+        health?: { level: string };
+        active?: boolean;
+      };
+      return active === false ? -1 : HEALTH_ORDER.indexOf(health?.level ?? '');
+    }
     const value =
       (row as Record<string, unknown>)[columnDef] ??
       this.columns.find(c => c.columnDef === columnDef)?.cell?.(row);
@@ -449,10 +593,7 @@ export abstract class DfManageTableComponent<T>
       columnDef === ACCESS_USAGE_COLUMN
         ? state.sortValue(rowId(row))
         : plain(row, columnDef);
-    this.dataSource.filterPredicate = row => state.matches(rowId(row));
-    state.filter.valueChanges.subscribe(value => {
-      this.dataSource.filter = value === 'any' ? '' : value;
-    });
+    state.filter.valueChanges.subscribe(() => this.showRows());
     inject(DfAccessUsageService)
       .load(subject)
       .subscribe(result => {
@@ -468,6 +609,7 @@ export abstract class DfManageTableComponent<T>
   }
 
   clearFilter(): void {
+    this.onlyThese?.showAll();
     if (this.accessUsage?.filterActive) {
       this.accessUsage.filter.setValue('any');
     }
@@ -483,12 +625,18 @@ export abstract class DfManageTableComponent<T>
     return undefined;
   }
 
-  confirmDelete(row: T): void {
+  /** The dialog says `note` with `params`; else the line for every row. */
+  confirmDelete(
+    row: T,
+    note = this.deleteNote(row),
+    params?: Record<string, unknown>
+  ): void {
     const dialogRef = this.dialog.open(DfConfirmDialogComponent, {
       data: {
         title: 'confirmDeleteItem',
-        message: this.deleteNote(row) ?? 'confirmDelete',
+        message: note ?? 'confirmDelete',
         item: this.rowName(row),
+        params,
       },
       restoreFocus: dialogOpener(),
     });

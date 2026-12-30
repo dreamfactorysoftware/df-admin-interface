@@ -66,7 +66,7 @@ const toItem = (r: RoleRow): PickerItem => ({
 
       <df-picker-list
         *ngIf="!loading && roles.length > 0"
-        noun="roles"
+        [noun]="t('noun')"
         testId="allowed-roles"
         [items]="items"
         [selected]="selected"
@@ -91,11 +91,11 @@ const toItem = (r: RoleRow): PickerItem => ({
 
       df-disclosure {
         display: block;
-        margin-top: 16px;
+        margin-top: var(--df-gap-item);
       }
       h3 {
-        margin: 16px 0 8px;
-        font-size: var(--df-font-size-sm);
+        margin: var(--df-gap-item) 0 var(--df-gap-control);
+        font: var(--df-type-body);
       }
     `,
   ],

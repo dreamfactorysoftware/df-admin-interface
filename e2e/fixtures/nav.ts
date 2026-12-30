@@ -1,50 +1,39 @@
 import { Page, expect } from '@playwright/test';
 
 /**
- * Page object for the admin sidebar. Assumes df-side-nav.component.html
- * now emits `data-testid="nav-<path>"` on leaf items and
- * `data-testid="nav-group-<path>"` on expansion panel headers.
+ * Goes to a page the way a person does: through Everything, where each page
+ * stands once with `data-testid="nav-<path>"`.
  *
- * Use route paths (e.g. '/api-connections/event-scripts', '/admin-settings/admins')
- * — the same paths the router uses. Path is normalized by stripping the
- * leading slash and replacing '/' with '-' to form the test ID.
+ * Use route paths (e.g. '/api-connections/event-scripts'), the ones the router
+ * uses: without the first slash and with '-' for each other one they are the
+ * test id.
  */
 export class NavPage {
   constructor(private page: Page) {}
 
-  private testId(path: string, prefix: 'nav' | 'nav-group' = 'nav') {
-    const norm = path.replace(/^\/+/, '').replace(/\//g, '-') || 'root';
-    return `${prefix}-${norm}`;
+  private testId(path: string) {
+    return `nav-${path.replace(/^\/+/, '').replace(/\//g, '-')}`;
   }
 
-  /** Expand a parent category (e.g. 'api-connections'). */
-  async expandGroup(path: string) {
-    const header = this.page.getByTestId(this.testId(path, 'nav-group'));
-    await header.scrollIntoViewIfNeeded();
-    // Only click if it's collapsed. Material expansion panel headers
-    // set aria-expanded="true" when open.
-    const expanded = await header.getAttribute('aria-expanded');
-    if (expanded !== 'true') {
-      await header.click();
-    }
+  /** The list of every page this person may open. */
+  async everything() {
+    await this.page.getByTestId('menu-everything').click();
+    await expect(this.page).toHaveURL(/#\/everything$/);
   }
 
-  /**
-   * Navigate to a leaf route. Expands sections until its link shows. Returns once the page.url() matches #<path>.
-   */
+  /** The link to a page, on Everything. */
+  link(path: string) {
+    return this.page.getByTestId(this.testId(path));
+  }
+
+  /** Returns once the address is the one of the page. */
   async goto(path: string) {
-    // The section is the one that lists the page, whatever its address says.
-    const link = this.page.getByTestId(this.testId(path));
+    await this.everything();
+    const link = this.link(path);
     await expect(link).toHaveCount(1);
-    for (const group of await this.page.getByTestId(/^nav-group-/).all()) {
-      if (await link.isVisible()) break;
-      if ((await group.getAttribute('aria-expanded')) !== 'true') {
-        await group.click();
-      }
-    }
-    await link.scrollIntoViewIfNeeded();
+    const target = (await link.getAttribute('href')) ?? `#${path}`;
     await link.click();
-    await expect(this.page).toHaveURL(new RegExp(`#${path}$`), {
+    await expect(this.page).toHaveURL(url => url.hash === target, {
       timeout: 8_000,
     });
   }

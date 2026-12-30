@@ -1,3 +1,10 @@
+import { NO_HISTORY } from 'src/app/shared/calls/calls-testing';
+import {
+  provideRealValues,
+  realValues,
+} from 'src/app/shared/access/real-values.fixture';
+import { DfRealValuesService } from 'src/app/shared/access/df-real-values.service';
+import { DfDecisionsService } from 'src/app/shared/decisions/df-decisions.service';
 import {
   TestBed,
   fakeAsync,
@@ -6,6 +13,7 @@ import {
   discardPeriodicTasks,
 } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
+import { DfPaidReadsService } from 'src/app/shared/live/paid-reads.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import {
   COLUMNS_WAIT_MS,
@@ -15,7 +23,7 @@ import {
   ruleFootprint,
   summarize,
 } from './data-masking.store';
-import { DmUndoToastService } from './df-dm-undo-toast/df-dm-undo-toast.component';
+import { DfUndoToastService } from 'src/app/shared/components/df-undo-toast/df-undo-toast.component';
 import { DfDataMaskingApiService } from './data-masking-api.service';
 import { column, dmTransloco } from './dm-testing';
 import {
@@ -48,6 +56,7 @@ describe('DataMaskingStore', () => {
   let api: Record<string, jest.Mock>;
   let snack: { openSnackBar: jest.Mock; openError: jest.Mock };
   let undo: { open: jest.Mock; close: jest.Mock };
+  let paid: { ask: jest.Mock };
 
   const seedColumns = () => {
     const list: MaskedColumn[] = [
@@ -93,13 +102,17 @@ describe('DataMaskingStore', () => {
     };
     snack = { openSnackBar: jest.fn(), openError: jest.fn() };
     undo = { open: jest.fn(), close: jest.fn() };
+    paid = { ask: jest.fn(() => of(true)) };
     TestBed.configureTestingModule({
       imports: [dmTransloco()],
       providers: [
+        NO_HISTORY,
+        provideRealValues(),
         DataMaskingStore,
         { provide: DfDataMaskingApiService, useValue: api },
         { provide: DfSnackbarService, useValue: snack },
-        { provide: DmUndoToastService, useValue: undo },
+        { provide: DfUndoToastService, useValue: undo },
+        { provide: DfPaidReadsService, useValue: paid },
       ],
     });
     store = TestBed.inject(DataMaskingStore);
@@ -123,6 +136,38 @@ describe('DataMaskingStore', () => {
       store.setMode('on');
       expect(api['activity']).not.toHaveBeenCalled();
       expect(store.activity).toBeNull();
+    });
+  });
+
+  describe('the last change', () => {
+    const event = (id: number, over = {}) => ({
+      id,
+      at: new Date().toISOString(),
+      actor: 'Dora',
+      kind: 'access',
+      text: 'Web now gets masked values',
+      undo: { possible: true },
+      ...over,
+    });
+    const last = (...events: object[]) => {
+      api['activity'].mockReturnValue(of({ events, hasMore: false }));
+      store.overview = overview();
+      store.loadLastChange();
+      return store.lastChange?.id ?? null;
+    };
+
+    it('is what can still be taken back today', () => {
+      const undone = { at: '', actor: 'Dora' };
+      expect(last(event(3, { undoes: 2 }), event(2, { undone }))).toBeNull();
+      expect(last(event(3, { undoes: 2 }), event(1))).toBe(1);
+      expect(last(event(1, { undo: undefined }))).toBeNull();
+      expect(last(event(1, { at: '2020-01-01T10:00:00Z' }))).toBeNull();
+    });
+
+    it('leaves once something else changes', () => {
+      expect(last(event(1))).toBe(1);
+      store.invalidateActivity();
+      expect(store.lastChange).toBeNull();
     });
   });
 
@@ -569,7 +614,7 @@ describe('DataMaskingStore', () => {
       expect(store.firstRun).toBe(false);
       expect(store.unscanned).toBe(false);
       expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'Scan finished. Personal data in 2 columns of 1 database. Preview is on.',
+        'Scan finished. 1 personal column, 1 to check. Preview is on.',
         'success'
       );
       discardPeriodicTasks();
@@ -598,7 +643,7 @@ describe('DataMaskingStore', () => {
       store.scan();
       tick(800);
       expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'Scan finished. Personal data in 2 columns of 1 database.',
+        'Scan finished. 1 personal column, 1 to check.',
         'success'
       );
       discardPeriodicTasks();
@@ -613,21 +658,38 @@ describe('DataMaskingStore', () => {
       expect(api['scan']).toHaveBeenCalledWith('hr');
     });
 
-    it('counts only databases with masked or review columns', () => {
-      store.services = [
-        ...scannedTables(),
-        {
-          service: 'store',
-          label: 'Store',
-          tables: [
-            summarize('t', [
-              column({ verdict: 'clear', class: null, tier: null }),
-            ]),
-          ],
-        },
-        { service: 'hr', label: 'HR', tables: [] },
-      ];
-      expect(store.maskedDatabases).toBe(1);
+    it('runs only after a yes to what a read costs', () => {
+      store.overview = overview();
+      api['scan'].mockReturnValue(new Subject<MaskingOverview>());
+      const answers: Subject<boolean>[] = [];
+      paid.ask.mockImplementation(() => {
+        answers.push(new Subject<boolean>());
+        return answers[answers.length - 1];
+      });
+      store.scan('hr');
+      expect(paid.ask).toHaveBeenCalledWith(['hr']);
+      expect(store.scanning).toBe(false);
+      expect(api['scan']).not.toHaveBeenCalled();
+      answers[0].next(false);
+      expect(store.scanning).toBe(false);
+      expect(api['scan']).not.toHaveBeenCalled();
+      // Without a name it is about every database.
+      store.scan();
+      expect(paid.ask).toHaveBeenLastCalledWith(undefined);
+      answers[1].next(true);
+      expect(store.scanning).toBe(true);
+      expect(store.scanProgress).toBe(0);
+      expect(api['scan']).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not run when the page is left before the answer', () => {
+      store.overview = overview();
+      const answer = new Subject<boolean>();
+      paid.ask.mockReturnValue(answer);
+      store.scan();
+      store.ngOnDestroy();
+      answer.next(true);
+      expect(api['scan']).not.toHaveBeenCalled();
     });
 
     it('reads coverage from the overview', () => {
@@ -873,7 +935,7 @@ describe('DataMaskingStore', () => {
       );
       store.decide(list[1], null); // ssn, masked as national_id
       expect(undo.open).toHaveBeenCalledTimes(1);
-      expect(undo.open.mock.calls[0][0]).toBe('ssn marked not sensitive');
+      expect(undo.open.mock.calls[0][0]).toBe('ssn marked not personal');
       expect(undo.open.mock.calls[0][1]).toBe('Undo');
       undo.open.mock.calls[0][2]();
       expect(api['decide']).toHaveBeenLastCalledWith(
@@ -884,6 +946,168 @@ describe('DataMaskingStore', () => {
       // Masking (keep or re-class) needs no undo toast.
       store.decide(store.columns.get('crm')![0], 'date_of_birth');
       expect(undo.open).toHaveBeenCalledTimes(1);
+    });
+
+    describe('taking a decision back', () => {
+      const free = (over: Partial<MaskedColumn> = {}) =>
+        column({
+          id: 'crm.a.note',
+          table: 'a',
+          column: 'note',
+          verdict: 'clear',
+          class: null,
+          tier: null,
+          evidence: {
+            total: 0,
+            thresholdMask: 70,
+            thresholdReview: 40,
+            lines: [],
+          },
+          ...over,
+        });
+      const seed = (cols: MaskedColumn[], features?: string[]) => {
+        store.loading = false;
+        store.columns.set(
+          'crm',
+          cols.map(c => ({ ...c }))
+        );
+        store.services = [
+          { service: 'crm', label: 'CRM', tables: [summarize('a', cols)] },
+        ];
+        store.overview = overview({ features });
+        api['decide'].mockImplementation((id: string, cls: string | null) =>
+          of({
+            ...cols.find(c => c.id === id)!,
+            class: cls,
+            verdict: cls ? 'masked' : 'clear',
+            source: 'admin',
+          })
+        );
+      };
+      const now = (i = 0) => store.columns.get('crm')![i];
+
+      it('offers no Undo that would not lead back', () => {
+        seed([free()]);
+        store.decide(now(), 'email');
+        expect(undo.open).not.toHaveBeenCalled();
+      });
+
+      it('undoes to undecided where the server can', () => {
+        api['undecide'] = jest.fn(() => of(free()));
+        seed([free()], ['undecide']);
+        store.decide(now(), 'email');
+        expect(undo.open.mock.calls[0][0]).toBe('note set to Email');
+        undo.open.mock.calls[0][2]();
+        expect(api['undecide']).toHaveBeenCalledWith('crm.a.note');
+        expect(now().source).toBe('detected');
+        expect(store.unchecked).toBe(1);
+      });
+
+      it('undoes a changed decision to the one before', () => {
+        seed([free({ source: 'admin' })]);
+        store.decide(now(), 'email');
+        undo.open.mock.calls[0][2]();
+        expect(api['decide']).toHaveBeenLastCalledWith('crm.a.note', null);
+      });
+
+      it('decides several at once and says how many were saved', () => {
+        seed([free(), free({ id: 'crm.b.note', table: 'b' })]);
+        store.decideAll([now(0), now(1)], null);
+        expect(snack.openSnackBar).toHaveBeenLastCalledWith(
+          'note marked not personal in 2 tables',
+          'success'
+        );
+        expect([now(0).source, now(1).source]).toEqual(['admin', 'admin']);
+        api['decide']
+          .mockReturnValueOnce(of({ ...now(0), class: 'email' }))
+          .mockReturnValueOnce(throwError(() => ({ status: 500 })));
+        store.decideAll([now(0), now(1)], 'email');
+        // Undo leads back for the one that was saved.
+        expect(undo.open.mock.calls[0][0]).toBe(
+          'Saved 1 of 2 columns. Try the others again.'
+        );
+        expect(undo.open.mock.calls[0][3]).toBe(true);
+        api['decide'].mockClear();
+        undo.open.mock.calls[0][2]();
+        expect(api['decide'].mock.calls).toEqual([['crm.a.note', null]]);
+      });
+
+      it('decides several with one call where the server can', () => {
+        seed(
+          [free(), free({ id: 'crm.b.note', table: 'b' })],
+          ['undecide', 'reason', 'decide_many']
+        );
+        api['decide'].mockClear();
+        const saved = [now(0), now(1)].map(c => ({ ...c, source: 'admin' }));
+        api['decideMany'] = jest.fn(() => of(saved));
+        store.decideAll([now(0), now(1)], null, 'Amounts');
+        expect(api['decideMany'].mock.calls).toEqual([
+          [['crm.a.note', 'crm.b.note'], null, 'Amounts'],
+        ]);
+        expect(api['decide']).not.toHaveBeenCalled();
+        expect([now(0).source, now(1).source]).toEqual(['admin', 'admin']);
+      });
+
+      it('keeps the reason through Undo, in both directions', () => {
+        api['undecide'] = jest.fn(() => of(free()));
+        seed(
+          [free({ source: 'admin', reason: 'Test data' })],
+          ['undecide', 'reason']
+        );
+        store.decide(now(), 'email');
+        undo.open.mock.calls[0][2]();
+        expect(api['decide']).toHaveBeenLastCalledWith(
+          'crm.a.note',
+          null,
+          'Test data'
+        );
+        store.columns.get('crm')![0] = free({
+          source: 'admin',
+          reason: 'Test data',
+        });
+        store.undecide(now());
+        expect(now().source).toBe('detected');
+        undo.open.mock.calls[1][2]();
+        expect(api['decide']).toHaveBeenLastCalledWith(
+          'crm.a.note',
+          null,
+          'Test data'
+        );
+      });
+
+      it('saves a reason in place and leaves Undo standing', () => {
+        seed([free({ source: 'admin' })], ['undecide', 'reason']);
+        api['decide'].mockReturnValueOnce(
+          of(free({ source: 'admin', reason: 'Test data' }))
+        );
+        undo.close.mockClear();
+        let saved: boolean | undefined;
+        store.setReason(now(), 'Test data').subscribe(ok => (saved = ok));
+        expect([saved, now().reason]).toEqual([true, 'Test data']);
+        expect(undo.close).not.toHaveBeenCalled();
+        api['decide'].mockReturnValueOnce(throwError(() => ({ status: 500 })));
+        store.setReason(now(), 'Other').subscribe(ok => (saved = ok));
+        expect([saved, now().reason]).toEqual([false, 'Test data']);
+      });
+
+      it('keeps a reason that was saved before the decision was answered', () => {
+        seed([free()], ['undecide', 'reason']);
+        const answer = new Subject<MaskedColumn>();
+        const clear = { ...free(), verdict: 'clear', source: 'admin' };
+        api['decide']
+          .mockReturnValueOnce(answer)
+          .mockReturnValueOnce(of({ ...clear, reason: 'Test data' }));
+        store.decide(now(), null);
+        store.setReason(now(), 'Test data').subscribe();
+        answer.next({ ...clear, reason: null } as MaskedColumn);
+        expect(now().reason).toBe('Test data');
+      });
+
+      it('sends a reason only to a server that keeps it', () => {
+        seed([free()], ['undecide']);
+        store.decideAll([now()], null, 'Test data');
+        expect(api['decide']).toHaveBeenLastCalledWith('crm.a.note', null);
+      });
     });
 
     it('an older success never becomes the rollback point after a newer one settled', () => {
@@ -911,6 +1135,123 @@ describe('DataMaskingStore', () => {
       store.decide(store.columns.get('crm')![0], 'username');
       c.error({ status: 500 });
       expect(store.columns.get('crm')![0].class).toBe('phone');
+    });
+  });
+
+  describe('what a scan changed', () => {
+    const scan = (after: MaskedColumn[]) => {
+      seedColumns();
+      store.loading = false;
+      api['scan'].mockReturnValue(
+        of(overview({ scan: { status: 'running', columns: 2 } }))
+      );
+      api['overview'].mockReturnValue(
+        of(
+          overview({
+            scan: {
+              status: 'idle',
+              columns: 2,
+              finishedAt: '2026-10-29T05:00:00Z',
+              lastStatus: 'done',
+            },
+          })
+        )
+      );
+      api['tables'].mockReturnValue(
+        of([{ service: 'crm', label: 'CRM', tables: [summarize('a', after)] }])
+      );
+      api['columns'].mockReturnValue(of(after));
+      store.scan();
+      tick(800);
+      discardPeriodicTasks();
+    };
+
+    it('names what is new and what is gone', fakeAsync(() => {
+      scan([
+        column({ id: 'crm.a.ssn', table: 'a', column: 'ssn' }),
+        column({ id: 'crm.a.mail', table: 'a', column: 'mail' }),
+      ]);
+      expect(store.scanResult?.found.map(c => c.id)).toEqual(['crm.a.mail']);
+      expect(store.scanResult?.gone.map(c => c.id)).toEqual(['crm.a.dob']);
+      expect(store.scanResult?.cleared).toEqual([]);
+    }));
+
+    it('names what no longer counts, except what a person cleared', fakeAsync(() => {
+      const clear = { table: 'a', verdict: 'clear', class: null } as const;
+      scan([
+        column({ id: 'crm.a.ssn', column: 'ssn', source: 'admin', ...clear }),
+        column({ id: 'crm.a.dob', column: 'dob', ...clear }),
+      ]);
+      expect(store.scanResult?.cleared.map(c => c.id)).toEqual(['crm.a.dob']);
+      expect(store.scanResult?.total).toBe(0);
+    }));
+
+    it('offers a scan while a database was last read before a rule was added', () => {
+      const list = seedColumns();
+      store.loading = false;
+      const at = (scannedAt: string) => {
+        store.services = [
+          {
+            service: 'crm',
+            label: 'CRM',
+            scannedAt,
+            tables: [summarize('a', list)],
+          },
+        ];
+      };
+      const added = {
+        id: 2,
+        at: '2026-10-29T06:00:00Z',
+        actor: 'Ada',
+        kind: 'baseline',
+        text: 'Applied the HIPAA baseline (2 changes)',
+        target: 'hipaa',
+      };
+      api['activity'].mockReturnValue(
+        of({
+          events: [
+            { ...added, id: 3, kind: 'rule', text: 'Deleted a value rule' },
+            added,
+          ],
+          hasMore: false,
+        })
+      );
+      store.loadRuleChanges();
+      at('2026-10-29T05:00:00Z');
+      expect(store.rulesNewer?.baseline).toBe('HIPAA');
+      at('2026-10-29T07:00:00Z');
+      expect(store.rulesNewer).toBeNull();
+    });
+
+    it('a rule deleted since it was added asks for no scan', () => {
+      const list = seedColumns();
+      store.loading = false;
+      store.services = [
+        {
+          service: 'crm',
+          label: 'CRM',
+          scannedAt: '2026-10-29T05:00:00Z',
+          tables: [summarize('a', list)],
+        },
+      ];
+      const event = (id: number, text: string, target: string) => ({
+        id,
+        at: '2026-10-29T06:00:00Z',
+        actor: 'Ada',
+        kind: 'rule',
+        text,
+        target,
+        match: 'value',
+      });
+      const added = event(1, 'Added a value rule for Email', '^x');
+      const events = (list: unknown[]) => {
+        api['activity'].mockReturnValue(of({ events: list, hasMore: false }));
+        store.loadRuleChanges();
+      };
+      events([added]);
+      expect(store.rulesNewer?.waits).toBe(true);
+      events([event(2, 'Deleted a value rule for Email', '^x'), added]);
+      expect(store.rulesNewer).toBeNull();
     });
   });
 
@@ -1056,7 +1397,7 @@ describe('DataMaskingStore', () => {
           .addRule({ match: 'name', pattern: '^b$', class: 'email' })
           .subscribe();
         expect(snack.openSnackBar).toHaveBeenCalledWith(
-          'Rule created and applied',
+          'Rule created. It matches 2 columns.',
           'success'
         );
         expect(api['overview']).toHaveBeenCalledTimes(1);
@@ -1089,7 +1430,7 @@ describe('DataMaskingStore', () => {
         expect(polls).toBe(2);
         expect(store.rules?.[0].matches).toBe(2);
         expect(snack.openSnackBar).toHaveBeenLastCalledWith(
-          'Scan finished. Personal data in 2 columns of 0 databases.',
+          'Scan finished. 1 personal column, 1 to check.',
           'success'
         );
         discardPeriodicTasks();
@@ -1297,7 +1638,7 @@ describe('DataMaskingStore', () => {
       store.deleteRule(store.rules[0], cols);
       expect(api['decide']).toHaveBeenCalledWith('crm.a.id', null);
       expect(snack.openSnackBar).toHaveBeenCalledWith(
-        'Rule deleted. 1 column unmasked.',
+        'Rule deleted. 1 column as stored again.',
         'success'
       );
     });

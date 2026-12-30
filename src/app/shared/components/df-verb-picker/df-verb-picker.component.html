@@ -9,9 +9,7 @@
       {{ verb.label }}
     </mat-option>
   </mat-select>
-  <df-field-info
-    *ngIf="schema.description"
-    matSuffix
-    [label]="schema.label || ''"
-    [text]="schema.description"></df-field-info>
+  <mat-hint *ngIf="showLabel && schema.description as text">
+    <df-field-info [label]="schema.label || ''" [text]="text"></df-field-info>
+  </mat-hint>
 </mat-form-field>

@@ -1,0 +1,264 @@
+<section
+  *ngIf="ready(); else before"
+  class="proof"
+  data-testid="call-proof"
+  [attr.aria-label]="'stop.proof.label' | transloco">
+  <ng-container *ngIf="caller() as c; else unknown">
+    <ng-container *ngIf="page; else small">
+      <h1
+        #title
+        class="df-title df-headline"
+        tabindex="-1"
+        data-testid="proof-title">
+        {{ headline().text
+        }}<df-mark
+          *ngIf="mark() as m"
+          [tone]="m.tone"
+          [word]="m.word"
+          [quiet]="true"></df-mark>
+      </h1>
+      <p class="df-lead lead" data-testid="proof-lead">{{ lead() }}</p>
+    </ng-container>
+    <ng-template #small>
+      <h2>{{ 'stop.proof.title' | transloco }}</h2>
+    </ng-template>
+
+    <ng-container *ngIf="!choices().length">
+      <div
+        *ngIf="unread() as api; else nothing"
+        class="costs"
+        data-testid="proof-unread">
+        <p>{{ 'charged.held' | transloco: { api: api.label } }}</p>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="proof-read"
+          (click)="readTables(api)">
+          {{ 'charged.once' | transloco }}
+        </button>
+      </div>
+      <ng-template #nothing>
+        <!-- The title of the page has said that there is nothing. -->
+        <p *ngIf="!page || listing()" class="quiet" data-testid="proof-nothing">
+          {{
+            (listing() ? 'stop.proof.listing' : 'stop.proof.nothing')
+              | transloco: { name: c.name }
+          }}
+        </p>
+      </ng-template>
+    </ng-container>
+
+    <ng-container *ngIf="target() as here">
+      <div class="bar">
+        <label class="place">
+          <span class="cdk-visually-hidden">{{
+            'stop.proof.table' | transloco
+          }}</span>
+          <select
+            class="df-input"
+            data-testid="proof-table"
+            [value]="keyOf(here)"
+            (change)="pick($any($event.target).value)">
+            <optgroup [label]="'stop.proof.reads' | transloco">
+              <option
+                *ngFor="let one of allowed(); trackBy: byPlace"
+                [value]="keyOf(one)"
+                [selected]="keyOf(one) === keyOf(here)">
+                {{ nameOf(one) }}
+              </option>
+            </optgroup>
+            <optgroup
+              *ngIf="refusals().length"
+              [label]="'stop.proof.notFor' | transloco">
+              <option
+                *ngFor="let one of refusals(); trackBy: byPlace"
+                [value]="keyOf(one)"
+                [selected]="keyOf(one) === keyOf(here)">
+                {{ nameOf(one) }}
+              </option>
+            </optgroup>
+          </select>
+        </label>
+        <div
+          class="df-segments"
+          role="group"
+          [attr.aria-label]="'stop.proof.as' | transloco">
+          <button
+            *ngFor="let one of viewers(); trackBy: byViewer"
+            type="button"
+            [attr.data-testid]="'proof-as-' + one.id"
+            [attr.aria-pressed]="viewer() === one.viewer"
+            (click)="choose(one.viewer)">
+            {{ one.name }}
+          </button>
+        </div>
+      </div>
+
+      <!-- What a press can cost is said before it, once for an API. -->
+      <div *ngIf="costs()" class="costs" data-testid="proof-costs">
+        <p>{{ 'stop.proof.costs' | transloco: { api: labelOf(here) } }}</p>
+        <mat-checkbox
+          data-testid="proof-know"
+          [checked]="knows()"
+          (change)="knows.set($event.checked)"
+          >{{ 'stop.proof.know' | transloco }}</mat-checkbox
+        >
+      </div>
+
+      <div class="acts">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="proof-try"
+          [attr.aria-disabled]="busy() || (costs() && !knows()) || null"
+          (click)="press()">
+          {{ (last() ? 'stop.proof.again' : 'stop.proof.try') | transloco }}
+        </button>
+        <button
+          *ngIf="isForbidden(); else forbid"
+          mat-stroked-button
+          type="button"
+          data-testid="proof-back"
+          (click)="back()">
+          {{ 'stop.proof.back' | transloco }}
+        </button>
+        <ng-template #forbid>
+          <button
+            *ngIf="forbidden()"
+            mat-stroked-button
+            type="button"
+            data-testid="proof-forbidden"
+            [attr.aria-disabled]="busy() || (costs() && !knows()) || null"
+            (click)="tryForbidden()">
+            {{ 'stop.proof.forbidden' | transloco }}
+          </button>
+        </ng-template>
+      </div>
+
+      <div class="answer" data-testid="proof-answer" [attr.aria-busy]="busy()">
+        <div class="call">
+          <code>GET /api/v2/{{ path() }}</code>
+          <code
+            *ngIf="last() as l"
+            role="status"
+            data-testid="proof-status"
+            [attr.data-outcome]="l.outcome"
+            >{{
+              l.status
+                ? ('stop.proof.status'
+                  | transloco: { status: l.status, ms: l.ms })
+                : ('stop.proof.noAnswer' | transloco)
+            }}</code
+          >
+          <!-- This call, for a program of one's own. -->
+          <span class="copy">
+            <span role="status" class="quiet">{{ copied() }}</span>
+            <button
+              class="act"
+              type="button"
+              data-testid="proof-curl"
+              (click)="copy('curl')">
+              {{ 'stop.proof.curl' | transloco }}
+            </button>
+            <button
+              *ngIf="viewer() === c.keyId"
+              class="act"
+              type="button"
+              data-testid="proof-fetch"
+              (click)="copy('fetch')">
+              {{ 'stop.proof.fetch' | transloco }}
+            </button>
+          </span>
+        </div>
+        <ng-container *ngIf="last() as l">
+          <df-status-meaning
+            *ngIf="sentOf(l) as sent"
+            [status]="l.status"
+            [sent]="sent"></df-status-meaning>
+        </ng-container>
+        <pre
+          *ngIf="lines().length"
+          tabindex="0"
+          [attr.aria-label]="
+            'stop.proof.answer' | transloco
+          "><ng-container *ngFor="let line of lines(); trackBy: byPlaceIn"><span class="line">{{ line.before }}<df-covered *ngIf="line.bar" [kind]="line.bar" [chars]="8" [word]="'arrives.' + line.bar | transloco"></df-covered>{{ line.after }}<small *ngIf="line.note">{{ line.note | transloco }}</small></span></ng-container></pre>
+        <p *ngIf="!last()" class="quiet none">
+          {{ (busy() ? 'stop.proof.asking' : 'stop.proof.notYet') | transloco }}
+        </p>
+      </div>
+      <p *ngIf="hidden().size" class="quiet">
+        {{ 'stop.proof.hiddenNote' | transloco }}
+        <button
+          type="button"
+          class="df-link"
+          data-testid="proof-show"
+          (click)="shown.set(true)">
+          {{ 'stop.proof.show' | transloco }}
+        </button>
+      </p>
+
+      <p *ngIf="c.neverUsed" class="quiet" data-testid="proof-no-call">
+        {{ 'stop.proof.noCall' | transloco }}
+        <a class="df-link" [routerLink]="corsPath">{{
+          'stop.proof.cors' | transloco
+        }}</a
+        >.
+      </p>
+
+      <ng-container *ngIf="tries().length > 1">
+        <table class="df-table" data-testid="proof-tries">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'stop.proof.today' | transloco }}</th>
+              <th scope="col">{{ 'stop.proof.as' | transloco }}</th>
+              <th scope="col">{{ 'stop.proof.call' | transloco }}</th>
+              <th scope="col">{{ 'stop.proof.answer' | transloco }}</th>
+              <th scope="col"><span class="cdk-visually-hidden">ms</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let one of tries(); trackBy: byId">
+              <td class="df-numeric">{{ timeOf(one) }}</td>
+              <td>{{ nameFor(one.viewer) }}</td>
+              <td class="mono">GET {{ one.path }}</td>
+              <td>
+                {{ answerOf(one)
+                }}<df-mark
+                  *ngIf="markOf(one) as m"
+                  [tone]="m.tone"
+                  [word]="m.word"
+                  [quiet]="one.expected === true"></df-mark>
+              </td>
+              <td class="df-numeric">{{ one.ms }} ms</td>
+            </tr>
+          </tbody>
+        </table>
+      </ng-container>
+
+      <div *ngIf="summary() as text" class="two" data-testid="proof-summary">
+        <h2>{{ 'stop.proof.two' | transloco }}</h2>
+        <p class="text">{{ text }}</p>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="proof-copy-summary"
+          (click)="copyText(text)">
+          {{ 'stop.proof.copyTwo' | transloco }}
+        </button>
+      </div>
+    </ng-container>
+  </ng-container>
+</section>
+<ng-template #before>
+  <p class="quiet" role="status">
+    {{ (failed() ? 'stop.failed.key' : 'stop.loading') | transloco }}
+    <button *ngIf="failed()" class="act" type="button" (click)="read(true)">
+      {{ 'stop.failed.again' | transloco }}
+    </button>
+  </p>
+</ng-template>
+<ng-template #unknown>
+  <h1 *ngIf="page">{{ 'stop.gone.title' | transloco }}</h1>
+  <p *ngIf="page">{{ 'stop.gone.text' | transloco }}</p>
+</ng-template>

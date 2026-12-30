@@ -15,18 +15,16 @@
         ">
         <button
           *ngIf="service"
-          mat-button
           type="button"
-          class="explorer-back"
+          class="df-link explorer-back"
           (click)="open()">
-          <mat-icon svgIcon="arrow_back"></mat-icon>
-          {{ t('dataExplorer.databases') }}
+          {{ t('dataExplorer.allDatabases') }}
         </button>
-        <h2 *ngIf="service" class="explorer-service" [title]="service">
+        <h2 *ngIf="service" class="df-name explorer-service" [title]="service">
           {{ serviceLabel }}
         </h2>
 
-        <label class="explorer-search">
+        <label class="df-search explorer-search">
           <mat-icon aria-hidden="true" svgIcon="search"></mat-icon>
           <input
             #box
@@ -68,7 +66,7 @@
             <button
               type="button"
               *ngFor="let item of shownTables; trackBy: trackByName"
-              class="table-item"
+              class="df-name table-item"
               [attr.aria-current]="item.name === table ? 'true' : null"
               (click)="open(service, item.name)">
               {{ item.name }}
@@ -103,6 +101,7 @@
           [tableName]="table"
           [database]="database"
           [initialFilter]="filter"
+          [askReaders]="askReaders"
           (tableNavigated)="open(service, $event.tableName, $event.filter)"
           (filterCleared)="open(service, table)"
           (backClicked)="open(service)">

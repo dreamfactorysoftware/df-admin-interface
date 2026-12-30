@@ -1,14 +1,13 @@
 <button
   type="button"
   class="chip"
-  [ngClass]="'dm-tier-' + tier"
   [class.is-review]="verdict === 'review'"
   [class.is-clear]="verdict === 'clear'"
   [disabled]="disabled"
   [attr.tabindex]="tabIndex"
+  #trigger="matMenuTrigger"
   [matMenuTriggerFor]="menu"
   data-testid="dm-class-chip">
-  <span *ngIf="verdict !== 'clear'" class="dm-mark" aria-hidden="true"></span>
   <span class="chip-label" [attr.title]="label">{{
     labelKey | transloco
   }}</span>
@@ -23,11 +22,7 @@
 <mat-menu #menu="matMenu" class="dm-class-menu" xPosition="after">
   <ng-template matMenuContent>
     <ng-container *ngFor="let g of groups">
-      <div
-        class="menu-group"
-        [ngClass]="'dm-tier-' + g.tier"
-        role="presentation">
-        <span class="dm-mark" aria-hidden="true"></span>
+      <div class="menu-group" role="presentation">
         {{ 'dataMasking.tiers.' + g.tier | transloco }}
       </div>
       <button
@@ -50,17 +45,25 @@
     <button
       mat-menu-item
       type="button"
-      [class.is-current]="verdict === 'clear' && !unchecked"
+      [class.is-current]="verdict === 'clear' && !open"
       data-testid="dm-class-none"
       (click)="choose(null)">
       <span class="menu-item">
         {{ 'dataMasking.notSensitive' | transloco }}
         <mat-icon
-          *ngIf="verdict === 'clear' && !unchecked"
+          *ngIf="verdict === 'clear' && !open"
           class="menu-check"
           aria-hidden="true"
           svgIcon="check"></mat-icon>
       </span>
+    </button>
+    <button
+      *ngIf="canUndecide"
+      mat-menu-item
+      type="button"
+      data-testid="dm-undecide"
+      (click)="undecide.emit()">
+      {{ 'dataMasking.undecide' | transloco }}
     </button>
   </ng-template>
 </mat-menu>

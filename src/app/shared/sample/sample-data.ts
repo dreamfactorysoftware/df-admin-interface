@@ -4,7 +4,7 @@
  * never start with 9.
  */
 export const SAMPLE_LABEL = 'Sample claims';
-export const SAMPLE_NAME = 'sample_claims';
+export { SAMPLE_NAME } from './sample-name';
 
 type Member = [
   id: number,
@@ -28,7 +28,7 @@ type Claim = [
 const MEMBERS: Member[] = [
   [1, 'Maya Lindqvist', '1984-03-12', '911-12-3307', 'maya.lindqvist@example.com', 'Gold', 'OH'],
   [2, 'Jonah Okoye', '1991-07-30', '916-14-3368', 'jonah.okoye@example.com', 'Silver', 'OK'],
-  [3, 'Priya Raman', '1978-11-05', '921-16-3429', 'priya.raman@example.com', 'Gold', 'WI'],
+  [3, 'Paula Raman', '1978-11-05', '921-16-3429', 'paula.raman@example.com', 'Gold', 'WI'],
   [4, 'Luis Ortega', '1966-02-18', '926-18-3490', 'luis.ortega@example.com', 'Bronze', 'NV'],
   [5, 'Hannah Weiss', '1989-09-23', '931-20-3551', 'hannah.weiss@example.com', 'Silver', 'NY'],
   [6, 'Omar Haddad', '1972-06-01', '936-22-3612', 'omar.haddad@example.com', 'Gold', 'OH'],

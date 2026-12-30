@@ -25,6 +25,8 @@ import { DfAnalyticsService } from 'src/app/shared/services/df-analytics.service
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfSampleDataService } from 'src/app/shared/sample/df-sample-data.service';
 import { DfSetupService } from 'src/app/shared/setup/df-setup.service';
+import { networkIn } from 'src/app/adf-draft/line/read-network';
+import { HandedOver } from 'src/app/shared/shell/doors';
 import { ServiceType } from 'src/app/shared/types/service';
 import { DfServiceDetailsComponent } from './df-service-details.component';
 
@@ -79,6 +81,7 @@ describe('DfServiceDetailsComponent create', () => {
   let remove: jest.Mock;
   let navigate: jest.SpyInstance;
   let query: BehaviorSubject<ParamMap>;
+  let data: BehaviorSubject<object>;
 
   let setup: WritableSignal<{ rows: object[] } | null>;
 
@@ -87,6 +90,13 @@ describe('DfServiceDetailsComponent create', () => {
     create = jest.fn(() => of({ resource: [{ id: 21 }] }));
     remove = jest.fn(() => of({}));
     query = new BehaviorSubject(convertToParamMap({}));
+    data = new BehaviorSubject<object>({
+      groups: ['Database'],
+      serviceTypes: [
+        databaseType('mysql', 'MySQL', '3306'),
+        databaseType('pgsql', 'PostgreSQL', '5432'),
+      ],
+    });
     TestBed.configureTestingModule({
       imports: [
         DfServiceDetailsComponent,
@@ -106,13 +116,7 @@ describe('DfServiceDetailsComponent create', () => {
           useValue: {
             snapshot: { paramMap: convertToParamMap({}), parent: null },
             queryParamMap: query,
-            data: of({
-              groups: ['Database'],
-              serviceTypes: [
-                databaseType('mysql', 'MySQL', '3306'),
-                databaseType('pgsql', 'PostgreSQL', '5432'),
-              ],
-            }),
+            data,
           },
         },
         {
@@ -263,6 +267,18 @@ describe('DfServiceDetailsComponent create', () => {
     expect(page.hasUnsavedChanges()).toBe(true);
   });
 
+  it('offers to save a saved one only after a change', () => {
+    pick('mysql');
+    expect(find('service-save')).not.toBeNull();
+    page.edit = true;
+    page.settings = true;
+    fixture.detectChanges();
+    expect(find('service-save')).toBeNull();
+    page.serviceForm.markAsDirty();
+    fixture.detectChanges();
+    expect(find('service-save')).not.toBeNull();
+  });
+
   it('says what to check, and keeps nothing, when the database is silent', () => {
     pick('mysql');
     save('claims');
@@ -340,11 +356,193 @@ describe('DfServiceDetailsComponent create', () => {
     );
   });
 
+  it('lets a typed name take the place of the pasted one', async () => {
+    paste('service-type-search', 'postgresql://reader@db.example.com/claims');
+    fixture.detectChanges();
+    const name = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLInputElement>('[formControlName="name"]')!;
+    const press = async () => {
+      name.setSelectionRange(6, 6);
+      name.click();
+      await new Promise(done => setTimeout(done));
+      return name.value.slice(name.selectionStart!, name.selectionEnd!);
+    };
+    expect(await press()).toBe('claims');
+    // Whoever wants to change a part of it presses again.
+    expect(await press()).toBe('');
+  });
+
+  describe('a connection in the field for the name', () => {
+    const name = () => find('service-name') as HTMLInputElement;
+    const values = () => page.serviceForm.getRawValue();
+
+    it('goes into its fields, and a plain name is left', () => {
+      pick('mysql');
+      const event = paste(
+        'service-name',
+        'mysql://app:Winter-88@db.example.com:3307/claims'
+      );
+      expect(event.defaultPrevented).toBe(true);
+      expect(values().name).toBe('claims');
+      expect(name().value).toBe('claims');
+      expect(values().config).toMatchObject({
+        host: 'db.example.com',
+        port: 3307,
+        database: 'claims',
+        password: 'Winter-88',
+      });
+      expect(find('service-name-connection')).toBeTruthy();
+      expect(fixture.nativeElement.textContent).not.toContain('Winter-88');
+      expect(page.apiPath).toMatch(/\/claims$/);
+    });
+
+    it('is read however it gets there, and keeps a name that was typed', () => {
+      pick('mysql');
+      page.getControl('name').setValue('Health');
+      const text =
+        'Health host=db.example.com password=Winter-88 dbname=claims';
+      name().value = text;
+      name().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(values().name).toBe('Health');
+      expect(values().config.password).toBe('Winter-88');
+      expect(page.apiPath).not.toContain('inter');
+    });
+
+    it('leaves out a password that belongs to no connection', () => {
+      pick('mysql');
+      paste('service-name', 'password: Winter-88');
+      expect(values().name).toBe('');
+      expect(values().config.password).toBeFalsy();
+      expect(find('service-name-secret')).toBeTruthy();
+      // A plain name is a name.
+      const event = paste('service-name', 'Password policies');
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('is never sent as a name, also when it was typed letter by letter', () => {
+      pick('mysql');
+      const typed = 'password=Winter-88';
+      for (let i = 1; i <= typed.length; i++) {
+        name().value = typed.slice(0, i);
+        name().dispatchEvent(new Event('input'));
+      }
+      page.serviceForm.patchValue({
+        config: { host: 'db.example.com', database: 'claims' },
+      });
+      find('service-save')?.click();
+      fixture.detectChanges();
+      expect(create).not.toHaveBeenCalled();
+      expect(values().name).toBe('');
+      expect(find('service-name-secret')).toBeTruthy();
+    });
+
+    it('does not change the connection of an API that is there', () => {
+      pick('mysql');
+      page.edit = true;
+      page.getControl('name').setValue('claims');
+      page.getConfigControl('host').setValue('db.example.com');
+      paste('service-name', 'mysql://app:Winter-88@other.example.com/x');
+      expect(values().name).toBe('claims');
+      expect(values().config.host).toBe('db.example.com');
+      expect(find('service-name-secret')).toBeTruthy();
+    });
+  });
+
   it('asks for the type when the pasted text does not tell', () => {
     paste('service-type-search', 'host=db.example.com dbname=claims');
     expect(choosing()).toBe(true);
     pick('mysql');
     expect(page.getConfigControl('host').value).toBe('db.example.com');
+  });
+
+  it('begins with what another page understood of a text', () => {
+    TestBed.inject(HandedOver).give('connection', {
+      engine: 'pgsql',
+      values: { host: 'claimsdb', database: 'claims', password: 's3cret' },
+    });
+    query.next(convertToParamMap({ type: 'pgsql' }));
+    fixture.detectChanges();
+    expect(choosing()).toBe(false);
+    expect(page.type).toBe('pgsql');
+    expect(page.serviceForm.getRawValue().config).toMatchObject({
+      host: 'claimsdb',
+      database: 'claims',
+      password: 's3cret',
+    });
+    // Taken once: another form begins empty.
+    expect(TestBed.inject(HandedOver).take('connection')).toBeNull();
+  });
+
+  describe('with another server from the line', () => {
+    const field = (name: string) => ({ name, label: name, type: 'string' });
+    const open = (text: string, type: string) => {
+      query.next(convertToParamMap({ type }));
+      TestBed.inject(HandedOver).give('network', networkIn(text)!);
+      data.next({
+        groups: ['Remote Service'],
+        serviceTypes: [
+          {
+            name: 'rws',
+            label: 'HTTP Service',
+            group: 'Remote Service',
+            configSchema: [field('base_url')],
+          },
+          {
+            name: 'soap',
+            label: 'SOAP Service',
+            group: 'Remote Service',
+            configSchema: [field('wsdl')],
+          },
+        ],
+      });
+      fixture.detectChanges();
+      return page.serviceForm.getRawValue();
+    };
+
+    it.each([
+      [
+        'curl https://api.weather.example.com/v1/now',
+        'rws',
+        'weather',
+        { baseUrl: 'https://api.weather.example.com/v1/now' },
+      ],
+      [
+        'https://pets.example.com/v2/openapi.json',
+        'rws',
+        'pets',
+        { baseUrl: 'https://pets.example.com/v2' },
+      ],
+      [
+        'https://rates.example.com/r.asmx?wsdl',
+        'soap',
+        'rates',
+        { wsdl: 'https://rates.example.com/r.asmx?wsdl' },
+      ],
+    ])('fills in %s', (text, type, name, config) => {
+      expect(open(text, type)).toMatchObject({ name, config });
+      expect(create).not.toHaveBeenCalled();
+      expect(TestBed.inject(HandedOver).take('network')).toBeNull();
+    });
+  });
+
+  it('covers a password in a pasted text that it cannot read', () => {
+    pick('pgsql');
+    find('connection-paste')?.click();
+    fixture.detectChanges();
+    const field = find('connection-paste-input') as HTMLInputElement;
+    field.value = 'the password is s3cret';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(field.value).toBe('the password is ••••••••');
+    field.value += ', host claimsdb, database claims';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.serviceForm.getRawValue().config).toMatchObject({
+      host: 'claimsdb',
+      password: 's3cret',
+    });
   });
 
   it('says which field is wrong, until it is changed', () => {
@@ -379,10 +577,30 @@ describe('DfServiceDetailsComponent create', () => {
     page.serviceForm.patchValue({ config: { host: 'db.example.com' } });
     fixture.detectChanges();
     find('ask-someone-else')?.click();
-    const text = copy.mock.calls[0][0];
+    fixture.detectChanges();
+    // It is read before it is copied.
+    const text = find('ask-text')?.textContent ?? '';
+    expect(copy).not.toHaveBeenCalled();
+    find('ask-copy')?.click();
+    expect(copy).toHaveBeenCalledWith(text);
     expect(text).toContain('MySQL');
     expect(text).toContain('- Database\n- Password (send it separately)');
     expect(text).not.toContain('- Host');
+  });
+
+  it('does not ask for a name before somebody typed or saved', () => {
+    pick('mysql');
+    const name = page.serviceForm.controls['name'];
+    name.markAsTouched();
+    fixture.detectChanges();
+    const wrong = () =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.mat-form-field-invalid [formControlName="name"]'
+      );
+    expect(wrong()).toBeNull();
+    name.markAsDirty();
+    fixture.detectChanges();
+    expect(wrong()).not.toBeNull();
   });
 
   it('offers sample data only while there is no API', () => {
@@ -394,5 +612,79 @@ describe('DfServiceDetailsComponent create', () => {
       ['../', 21],
       expect.objectContaining({ replaceUrl: true })
     );
+  });
+
+  const fail = (message: string, status = 500) => {
+    http.expectOne('/api/v2/claims/_table').flush(
+      { error: { message } },
+      {
+        status,
+        statusText: 'Error',
+        headers: { 'X-DreamFactory-Trace-Id': 'abc-1' },
+      }
+    );
+    fixture.detectChanges();
+  };
+
+  it('shows how to install a missing driver in place of the fields', () => {
+    const lacks = {
+      ...databaseType('pgsql', 'PostgreSQL', '5432'),
+      driver: { loaded: false, needs: 'pdo_pgsql' },
+    };
+    data.next({ groups: ['Database'], serviceTypes: [lacks] });
+    fixture.detectChanges();
+    if (choosing()) pick('pgsql');
+    expect(find('driver-missing')).not.toBeNull();
+    expect(find('service-save')).toBeNull();
+    page.onDriver({ loaded: true, needs: 'pdo_pgsql' });
+    fixture.detectChanges();
+    expect(find('driver-missing')).toBeNull();
+    expect(find('service-save')).not.toBeNull();
+  });
+
+  it('takes a certificate as it is only when asked, for this one', () => {
+    const type = databaseType('pgsql', 'PostgreSQL', '5432');
+    type.configSchema = [
+      ...type.configSchema,
+      { name: 'sslmode', label: 'SSL mode', type: 'string' },
+    ] as ServiceType['configSchema'];
+    data.next({
+      groups: ['Database'],
+      serviceTypes: [type, databaseType('mysql', 'MySQL', '3306')],
+    });
+    fixture.detectChanges();
+    if (choosing()) pick('pgsql');
+    save('claims');
+    expect(create.mock.calls[0][0].resource[0].config.sslmode).toBeFalsy();
+    fail('root certificate file "/root/.postgresql/root.crt" does not exist');
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(find('trust-means')?.textContent).toContain('stays encrypted');
+    find('trust-certificate')?.click();
+    fixture.detectChanges();
+    expect(create.mock.calls[1][0].resource[0].config.sslmode).toBe('require');
+    http.expectOne('/api/v2/claims/_table').flush({ resource: [] });
+    expectOpened();
+  });
+
+  it('brings the reason into view where no field is to blame', () => {
+    jest.useFakeTimers();
+    const seen = (Element.prototype.scrollIntoView = jest.fn());
+    pick('mysql');
+    save('claims');
+    fail('SQLSTATE[HY000]: Odd answer');
+    jest.runOnlyPendingTimers();
+    expect(seen.mock.contexts[0]).toBe(find('service-save-failed'));
+    http.match(() => true);
+    jest.useRealTimers();
+  });
+
+  it('quotes the server where the cause is not a known one', () => {
+    pick('mysql');
+    save('claims');
+    fail('SQLSTATE[HY000]: Odd answer\nand a second line');
+    expect(find('connection-said')?.textContent).toContain('Odd answer');
+    expect(find('connection-said')?.textContent).not.toContain('second line');
+    const log = http.expectOne(r => r.params.get('view') === 'log');
+    expect(log.request.params.get('trace_id')).toBe('abc-1');
   });
 });

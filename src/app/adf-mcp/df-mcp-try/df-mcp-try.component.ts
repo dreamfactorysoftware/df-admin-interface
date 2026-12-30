@@ -3,6 +3,8 @@
  * it. The first call is filled in. It is a real call: as the signed-in
  * administrator, or with the key of a role and nothing else.
  */
+import { TranslocoPipe } from '@ngneat/transloco';
+import { DF_SHEET } from 'src/app/shared/constants/dialog';
 import { NgFor, NgIf } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -17,16 +19,20 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
   MatDialogModule,
+  MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { dialogOpener } from 'src/app/shared/utilities/dialog-opener';
+import { DfMcpCodesComponent } from '../df-mcp-codes.component';
 import { McpAgentApiService } from '../mcp-agent-api.service';
 import {
   ADMIN_IDENTITY,
@@ -34,24 +40,36 @@ import {
   McpContext,
   McpContextService,
   identityLabel,
+  maskedThrough,
   savedApis,
 } from '../mcp-context.service';
+import { clientName, rememberedClient } from '../mcp-client-choice';
 import { WRITE_VERBS } from '../mcp-catalog';
 import { McpServedTool, isWriteCapableCustomTool } from '../mcp-effective';
-import { reachOf } from '../mcp-reach';
+import { apisFor } from '../mcp-first-call';
+import { McpPaidService, apisOf, labelsOf } from '../mcp-paid.service';
 import { McpEditorStore } from '../mcp-store';
 import {
   TryAnswer,
   TryApi,
   TryField,
   buildArguments,
+  codeNote,
+  codedColumns,
   fieldsOf,
   firstTable,
   firstValues,
   isMainField,
   knownTool,
+  rowsOf,
   sizeOf,
 } from '../mcp-try';
+
+/** The client this server was set up for, by name. */
+function receiver(server: string): string {
+  const client = rememberedClient(server);
+  return client && client !== 'json' ? clientName(client) : 'the AI agent';
+}
 
 export interface McpTryData {
   store: McpEditorStore;
@@ -59,16 +77,17 @@ export interface McpTryData {
   tool: string;
   /** Opens on this API when the tool serves several. */
   api?: string;
+  /** The identity to begin as; missing: the first with a key. */
+  as?: string;
 }
 
-export function openTry(dialog: MatDialog, data: McpTryData): void {
-  dialog.open(DfMcpTryComponent, {
+export function openTry(
+  dialog: MatDialog,
+  data: McpTryData
+): MatDialogRef<DfMcpTryComponent> {
+  return dialog.open(DfMcpTryComponent, {
     data,
-    position: { top: '0', right: '0' },
-    width: '600px',
-    maxWidth: '100vw',
-    height: '100vh',
-    panelClass: 'df-sheet',
+    ...DF_SHEET,
     restoreFocus: dialogOpener(),
   });
 }
@@ -78,10 +97,13 @@ export function openTry(dialog: MatDialog, data: McpTryData): void {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    TranslocoPipe,
+    DfMcpCodesComponent,
     NgFor,
     NgIf,
     FormsModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
@@ -95,6 +117,7 @@ export class DfMcpTryComponent implements OnInit {
   readonly data: McpTryData = inject(MAT_DIALOG_DATA);
   private api = inject(McpAgentApiService);
   private contexts = inject(McpContextService);
+  private paid = inject(McpPaidService);
   private destroyRef = inject(DestroyRef);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -108,6 +131,47 @@ export class DfMcpTryComponent implements OnInit {
   readonly showAll = signal(false);
   readonly running = signal(false);
   readonly answer = signal<TryAnswer | null>(null);
+  /** Keys may come in, as the server was saved. */
+  readonly keysAllowed = signal(this.store.savedCfg.allowApiKeyAuth);
+  readonly allowing = signal(false);
+  readonly allowProblem = signal('');
+  /** The answer as the client reads it, not as a table. */
+  readonly asJson = signal(false);
+
+  /** The one this server was set up for. */
+  readonly receives = `What ${receiver(this.store.service.name)} receives`;
+
+  readonly rows = computed(() => {
+    const a = this.answer();
+    return a?.state === 'ok' ? rowsOf(a.text) : null;
+  });
+
+  readonly shownRows = computed(() => (this.asJson() ? null : this.rows()));
+
+  /** "Masked: full_name, ssn." As the server said with the answer. */
+  readonly maskedWords = computed(() => {
+    const rows = this.rows();
+    const masked = this.answer()?.masked;
+    if (!rows) return '';
+    if (!masked) return 'Which fields are covered, this server does not say.';
+    const names = new Set(masked.flatMap(({ fields }) => fields));
+    return names.size ? `Covered: ${[...names].join(', ')}.` : '';
+  });
+
+  /** Columns with codes that only somebody who knows them can read. */
+  readonly codes = computed(() => {
+    const rows = this.rows();
+    const columns = rows ? codedColumns(rows) : [];
+    const table = this.values()['table_name'];
+    const api = this.currentApi(this.values())?.name;
+    return columns.length && table && api ? { api, table, columns } : null;
+  });
+
+  /** Beside a refusal: what its code means here. */
+  readonly code = computed(() => {
+    const a = this.answer();
+    return a ? codeNote(a) : '';
+  });
 
   readonly label = identityLabel;
 
@@ -131,7 +195,7 @@ export class DfMcpTryComponent implements OnInit {
 
   /** Those with a key can be run as, if the server takes keys. */
   readonly keys = computed(() =>
-    this.store.isSystemMcp || !this.store.savedCfg.allowApiKeyAuth
+    this.store.isSystemMcp || !this.keysAllowed()
       ? []
       : (this.context()?.identities ?? []).filter(i => !!i.apiKey)
   );
@@ -143,8 +207,8 @@ export class DfMcpTryComponent implements OnInit {
       return 'The keys could not be read, so this runs as an administrator.';
     }
     if (!context.identities.length) return '';
-    if (!this.store.savedCfg.allowApiKeyAuth) {
-      return 'This server takes no API keys, so a role cannot be tried here. An administrator reads everything.';
+    if (!this.keysAllowed()) {
+      return 'To run as a role, the server has to accept its API key.';
     }
     const without = context.identities.filter(i => !i.apiKey).map(i => i.name);
     return without.length
@@ -155,21 +219,7 @@ export class DfMcpTryComponent implements OnInit {
   private readonly apis = computed((): TryApi[] => {
     const context = this.context();
     if (!context) return [];
-    const reach = reachOf(
-      this.store.savedCfg,
-      savedApis(this.store),
-      this.who().rows,
-      context.tables
-    );
-    return reach.apis
-      .filter(api => api.reached)
-      .map(api => ({
-        name: api.name,
-        tables: api.reads,
-        personal: new Set(
-          context.personal.filter(p => p.api === api.name).map(p => p.table)
-        ),
-      }));
+    return apisFor(this.toolName(), this.store, context, this.who());
   });
 
   readonly fields = computed((): TryField[] => {
@@ -192,9 +242,13 @@ export class DfMcpTryComponent implements OnInit {
       : this.mainFields()
   );
 
-  readonly tableChoices = computed(
-    () => this.currentApi(this.values())?.tables ?? []
-  );
+  readonly tableChoices = computed(() => {
+    const { tables = [], closed = [] } = this.currentApi(this.values()) ?? {};
+    return [
+      ...tables.map(name => ({ name, closed: false })),
+      ...closed.map(name => ({ name, closed: true })),
+    ];
+  });
 
   readonly personalHere = computed(() => {
     const context = this.context();
@@ -203,7 +257,9 @@ export class DfMcpTryComponent implements OnInit {
     if (!context || !api?.personal.has(table) || this.who().keyId === null) {
       return false;
     }
-    return context.maskingOn === false;
+    return (
+      maskedThrough(context.values, this.store.service.id, this.who()) === false
+    );
   });
 
   readonly changesData = computed(() => {
@@ -215,6 +271,17 @@ export class DfMcpTryComponent implements OnInit {
     if (this.store.isSystemMcp) return !/^(get_|list_)/.test(name);
     return [...WRITE_VERBS].some(v => name === v || name.endsWith(`_${v}`));
   });
+
+  /** The databases this call can reach that send a bill for it. */
+  private readonly paidHere = computed(() =>
+    this.paid.known()
+      ? apisOf(this.toolName(), this.values(), savedApis(this.store)).filter(
+          api => this.paid.asksFirst(api)
+        )
+      : []
+  );
+  readonly costs = computed(() => labelsOf(this.paidHere()));
+  readonly knowsCost = signal(false);
 
   readonly outcome = computed(() => {
     const a = this.answer();
@@ -242,7 +309,11 @@ export class DfMcpTryComponent implements OnInit {
       .subscribe(context => {
         this.context.set(context);
         // An administrator is refused nothing, so start as those who are.
-        const [first] = this.keys();
+        const first =
+          this.data.as === ADMIN_IDENTITY.id
+            ? undefined
+            : (this.keys().find(({ id }) => id === this.data.as) ??
+              this.keys()[0]);
         if (first && this.who() === ADMIN_IDENTITY) this.who.set(first);
         this.fill();
       });
@@ -296,6 +367,28 @@ export class DfMcpTryComponent implements OnInit {
     return this.fields().some(f => f.name === field);
   }
 
+  /** Changes the setting right here, then runs as the first role. */
+  allowKeys(): void {
+    if (this.allowing()) return;
+    this.allowing.set(true);
+    this.allowProblem.set('');
+    this.api
+      .allowKeys(this.store)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.allowing.set(false);
+          this.keysAllowed.set(true);
+          const [first] = this.keys();
+          if (first) this.setWho(first.id);
+        },
+        error: err => {
+          this.allowing.set(false);
+          this.allowProblem.set(normalizeError(err).message);
+        },
+      });
+  }
+
   setTool(name: string): void {
     this.toolName.set(name);
     this.showAll.set(false);
@@ -319,7 +412,12 @@ export class DfMcpTryComponent implements OnInit {
   }
 
   run(): void {
-    if (this.running() || this.blocked()) return;
+    if (this.running() || this.blocked() || !this.paid.known()) return;
+    if (this.paidHere().length) {
+      if (!this.knowsCost()) return;
+      this.paid.agree(this.paidHere());
+      this.knowsCost.set(false);
+    }
     const { args, problems } = buildArguments(this.fields(), this.values());
     this.problems.set(problems);
     if (Object.keys(problems).length) {

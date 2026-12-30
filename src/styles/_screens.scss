@@ -1,0 +1,63 @@
+// The only widths at which a page changes. Emits nothing by itself.
+// A part inside a column asks its container with the same two numbers.
+$phone: 599.98px;
+$narrow: 959.98px;
+// Two things side by side that both have to be read, a form and its answer.
+// Below this the second one goes under the first.
+$beside: 1099.98px;
+// A window too low for something that stays in sight and what scrolls under it.
+$low: 700px;
+
+@mixin phone {
+  @media (max-width: $phone) {
+    @content;
+  }
+}
+
+// Columns at the side go below.
+@mixin narrow {
+  @media (max-width: $narrow) {
+    @content;
+  }
+}
+
+@mixin beside {
+  @media (max-width: $beside) {
+    @content;
+  }
+}
+
+// No room to keep a head and its buttons in sight: everything scrolls as one.
+@mixin small-window {
+  @media (max-width: $phone), (max-height: $low) {
+    @content;
+  }
+}
+
+// Room to keep something in sight above what scrolls.
+@mixin roomy {
+  @media (min-width: #{$narrow + 0.02px}) and (min-height: #{$low + 1px}) {
+    @content;
+  }
+}
+
+// Heights only.
+@mixin touch {
+  @media (pointer: coarse), (max-width: $phone) {
+    @content;
+  }
+}
+
+// The same for a part that stands in a column: it asks the room it gets. Its
+// host needs container-type: inline-size.
+@mixin phone-part {
+  @container (max-width: #{$phone}) {
+    @content;
+  }
+}
+
+@mixin narrow-part {
+  @container (max-width: #{$narrow}) {
+    @content;
+  }
+}

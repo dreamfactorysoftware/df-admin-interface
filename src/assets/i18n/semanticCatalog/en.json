@@ -22,14 +22,14 @@
     "add": "Add",
     "approve": "Approve",
     "approveAll": "Approve all {{count}}",
-    "deleteAll": "Delete all",
+    "deleteAll": "Delete {{count}} drafts",
     "edit": "Edit",
     "delete": "Delete",
     "toDrafts": "Move to drafts",
     "cancel": "Cancel",
     "stop": "Stop",
     "close": "Close",
-    "retry": "Retry",
+    "retry": "Try again",
     "run": "Run",
     "copy": "Copy",
     "more": "More actions",
@@ -55,9 +55,9 @@
   "page": {
     "search": "Search",
     "drafts": "Drafts",
-    "draftsEmpty": "Nothing to review",
+    "draftsEmpty": "Nothing to confirm",
     "stale": "Out of date",
-    "agentsOn": "Agents see",
+    "agentsOn": "For agents",
     "agentsNone": "Agents see nothing yet",
     "agentsOff": "Agents don’t see these",
     "approved": "Approved",
@@ -100,11 +100,14 @@
     "sorted": " sorted by {{fields}}",
     "descending": "descending",
     "rows": ", {{limit}} rows at most",
-    "oneRow": ", 1 row at most"
+    "oneRow": ", 1 row at most",
+    "useComments": "Use {{count}} comments from the database",
+    "start": "Meanings",
+    "useComment": "Use 1 comment from the database"
   },
   "switch": {
     "label": "Send to {{server}}",
-    "onToast": "{{server}} now gets this catalog. Connected agents get it when they reconnect.",
+    "onToast": "Switched on",
     "offToast": "{{server}} no longer gets this catalog.",
     "offTitle": "Stop sending to {{server}}?",
     "onTitle": "Send to {{server}}?",
@@ -112,12 +115,16 @@
     "onAlso": "{{server}} also starts getting the catalogs of {{names}}.",
     "offConfirm": "Stop sending",
     "onConfirm": "Send",
-    "more": "{{count}} more"
+    "more": "{{count}} more",
+    "reconnect": "Reconnect its clients"
   },
   "approveAll": {
     "title": "Approve {{count}} drafts?",
     "message": "Agents that can read these tables will use them.",
-    "confirm": "Approve all"
+    "confirm": "Approve all",
+    "to": "They go through {{servers}}, to agents whose role allows it.",
+    "nobody": "No MCP server serves this database yet, so no agent gets them.",
+    "send": "Send what is approved to {{servers}}"
   },
   "deleteAll": {
     "title": "Delete {{count}} drafts?",
@@ -159,7 +166,11 @@
     "importedNone": "Nothing to import",
     "checked": "Everything still matches the database",
     "checkedStale": "{{count}} out of date",
-    "checkedPartly": "{{count}} could not be checked with your role"
+    "checkedPartly": "{{count}} could not be checked with your role",
+    "approvedFor": "{{name}} approved. It goes through {{servers}}, to agents whose role allows it.",
+    "sentTo": "Switched on",
+    "approvedTool": "{{name}} approved. It is a new tool on {{servers}}. Connected agents get it when they reconnect.",
+    "sentToTool": "Switched on. {{servers}} has one more tool, get_semantics. Connected agents get it when they reconnect."
   },
   "run": {
     "rows": "rows",
@@ -171,17 +182,21 @@
     "request": "Copy request",
     "copied": "Copied",
     "entry": "Run {{name}}",
-    "notCalculated": "{{label}} was not calculated. The column may be masked.",
-    "maskedFilter": "Conditions on masked columns match no rows: {{columns}}",
+    "notCalculated": "{{label}} was not calculated. The column may be covered.",
+    "maskedFilter": "Conditions on covered columns match no rows: {{columns}}",
     "maskedFilterAll": "A filter data masking could not check matched no rows",
-    "maskedSort": "Not sorted or grouped by masked columns: {{columns}}",
+    "maskedSort": "Not sorted or grouped by covered columns: {{columns}}",
     "maskedMore": "+{{count}} more"
   },
   "json": {
     "title": "What agents receive",
-    "request": "Request",
+    "request": "Same over REST",
     "copied": "Copied",
-    "empty": "Nothing approved yet"
+    "empty": "Nothing approved yet",
+    "receiver": "Key",
+    "admin": "An administrator",
+    "none": "Nothing",
+    "tool": "Tool"
   },
   "editor": {
     "newTitle": {
@@ -248,7 +263,11 @@
     "remove": "Remove",
     "options": "More options",
     "save": "Save",
-    "noteKind": "Kind of note"
+    "noteKind": "Kind of note",
+    "personal": "Personal data, values not shown.",
+    "showValues": "Show values",
+    "manyValues": "More than 12 different values.",
+    "noValues": "No values yet."
   },
   "conditions": {
     "add": "Add condition",
@@ -372,5 +391,38 @@
   "picker": {
     "more": "{{count}} more",
     "none": "Nothing matches “{{query}}”."
+  },
+  "reach": {
+    "key": "key {{names}}",
+    "person": "{{names}} signed in",
+    "all": "all {{total}}",
+    "some": "{{count}} of {{total}}. The role does not read every table.",
+    "upTo": "at most {{count}} of {{total}}. The role does not read every table.",
+    "none": "none of {{total}}. The role reads none of their tables.",
+    "noSpec": "nothing. The role may not read the description of this API.",
+    "adminsOnly": "{{server}}: only admins can connect.",
+    "allow": "Allow",
+    "allowFor": "Allow the role to read the description of this API",
+    "noSpecs": "nothing. Their roles may not read the description of this API.",
+    "allowForAll": "Allow the roles to read the description of this API"
+  },
+  "gaps": {
+    "title": "Columns without a meaning",
+    "none": "Every column has one.",
+    "failed": "The tables could not be read.",
+    "unread": "Not read: {{tables}}",
+    "more": "Read {{count}} more tables",
+    "add": "Create a term for {{column}}"
+  },
+  "approve": {
+    "title": "Approve “{{name}}”?",
+    "confirm": "Approve",
+    "done": "“{{name}}” is approved",
+    "send": "Done",
+    "tools": "{{server}}: {{from}} to {{to}} tools. Connected agents get them when they reconnect."
+  },
+  "costs": {
+    "say": "Reading rows from {{name}} can cost money.",
+    "know": "I know this can incur costs"
   }
 }

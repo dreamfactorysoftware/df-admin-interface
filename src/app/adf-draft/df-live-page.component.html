@@ -1,0 +1,94 @@
+<ng-container *ngIf="undoing() === 'done'; else live">
+  <h1 class="df-title df-headline" tabindex="-1" data-testid="live-undone">
+    {{ 'draft.undo.done' | transloco }}
+  </h1>
+  <a routerLink="/home" class="act">{{ 'nav.home.nav' | transloco }}</a>
+</ng-container>
+
+<ng-template #live>
+  <h1
+    *ngIf="several()"
+    class="df-title df-headline"
+    tabindex="-1"
+    data-testid="live-title">
+    {{ 'draft.live.several' | transloco: { names: names() } }}
+  </h1>
+  <p *ngFor="let step of failed(); trackBy: byIndex" class="sub" role="alert">
+    {{ 'draft.after.' + step | transloco }}
+    <button
+      *ngIf="step !== 'limits'"
+      type="button"
+      class="act"
+      [attr.aria-disabled]="again() === step || null"
+      (click)="stepAgain(step)">
+      {{ 'draft.again' | transloco }}
+    </button>
+  </p>
+  <p
+    *ngIf="notMade() as names"
+    class="sub wrong"
+    role="alert"
+    data-testid="live-not-made">
+    {{ 'draft.live.notMade' | transloco: { names } }}
+    <a class="act" routerLink="/home/draft">{{
+      'draft.live.draftAgain' | transloco
+    }}</a>
+  </p>
+  <df-live-caller
+    *ngFor="let id of keys(); trackBy: byId"
+    [id]="id"
+    [notes]="notes()"
+    [agent]="serverOf(id)"
+    [several]="several()"
+    [attr.data-testid]="'live-caller-' + id"></df-live-caller>
+
+  <p *ngIf="sheet() as to" class="undo">
+    <a class="act" data-testid="live-sheet-door" [routerLink]="to.path">{{
+      'draft.sheet.door' | transloco
+    }}</a>
+  </p>
+  <p *ngIf="final()" class="undo small" data-testid="live-final">
+    {{ 'draft.undo.final' | transloco }}
+    <a
+      *ngFor="let one of callers(); trackBy: byIndex"
+      class="act"
+      [routerLink]="one.stop.path"
+      ><df-named key="draft.undo.stop" [names]="{ who: one.name }"></df-named
+    ></a>
+  </p>
+  <div *ngIf="undo()" class="undo">
+    <ng-container *ngIf="undoing() !== 'ask'; else sure">
+      <button
+        type="button"
+        class="act"
+        data-testid="live-undo"
+        [attr.aria-disabled]="undoing() === 'busy' || null"
+        (click)="takeBack()">
+        {{ 'draft.undo.undo' | transloco }}
+      </button>
+      <span class="small quiet">{{ 'draft.undo.text' | transloco }}</span>
+    </ng-container>
+    <ng-template #sure>
+      <span role="alert">{{
+        (newKey() ? 'draft.undo.sureNew' : 'draft.undo.sure')
+          | transloco: { who: names() }
+      }}</span>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="live-undo-yes"
+        (click)="$event.detail < 2 && takeBack()">
+        {{ 'draft.undo.yes' | transloco }}
+      </button>
+      <button type="button" class="act" (click)="undoing.set(null)">
+        {{ 'draft.undo.keep' | transloco }}
+      </button>
+    </ng-template>
+  </div>
+  <p *ngIf="undoError() as text" class="wrong" role="alert">
+    {{ text | transloco }}
+    <a class="act" [routerLink]="changes.path" [queryParams]="changes.query">{{
+      'draft.undo.changes' | transloco
+    }}</a>
+  </p>
+</ng-template>

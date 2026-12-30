@@ -1,30 +1,30 @@
+@use '../../../styles/screens' as *;
 @use '../mcp';
 
 .mcp-settings {
-  max-width: 720px;
+  max-width: var(--df-measure);
 
   h3 {
-    margin: 24px 0 8px;
-    font-size: var(--df-font-size-md);
+    margin: var(--df-gap-block) 0 var(--df-gap-control);
+    font: var(--df-type-body);
   }
 }
 .df-form h3 {
   margin-top: 0;
 }
 .df-list > li {
-  padding: 10px 16px;
+  padding: var(--df-gap-control) 0;
 
   > .mcp-hint {
-    margin-top: 4px;
+    margin-top: var(--df-gap-word);
   }
 }
 .mcp-set-active,
-.mcp-set-row,
-.mcp-redirect-addrow {
+.mcp-set-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 .df-list > .mcp-set-row > .mcp-hint {
   margin: 0;
@@ -38,35 +38,35 @@
   overflow-wrap: anywhere;
 }
 .mcp-redirect-addrow {
-  margin-top: 16px;
+  margin-top: var(--df-gap-item);
 
   mat-form-field {
-    flex: 1 1 240px;
-    width: auto;
+    max-width: none;
   }
 }
 .mcp-set-error {
-  margin: 4px 0 0;
+  margin: var(--df-gap-word) 0 0;
   color: var(--df-danger);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-small);
 }
 .mcp-catalogs {
-  margin: 4px 0 0;
+  margin: var(--df-gap-word) 0 0;
   padding: 0;
   list-style: none;
 }
-.mcp-toolstyle mat-radio-button {
-  display: block;
+.mcp-toolstyle {
+  display: grid;
+  gap: var(--df-gap-control);
 }
 .mcp-fullconfig {
-  max-height: 360px;
+  max-height: var(--df-scroll);
   margin: 0;
   overflow: auto;
 }
 
-@media (pointer: coarse), (max-width: 599px) {
+@include touch {
   li > a {
     display: inline-block;
-    padding: 12px 0;
+    padding: var(--df-gap-control) 0;
   }
 }

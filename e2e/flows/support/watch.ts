@@ -32,6 +32,21 @@ type TrackedHttpAllowance = HttpAllowance & { hits: number };
  */
 const BASELINE: HttpAllowance[] = [
   {
+    status: [500, 502, 503],
+    method: 'GET',
+    url: /^\/api\/v2\/(?!system\/)[^/]+\/(_table\?as_list=true&refresh=true)?$/,
+    reason:
+      'by design: Rules and Everything say which APIs do not answer, so they ' +
+      'call each of them, also those of the test server that point nowhere',
+  },
+  {
+    status: 502,
+    method: 'GET',
+    url: /^\/api\/v2\/system\/rule_sheet\?service=gate_/,
+    reason:
+      'by design: Rules name what an API has, and those gate databases point at nothing',
+  },
+  {
     status: 401,
     method: 'POST',
     url: /^\/api\/v2\/user\/session\/?$/,
@@ -46,6 +61,14 @@ const BASELINE: HttpAllowance[] = [
     reason:
       'capability probe: the access-usage package is absent on the base ' +
       'backend image; the lists hide the "last used" column when it is',
+  },
+  {
+    status: 404,
+    method: 'GET',
+    url: /^\/api\/v2\/system\/(rule_try|charged_rows\/\d+)$/,
+    reason:
+      'by design: nothing is recorded yet. The rules were never tried, or the ' +
+      'service is not one whose rows are paid for; the pages say so or show nothing',
   },
   {
     status: [403, 404],

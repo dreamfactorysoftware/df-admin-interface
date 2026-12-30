@@ -1,3 +1,7 @@
+import type { ToolCall } from 'src/app/shared/calls/calls.types';
+import { inText } from 'src/app/shared/calls/when';
+import { isKeyTest } from './mcp-tests.service';
+
 /**
  * What the usage report says about a server, with this console's own look-ups
  * taken out: the editor asks the server for its tool list, and that is counted
@@ -21,6 +25,8 @@ export interface McpUsage {
   by_tool?: McpUsageRow[];
   by_role?: McpUsageRow[];
   by_app?: McpUsageRow[];
+  /** The last call of a client; missing where tool calls are not listed. */
+  last?: { name: string; at: Date } | null;
 }
 
 /** The app the console itself signs in with. */
@@ -34,6 +40,38 @@ export function isConsoleRow(
   return (
     !row.client_id && (!row.client_name || row.client_name === CONSOLE_APP)
   );
+}
+
+/** The report without the tests that these pages sent with a key. */
+export function withoutTests(
+  usage: McpUsage,
+  calls: ToolCall[] | null
+): McpUsage {
+  if (!calls) return usage;
+  const tests = calls.filter(isKeyTest);
+  const less = (
+    rows: McpUsageRow[] | undefined,
+    same: (row: McpUsageRow, test: ToolCall) => boolean
+  ) =>
+    rows
+      ?.map(row => ({
+        ...row,
+        requests:
+          Number(row.requests) - tests.filter(test => same(row, test)).length,
+      }))
+      .filter(row => row.requests > 0);
+  const last = calls.find(c => !isKeyTest(c) && c.client !== CONSOLE_APP);
+  return {
+    ...usage,
+    by_client: less(
+      usage.by_client,
+      (row, test) => !row.client_id && row.client_name === test.client
+    ),
+    by_tool: less(usage.by_tool, (row, test) => row.tool_name === test.tool),
+    by_role: less(usage.by_role, (row, test) => row.role_id === test.roleId),
+    by_app: less(usage.by_app, (row, test) => row.app_id === test.appId),
+    last: last ? { name: last.client ?? last.caller ?? '', at: last.at } : null,
+  };
 }
 
 export function clientRows(usage: McpUsage | null): McpUsageRow[] {
@@ -67,6 +105,8 @@ export interface LiveInput {
   /** Who called last and when, if known. */
   last?: { name: string; at: Date } | null;
   arrivedAt?: Date | null;
+  /** When a call from this admin interface last worked. */
+  tested?: Date | null;
 }
 
 const clock = (at: Date) =>
@@ -76,10 +116,13 @@ const clock = (at: Date) =>
     hour12: false,
   });
 
-function when(at: Date, now: Date): string {
-  return at.toDateString() === now.toDateString()
-    ? `at ${clock(at)}`
-    : `on ${at.toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
+/** Nobody but this console has called: the test is worth a word. */
+export function noClient(tested?: Date | null, now = new Date()): string {
+  if (!tested) return 'No call yet.';
+  const today = tested.toDateString() === now.toDateString();
+  return `No client yet. A call from this admin interface worked ${
+    today ? `at ${clock(tested)}` : inText(tested, now)
+  }.`;
 }
 
 export function liveLine(i: LiveInput, now = new Date()): LiveLine {
@@ -103,11 +146,11 @@ export function liveLine(i: LiveInput, now = new Date()): LiveLine {
       text: `Waiting for ${i.before ? 'a new' : 'the first'} call from ${i.client}.`,
     };
   }
-  if (!i.calls) return { state: 'none', text: 'No call yet.' };
+  if (!i.calls) return { state: 'none', text: noClient(i.tested, now) };
   return {
     state: 'works',
     text: i.last
-      ? `Last call ${when(i.last.at, now)}, as ${i.last.name}.`
+      ? `Last call ${inText(i.last.at, now)}, as ${i.last.name}.`
       : `${i.calls} ${i.calls === 1 ? 'call' : 'calls'} in the last 30 days.`,
   };
 }

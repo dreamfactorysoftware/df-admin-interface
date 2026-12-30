@@ -26,7 +26,7 @@
     <div class="live__tables">
       <label class="live__select" *ngIf="tables">
         <span class="cdk-visually-hidden">{{ t('table') }}</span>
-        <select #choice (change)="pickTable(choice.value)">
+        <select #choice class="df-input" (change)="pickTable(choice.value)">
           <option
             *ngFor="let row of rows; trackBy: trackByName"
             [value]="row.name"
@@ -41,7 +41,7 @@
         <input
           #search
           *ngIf="rows.length > filterFrom"
-          class="live__filter"
+          class="live__filter df-input"
           type="search"
           autocomplete="off"
           [value]="query"
@@ -57,7 +57,7 @@
           <button
             *ngFor="let row of shown; let i = index; trackBy: trackByName"
             type="button"
-            class="live__table"
+            class="live__table df-name"
             [class.is-blocked]="row.blocked"
             [attr.aria-pressed]="row.name === table"
             [attr.tabindex]="isTabStop(row, i) ? 0 : -1"
@@ -88,7 +88,7 @@
         <button
           type="button"
           class="live__viewer"
-          [attr.aria-pressed]="viewer === 'you'"
+          [attr.aria-pressed]="!comparing && viewer === 'you'"
           (click)="pickViewer('you')">
           {{ t('you') }}
         </button>
@@ -96,15 +96,17 @@
           *ngFor="let tab of tabs; trackBy: trackByKey"
           type="button"
           class="live__viewer"
-          [attr.aria-pressed]="viewer === tab.caller.keyId"
+          [attr.aria-pressed]="!comparing && viewer === tab.caller.keyId"
           (click)="pickViewer(tab.caller.keyId)">
           <ng-container
             *ngTemplateOutlet="key; context: { $implicit: tab }"></ng-container>
         </button>
         <ng-container *ngIf="more.length">
-          <button type="button" class="live__viewer" [matMenuTriggerFor]="menu">
-            {{ t('more', { count: more.length })
-            }}<mat-icon svgIcon="expand_more"></mat-icon>
+          <button
+            type="button"
+            class="live__viewer df-fold"
+            [matMenuTriggerFor]="menu">
+            {{ t('more', { count: more.length }) }}
           </button>
           <mat-menu #menu="matMenu">
             <button
@@ -125,75 +127,147 @@
         <button
           type="button"
           class="live__viewer"
-          [attr.aria-pressed]="viewer === 'none'"
+          [attr.aria-pressed]="!comparing && viewer === 'none'"
           (click)="pickViewer('none')">
           {{ t('noKey') }}
+        </button>
+        <button
+          type="button"
+          class="live__viewer"
+          data-testid="live-wrong-key"
+          [attr.aria-pressed]="!comparing && viewer === 'wrong'"
+          (click)="pickViewer('wrong')">
+          {{ t('wrongKey') }}
+        </button>
+        <button
+          type="button"
+          class="act live__compare"
+          data-testid="live-compare"
+          [attr.aria-pressed]="comparing"
+          (click)="openComparison()">
+          {{ t('compare') }}
         </button>
         <span class="live__who-label" *ngIf="callersFailed" role="status">{{
           t('keysNotRead')
         }}</span>
       </div>
 
-      <div class="live__request">
+      <ng-container *ngIf="comparing && table">
+        <ng-container
+          *ngComponentOutlet="
+            comparison;
+            inputs: comparisonInputs
+          "></ng-container>
+      </ng-container>
+
+      <div class="live__request dark-theme" *ngIf="!comparing">
         <code class="live__call" [title]="request"
-          ><span class="live__method">GET</span
-          >{{ table ? request : serviceName }}</code
+          ><span class="live__method">GET</span>&ngsp;{{
+            table ? request : serviceName
+          }}</code
         >
         <span class="live__result" role="status" data-testid="live-status">
           <ng-container *ngIf="answer as a">
-            <span class="port" [attr.data-st]="light" aria-hidden="true"
-              ><i class="lk"></i><i></i
-            ></span>
             <code
-              >{{
-                a.status ||
-                  t(a.state === 'refused' ? 'refusedShort' : 'noAnswer')
-              }}
+              >{{ a.status || t('noAnswer')
+              }}<i
+                class="df-square"
+                [class.on]="answered"
+                [class.no]="!answered"
+                aria-hidden="true"></i>
               <span *ngIf="a.ms">{{ a.ms }} ms</span></code
             >
           </ng-container>
         </span>
-        <button
-          mat-icon-button
-          type="button"
-          class="live__tool"
-          [disabled]="!answer"
-          [attr.aria-label]="t('readAgain')"
-          [title]="t('readAgain')"
-          (click)="readAgain()">
-          <mat-icon svgIcon="refresh"></mat-icon>
-        </button>
-        <button
-          mat-icon-button
-          type="button"
-          class="live__tool"
-          data-testid="live-copy"
-          [disabled]="!table"
-          [attr.aria-label]="t(copied ? 'copied' : 'copyCurl')"
-          [title]="t(copied ? 'copied' : 'copyCurl')"
-          (click)="copy()">
-          <mat-icon [svgIcon]="copied ? 'check' : 'content_copy'"></mat-icon>
-        </button>
+        <span class="live__acts">
+          <button
+            *ngIf="forbidden as other"
+            type="button"
+            class="act"
+            data-testid="live-forbidden"
+            [title]="other"
+            (click)="pickTable(other)">
+            {{ t('forbidden.try') }}
+          </button>
+          <button
+            *ngIf="hasJson"
+            type="button"
+            class="act"
+            data-testid="live-json"
+            [attr.aria-pressed]="asJson"
+            (click)="toggleJson()">
+            JSON
+          </button>
+          <button
+            type="button"
+            class="act"
+            [disabled]="!answer"
+            (click)="readAgain()">
+            {{ t('readAgain') }}
+          </button>
+          <button
+            type="button"
+            class="act"
+            data-testid="live-copy"
+            [disabled]="!table"
+            (click)="copy()">
+            {{ t(copied ? 'copied' : 'copyCurl') }}
+          </button>
+        </span>
       </div>
 
-      <div class="live__body" [attr.aria-busy]="!answer">
+      <div
+        class="live__body"
+        [class.asked]="asked"
+        *ngIf="!comparing"
+        [attr.aria-busy]="asked && !answer">
         <ng-container *ngIf="answer as a; else waiting" [ngSwitch]="a.state">
           <ng-container *ngSwitchCase="'rows'">
-            <p class="live__note" *ngIf="viewer === 'none'" role="status">
+            <p
+              class="live__note"
+              *ngIf="viewer === 'none' || viewer === 'wrong'"
+              role="status">
               {{ t('openToAll', { table }) }}
             </p>
             <p class="live__note live__note--personal" *ngIf="hasPersonal">
-              <span>{{ t(uncovered ? 'personalShown' : 'personal') }}</span>
+              <span
+                >{{
+                  uncovered
+                    ? t('personalShown')
+                    : !personal
+                      ? t('asStored', { columns: toCheckNames })
+                      : viewer === 'you'
+                        ? t('personalYou', { columns: personal })
+                        : viewer === 'none' || viewer === 'wrong'
+                          ? t('personalAnyone', { columns: personal })
+                          : t('personalKey', {
+                              name: current?.name,
+                              columns: personal,
+                            })
+                }}
+                <ng-container *transloco="let g"
+                  ><a
+                    *ngIf="checkLink as link"
+                    class="df-link"
+                    data-testid="live-to-check"
+                    [routerLink]="link.path"
+                    [queryParams]="link.query"
+                    >{{ g('valuesState.onlyCheck', { n: toCheck.length }) }}</a
+                  ></ng-container
+                ></span
+              >
               <button
-                mat-button
                 type="button"
+                class="act"
                 data-testid="live-show-values"
                 [attr.aria-pressed]="uncovered"
                 (click)="toggleValues()">
                 {{ t(uncovered ? 'hideValues' : 'showValues') }}
               </button>
             </p>
+            <ng-container *ngTemplateOutlet="text"></ng-container>
             <div
+              *ngIf="!asJson"
               class="live__scroll"
               tabindex="0"
               role="region"
@@ -203,6 +277,7 @@
                   <tr>
                     <th
                       *ngFor="let c of a.columns; trackBy: trackByIndex"
+                      class="df-name"
                       scope="col">
                       {{ c }}
                     </th>
@@ -223,21 +298,18 @@
                             : cell.kind
                         ">
                         <ng-container *ngSwitchCase="'covered'"
-                          ><span class="live__null" aria-hidden="true"
-                            >••••••</span
-                          ><span class="cdk-visually-hidden">{{
-                            t('covered')
-                          }}</span></ng-container
+                          ><i
+                            *transloco="let g"
+                            class="df-real"
+                            role="img"
+                            [attr.aria-label]="t('covered')"
+                            >{{ g('valuesState.word') }}</i
+                          ></ng-container
                         >
                         <ng-container *ngSwitchCase="'masked'">
-                          <ng-container
-                            *transloco="let _; scope: 'dataMasking'">
-                            <df-masked-value
-                              [value]="cell.text"
-                              [format]="
-                                cell.text === null ? 'redact' : null
-                              "></df-masked-value>
-                          </ng-container>
+                          <df-arrives
+                            [value]="arrivedAs(cell.text, true)"
+                            [title]="cell.text ?? ''"></df-arrives>
                         </ng-container>
                         <span *ngSwitchCase="'null'" class="live__null"
                           >null</span
@@ -266,6 +338,11 @@
             <ng-container *ngIf="current as c; else keyless">
               <ng-container *ngIf="!c.active; else running">
                 <p>{{ t('stopped', { key: c.name }) }}</p>
+                <df-status-meaning
+                  class="live__why"
+                  [status]="a.status"
+                  [sent]="sent"
+                  [differs]="true"></df-status-meaning>
                 <a
                   mat-stroked-button
                   [routerLink]="keyLink.concat('' + c.keyId)"
@@ -280,6 +357,11 @@
                       : t('roleOff', { key: c.name, role: c.roleName })
                   }}
                 </p>
+                <df-status-meaning
+                  class="live__why"
+                  [status]="a.status"
+                  [sent]="sent"
+                  [differs]="true"></df-status-meaning>
                 <button
                   *ngIf="c.roleActive"
                   mat-stroked-button
@@ -297,7 +379,18 @@
               </ng-template>
             </ng-container>
             <ng-template #keyless>
-              <p>{{ t('refusedNoKey', { table }) }}</p>
+              <p>
+                {{
+                  t(viewer === 'wrong' ? 'refusedWrongKey' : 'refusedNoKey', {
+                    table,
+                  })
+                }}
+              </p>
+              <df-status-meaning
+                class="live__why"
+                [status]="a.status"
+                [sent]="sent"
+                [differs]="true"></df-status-meaning>
               <button
                 *ngIf="!callers.length && !callersFailed"
                 mat-stroked-button
@@ -314,22 +407,50 @@
             </ng-container>
           </div>
         </ng-container>
+        <ng-container *ngIf="answer && answer.state !== 'rows'">
+          <ng-container *ngTemplateOutlet="text"></ng-container>
+        </ng-container>
       </div>
     </div>
   </ng-container>
 
   <ng-template #key let-tab>
-    <span
-      class="port"
-      [attr.data-st]="tab.reads ? 'ok' : 'idle'"
-      aria-hidden="true"
-      ><i class="lk"></i><i></i
-    ></span>
-    <span class="live__name">{{ tab.caller.name }}</span>
-    <small *ngIf="!tab.caller.active">{{ t('stoppedShort') }}</small>
+    <span class="live__name df-name">{{ tab.caller.name }}</span>
+    <small *ngIf="!tab.caller.active || !tab.reads">{{
+      t(tab.caller.active ? 'noAccess' : 'stoppedShort')
+    }}</small>
+  </ng-template>
+
+  <ng-template #text>
+    <pre
+      *ngIf="json"
+      class="live__json"
+      tabindex="0"
+      data-testid="live-json-text"
+      [attr.aria-label]="t('answerOf', { table })"
+      >{{ json }}</pre
+    >
   </ng-template>
 
   <ng-template #waiting>
+    <ng-container *ngIf="asked || !tables; else press">
+      <ng-container *ngTemplateOutlet="bars"></ng-container>
+    </ng-container>
+  </ng-template>
+
+  <ng-template #press>
+    <div class="live__state" *ngIf="table">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="live-read"
+        (click)="readRows()">
+        {{ t('readRows') }}
+      </button>
+    </div>
+  </ng-template>
+
+  <ng-template #bars>
     <p class="live__slow" *ngIf="slow" role="status">{{ t('slow') }}</p>
     <div class="live__bars" aria-hidden="true">
       <i class="live__bar" *ngFor="let _ of [1, 2, 3, 4, 5, 6]"></i>

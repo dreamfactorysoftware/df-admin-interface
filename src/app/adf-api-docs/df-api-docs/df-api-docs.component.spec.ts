@@ -1,9 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { DfApiDocsComponent, absolutizeServers } from './df-api-docs.component';
+import { DfApiDocsComponent } from './df-api-docs.component';
+import { absolutizeServers } from './spec-for-key';
 import { createTestBedConfig } from 'src/app/shared/utilities/testbed-config';
 import { mockApiDocsData } from './test-utilities/df-api-docs.mock';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
 
 const snackBarStub = {
   provide: MatSnackBar,
@@ -17,15 +21,27 @@ const snackBarStub = {
 describe('DfApiDocsComponent', () => {
   let component: DfApiDocsComponent;
   let fixture: ComponentFixture<DfApiDocsComponent>;
+  let queryParams: BehaviorSubject<Record<string, string>>;
 
   beforeEach(() => {
+    queryParams = new BehaviorSubject<Record<string, string>>({});
     TestBed.configureTestingModule({
       ...createTestBedConfig(
         DfApiDocsComponent,
         // The component injects MatSnackBar directly; without a provider every
         // test fails at createComponent with a NullInjectorError, before it
         // reaches its assertion.
-        [snackBarStub],
+        [
+          snackBarStub,
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              data: of({ data: mockApiDocsData }),
+              queryParams,
+              snapshot: { params: { name: 'db' } },
+            },
+          },
+        ],
         {
           data: {
             ...mockApiDocsData,
@@ -114,6 +130,11 @@ describe('DfApiDocsComponent', () => {
     component['setOptions'](token, ['order items', 'users']);
     expect(component.effectivePath).toBe('/_table/order%20items');
 
+    // The table stays chosen, and so does what is known of it.
+    const schema = jest.spyOn(component as never, 'loadTableSchema' as never);
+    component.selectOperation(component.selectedOp as never);
+    expect(schema).toHaveBeenCalledWith('order items');
+
     const remove = component.groups[0].operations.find(
       op => op.method === 'DELETE'
     );
@@ -167,6 +188,38 @@ describe('DfApiDocsComponent', () => {
     );
   });
 
+  it('saves the file when the address asks for it', () => {
+    jest.useFakeTimers();
+    jest
+      .spyOn(TestBed.inject(DfServerAddressService), 'load')
+      .mockReturnValue(of(null));
+    const save = jest
+      .spyOn(component, 'downloadApiDoc')
+      .mockImplementation(() => undefined);
+    queryParams.next({ other: '1' });
+    jest.runAllTimers();
+    expect(save).not.toHaveBeenCalled();
+    queryParams.next({ download: '1' });
+    jest.runAllTimers();
+    expect(save).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
+  });
+
+  it('keeps two actions of a database in sight and the others in a menu', () => {
+    const q = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    jest.spyOn(component, 'isDatabase', 'get').mockReturnValue(true);
+    fixture.detectChanges();
+    expect(q('docs-download')).toBeTruthy();
+    expect(q('docs-rows')).toBeTruthy();
+    expect(q('docs-raw-spec')).toBeNull();
+    q('docs-more')!.click();
+    fixture.detectChanges();
+    const toggle = jest.spyOn(component, 'toggleAdvanced').mockReturnValue();
+    q('docs-raw-spec')!.click();
+    expect(toggle).toHaveBeenCalled();
+  });
+
   it('should download the api doc when the download button is clicked', () => {
     global.URL.createObjectURL = jest.fn(blob => 'urltest');
     global.URL.revokeObjectURL = jest.fn(url => 'urltest');
@@ -182,6 +235,9 @@ describe('DfApiDocsComponent', () => {
         return spyObj as any;
       });
 
+    jest
+      .spyOn(TestBed.inject(DfServerAddressService), 'load')
+      .mockReturnValue(of(null));
     component.downloadApiDoc();
 
     expect(createAnchorElementSpy).toHaveBeenCalledWith('a');

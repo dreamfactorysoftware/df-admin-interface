@@ -1,0 +1,190 @@
+<df-link-frame [name]="key()?.name ?? ''">
+  <ng-container *ngIf="key() as opened; else closed">
+    <div class="up">
+      <div>
+        <h1
+          tabindex="-1"
+          class="df-title df-headline"
+          data-testid="key-page-title">
+          {{ headline() || opened.name
+          }}<df-mark
+            *ngIf="headline() && tried()"
+            tone="on"
+            [word]="'keyPage.tried' | transloco: { at: openedAt() }"></df-mark>
+        </h1>
+        <p class="df-lead sub" *ngIf="limits()">{{ limits() }}</p>
+        <div class="actions">
+          <button
+            *ngIf="!shown()"
+            mat-flat-button
+            color="primary"
+            type="button"
+            data-testid="key-page-reveal"
+            (click)="shown.set(true)">
+            {{ 'keyPage.show' | transloco }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="key-page-copy"
+            (click)="copy('key')">
+            {{
+              (copied().has('key') ? 'giveAccess.copied' : 'giveAccess.copyKey')
+                | transloco
+            }}
+          </button>
+          <button
+            *ngIf="file() as name"
+            mat-stroked-button
+            type="button"
+            data-testid="key-page-file"
+            (click)="save()">
+            <df-named
+              [key]="saved() ? 'keyPage.fileSaved' : 'keyPage.file'"
+              [names]="{ name }"></df-named>
+          </button>
+          <span class="quiet">{{
+            (file() ? 'keyPage.lastBoth' : 'keyPage.last') | transloco
+          }}</span>
+        </div>
+        <code
+          *ngIf="shown()"
+          class="df-code secret"
+          data-testid="key-page-key"
+          >{{ opened.api_key }}</code
+        >
+        <p *ngIf="!opened.active" role="status" class="stopped">
+          {{ 'keyPage.stopped' | transloco }}
+        </p>
+      </div>
+      <dl>
+        <dt>{{ 'keyPage.address' | transloco }}</dt>
+        <dd>
+          <code>{{ address() }}</code>
+        </dd>
+        <ng-container *ngIf="opened.made_by">
+          <dt>{{ 'keyPage.from' | transloco }}</dt>
+          <dd>{{ opened.made_by }}</dd>
+        </ng-container>
+      </dl>
+    </div>
+
+    <div class="samples" *ngIf="samples().length">
+      <section
+        *ngFor="let one of samples(); trackBy: byIndex"
+        [attr.data-testid]="'key-page-table-' + one.table">
+        <table>
+          <caption>
+            <span class="df-name">{{ one.table }}</span>
+            <small *ngIf="one.api">{{ one.api }}</small>
+          </caption>
+          <tbody>
+            <ng-container
+              *ngFor="let field of one.fields; let i = index; trackBy: byIndex">
+              <tr *ngIf="i < most || whole().has(one.table)">
+                <th scope="row" class="df-name">{{ field.name }}</th>
+                <td
+                  *ngFor="
+                    let cell of field.cells;
+                    let row = index;
+                    trackBy: byIndex
+                  "
+                  [title]="$any(cell).text ?? ''">
+                  <df-arrives
+                    [value]="cell"
+                    [chars]="barWidth(row)"></df-arrives>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+        <button
+          *ngIf="one.fields.length > most && !whole().has(one.table)"
+          type="button"
+          class="act"
+          (click)="showAll(one.table)">
+          {{ 'keyPage.all' | transloco: { n: one.fields.length } }}
+        </button>
+        <p *ngFor="let note of one.notes; trackBy: byIndex">{{ note }}</p>
+        <p *ngIf="one.waiting">
+          {{
+            'keyPage.waiting' | transloco: { names: one.waiting }
+          }}&ngsp;<df-mark
+            tone="un"
+            [word]="'keyPage.open' | transloco"></df-mark>
+        </p>
+      </section>
+    </div>
+    <p *ngIf="opened.more_tables as n" class="more">
+      {{
+        (n === 1 ? 'keyPage.more.one' : 'keyPage.more.other') | transloco: { n }
+      }}
+    </p>
+
+    <section class="how">
+      <h2>{{ 'keyPage.how' | transloco }}</h2>
+      <pre
+        class="df-code"
+        tabindex="0"
+        role="region"
+        data-testid="key-page-text"
+        [attr.aria-label]="'keyPage.how' | transloco"
+        >{{ shownText() }}</pre
+      >
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="key-page-copy-text"
+        (click)="copy('text')">
+        {{
+          (copied().has('text') ? 'giveAccess.copied' : 'keyPage.copyText')
+            | transloco
+        }}
+      </button>
+    </section>
+    <p *ngIf="notCopied()" role="alert" class="wrong">
+      {{ 'giveAccess.texts.failed' | transloco }}
+    </p>
+    <span class="cdk-visually-hidden" role="status"
+      ><span *ngFor="let what of copied()">{{
+        'giveAccess.copied' | transloco
+      }}</span></span
+    >
+  </ng-container>
+
+  <ng-template #closed>
+    <h1 tabindex="-1" class="df-title df-headline" data-testid="key-page-title">
+      {{
+        (wrong() && !again() ? 'keyPage.noKey' : 'keyPage.title') | transloco
+      }}
+    </h1>
+    <p class="df-lead sub" *ngIf="!wrong()">{{ 'keyPage.once' | transloco }}</p>
+    <p
+      class="df-lead sub"
+      role="alert"
+      data-testid="key-page-wrong"
+      [hidden]="!wrong()">
+      {{ wrongText() }}
+    </p>
+    <div class="actions">
+      <button
+        *ngIf="again()"
+        mat-flat-button
+        color="primary"
+        type="button"
+        data-testid="key-page-show"
+        [attr.aria-disabled]="busy() || null"
+        (click)="show()">
+        {{
+          (busy()
+            ? 'keyPage.busy'
+            : wrong()
+              ? 'keyPage.again'
+              : 'keyPage.openPage'
+          ) | transloco
+        }}
+      </button>
+    </div>
+    <p class="what">{{ 'keyPage.what' | transloco }}</p>
+  </ng-template>
+</df-link-frame>

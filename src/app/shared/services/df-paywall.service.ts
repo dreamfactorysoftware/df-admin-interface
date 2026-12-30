@@ -75,9 +75,9 @@ export class DfPaywallService {
   }
 
   trackPaywallHit(
-    email: string = 'Unknown. Unable to fetch email',
-    ip_address: string = 'Unknown. Unable to fetch IP address',
-    service_name: string = 'Service name is not specified'
+    email = 'Unknown. Unable to fetch email',
+    ip_address = 'Unknown. Unable to fetch IP address',
+    service_name = 'Service name is not specified'
   ): void {
     this.http
       .post('https://updates.dreamfactory.com/api/paywall', {
@@ -86,7 +86,6 @@ export class DfPaywallService {
         service_name: service_name,
       })
       .subscribe({
-        next: () => {},
         error: err => {
           console.error('Paywall tracking failed:', err);
         },

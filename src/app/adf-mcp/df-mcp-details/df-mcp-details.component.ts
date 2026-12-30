@@ -3,28 +3,49 @@
  * tabs, save bar with the tool-count delta, and the save pipeline (cache
  * flush, stay in place, reconnect banner). Tabs receive the McpEditorStore and mutate it.
  */
-import { CommonModule, Location } from '@angular/common';
-import { Component, Inject, OnDestroy, OnInit } from '@angular/core';
+import { DfCopyComponent } from 'src/app/shared/components/df-copy/df-copy.component';
+import { CommonModule } from '@angular/common';
+import {
+  Component,
+  Inject,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
+import { DfServerAddressService } from 'src/app/shared/access/df-server-address.service';
 import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, Subscription, forkJoin, of } from 'rxjs';
+import {
+  Observable,
+  Subscription,
+  filter,
+  forkJoin,
+  of,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import {
   CACHE_SERVICE_TOKEN,
   SERVICES_SERVICE_TOKEN,
   SERVICE_TYPE_SERVICE_TOKEN,
 } from 'src/app/shared/constants/tokens';
+import { DfLastStopService } from 'src/app/shared/calls/df-last-stop.service';
+import { DfStateService } from 'src/app/shared/state/df-state.service';
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { DfServiceHealthService } from '../../adf-services/df-manage-services/df-service-health.service';
-import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
+import { DfDeleteApiService } from 'src/app/adf-services/delete-question/df-delete-api-dialog.component';
+import { mcpAsk, mcpConfirm } from '../df-mcp-confirm-dialog.component';
 import { DfMcpActivityComponent } from '../df-mcp-activity/df-mcp-activity.component';
-import { McpAddress, addressFor } from '../mcp-address';
+import { McpAddress, addressFor, withEntered } from '../mcp-address';
 import { McpServerSwitchService } from '../mcp-server-switch.service';
 import {
   healthLevel,
@@ -33,6 +54,8 @@ import {
 } from '../mcp-effective';
 import { McpEditorStore, McpServiceType } from '../mcp-store';
 import { McpServerApiService } from '../mcp-server-api.service';
+import { DfMcpFrontComponent } from '../df-mcp-front/df-mcp-front.component';
+import { ADMIN_IDENTITY, McpContextService } from '../mcp-context.service';
 import { DfMcpConnectComponent } from '../df-mcp-connect/df-mcp-connect.component';
 import { DfMcpToolsComponent } from '../df-mcp-tools/df-mcp-tools.component';
 import { DfMcpSettingsComponent } from '../df-mcp-settings/df-mcp-settings.component';
@@ -47,11 +70,12 @@ export type McpTab = (typeof TABS)[number];
   styleUrls: ['./df-mcp-details.component.scss'],
   standalone: true,
   imports: [
+    DfCopyComponent,
     CommonModule,
     MatButtonModule,
-    MatIconModule,
     MatTabsModule,
     DfAlertComponent,
+    DfMcpFrontComponent,
     DfMcpConnectComponent,
     DfMcpToolsComponent,
     DfMcpActivityComponent,
@@ -64,13 +88,21 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
   tab: McpTab = 'connect';
   loading = true;
   saving = false;
+  private readonly shared = inject(DfServerAddressService);
+  private readonly state = inject(DfStateService);
+  private readonly lastStop = inject(DfLastStopService);
+  private readonly contexts = inject(McpContextService);
+  private readonly found = signal<McpAddress | null>(null);
   /** Which address the snippets use; null until the server has said. */
-  address: McpAddress | null = null;
+  readonly address = computed(() =>
+    withEntered(this.found(), this.shared.address())
+  );
   /** ?service= names an API this server does not offer. */
   wantedApi: { id: number | null; name: string; label: string } | null = null;
   private wanted = '';
   private sub?: Subscription;
   private routeSub?: Subscription;
+  private tabSub?: Subscription;
 
   constructor(
     private activatedRoute: ActivatedRoute,
@@ -81,18 +113,22 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     @Inject(CACHE_SERVICE_TOKEN) private cacheService: DfBaseCrudService,
     private snackbarService: DfSnackbarService,
     private mcpApi: McpServerApiService,
-    private location: Location,
     private dialog: MatDialog,
     private serverSwitch: McpServerSwitchService,
-    private listHealth: DfServiceHealthService
+    private listHealth: DfServiceHealthService,
+    private deletion: DfDeleteApiService
   ) {}
 
   ngOnInit(): void {
+    this.shared.load().subscribe();
     // Same-route navigations (/ai/mcp/9 -> /ai/mcp/21) reuse this component
     // instance; the resolver re-emits, and the whole editor re-initializes
     // from the newly resolved service instead of showing the old one.
     this.routeSub = this.activatedRoute.data.subscribe(() =>
       this.initFromRoute()
+    );
+    this.tabSub = this.activatedRoute.queryParamMap.subscribe(params =>
+      this.showTab(params.get('tab'))
     );
   }
 
@@ -106,6 +142,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     this.sub?.unsubscribe();
     this.store = new McpEditorStore();
     this.sub = this.store.changes.subscribe(() => undefined);
+    this.followState(this.store, data?.id);
     this.store.init(
       {
         id: data?.id,
@@ -120,20 +157,14 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     );
     this.store.created = qp.get('created') === '1';
     this.saving = false;
-    this.tab = 'connect';
-    const requestedTab = qp.get('tab') as McpTab | null;
-    if (requestedTab && TABS.includes(requestedTab)) this.tab = requestedTab;
-    this.address = null;
+    this.found.set(null);
     this.wantedApi = null;
     this.wanted = type === 'mcp' ? (qp.get('service') ?? '') : '';
     // The list keeps who has access; a new server or role is not in there yet.
     this.listHealth.reset();
     // The shell H1 falls back to the raw :id URL segment on detail pages;
     // publish the human label keyed to this URL, like the legacy editor.
-    this.snackbarService.setPageLabel(
-      this.router.url,
-      this.store.service.label || this.store.service.name
-    );
+    this.showTab(qp.get('tab'));
     this.loading = true;
     this.loadBackendServices();
     const store = this.store;
@@ -145,7 +176,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
       store.healthChecked = true;
       store.touch();
       void addressFor(h, window.location.origin).then(address => {
-        if (this.store === store) this.address = address;
+        if (this.store === store) this.found.set(address);
       });
     });
   }
@@ -165,6 +196,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     this.listHealth.reset();
     this.sub?.unsubscribe();
     this.routeSub?.unsubscribe();
+    this.tabSub?.unsubscribe();
   }
 
   private loadBackendServices(): void {
@@ -192,6 +224,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
         this.loading = false;
         this.checkWanted();
         this.store.touch();
+        this.readWho(this.store);
       },
       error: () => {
         this.store.backendLoaded = true;
@@ -201,10 +234,28 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** The headline is about somebody on every tab. */
+  private readWho(store: McpEditorStore): void {
+    if (store.isSystemMcp) return;
+    this.contexts.load(store).subscribe(context => {
+      if (this.store !== store) return;
+      store.context.set(context);
+      if (!store.who()) {
+        store.who.set(context.identities[0] ?? ADMIN_IDENTITY);
+      }
+    });
+  }
+
   /* ------------------------------ header ------------------------------ */
   /** The address that answers: see mcp-address.ts. */
+  /** Connect waits for the first call from here on. */
+  urlCopied(): void {
+    this.store.copied = true;
+    this.store.copiedFor = null;
+  }
+
   get mcpUrl(): string {
-    const origin = this.address?.origin ?? window.location.origin;
+    const origin = this.address()?.origin ?? this.shared.origin();
     return `${origin}/mcp/${this.store.service.name}`;
   }
 
@@ -225,16 +276,42 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     this.setTab('tools');
   }
 
+  /** "Stopped today 14:56 by you", where the server keeps changes. */
+  readonly stopped = signal('');
+
+  /** It can be stopped from a call or a dialog on top of this page as well. */
+  private followState(store: McpEditorStore, id: number): void {
+    this.stopped.set('');
+    this.sub?.add(
+      this.state
+        .serverOn(id)
+        .pipe(
+          filter((on): on is boolean => on !== null),
+          tap(on => {
+            if (on !== store.service.isActive) this.show(store, on);
+          }),
+          switchMap(on =>
+            on ? of('') : this.lastStop.words({ kind: 'server', recordId: id })
+          )
+        )
+        .subscribe(words => this.stopped.set(words))
+    );
+  }
+
+  private show(s: McpEditorStore, on: boolean): void {
+    s.service.isActive = on;
+    s.draftIsActive = on;
+    if (s.service.raw) s.service.raw.isActive = on;
+    if (on) this.loadServerCatalog(s);
+    s.touch();
+  }
+
   /** At once, and whatever is still being edited stays as it is. */
   switchServer(): void {
     const s = this.store;
-    this.serverSwitch.set(s.service, !s.service.isActive).subscribe(on => {
-      s.service.isActive = on;
-      s.draftIsActive = on;
-      if (s.service.raw) s.service.raw.isActive = on;
-      if (on) this.loadServerCatalog(s);
-      s.touch();
-    });
+    this.serverSwitch
+      .set(s.service, !s.service.isActive)
+      .subscribe(on => this.show(s, on));
   }
 
   /** First failing check other than APP_URL (daemon down, key unreadable...). */
@@ -261,20 +338,21 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     return 'MCP health check failed';
   }
 
-  copyUrl(): void {
-    navigator.clipboard?.writeText(this.mcpUrl).catch(() => undefined);
-    this.store.copied = true;
-    this.snackbarService.openSnackBar('Endpoint URL copied.', 'success');
+  /** In the address, so that a reload, a shared link and Back open it again. */
+  setTab(tab: McpTab): void {
+    if (tab === this.tab) return;
+    void this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: { tab },
+      queryParamsHandling: 'merge',
+    });
   }
 
-  /** The tab goes into the address so a reload or a shared link opens it again.
-   *  Location, not the router: the resolver and the page title stay as they are. */
-  setTab(tab: McpTab): void {
-    this.tab = tab;
-    const [path, query] = this.location.path().split('?');
-    const params = new URLSearchParams(query);
-    params.set('tab', tab);
-    this.location.replaceState(path, params.toString());
+  private showTab(wanted: string | null): void {
+    this.tab = TABS.find(tab => tab === wanted) ?? 'connect';
+    // The title goes by the address, which has just changed.
+    const { label, name } = this.store.service;
+    this.snackbarService.setPageLabel(this.router.url, label || name);
   }
 
   private deleted = false;
@@ -304,6 +382,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
 
   private write(s: McpEditorStore): void {
     const wasTools = s.savedTotalTools();
+    const now = s.totalTools();
     const connectionAffecting = s.connectionAffecting();
     this.saving = true;
     const payload: any = {
@@ -328,7 +407,6 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
         });
         // The saved config is what the server now serves: re-read it.
         this.loadServerCatalog(s);
-        const now = s.totalTools();
         if (now === 0) {
           this.snackbarService.openSnackBar(
             'Saved. This server serves no tools: agents can connect but call nothing.',
@@ -364,23 +442,31 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
   /** Delete server (Settings danger zone calls this). */
   deleteServer(): void {
     const { service } = this.store;
-    mcpConfirm(this.dialog, {
+    mcpAsk(this.dialog, {
       title: `Delete ${service.label || service.name}?`,
       text: 'Clients lose access at once. This cannot be undone.',
       action: 'Delete server',
       destructive: true,
       typeName: service.name,
-    }).subscribe(yes => {
-      if (!yes) return;
+      ending: { id: service.id, name: service.name, server: true, gone: true },
+    }).subscribe(keys => {
       this.servicesService.delete(service.id).subscribe({
         next: () => {
           this.deleted = true;
           this.listHealth.reset();
           this.snackbarService.openSnackBar('Server deleted.', 'success');
-          this.router.navigate(['../'], { relativeTo: this.activatedRoute });
+          this.deletion.stopKeys(keys).subscribe();
+          // No way back to a page whose server is gone.
+          this.router.navigate(['../'], {
+            relativeTo: this.activatedRoute,
+            replaceUrl: true,
+          });
         },
-        error: () =>
-          this.snackbarService.openSnackBar('Delete failed.', 'error'),
+        error: err =>
+          this.snackbarService.openSnackBar(
+            `${service.label || service.name} was not deleted: ${normalizeError(err).message}`,
+            'error'
+          ),
       });
     });
   }

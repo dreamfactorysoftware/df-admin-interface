@@ -138,7 +138,7 @@ describe('DfDataMaskingApiService', () => {
       done();
     });
     http
-      .expectOne(`${DATA_MASKING_URL}/activity`)
+      .expectOne(`${DATA_MASKING_URL}/activity?undo=true`)
       .flush({ resource: [{ kind: 'baseline' }, { kind: 'preview' }] });
   });
 
@@ -162,5 +162,24 @@ describe('DfDataMaskingApiService', () => {
     const req = http.expectOne(`${DATA_MASKING_URL}/rule/7`);
     expect(req.request.method).toBe('DELETE');
     req.flush({});
+  });
+
+  it('sends a form alone, or with the class that it decides for', () => {
+    const sent = (
+      ...args: Parameters<DfDataMaskingApiService['setFormat']>
+    ) => {
+      api.setFormat(...args).subscribe();
+      const req = http.expectOne(r => r.url.startsWith(DATA_MASKING_URL));
+      req.flush({});
+      return req.request.body;
+    };
+    const format = 'redact' as never;
+    expect(sent('crm.a.dob', format)).not.toHaveProperty('class');
+    expect(sent('crm.a.dob', format, 'birth_date')).toMatchObject({
+      class: 'birth_date',
+      format,
+    });
+    // Taking a form back decides nothing.
+    expect(sent('crm.a.dob', null, 'birth_date')).not.toHaveProperty('class');
   });
 });

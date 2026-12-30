@@ -24,17 +24,18 @@
         <div class="aa-issuer" *ngIf="o.issuer" data-testid="aa-issuer">
           <span class="aa-issuer-label">{{ 'aauth.issuer' | transloco }}</span>
           <code class="aa-issuer-url">{{ o.issuer }}</code>
-          <df-aa-copy [text]="o.issuer" testId="aa-issuer-copy"></df-aa-copy>
+          <df-copy
+            [text]="o.issuer"
+            [name]="'aauth.issuer' | transloco"
+            testId="aa-issuer-copy"></df-copy>
           <a
             *ngIf="o.enabled && o.urls?.resourceMetadata as meta"
-            mat-icon-button
+            class="act"
             [href]="meta"
             target="_blank"
             rel="noopener"
-            [attr.aria-label]="'aauth.metadata' | transloco"
-            [matTooltip]="'aauth.metadata' | transloco"
             data-testid="aa-metadata">
-            <mat-icon svgIcon="open_in_new"></mat-icon>
+            {{ 'aauth.metadata' | transloco }}
           </a>
         </div>
 
@@ -43,10 +44,10 @@
           *ngIf="!o.issuerOk"
           role="alert"
           data-testid="aa-issuer-error">
-          <span class="port" data-st="open" aria-hidden="true"
-            ><i class="lk"></i><i class="ac"></i
+          <span
+            >{{ 'aauth.issuerMissing' | transloco
+            }}<i class="df-square no" aria-hidden="true"></i
           ></span>
-          {{ 'aauth.issuerMissing' | transloco }}
         </p>
       </ng-container>
     </div>

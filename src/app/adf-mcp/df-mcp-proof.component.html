@@ -1,0 +1,82 @@
+<section *ngIf="call || costs.length || running" data-testid="mcp-proof">
+  <h2>{{ title }}</h2>
+
+  <div *ngIf="costs.length" class="box costs" data-testid="mcp-proof-costs">
+    <code *ngIf="call">{{ callLine }}</code>
+    <p>Not read: reading rows from {{ costNames }} can cost money.</p>
+    <mat-checkbox
+      *ngIf="!allowed"
+      data-testid="mcp-proof-know"
+      [checked]="knows"
+      (change)="knows = $event.checked"
+      >I know this can incur costs</mat-checkbox
+    >
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="mcp-proof-read"
+      [attr.aria-disabled]="(!allowed && !knows) || null"
+      (click)="goAhead()">
+      Read one row
+    </button>
+  </div>
+
+  <div *ngIf="offered" class="box costs" data-testid="mcp-proof-offer">
+    <code>{{ callLine }}</code>
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="mcp-proof-read"
+      (click)="run()">
+      Read one row
+    </button>
+  </div>
+
+  <div *ngIf="!costs.length && !offered" class="box">
+    <p class="head">
+      <code>{{ callLine || 'Reading the tables' }}</code>
+      <span *ngIf="running" class="quiet" role="status">Reading</span>
+      <time *ngIf="at">{{ at }}</time>
+    </p>
+    <pre
+      *ngIf="lines as all"
+      tabindex="0"
+      data-testid="mcp-proof-rows"
+      aria-label="The answer"><div
+      *ngFor="let line of all; trackBy: trackAt"
+      >{{ line.text }}<ng-container *ngIf="line.column as column"><df-covered
+      *ngIf="!shown && covered.has(column); else plain"
+      kind="hidden"
+      word="a real value, not shown"></df-covered><ng-template #plain>{{ line.value }}</ng-template>{{ line.end }}<span
+      *ngIf="masked.has(column)" class="word">covered</span><span
+      *ngIf="covered.has(column)" class="word">real value</span></ng-container></div></pre>
+    <pre *ngIf="text" tabindex="0" aria-label="The answer">{{ text }}</pre>
+    <p *ngIf="problem" class="problem" role="status">
+      <span
+        >{{ problem }}<i class="df-square no" aria-hidden="true"></i>&ngsp;<span
+          class="quiet"
+          >{{ code }}</span
+        ></span
+      >
+    </p>
+  </div>
+  <df-mcp-codes
+    *ngIf="codes as c"
+    [api]="c.api"
+    [server]="store.service.id"
+    [table]="c.table"
+    [columns]="c.columns"
+    [passesOn]="store.savedCfg.semanticCatalog"></df-mcp-codes>
+  <p *ngIf="columnsMasked as said" class="said" data-testid="mcp-proof-masked">
+    {{ said }}
+  </p>
+  <button
+    *ngIf="lines && covered.size"
+    class="act"
+    type="button"
+    data-testid="mcp-proof-show"
+    [attr.aria-pressed]="shown"
+    (click)="shown = !shown">
+    {{ shown ? 'Hide the values' : 'Show the values' }}
+  </button>
+</section>

@@ -1,3 +1,7 @@
 mat-form-field textarea.code {
-  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
+  font: var(--df-type-code);
+}
+/* One group: their own height is the distance. */
+.checks {
+  row-gap: 0;
 }

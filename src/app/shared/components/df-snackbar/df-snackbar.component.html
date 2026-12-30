@@ -1,11 +1,19 @@
 <div class="alert-container" [class]="alertType">
-  <span class="port" [attr.data-st]="light" aria-hidden="true"
-    ><i class="lk"></i><i class="ac"></i
+  <span class="alert-message" role="alert"
+    >{{ message | transloco
+    }}<i *ngIf="tone" class="df-square" [class]="tone" aria-hidden="true"></i
   ></span>
-  <span class="alert-message" role="alert">{{ message | transloco }}</span>
   <button mat-button *ngIf="error" (click)="openDetails()" type="button">
     {{ 'errors.details' | transloco }}
   </button>
+  <a
+    mat-button
+    *ngIf="link"
+    data-testid="snackbar-link"
+    [routerLink]="link.path"
+    (click)="onAction()">
+    {{ link.text | transloco }}
+  </a>
   <button
     mat-icon-button
     type="button"

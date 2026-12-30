@@ -1,9 +1,15 @@
 <span class="df-badge" [class]="variantClass"
   ><span
-    *ngIf="dot"
-    class="port df-badge__dot"
+    *ngIf="connection"
+    class="port"
     [attr.data-st]="light"
     aria-hidden="true"
     ><i class="lk"></i><i class="ac"></i></span
-  ><span class="df-badge__label">{{ label }}</span></span
->
+  ><span
+    ><span class="df-badge__label">{{ label }}</span
+    ><i
+      *ngIf="dot && !connection && tone as mark"
+      class="df-square"
+      [class]="mark"
+      aria-hidden="true"></i></span
+></span>

@@ -9,7 +9,7 @@ import {
   Router,
   RouterOutlet,
 } from '@angular/router';
-import { DfSideNavComponent } from './shared/components/df-side-nav/df-side-nav.component';
+import { DfShellComponent } from './shared/shell/df-shell.component';
 import { DfEngagementBannerComponent } from './shared/components/df-engagement-banner/df-engagement-banner.component';
 import { DfTrialBannerComponent } from './shared/components/df-trial-banner/df-trial-banner.component';
 import { DfLicenseCheckService } from './shared/services/df-license-check.service';
@@ -21,7 +21,7 @@ import { LoginResponse } from './shared/types/auth.types';
 import { ROUTES } from './shared/types/routes';
 import { IntercomService } from './shared/services/intercom.service';
 import { DfUserDataService } from './shared/services/df-user-data.service';
-import { DfCommandPaletteService } from './shared/components/df-command-palette/df-command-palette.service';
+import { DfLineService } from './shared/shell/df-line.service';
 import { IntentPreloadingStrategy } from './shared/services/intent-preloading.strategy';
 import { DfErrorService } from './shared/services/df-error.service';
 import { DfSessionService } from './shared/services/df-session.service';
@@ -34,7 +34,8 @@ import {
 import { normalizeError } from './shared/utilities/app-error';
 import { AppUpdateService } from './shared/services/app-update.service';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { filter } from 'rxjs';
+import { distinctUntilChanged, filter, map, startWith, take } from 'rxjs';
+import { isKeyLink } from './shared/utilities/key-link-page';
 import { saveFormInView } from './shared/components/df-shortcuts/save-shortcut';
 
 @UntilDestroy({ checkProperties: true })
@@ -44,7 +45,7 @@ import { saveFormInView } from './shared/components/df-shortcuts/save-shortcut';
   styleUrls: ['./app.component.scss'],
   standalone: true,
   imports: [
-    DfSideNavComponent,
+    DfShellComponent,
     DfEngagementBannerComponent,
     DfTrialBannerComponent,
     RouterOutlet,
@@ -60,10 +61,20 @@ export class AppComponent implements OnInit {
   licenseCheck$ = this.licenseCheckService.licenseCheck$;
   /**
    * True once the instance answered 402 TRIAL_EXPIRED / 403 TRIAL_TOKEN_INVALID
-   * (or environment reports a locked status). The shell drops side-nav and
-   * toolbar exactly like the license disableUi branch.
+   * (or environment reports a locked status). The shell drops its
+   * frame exactly like the license disableUi branch.
    */
   trialLocked$ = this.trialService.expired$;
+
+  /** The page of a link that shows a key: nothing around it, and nothing else
+   *  is told where this browser is. */
+  bare$ = this.router.events.pipe(
+    filter(event => event instanceof NavigationEnd),
+    map(() => this.router.url),
+    startWith(this.location.path()),
+    map(url => isKeyLink(url)),
+    distinctUntilChanged()
+  );
 
   constructor(
     private loadingSpinnerService: DfLoadingSpinnerService,
@@ -74,7 +85,7 @@ export class AppComponent implements OnInit {
     private loggingService: LoggingService,
     private intercomService: IntercomService,
     private dfUserDataService: DfUserDataService,
-    private commandPalette: DfCommandPaletteService,
+    private line: DfLineService,
     private appUpdate: AppUpdateService,
     private preloading: IntentPreloadingStrategy,
     private errorService: DfErrorService,
@@ -86,7 +97,7 @@ export class AppComponent implements OnInit {
   ) {}
 
   /**
-   * Ctrl/Cmd-K opens the search and Ctrl/Cmd-S saves the form in view, from
+   * Ctrl/Cmd-K goes to the line on top and Ctrl/Cmd-S saves the form in view, from
    * wherever the focus is. Not on the login screen: there is nothing to find
    * or to save.
    */
@@ -101,7 +112,7 @@ export class AppComponent implements OnInit {
     }
     if (key === 'k') {
       event.preventDefault();
-      this.commandPalette.toggle();
+      this.line.open();
       return;
     }
     if (event.repeat) {
@@ -126,13 +137,22 @@ export class AppComponent implements OnInit {
     this.loggingService.log('AppComponent initialized');
     this.appUpdate.start();
     this.preloading.start(this.router);
-    this.handleAuthentication();
+    // Links to a key have nothing to sign in to, and stay where they are.
+    if (!isKeyLink(this.location.path())) {
+      this.handleAuthentication();
+    }
     this.watchRouteLoading();
     this.showLoadError();
     this.session.start();
 
     // Initialize Intercom after authentication
-    this.initializeIntercom();
+    this.bare$
+      .pipe(
+        filter(bare => !bare),
+        take(1),
+        untilDestroyed(this)
+      )
+      .subscribe(() => this.initializeIntercom());
 
     // Watch for user data changes to update Intercom
     this.dfUserDataService.userData$
@@ -229,7 +249,6 @@ export class AppComponent implements OnInit {
     this.loggingService.log('Handling authentication');
 
     const fullUrl = window.location.href;
-    this.loggingService.log(`Full URL: ${fullUrl}`);
 
     const jwtMatch = fullUrl.match(/[?&]jwt=([^&#]*)/);
     const jwt = jwtMatch ? jwtMatch[1] : null;
@@ -250,7 +269,7 @@ export class AppComponent implements OnInit {
       });
       return;
     } else if (jwt) {
-      this.loggingService.log(`JWT found in URL: ${jwt.substring(0, 20)}...`);
+      this.loggingService.log('JWT found in URL');
       this.authService.loginWithJwt(jwt).subscribe(
         (user: LoginResponse) => {
           const isAuthenticated = !!(user.session_token || user.sessionToken);

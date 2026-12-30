@@ -1,25 +1,33 @@
+@use '../../../styles/screens' as *;
 @use '../mcp';
 
 :host {
   display: block;
 }
 .mcp-row {
-  padding: 8px 16px;
+  padding: var(--df-gap-control) 0;
 }
 .mcp-access-note {
-  margin: 0 0 12px;
+  margin: 0 0 var(--df-gap-item);
   color: var(--df-text-2);
 }
-.mcp-denied {
-  color: var(--df-danger);
-}
 h3 {
-  margin: 24px 0 8px;
-  font-size: var(--df-font-size-md);
+  margin: var(--df-gap-block) 0 var(--df-gap-control);
+  font: var(--df-type-body);
 }
 
-@media (pointer: coarse), (max-width: 599px) {
+@include touch {
   .mcp-row > a {
-    padding: 12px 0;
+    padding: var(--df-gap-control) 0;
+  }
+}
+/* Who it is about, then what they get. */
+df-caller-values {
+  flex: 1 0 100%;
+}
+
+@include phone {
+  .mcp-row-end {
+    margin-left: 0;
   }
 }

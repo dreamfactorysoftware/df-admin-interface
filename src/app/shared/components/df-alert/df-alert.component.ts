@@ -6,15 +6,15 @@ import { TranslocoPipe } from '@ngneat/transloco';
 
 export type AlertType = 'success' | 'error' | 'warning' | 'info';
 
-/** The state light for each kind of message; see `.port` in _base.scss. */
-export const ALERT_LIGHT: Record<AlertType, string> = {
-  success: 'ok',
-  error: 'open',
-  warning: 'warn',
-  info: 'idle',
+/** The mark behind a message; see `.df-square` in _base.scss. What went well or
+ *  only informs is a plain sentence. */
+export const ALERT_TONE: Partial<Record<AlertType, string>> = {
+  error: 'no',
+  warning: 'un',
 };
 
-/** A message in the page, next to what it is about. */
+/** A message in the page, next to what it is about. Its buttons stand behind
+ *  the sentence, the details of an error below it. */
 @Component({
   selector: 'df-alert',
   templateUrl: './df-alert.component.html',
@@ -28,8 +28,8 @@ export class DfAlertComponent {
   @Input() dismissible = true;
   @Output() alertClosed = new EventEmitter<void>();
 
-  get light(): string {
-    return ALERT_LIGHT[this.alertType] ?? 'idle';
+  get tone(): string | undefined {
+    return ALERT_TONE[this.alertType];
   }
 
   /** Only problems interrupt a screen reader. */

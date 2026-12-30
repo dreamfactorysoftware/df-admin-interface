@@ -3,21 +3,28 @@ import { Injectable, inject } from '@angular/core';
 import {
   Observable,
   catchError,
+  filter,
   forkJoin,
   map,
   of,
   shareReplay,
   switchMap,
 } from 'rxjs';
-import { AccessSettings } from 'src/app/adf-data-masking/data-masking.types';
+import { parseMcpConfig } from 'src/app/adf-mcp/mcp-effective';
+import { serverMask } from 'src/app/adf-mcp/mcp-reach';
+import {
+  DfKeyCallsService,
+  KeyCalls,
+} from 'src/app/adf-apps/df-manage-apps/key-calls.service';
 import { DfCallersService } from 'src/app/shared/access/df-callers.service';
+import { DfRealValuesService } from 'src/app/shared/access/df-real-values.service';
 import { BASE_URL, URLS } from 'src/app/shared/constants/urls';
 import { parseDfDate } from 'src/app/shared/utilities/access-usage';
 import { silent } from 'src/app/shared/utilities/http-contexts';
+import { systemWrites$ } from 'src/app/shared/utilities/system-writes';
 import {
   AgentRecord,
   KeyRecord,
-  Masking,
   McpRecord,
   PersonRecord,
   PersonalScan,
@@ -43,6 +50,7 @@ interface Person {
   name: string;
   email: string;
   isActive: boolean;
+  lastLoginDate?: string | null;
   userToAppToRoleByUserId?: Array<{ roleId: number | null }>;
 }
 
@@ -54,11 +62,13 @@ interface Agent {
   lastActiveAt: string | null;
 }
 
-interface McpConfig {
+interface McpSettings {
   exposedServices?: string[] | null;
   requireRoleAccess?: boolean;
   allowApiKeyAuth?: boolean;
 }
+
+type Rights = Omit<ReaderSources, 'values'>;
 
 const MASKING = `${URLS.SYSTEM}/data_masking`;
 /** This part is not installed or not in the license. */
@@ -71,21 +81,62 @@ export class TableReadersService {
   private http = inject(HttpClient);
   private callers = inject(DfCallersService);
 
-  private read?: { at: number; sources$: Observable<ReaderSources> };
+  private values = inject(DfRealValuesService);
+  private keyCalls = inject(DfKeyCallsService);
+
+  private log?: { at: number; calls$: Observable<KeyCalls | null> };
+  private read?: { at: number; rights$: Observable<Rights> };
   private scans = new Map<
     string,
     { at: number; scan$: Observable<PersonalScan | null> }
   >();
 
-  /** Kept for a short while, so going from table to table asks nothing. */
+  constructor() {
+    this.values.changes$.subscribe(() => (this.read = undefined));
+    systemWrites$
+      .pipe(filter(url => url.includes(MASKING)))
+      .subscribe(() => this.scans.clear());
+  }
+
+  /** Who can read what, and what they get of it. */
   sources(fresh = false): Observable<ReaderSources> {
+    return forkJoin([this.rights(fresh), this.values.read(fresh)]).pipe(
+      map(([rights, values]) => ({ ...rights, values }))
+    );
+  }
+
+  /** The same, with the last real call of each key, by the log that its own
+   *  page reads. */
+  sourcesWithUse(fresh = false): Observable<ReaderSources> {
+    return forkJoin([this.sources(fresh), this.lastCalls(fresh)]).pipe(
+      map(([sources, log]) => ({
+        ...sources,
+        keys:
+          sources.keys?.map(key => ({ ...key, realAt: lastReal(log, key) })) ??
+          null,
+      }))
+    );
+  }
+
+  private lastCalls(fresh: boolean): Observable<KeyCalls | null> {
+    if (fresh || !this.log || Date.now() - this.log.at > KEEP_MS) {
+      this.log = {
+        at: Date.now(),
+        calls$: this.keyCalls.read().pipe(shareReplay(1)),
+      };
+    }
+    return this.log.calls$;
+  }
+
+  /** Kept for a short while, so going from table to table asks nothing. */
+  rights(fresh = false): Observable<Rights> {
     if (fresh || !this.read || Date.now() - this.read.at > KEEP_MS) {
       this.read = {
         at: Date.now(),
-        sources$: this.readSources(fresh).pipe(shareReplay(1)),
+        rights$: this.readRights(fresh).pipe(shareReplay(1)),
       };
     }
-    return this.read.sources$;
+    return this.read.rights$;
   }
 
   /** The columns a scan found personal data in; null without a scan. */
@@ -101,7 +152,7 @@ export class TableReadersService {
     return kept.scan$;
   }
 
-  private readSources(fresh: boolean): Observable<ReaderSources> {
+  private readRights(fresh: boolean): Observable<Rights> {
     return forkJoin({
       keys: this.callers.all(fresh).pipe(
         map(callers =>
@@ -125,7 +176,6 @@ export class TableReadersService {
       admins: this.people(URLS.SYSTEM_ADMIN),
       agents: this.agents(),
       servers: this.servers(),
-      masking: this.masking(),
     });
   }
 
@@ -135,18 +185,24 @@ export class TableReadersService {
       column: string;
       verdict: string;
       tier: string | null;
+      class?: string | null;
       evidence?: { lines?: Array<{ text: string }> };
     }>(`${MASKING}/column`, { service }).pipe(
       map(columns => {
         const scan: PersonalScan = new Map();
-        for (const { table, column, verdict, tier, evidence } of columns) {
+        for (const { table, column, verdict, evidence, ...is } of columns) {
           const found = scan.get(table) ?? [];
           // A new table is under review as a whole until a scan has read it.
           const unread = evidence?.lines?.some(({ text }) =>
             text.startsWith('Not scanned yet')
           );
           if (verdict !== 'clear' && !unread) {
-            found.push({ name: column, tier });
+            found.push({
+              name: column,
+              tier: is.tier,
+              class: is.class,
+              ...(verdict === 'review' && { waits: true }),
+            });
           }
           scan.set(table, found);
         }
@@ -190,7 +246,7 @@ export class TableReadersService {
 
   private people(url: string): Observable<PersonRecord[] | null> {
     return this.list<Person>(url, {
-      fields: 'id,name,email,is_active',
+      fields: 'id,name,email,is_active,last_login_date',
       related: 'user_to_app_to_role_by_user_id',
     }).pipe(
       map(people =>
@@ -198,6 +254,10 @@ export class TableReadersService {
           id: p.id,
           name: p.name || p.email,
           active: p.isActive,
+          lastSignIn:
+            p.lastLoginDate === undefined
+              ? undefined
+              : parseDfDate(p.lastLoginDate),
           roleIds: (p.userToAppToRoleByUserId ?? [])
             .map(({ roleId }) => roleId)
             .filter((id): id is number => id !== null),
@@ -234,7 +294,7 @@ export class TableReadersService {
               servers.map(server =>
                 this.http
                   .get<{
-                    config?: McpConfig;
+                    config?: McpSettings;
                   }>(`${URLS.SYSTEM_SERVICE}/${server.id}`, {
                     context: silent(),
                   })
@@ -247,6 +307,7 @@ export class TableReadersService {
                         exposes: config ? (config.exposedServices ?? []) : null,
                         asksRole: !!config?.requireRoleAccess,
                         takesKeys: config?.allowApiKeyAuth !== false,
+                        verbs: offeredVerbs(config),
                       })
                     )
                   )
@@ -255,27 +316,6 @@ export class TableReadersService {
           : of([])
       ),
       catchError(noneWhenAbsent)
-    );
-  }
-
-  private masking(): Observable<Masking | null> {
-    return this.http.get<{ mode: string }>(MASKING, { context: silent() }).pipe(
-      switchMap(({ mode }) =>
-        mode === 'on'
-          ? this.http
-              .get<AccessSettings>(`${MASKING}/access`, { context: silent() })
-              .pipe(
-                catchError(() => of(null)),
-                map(access => ({ on: true, access }))
-              )
-          : of({ on: false, access: null })
-      ),
-      catchError((error: unknown) =>
-        of(
-          // Nothing masks anything without the package.
-          isAbsent(error) ? { on: false, access: null } : null
-        )
-      )
     );
   }
 
@@ -290,6 +330,27 @@ export class TableReadersService {
       })
       .pipe(map(res => res?.resource ?? []));
   }
+}
+
+/** From before the log began, what was known until then. */
+function lastReal(
+  log: KeyCalls | null,
+  { id, lastUsedAt }: KeyRecord
+): Date | null | undefined {
+  if (!log) return undefined;
+  const before = lastUsedAt && lastUsedAt < log.from ? lastUsedAt : null;
+  return log.last.get(id) ?? before;
+}
+
+/** The methods a server passes on to each of its databases. */
+function offeredVerbs(config: McpSettings | null): Record<string, number> {
+  const parsed = parseMcpConfig(config);
+  return Object.fromEntries(
+    parsed.exposedServices.map(name => [
+      name,
+      serverMask(parsed, { name, label: name, kind: 'db', active: true }),
+    ])
+  );
 }
 
 function isAbsent(error: unknown): boolean {

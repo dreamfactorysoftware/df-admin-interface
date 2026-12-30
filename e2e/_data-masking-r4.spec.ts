@@ -39,9 +39,7 @@ async function boot(
   await installDataMaskingMock(page, opts);
   await loginAsAdmin(page);
   await page.goto(PAGE);
-  await expect(page.getByTestId('dm-tab-columns')).toHaveText(/\S/, {
-    timeout: 60_000,
-  });
+  await expect(page.locator('#dm-personal')).toBeVisible({ timeout: 60_000 });
 }
 
 async function shot(page: Page, name: string) {
@@ -75,8 +73,6 @@ for (const [w, theme] of [
     await expect(
       page.getByRole('button', { name: /scan databases|scan now/i })
     ).toHaveCount(0);
-    // The baseline shortcuts stay.
-    await expect(page.getByTestId('dm-first-run-baselines')).toBeVisible();
     log[`first-run-${w}`] = {
       line: (await line.innerText()).trim(),
       buttons: await page
@@ -95,16 +91,13 @@ test('unreadable scan history with classified columns: results stay, no "Not sca
   await expect(page.getByTestId('dm-search')).toBeVisible({ timeout: 30_000 });
   const line = page.getByTestId('dm-scan-unknown');
   await expect(line).toContainText(LINE);
-  await expect(page.getByTestId('dm-rail-unscanned')).toHaveCount(0);
   await expect(page.getByText('Not scanned yet')).toHaveCount(0);
   log['results'] = {
     line: (await line.innerText()).trim(),
-    railGroups: await page
-      .locator('nav.rail > *')
-      .evaluateAll(els => els.map(e => e.getAttribute('data-testid'))),
+    rows: await page.getByTestId('dm-row').count(),
   };
   await shot(page, 'r4-scan-unknown-results-1440-light');
-  // Other tabs keep working.
-  await page.getByTestId('dm-tab-access').click();
-  await expect(page.getByTestId('dm-tab-access')).toHaveClass(/active/);
+  // The pages behind it keep working.
+  await page.getByTestId('dm-tab-activity').click();
+  await expect(page.getByTestId('dm-activity')).toBeVisible();
 });

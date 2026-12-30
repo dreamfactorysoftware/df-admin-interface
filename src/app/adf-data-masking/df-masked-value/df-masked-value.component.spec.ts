@@ -48,7 +48,16 @@ describe('DfMaskedValueComponent', () => {
   it('speaks a single label instead of the glyphs', () => {
     render(`${G}${G}${G}-${G}${G}-4821`, 'last4');
     expect(el().querySelector('.mv')?.getAttribute('aria-label')).toBe(
-      'Masked, ends in 4821'
+      'Covered, ends in 4821'
+    );
+  });
+
+  it('draws a number in the place of the stored one as covered', () => {
+    render('-593008244', 'number' as MaskFormat);
+    expect(el().textContent).not.toContain('593');
+    expect(el().querySelectorAll('.mv-bar').length).toBe(1);
+    expect(el().querySelector('.mv')?.getAttribute('aria-label')).toBe(
+      'Covered'
     );
   });
 
@@ -57,7 +66,7 @@ describe('DfMaskedValueComponent', () => {
     const bar = el().querySelector('.mv-bar') as HTMLElement;
     expect(bar.style.width).toBe('5.5em');
     expect(el().querySelector('.mv')?.getAttribute('aria-label')).toBe(
-      'Masked'
+      'Covered'
     );
   });
 
@@ -81,7 +90,7 @@ describe('DfMaskedValueComponent', () => {
     const n = el().querySelector('.mv-null');
     expect(n?.textContent).toBe('null');
     expect(el().querySelector('.mv')?.getAttribute('aria-label')).toBe(
-      'Masked, returned as null'
+      'Covered, returned as null'
     );
   });
 
@@ -97,7 +106,7 @@ describe('DfMaskedValueComponent', () => {
       expect(el().textContent).not.toContain('6789');
       expect(el().querySelectorAll('.mv-bar').length).toBe(1);
       expect(el().querySelector('.mv')?.getAttribute('aria-label')).toBe(
-        'Masked'
+        'Covered'
       );
     });
 

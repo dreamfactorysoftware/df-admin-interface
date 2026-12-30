@@ -13,11 +13,7 @@ import {
   verbsFor,
 } from '../shared/access/access-rule';
 import { RoleAccessRow } from './mcp-access';
-import {
-  GLOBAL_TOOLS,
-  aggregatorsFor,
-  verbsFor as toolsOf,
-} from './mcp-catalog';
+import { verbsFor as toolsOf } from './mcp-catalog';
 import {
   McpBackendService,
   McpConfig,
@@ -61,13 +57,13 @@ export interface ApiReach {
 
 export interface AgentReach {
   apis: ApiReach[];
-  /** Tools that can give an answer, of all kinds. */
-  tools: number;
   /** Tables it reads, over all APIs. */
   reads: number;
   tables: number;
   /** A table list is missing, so the numbers are not complete. */
   unknown: string[];
+  /** Not listed either, but nobody has asked: that can cost money. */
+  unasked: string[];
   canChange: boolean;
 }
 
@@ -156,6 +152,25 @@ function dbToolWorks(
   }
 }
 
+/** The tables that a tool answers for with these rights, and the others. */
+export function tablesFor(
+  tool: string,
+  rows: AccessRow[],
+  api: string,
+  tables: string[]
+): { tables: string[]; closed: string[] } {
+  const [change] = Object.entries(CHANGE_VERBS)
+    .filter(([verb]) => tool === verb || tool.endsWith(`_${verb}`))
+    .map(([, mask]) => mask);
+  const about = /get_table_(schema|fields|relationships)$/.test(tool);
+  const open = tables.filter(table =>
+    about
+      ? verbsFor(rows, api, `_schema/${table}`) & VERB.GET
+      : tableVerbs(rows, api, table) & (change ?? VERB.GET)
+  );
+  return { tables: open, closed: tables.filter(t => !open.includes(t)) };
+}
+
 function fileToolWorks(verb: string, rows: AccessRow[], api: string): boolean {
   const mask = CHANGE_VERBS[verb] ?? VERB.GET;
   const any = rows.reduce(
@@ -176,7 +191,8 @@ export function reachOf(
   cfg: McpConfig,
   exposed: McpBackendService[],
   rows: AccessRow[],
-  tables: ReadonlyMap<string, string[] | null>
+  tables: ReadonlyMap<string, string[] | null>,
+  costly: readonly string[] = []
 ): AgentReach {
   const apis = exposed
     .filter(api => api.active)
@@ -226,28 +242,19 @@ export function reachOf(
     });
 
   const open = apis.filter(api => api.reached);
-  const count = (kind: 'db' | 'file') => {
-    const of = open.filter(api => api.kind === kind);
-    return cfg.toolStyle === 'merged'
-      ? new Set(of.flatMap(api => api.tools)).size
-      : of.reduce((n, api) => n + api.tools.length, 0);
-  };
-  const general = [
-    ...GLOBAL_TOOLS,
-    ...aggregatorsFor(
-      open.filter(api => api.kind === 'db').length,
-      open.filter(api => api.kind === 'file').length
-    ),
-  ].filter(t => !cfg.disabledTools.has(t.verb)).length;
   const custom = (cfg.customTools ?? []).filter((t: any) =>
     isCustomToolServed(cfg, t)
   );
   return {
     apis,
-    tools: count('db') + count('file') + general + custom.length,
     reads: open.reduce((n, api) => n + api.reads.length, 0),
     tables: apis.reduce((n, api) => n + (api.tables?.length ?? 0), 0),
-    unknown: open.filter(api => !api.tables).map(api => api.label),
+    unknown: open
+      .filter(api => !api.tables && !costly.includes(api.name))
+      .map(api => api.label),
+    unasked: open
+      .filter(api => !api.tables && costly.includes(api.name))
+      .map(api => api.label),
     canChange:
       custom.some(t => isWriteCapableCustomTool(t)) ||
       open.some(
@@ -263,7 +270,7 @@ export function reachOf(
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
 
-/** "Claude can read 3 tables with 9 tools. It cannot change anything." */
+/** "Claude can read 3 tables. It cannot change anything." */
 export function reachSentence(client: string, reach: AgentReach): string {
   const open = reach.apis.filter(api => api.reached && api.tools.length);
   if (!reach.apis.length) {
@@ -272,7 +279,6 @@ export function reachSentence(client: string, reach: AgentReach): string {
   if (!open.length) {
     return `${client} can connect, but the role reaches none of these APIs.`;
   }
-  const tools = plural(reach.tools, 'tool');
   const files = open.filter(api => api.readsFiles).map(api => api.label);
   const read = [
     ...(reach.reads ? [plural(reach.reads, 'table')] : []),
@@ -280,10 +286,12 @@ export function reachSentence(client: string, reach: AgentReach): string {
   ].join(' and ');
   // An API whose tables could not be listed: no number is better than a wrong one.
   const first = reach.unknown.length
-    ? `${client} gets ${tools}. The tables of ${reach.unknown.join(' and ')} could not be listed.`
-    : read
-      ? `${client} can read ${read} with ${tools}.`
-      : `${client} gets ${tools} but can read no table.`;
+    ? `${client} can connect. The tables of ${reach.unknown.join(' and ')} could not be listed.`
+    : reach.unasked.length
+      ? `${client} can connect. The tables of ${reach.unasked.join(' and ')} are not listed yet: asking can cost money.`
+      : read
+        ? `${client} can read ${read}.`
+        : `${client} can read no table.`;
   if (!reach.canChange) return `${first} It cannot change anything.`;
   const changed = open.reduce((n, api) => n + api.changes.length, 0);
   const more = [
@@ -294,4 +302,30 @@ export function reachSentence(client: string, reach: AgentReach): string {
   return more.length
     ? `${first} It can also ${[more.slice(0, -1).join(', '), ...more.slice(-1)].filter(Boolean).join(' and ')}.`
     : `${first} It can also change data.`;
+}
+
+/** What an administrator who signs in gets, in the same words wherever it is
+ *  said. They have their own rights, whatever role the server was made with. */
+export function adminSentence(
+  reach: AgentReach,
+  {
+    real = false,
+    choice = false,
+  }: {
+    /** Personal data comes to them as it is stored. */
+    real?: boolean;
+    /** The server asks them for a role after they signed in. */
+    choice?: boolean;
+  } = {}
+): string {
+  return [
+    reachSentence('An administrator who signs in', reach).replace(
+      ' It can',
+      ' They can'
+    ),
+    real && 'Personal data comes as it is stored.',
+    choice && 'The server asks them first whether a role is enough.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }

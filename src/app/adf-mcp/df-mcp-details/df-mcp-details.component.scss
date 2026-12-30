@@ -1,28 +1,30 @@
+@use '../../../styles/screens' as *;
 @use '../mcp';
 
 .mcp-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 20px;
-  min-height: 40px;
-  margin-bottom: 12px;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  min-height: var(--df-row);
+  margin: var(--df-gap-item) 0;
 }
 .mcp-head-end {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
+  gap: var(--df-gap-word) var(--df-gap-item);
   min-width: 0;
   margin-left: auto;
 
-  @media (max-width: 599px) {
+  @include phone {
     margin-left: 0;
   }
 }
 .mcp-head-url {
   display: inline-flex;
   align-items: center;
+  gap: var(--df-gap-item);
   min-width: 0;
 
   code {
@@ -30,9 +32,9 @@
   }
 }
 .mcp-head-alert {
-  margin-bottom: 12px;
+  margin-bottom: var(--df-gap-item);
 }
 .mcp-panel {
   display: block;
-  padding-top: 24px;
+  padding-top: var(--df-gap-block);
 }

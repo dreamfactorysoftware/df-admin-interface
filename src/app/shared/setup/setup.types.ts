@@ -1,4 +1,5 @@
 import { Params } from '@angular/router';
+import type { StateLine } from '../access/values-state';
 
 /**
  * ok = in place, open = still to do, idle = nothing to do here (does not apply
@@ -39,7 +40,12 @@ export interface SetupLink {
 }
 
 /** Why there is nothing to do; agents read these words. */
-export type IdleReason = 'na' | 'needsRole' | 'dismissed' | 'unknown';
+export type IdleReason =
+  | 'na'
+  | 'needsRole'
+  | 'dismissed'
+  | 'decided'
+  | 'unknown';
 
 export interface PortCell {
   state: PortState;
@@ -51,28 +57,28 @@ export interface PortCell {
   link: SetupLink;
 }
 
-/** The steps that belong to one API, in the order they build on each other. */
-export const ROW_STEPS = [
-  'access',
-  'call',
-  'limit',
-  'scan',
-  'mask',
-  'mcp',
-] as const;
-export type RowStep = (typeof ROW_STEPS)[number];
-export type StepState = 'done' | 'open' | 'none';
-
 /** What masking knows about the columns of one API. */
 export interface PersonalData {
   scanned: boolean;
   /** Columns that hold personal data. */
   columns: number;
-  /** Columns the scan is not sure about. */
+  /** Columns somebody has to decide about. */
   review: number;
-  /** Those that an active key can read, while masking is not on. */
+  /** There are more, and their number is not known here. */
+  reviewCut?: boolean;
+  /** Those known to be personal that somebody besides the admins gets as they
+   *  are stored. */
   readable: number;
+  /** Those of them that nobody opened on purpose. */
+  undecided: number;
+  /** The others: "api.table.column". */
+  onPurpose: string[];
+  /** Keys, agents and people that read some of them. */
+  readers: number;
+  /** Whoever reads it gets it masked, administrators aside. */
   masked: boolean;
+  /** What they get, in one line. */
+  line: StateLine;
 }
 
 export interface ApiRow {
@@ -85,12 +91,13 @@ export interface ApiRow {
   link: string;
   ports: Record<ApiPort, PortCell>;
   open: number;
-  steps: Record<RowStep, StepState>;
   /** Active keys that reach it. */
   keys: Array<{ id: number; name: string }>;
   limits: Array<{ id?: number; rate?: number; period?: string | number }>;
+  /** Keys with a limit; missing where one counts for every caller. */
+  limitedKeys?: number;
   /** MCP servers that offer it. */
-  agents: Array<{ id: number; name: string }>;
+  agents: Array<{ name: string; path: string }>;
   /** Missing when masking does not cover it or could not be read. */
   personal?: PersonalData;
 }
@@ -122,47 +129,9 @@ export interface SetupState {
   next?: SetupItem;
 }
 
-export type StepId =
-  | RowStep
-  | 'api'
-  | 'baseline'
-  | 'catalog'
-  | 'agentCall'
-  | 'admin'
-  | 'alert'
-  | 'sso';
-
-export interface GoalStep {
-  id: StepId;
-  done: boolean;
-  link: SetupLink;
-  /** The API it is about, when there is one. */
-  api?: string;
-  /** Columns, for the steps about personal data. */
-  count?: number;
-  /** An active key reads personal data as it is. */
-  urgent?: boolean;
-}
-
-/** A step put away: until a time, for good, or for everyone on the instance. */
-export interface AwayStep extends GoalStep {
-  until: number | 'never' | 'everyone';
-}
-
-export type GoalId = 'live' | 'protected' | 'agents' | 'team';
-
-export interface Goal {
-  id: GoalId;
-  /** Done and open ones; what was put away is not counted. */
-  steps: GoalStep[];
-  done: number;
-  finished: boolean;
-}
-
-export interface GoalState {
-  goals: Goal[];
-  /** The goal the next step belongs to; undefined when all are finished. */
-  current?: Goal;
-  next?: GoalStep;
-  away: AwayStep[];
+/** A check of the baseline somebody follows, as the Compliance page has it. */
+export interface FollowedCheck {
+  id: string;
+  title: string;
+  state: 'pass' | 'fail' | 'inactive' | 'empty';
 }

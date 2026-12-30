@@ -14,9 +14,6 @@
     [ngTemplateOutlet]="identity"></ng-container>
 
   <p class="off" *ngIf="type === 'edit' && !roleForm.value.active">
-    <span class="port" data-st="idle" aria-hidden="true"
-      ><i class="lk"></i><i class="ac"></i
-    ></span>
     {{ 'roles.off' | transloco }}
   </p>
 
@@ -27,19 +24,20 @@
       [visible]="visibilityArray"
       [formArray]="serviceAccess"
       [roleForm]="roleForm"></df-role-reach>
-    <df-disclosure
-      class="paths"
-      data-testid="role-paths"
-      [title]="'roles.paths' | transloco"
-      [summary]="'roles.pathCount' | transloco: { count: rowCount }"
-      [open]="pathsOpen"
-      (openChange)="setPathsOpen($event)">
-      <df-roles-access
-        [visible]="visibilityArray"
-        [formArray]="serviceAccess"
-        [roleForm]="roleForm"></df-roles-access>
-    </df-disclosure>
   </section>
+  <!-- Beside the lookup keys where they follow, so that the two are one list. -->
+  <df-disclosure
+    class="paths"
+    data-testid="role-paths"
+    [title]="'roles.paths' | transloco"
+    [summary]="'roles.pathCount' | transloco: { count: rowCount }"
+    [open]="pathsOpen"
+    (openChange)="setPathsOpen($event)">
+    <df-roles-access
+      [visible]="visibilityArray"
+      [formArray]="serviceAccess"
+      [roleForm]="roleForm"></df-roles-access>
+  </df-disclosure>
 
   <section class="df-section" *ngIf="type === 'edit'">
     <h2>{{ 'roles.keys.heading' | transloco }}</h2>
@@ -58,6 +56,17 @@
     formArrayName="lookupKeys"></df-lookup-keys>
 
   <div class="df-actions">
+    <div *ngIf="watched && !rehearsed" class="since" data-testid="role-since">
+      <df-rehearsal-since [watched]="watched"></df-rehearsal-since>
+      <button
+        *ngIf="lastSaved as change"
+        mat-button
+        type="button"
+        data-testid="role-undo"
+        (click)="undo.undo(change)">
+        {{ 'roles.undo.action' | transloco }}
+      </button>
+    </div>
     <df-alert
       *ngIf="showAlert"
       [showAlert]="true"
@@ -74,6 +83,13 @@
         {{ 'roles.saveAnyway' | transloco }}
       </button>
     </div>
+    <df-role-effect
+      *ngIf="type === 'edit'"
+      [form]="roleForm"
+      [saved]="savedRights"
+      [rights]="rights"
+      [access]="accessRows"
+      (rehearsed)="rehearsed = $event"></df-role-effect>
     <button
       class="save-btn"
       mat-flat-button
@@ -94,10 +110,10 @@
   </div>
 
   <ng-template #identity>
-    <div class="identity">
+    <div class="df-form">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ 'name' | transloco }}</mat-label>
-        <input matInput formControlName="name" required />
+        <input matInput class="df-name" formControlName="name" required />
         <mat-error *ngIf="roleForm.controls['name'].hasError('required')">
           {{ 'roles.rolesOverview.error.name' | transloco }}
         </mat-error>
@@ -116,9 +132,9 @@
           rows="1"
           formControlName="description"></textarea>
       </mat-form-field>
-      <mat-slide-toggle formControlName="active">{{
+      <mat-checkbox *ngIf="type === 'edit'" formControlName="active">{{
         'active' | transloco
-      }}</mat-slide-toggle>
+      }}</mat-checkbox>
     </div>
   </ng-template>
 </form>

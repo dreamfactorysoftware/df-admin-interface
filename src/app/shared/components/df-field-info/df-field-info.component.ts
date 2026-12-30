@@ -1,43 +1,62 @@
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Input,
+  OnChanges,
+} from '@angular/core';
+import { NgIf } from '@angular/common';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { fieldHelp } from '../../utilities/field-help';
+
+/** About two lines of a form. */
+const SHORT = 180;
 
 /**
- * The description a service type's schema gives a field, on request. A button,
- * so it opens from the keyboard and on touch as well as on hover.
+ * What a service type's schema says about a field, below it: only what its name
+ * does not say, and the beginning of a long text until it is asked for.
  */
 @Component({
   selector: 'df-field-info',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, TranslocoPipe],
-  template: `
+  imports: [NgIf, TranslocoPipe],
+  template: `<ng-container *ngIf="help"
+    >{{ open || !long ? help : start + '…' }}
     <button
-      mat-icon-button
+      *ngIf="long && !open"
       type="button"
-      #tip="matTooltip"
-      [matTooltip]="plain"
+      class="df-link"
       [attr.aria-label]="'fieldInfo' | transloco: { label: label }"
-      (click)="tip.show(); $event.stopPropagation()">
-      <mat-icon svgIcon="info_outline"></mat-icon>
-    </button>
-  `,
+      (click)="open = true; $event.stopPropagation()">
+      {{ 'more' | transloco }}
+    </button></ng-container
+  >`,
   styles: [
     `
-      button {
+      :host {
+        display: block;
         color: var(--df-text-2);
+        font: var(--df-type-note);
+        overflow-wrap: anywhere;
+      }
+      :host:empty {
+        display: none;
       }
     `,
   ],
 })
-export class DfFieldInfoComponent {
-  /** Some descriptions carry markup; a tooltip shows plain text. */
-  @Input({ required: true }) set text(text: string) {
-    this.plain =
-      new DOMParser().parseFromString(text, 'text/html').body.textContent ?? '';
-  }
-  plain = '';
+export class DfFieldInfoComponent implements OnChanges {
+  /** May carry markup. */
+  @Input({ required: true }) text = '';
   @Input({ required: true }) label = '';
+  help = '';
+  start = '';
+  long = false;
+  open = false;
+
+  ngOnChanges(): void {
+    this.help = fieldHelp(this.text, this.label);
+    this.long = this.help.length > SHORT;
+    this.start = this.help.slice(0, this.help.lastIndexOf(' ', SHORT - 30));
+  }
 }

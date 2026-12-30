@@ -26,6 +26,11 @@ describe('checks as they hold now', () => {
     ).toBe('inactive');
   });
 
+  it('believes a server that looks at the mode itself', () => {
+    const c = control({ id: 'access.admins_all', code: 'ok' });
+    expect(trueControl(c, preview)).toBe(c);
+  });
+
   it('a failing check stays open whatever the mode', () => {
     const c = control({ id: 'access.ai', status: 'fail' });
     expect(trueControl(c, preview)).toBe(c);
@@ -51,6 +56,52 @@ describe('checks as they hold now', () => {
     expect(trueControl(control({ id: 'masking.scanned' }), empty).status).toBe(
       'empty'
     );
+  });
+
+  it('waits for masking also when the server says so itself', () => {
+    const c = control({
+      id: 'access.ai',
+      status: 'fail',
+      detail: 'Masking is prepared, but masking is in Preview: not yet.',
+    });
+    expect(trueControl(c, preview).status).toBe('inactive');
+    expect(trueControl(c, on).status).toBe('fail');
+    const coded = { ...c, detail: 'Reworded.', code: 'waits_for_masking' };
+    expect(trueControl(coded, preview).status).toBe('inactive');
+    const other = { ...c, code: 'all_admins' };
+    expect(trueControl(other, preview).status).toBe('fail');
+  });
+
+  describe('a database without tables', () => {
+    const now = Date.parse('2026-12-25T00:00:00Z');
+    const scanned = (scannedAt: string | null) => ({
+      scannedAt,
+      unsure: false,
+      empty: false,
+    });
+    const none = { scannedAt: null, unsure: false, empty: true };
+    const at = (id: string, databases: unknown[], mode = 'on') =>
+      trueControl(
+        control({ id, title: 'Scanned in the last 30 days', status: 'fail' }),
+        { mode, columns: 40, databases } as never,
+        now
+      ).status;
+
+    it('keeps no check about scanning open by itself', () => {
+      const fresh = scanned('2026-12-20T00:00:00Z');
+      expect(at('masking.mode', [fresh, none])).toBe('pass');
+      expect(at('masking.scanned', [fresh, none])).toBe('pass');
+      expect(at('masking.mode', [none])).toBe('empty');
+      expect(at('masking.mode', [fresh, none], 'preview')).toBe('fail');
+    });
+
+    it('hides no other reason', () => {
+      const old = scanned('2026-10-01T00:00:00Z');
+      expect(at('masking.scanned', [old, none])).toBe('fail');
+      expect(at('masking.mode', [scanned(null), none])).toBe('fail');
+      expect(at('masking.mode', [scanned(null)])).toBe('fail');
+      expect(at('platform.https', [old, none])).toBe('fail');
+    });
   });
 
   it('with the mode unread, nothing that needs masking passes by itself', () => {
@@ -87,6 +138,8 @@ describe('checks as they hold now', () => {
         at: 'now',
         inactive: '',
         empty: '',
+        note: c => (c.status === 'pass' ? '2 columns left out.' : null),
+        cleared: null,
       },
       'Not a certification.'
     );
@@ -97,7 +150,7 @@ describe('checks as they hold now', () => {
       'masking_mode',
     ]);
     expect(row).toBe(
-      `hipaa,HIPAA,masking.mode,"Say ""no"", twice",pass,'=1+1,x,now,A; B,Not a certification.,df.example,Ada,on`
+      `hipaa,HIPAA,masking.mode,"Say ""no"", twice",pass,'=1+1 2 columns left out.,x,now,A; B,Not a certification.,df.example,Ada,on`
     );
     expect(end).toBe('');
   });

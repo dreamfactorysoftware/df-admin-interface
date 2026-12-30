@@ -1,17 +1,17 @@
-@import '../../shared/components/df-rows';
+@use '../../shared/components/df-rows' as *;
 @include df-rows('run-table');
 
 mat-form-field textarea.payload {
-  font: 400 var(--df-font-size-xs) / 1.6 var(--df-font-mono);
+  font: var(--df-type-code);
 }
 p {
-  margin: 0 0 16px;
+  margin: 0 0 var(--df-gap-item);
 }
 .run-table tr.output {
   border-top: 0;
 }
 .run-output {
-  max-height: 240px;
+  max-height: var(--df-scroll);
   white-space: pre-wrap;
   // Long unbroken output (base64, minified JSON) must wrap, not widen the page.
   overflow-wrap: anywhere;

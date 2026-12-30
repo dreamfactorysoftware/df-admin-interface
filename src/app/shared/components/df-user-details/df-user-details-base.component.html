@@ -1,8 +1,9 @@
+<ng-container #reach></ng-container>
 <form name="admin-form" [formGroup]="userForm" (ngSubmit)="save()">
   <df-profile-details formGroupName="profileDetailsGroup" />
-  <mat-slide-toggle class="active" color="primary" formControlName="isActive">{{
+  <mat-checkbox class="active" color="primary" formControlName="isActive">{{
     'active' | transloco
-  }}</mat-slide-toggle>
+  }}</mat-checkbox>
 
   <section class="df-section">
     <h2>{{ 'userManagement.controls.password.label' | transloco }}</h2>
@@ -39,14 +40,14 @@
       <ng-template #editMode>
         <div class="status">
           <span
-            class="port"
-            aria-hidden="true"
-            [attr.data-st]="currentProfile.confirmed ? 'ok' : 'warn'"
-            ><i class="lk"></i><i class="ac"></i
+            ><span data-testid="user-state">{{
+              'userManagement.invite.' + inviteState(currentProfile) | transloco
+            }}</span
+            ><i
+              *ngIf="!currentProfile.confirmed"
+              class="df-square un"
+              aria-hidden="true"></i
           ></span>
-          <span data-testid="user-state">{{
-            'userManagement.invite.' + inviteState(currentProfile) | transloco
-          }}</span>
           <button
             *ngIf="!currentProfile.confirmed"
             mat-stroked-button
@@ -59,19 +60,18 @@
           <button
             mat-stroked-button
             type="button"
-            data-testid="user-copy-sign-in"
-            (click)="copySignIn()">
+            data-testid="user-sign-in"
+            [attr.aria-expanded]="!!signInText"
+            (click)="toggleSignIn()">
             {{ 'userManagement.invite.copy' | transloco }}
           </button>
         </div>
-        <p class="note" role="status" *ngIf="signInCopied !== null">
-          {{
-            (signInCopied
-              ? 'userManagement.invite.copied'
-              : 'userManagement.invite.notCopied'
-            ) | transloco
-          }}
-        </p>
+        <div class="sign-in" *ngIf="signInText as text">
+          <df-server-address [forOthers]="true"></df-server-address>
+          <df-request-text
+            testId="user-sign-in"
+            [text]="text"></df-request-text>
+        </div>
         <div class="note" role="alert" *ngIf="inviteError as error">
           <p>{{ 'userManagement.invite.notSent' | transloco }}</p>
           <button

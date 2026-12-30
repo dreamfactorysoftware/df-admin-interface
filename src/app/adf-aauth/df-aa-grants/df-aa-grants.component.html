@@ -46,7 +46,7 @@
       <span role="cell" class="cell nowrap resource" [title]="g.resource">{{
         g.resourceName || hostOf(g.resource)
       }}</span>
-      <span role="cell" class="cell chips scopes">
+      <span role="cell" class="cell chips scopes" [title]="g.scope || ''">
         <span class="chip" *ngFor="let x of splitScopes(g.scope)">{{ x }}</span>
       </span>
       <span role="cell" class="cell muted nowrap created">
@@ -57,7 +57,7 @@
       <span role="cell" class="end act">
         <button
           type="button"
-          class="revoke"
+          class="act"
           [attr.aria-label]="
             ('aauth.grants.revoke' | transloco) +
             ' ' +

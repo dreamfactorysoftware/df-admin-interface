@@ -1,4 +1,7 @@
+.df-actions {
+  max-width: var(--df-measure);
+}
 .df-form + .df-form,
 df-profile-details + .df-form {
-  margin-top: 20px;
+  margin-top: var(--df-gap-item);
 }

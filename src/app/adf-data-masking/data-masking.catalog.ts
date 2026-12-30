@@ -14,6 +14,9 @@ export type MaskFormat =
   | 'last4'
   | 'initial'
   | 'year'
+  | 'year_month'
+  | 'year_iso'
+  | 'number'
   | 'token'
   | 'null'
   | 'span';

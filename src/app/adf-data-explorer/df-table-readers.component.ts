@@ -7,7 +7,7 @@ import {
   Output,
   inject,
 } from '@angular/core';
-import { NgFor, NgIf } from '@angular/common';
+import { NgFor, NgIf, NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
@@ -21,16 +21,23 @@ import {
   PersonalColumn,
   Reader,
   ReaderKind,
+  Sight,
   TableReaders,
+  Way,
   readersCsv,
 } from './table-readers';
 
+type Light = 'open' | 'idle' | 'ok' | null;
+
 interface Row {
   reader: Reader;
+  ways: Array<{ way: Way; light: Light }>;
   through: string;
   used: string;
+  /** People: with which keys, and when they last signed in. */
+  person: string[];
   /** The light of a key or AI server that gets personal data. */
-  light: 'open' | 'ok' | null;
+  light: Light;
 }
 
 interface Group {
@@ -48,6 +55,7 @@ interface Group {
   imports: [
     NgFor,
     NgIf,
+    NgTemplateOutlet,
     MatButtonModule,
     MatIconModule,
     RouterLink,
@@ -61,6 +69,10 @@ export class DfTableReadersComponent implements OnChanges {
   /** Null while they are worked out. */
   @Input() readers: TableReaders | null = null;
   @Input() personal: PersonalColumn[] = [];
+  /** False: whether there is personal data cannot be said. */
+  @Input() columnsKnown = true;
+  /** What keys get as stored because nobody has decided about it. */
+  @Input() undecided = '';
   @Input() service = '';
   @Input() table = '';
   @Input() canGive = false;
@@ -76,7 +88,10 @@ export class DfTableReadersComponent implements OnChanges {
 
   ngOnChanges(): void {
     this.exported = '';
-    this.personalNames = this.personal.map(c => c.name).join(', ');
+    this.personalNames = this.personal
+      .filter(c => !c.waits)
+      .map(c => c.name)
+      .join(', ');
     const { readers } = this;
     this.groups = readers
       ? (
@@ -95,8 +110,7 @@ export class DfTableReadersComponent implements OnChanges {
 
   private row(reader: Reader): Row {
     const { kind, sight } = reader;
-    const reaches =
-      kind === 'key' || (kind === 'agent' && !!reader.through.length);
+    const outside = kind === 'key' || kind === 'agent';
     return {
       reader,
       through: reader.through.join(', '),
@@ -107,13 +121,41 @@ export class DfTableReadersComponent implements OnChanges {
             this.transloco.getActiveLang()
           )
         : '',
-      light:
-        !reaches || sight === 'none' || sight === 'unknown'
-          ? null
-          : sight === 'masked'
-            ? 'ok'
-            : 'open',
+      ways: reader.ways.map(way => ({
+        way,
+        light: this.lightOf(way.sight),
+      })),
+      person: kind === 'person' ? this.personWords(reader) : [],
+      light: outside ? this.lightOf(sight) : null,
     };
+  }
+
+  private lightOf(sight: Sight): Light {
+    if (sight === 'none' || sight === 'unknown') return null;
+    if (sight === 'check' || sight === 'undecided') return 'idle';
+    return sight === 'masked' ? 'ok' : 'open';
+  }
+
+  /** "Only with a key such as Claims dashboard." "Never signed in." */
+  private personWords({ keys = [], lastSignIn }: Reader): string[] {
+    const t = (key: string, params?: Record<string, unknown>) =>
+      this.transloco.translate(`dataExplorer.readers.person.${key}`, params);
+    return [
+      keys.length ? t('key', { names: keys.join(', ') }) : t('none'),
+      ...(lastSignIn === undefined
+        ? []
+        : [
+            lastSignIn
+              ? t('signedIn', {
+                  when: formatRelativeTime(
+                    lastSignIn,
+                    Date.now(),
+                    this.transloco.getActiveLang()
+                  ),
+                })
+              : t('never'),
+          ]),
+    ];
   }
 
   exportCsv(): void {
@@ -146,5 +188,7 @@ export class DfTableReadersComponent implements OnChanges {
 
   trackGroup = (_: number, group: Group): string => group.kind;
   trackRole = (_: number, role: { id: number }): number => role.id;
+  trackWay = (_: number, { way }: Row['ways'][number]): string =>
+    `${way.by}:${way.name}`;
   trackRow = (_: number, row: Row): number => row.reader.id;
 }

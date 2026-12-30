@@ -1,0 +1,379 @@
+<p *ngIf="tooMany()" class="many" role="status">{{ tooMany() }}</p>
+
+<label *ngIf="narrow() && all().length > 1" class="choose df-field">
+  <span>{{ 'rules.table.choose' | transloco }}</span>
+  <select #choice [value]="chosen()" (change)="choose(choice.value)">
+    <option
+      *ngFor="let column of all(); index as i; trackBy: byId"
+      [value]="i"
+      [selected]="i === chosen()">
+      {{ choiceName(column) }}
+    </option>
+  </select>
+</label>
+
+<!-- One caller at a time, as sentences -->
+<div *ngIf="phone(); else grid" class="said">
+  <ng-container *ngFor="let head of heads(); trackBy: byId">
+    <h2 *ngIf="!head.draft">{{ head.title }}</h2>
+    <p *ngIf="!head.draft" class="subs">
+      <span *ngFor="let sub of head.subs">{{ sub }}</span>
+    </p>
+    <p *ngIf="head.draft" class="subs">
+      <span>{{ head.names }}, {{ head.subs.join(', ') }}&ngsp;</span>
+      <ng-container
+        [ngTemplateOutlet]="goOn"
+        [ngTemplateOutletContext]="{ $implicit: head }"></ng-container>
+    </p>
+  </ng-container>
+  <section *ngFor="let one of sentences(); trackBy: byPlace">
+    <h3>
+      <button
+        type="button"
+        class="df-name"
+        [class.df-fold]="one.open !== null"
+        [class.word]="one.open === null"
+        [attr.aria-expanded]="one.open"
+        (click)="
+          one.open === null ? open(one.api, null, one.who) : toggleApi(one.api)
+        ">
+        {{ one.api.label }}
+      </button>
+      <df-mark
+        *ngIf="one.note?.mark as mark"
+        [tone]="mark.tone"
+        [word]="mark.word"></df-mark>
+    </h3>
+    <p *ngIf="one.note?.wrong" class="wrong">{{ one.note?.left }}</p>
+    <button
+      *ngIf="one.open !== null || !one.tables.length"
+      type="button"
+      class="whole"
+      (click)="open(one.api, null, one.who)">
+      <df-sentence [words]="one.words" [mark]="one.mark"></df-sentence>
+    </button>
+    <ul>
+      <li *ngFor="let table of one.tables; trackBy: byPlace">
+        <button type="button" (click)="open(one.api, table.name, one.who)">
+          <span class="word df-name">{{ table.name }}</span
+          ><small *ngIf="table.small"> {{ table.small }}</small
+          ><small *ngIf="table.soft" class="soft"
+            >{{ table.small ? ', ' : ' ' }}{{ table.soft }}</small
+          ><df-mark
+            *ngIf="table.mark as mark"
+            [class.far]="mark.tone !== 'on'"
+            [tone]="mark.tone"
+            [word]="mark.word"
+            [quiet]="mark.tone === 'on'"></df-mark>
+        </button>
+      </li>
+    </ul>
+  </section>
+  <p *ngIf="heads()[0] as head" class="foot-line">{{ head.foot }}</p>
+</div>
+
+<ng-template #grid>
+  <table
+    role="grid"
+    tabindex="-1"
+    [ngClass]="how()"
+    [class.windowed]="before() + after() > 0"
+    [attr.aria-rowcount]="rows().length + 2"
+    [attr.aria-colcount]="span() + 1"
+    (keydown)="keydown($event)">
+    <caption class="cdk-visually-hidden">
+      {{
+        'rules.table.caption' | transloco
+      }}
+    </caption>
+    <colgroup>
+      <col class="name" />
+      <col
+        *ngFor="let head of heads(); index as c; trackBy: byId"
+        [class.d]="head.draft"
+        [style.width]="widths()[c]" />
+      <col *ngIf="keylessAt() === 'column'" class="keyless" />
+    </colgroup>
+    <thead>
+      <tr aria-rowindex="1">
+        <th scope="col">
+          {{ 'rules.table.data' | transloco }}
+          <span *ngIf="data()" class="sub">{{ data() }}</span>
+        </th>
+        <th
+          *ngFor="let head of heads(); index as c; trackBy: byId"
+          scope="col"
+          [class.d]="head.draft"
+          [class.here]="stopColumn() === c + 1">
+          <button
+            *ngIf="head.opens; else plain"
+            type="button"
+            class="turn df-fold"
+            [attr.aria-expanded]="head.open"
+            (click)="toggleColumn(head)">
+            {{ head.title }}
+          </button>
+          <ng-template #plain>{{ head.title }}</ng-template>
+          <span *ngFor="let sub of head.subs; index as s" class="sub"
+            >{{ sub
+            }}<button
+              *ngIf="!s && head.pins"
+              type="button"
+              class="act pin"
+              (click)="pin.emit({ id: head.id, on: !head.column.pinned })">
+              <span>{{
+                'rules.table.' + (head.column.pinned ? 'unpin' : 'pin')
+                  | transloco
+              }}</span
+              ><kbd *ngIf="letters()" aria-hidden="true">P</kbd>
+            </button></span
+          >
+          <span *ngIf="head.door" class="sub">
+            <ng-container
+              [ngTemplateOutlet]="goOn"
+              [ngTemplateOutletContext]="{ $implicit: head }"></ng-container>
+          </span>
+        </th>
+        <th *ngIf="!heads().length" scope="col" class="nobody">
+          {{ 'rules.table.noCallers' | transloco }}
+        </th>
+        <th *ngIf="keylessAt() === 'column'" scope="col">
+          {{ 'rules.table.withoutKey' | transloco }}
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngIf="before()" class="space" aria-hidden="true">
+        <td [attr.colspan]="span() + 1" [style.height.px]="before()"></td>
+      </tr>
+      <tr
+        *ngFor="let view of shown(); trackBy: byRow"
+        [ngClass]="view.row.kind"
+        [class.found]="
+          (view.row.kind === 'table' || view.row.kind === 'closed') &&
+          view.row.found
+        "
+        [class.open]="view.row.kind === 'api' && view.row.open"
+        [class.at]="isOpen(view)"
+        [attr.aria-rowindex]="view.index + 2">
+        <th scope="row">
+          <button
+            *ngIf="
+              view.row.kind === 'api' && view.row.api.kind === 'tables';
+              else name
+            "
+            type="button"
+            class="turn df-fold df-name"
+            [attr.data-r]="view.index"
+            data-c="0"
+            [attr.tabindex]="tab(view, 0)"
+            [attr.aria-expanded]="view.row.open"
+            (focus)="focused(view.row.id, 0)"
+            (click)="toggleApi(view.row.api)">
+            {{ view.head }}
+          </button>
+          <ng-template #name>
+            <button
+              *ngIf="view.row.kind === 'more'; else word"
+              type="button"
+              class="turn df-fold"
+              [attr.data-r]="view.index"
+              data-c="0"
+              [attr.tabindex]="tab(view, 0)"
+              aria-expanded="false"
+              (focus)="focused(view.row.id, 0)"
+              (click)="toggleApi(view.row.api)">
+              {{ view.head }}
+            </button>
+          </ng-template>
+          <ng-template #word>
+            <span
+              class="plain df-name"
+              [attr.data-r]="view.index"
+              data-c="0"
+              [attr.tabindex]="tab(view, 0)"
+              (focus)="focused(view.row.id, 0)"
+              >{{ view.head }}</span
+            >
+          </ng-template>
+          <df-mark
+            *ngIf="view.row.kind === 'api' && view.mark as mark"
+            [tone]="mark.tone"
+            [word]="mark.word"
+            [quiet]="true"></df-mark>
+          <small *ngIf="view.count"> {{ view.count }}</small>
+        </th>
+
+        <td
+          *ngIf="!view.cells.length; else cells"
+          class="across"
+          [attr.colspan]="span()">
+          <div>
+            <button
+              *ngIf="view.who; else plainText"
+              type="button"
+              class="main opens"
+              data-testid="rules-closed"
+              [attr.aria-expanded]="isOpen(view)"
+              (click)="open(view.row.api, view.head, view.who)">
+              {{ view.text
+              }}<df-mark
+                *ngIf="view.mark as mark"
+                [tone]="mark.tone"
+                [word]="mark.word"
+                [quiet]="true"></df-mark>
+            </button>
+            <ng-template #plainText
+              ><span *ngIf="view.text" class="main" [class.wrong]="view.wrong">
+                {{ view.text
+                }}<df-mark
+                  *ngIf="view.row.kind === 'closed' && view.mark as mark"
+                  [tone]="mark.tone"
+                  [word]="mark.word"
+                  [quiet]="true"></df-mark> </span
+            ></ng-template>
+            <button
+              *ngIf="
+                view.row.kind === 'note' &&
+                (view.row.state === 'failed' || view.row.state === 'unread')
+              "
+              type="button"
+              class="act"
+              (click)="unfold.emit(view.row.api)">
+              {{
+                (view.row.state === 'unread'
+                  ? 'rules.table.readThem'
+                  : 'rules.table.again'
+                ) | transloco
+              }}
+            </button>
+            <span
+              *ngIf="view.left"
+              [class.wrong]="view.row.kind === 'api' && view.wrong"
+              >{{ view.left }}</span
+            >
+            <span *ngIf="view.right" class="right">{{ view.right }}</span>
+            <a
+              *ngIf="view.door as door"
+              class="act"
+              [class.right]="!view.right"
+              [routerLink]="door.path"
+              [queryParams]="door.query"
+              [attr.aria-label]="door.text + ': ' + view.head"
+              >{{ door.text }}</a
+            >
+          </div>
+        </td>
+
+        <ng-template #cells>
+          <td
+            *ngFor="let cell of view.cells; index as c; trackBy: byPlace"
+            [class.d]="heads()[c].draft">
+            <button
+              type="button"
+              class="w"
+              [class.at]="isAt(view, cell)"
+              [class.bare]="!cell.word"
+              [attr.data-r]="view.index"
+              [attr.data-c]="c + 1"
+              [attr.tabindex]="tab(view, c + 1)"
+              [attr.aria-label]="cell.label"
+              [attr.aria-expanded]="isAt(view, cell)"
+              (focus)="focused(view.row.id, c + 1)"
+              (click)="press(view, cell, heads()[c])">
+              <span *ngIf="cell.word; else nothing" class="word df-name">{{
+                cell.word
+              }}</span
+              ><ng-template #nothing
+                ><span class="none" aria-hidden="true">{{
+                  'rules.table.withoutKeyNothing' | transloco
+                }}</span></ng-template
+              ><small *ngIf="cell.small"> {{ cell.small }}</small
+              ><small *ngIf="cell.soft" class="soft"
+                >{{ cell.small ? ', ' : ' ' }}{{ cell.soft }}</small
+              ><df-mark
+                *ngIf="cell.word && cell.mark as mark"
+                [class.far]="mark.tone !== 'on' || !!cell.small || !!cell.soft"
+                [tone]="mark.tone"
+                [word]="mark.word"
+                [quiet]="cell.quiet"></df-mark>
+            </button>
+          </td>
+          <td *ngIf="keylessAt() === 'column'"></td>
+        </ng-template>
+      </tr>
+      <tr *ngIf="after()" class="space" aria-hidden="true">
+        <td [attr.colspan]="span() + 1" [style.height.px]="after()"></td>
+      </tr>
+      <tr *ngIf="!rows().length" class="note">
+        <th scope="row"></th>
+        <td class="across" [attr.colspan]="span()">
+          <div>
+            <span>{{ none() | transloco }}</span>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr [attr.aria-rowindex]="rows().length + 2">
+        <th scope="row">
+          <span *ngIf="keylessAt() === 'foot'" class="last">
+            {{ 'rules.table.withoutKey' | transloco }}:
+            <ng-container [ngTemplateOutlet]="nokey"></ng-container>
+          </span>
+          <span class="foot-slot"
+            ><ng-content select="[tableFoot]"></ng-content
+          ></span>
+        </th>
+        <td *ngFor="let head of heads(); trackBy: byId" [class.d]="head.draft">
+          {{ head.foot }}
+        </td>
+        <td *ngIf="keylessAt() === 'column'">
+          <ng-container [ngTemplateOutlet]="nokey"></ng-container>
+        </td>
+      </tr>
+    </tfoot>
+  </table>
+</ng-template>
+
+<ng-template #goOn let-head>
+  <a
+    *ngIf="head.door as door"
+    class="act"
+    data-testid="rules-go-on"
+    [routerLink]="door.path"
+    [queryParams]="door.query"
+    [attr.aria-label]="('rules.table.goOn' | transloco) + ': ' + head.names"
+    >{{ 'rules.table.goOn' | transloco }}</a
+  >
+</ng-template>
+
+<ng-template #nokey>
+  <ng-container *ngIf="keyless() as none"
+    >{{
+      (none.open
+        ? 'rules.table.withoutKeyOpen'
+        : 'rules.table.withoutKeyNothing'
+      ) | transloco
+    }}<df-mark
+      *ngIf="none.mark as mark"
+      [class.far]="mark.tone !== 'on'"
+      [tone]="mark.tone"
+      [word]="mark.word"
+      [quiet]="mark.tone === 'on'"></df-mark
+  ></ng-container>
+</ng-template>
+
+<p *ngIf="keylessAt() === 'below'" class="keyless">
+  {{ 'rules.table.withoutKey' | transloco }}:
+  <ng-container [ngTemplateOutlet]="nokey"></ng-container>
+</p>
+<p *ngIf="legend() as line" class="legend">
+  <df-mark
+    *ngFor="let mark of marks(); trackBy: byWord"
+    class="means"
+    [tone]="mark.tone"
+    [word]="mark.word"></df-mark>
+  <df-mark *ngIf="line.tried as tried" tone="on" [word]="tried"></df-mark>
+  {{ line.rest }}
+</p>

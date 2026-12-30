@@ -1,7 +1,6 @@
+@use '../../../styles/screens' as *;
 @use '../aa-grid' as *;
-@use '../../adf-data-masking/dm-controls' as *;
 @include aa-grid;
-@include dm-row-button('revoke');
 
 :host {
   display: block;
@@ -10,12 +9,12 @@
 .row {
   grid-template-columns:
     minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.2fr)
-    110px 72px;
+    110px 72px; /* design: a time and one word */
 }
 
 // Phones: the person and Revoke lead; the agent, the resource and the
 // scopes follow, then when it was given.
-@media (max-width: 600px) {
+@include phone {
   .row:not(.head) {
     grid-template-areas:
       'person act'

@@ -133,7 +133,7 @@ test('email template edit: every field, reload, API read-back, plain-text body k
 
   await test.step('reopen and reload: the edit is shown', async () => {
     await list.search(seeded.name);
-    await expect(list.row(seeded.name)).toContainText(edited.description);
+    await expect(list.row(seeded.name)).toContainText(edited['description']);
     await list.open(seeded.name);
     await waitForRoute(page, `${LIST}/${seeded.id}`);
     await expectForm(page, edited);
@@ -169,7 +169,7 @@ test('email template edit: an empty name blocks Save; Cancel discards', async ({
   await waitForRoute(page, LIST);
   expect(watch.writes.slice(mark).filter(w => WRITES.test(w.path))).toEqual([]);
   expect((await api.get('email_template', seeded.id)).subject).toBe(
-    seeded.v.subject
+    seeded.v['subject']
   );
 });
 

@@ -1,9 +1,8 @@
 li {
   display: flex;
   align-items: center;
-  gap: var(--df-space-3);
-  min-height: 48px;
-  padding: 0 var(--df-space-2) 0 var(--df-space-4);
+  gap: 0 var(--df-gap-item);
+  min-height: calc(var(--df-row) - 1px);
 
   button {
     margin-left: auto;
@@ -13,46 +12,54 @@ small,
 p {
   color: var(--df-text-2);
 }
+small {
+  font: var(--df-type-note);
+}
 p {
   margin: 0;
+}
+h2 {
+  margin: 0 0 var(--df-gap-item);
+  font: var(--df-type-section);
 }
 .head,
 .add {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--df-space-3);
+  gap: var(--df-gap-control) var(--df-gap-item);
 }
 .head {
-  margin-bottom: var(--df-space-4);
+  margin-bottom: var(--df-gap-item);
 
   h2 {
     margin: 0;
-    font-size: var(--df-font-size-xl);
-    line-height: 1.2;
   }
 }
+/* The button stands on the field, not on its label. */
 .add {
-  margin-top: var(--df-space-4);
+  align-items: end;
+  gap: var(--df-gap-control);
+  margin-top: var(--df-gap-item);
 
   mat-form-field {
-    width: 320px;
+    width: var(--df-field-l);
     max-width: 100%;
   }
 }
 .editor {
   display: grid;
-  gap: var(--df-space-4);
-  max-width: 840px;
-  margin-top: var(--df-space-5);
+  gap: var(--df-gap-item);
+  max-width: var(--df-measure);
+  margin-top: var(--df-gap-block);
 
   h3 {
     margin: 0;
-    font-size: var(--df-font-size-md);
+    font: var(--df-type-lead);
   }
 }
 .row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--df-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(var(--df-field-s), 1fr));
+  gap: var(--df-gap-item);
 }

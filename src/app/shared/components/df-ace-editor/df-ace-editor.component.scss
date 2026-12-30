@@ -10,8 +10,8 @@
 }
 .leave {
   display: none;
-  margin: 4px 0 0;
-  font-size: var(--df-font-size-xs);
+  margin: var(--df-gap-word) 0 0;
+  font: var(--df-type-note);
   color: var(--df-text-2);
 }
 .cdk-keyboard-focused + .leave {
@@ -21,8 +21,7 @@
 :host ::ng-deep .ace_editor {
   background: var(--df-field);
   color: var(--df-text);
-  font-family: var(--df-font-mono);
-  line-height: 1.6;
+  font: var(--df-type-code);
 
   &.ace_focus {
     border-color: var(--df-text);

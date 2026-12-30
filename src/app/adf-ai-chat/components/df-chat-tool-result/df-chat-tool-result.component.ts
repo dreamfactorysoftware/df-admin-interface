@@ -5,7 +5,6 @@ import {
   OnInit,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { ChatMessage } from '../../types/chat';
 
 @Component({
@@ -15,15 +14,17 @@ import { ChatMessage } from '../../types/chat';
   // never mutated in place, and `expanded` only changes from this
   // component's own click handler (which marks it dirty under OnPush).
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule],
   template: `
     <button
       type="button"
+      class="df-fold"
       [attr.aria-expanded]="expanded"
       (click)="expanded = !expanded">
-      <mat-icon svgIcon="chevron_right"></mat-icon>
-      <code>{{ message.tool_name || 'tool' }}</code>
-      <span *ngIf="message.is_error" class="failed">failed</span>
+      <span class="df-name">{{ message.tool_name || 'tool' }}</span>
+      <span *ngIf="message.is_error"
+        >failed<i class="df-square no" aria-hidden="true"></i
+      ></span>
       <span *ngIf="message.latency_ms" class="time"
         >{{ message.latency_ms }} ms</span
       >
@@ -36,48 +37,19 @@ import { ChatMessage } from '../../types/chat';
         display: block;
       }
       button {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 8px;
-        width: 100%;
-        min-height: var(--df-control-height);
-        padding: 0;
-        border: 0;
-        background: none;
+        gap: var(--df-gap-control);
         color: var(--df-text-2);
-        font: inherit;
-        font-size: var(--df-font-size-xs);
-        text-align: left;
-        cursor: pointer;
-      }
-      button:hover {
-        color: var(--df-text);
-      }
-      mat-icon {
-        flex: none;
-        width: 16px;
-        height: 16px;
-        transition: transform var(--df-duration-fast) var(--df-ease-standard);
-      }
-      [aria-expanded='true'] mat-icon {
-        transform: rotate(90deg);
-      }
-      .failed {
-        color: var(--df-danger);
+        font: var(--df-type-small);
       }
       .time {
-        margin-left: auto;
         font-variant-numeric: tabular-nums;
       }
       pre {
-        max-height: 320px;
+        max-height: var(--df-scroll);
         white-space: pre-wrap;
         overflow-wrap: anywhere;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        mat-icon {
-          transition: none;
-        }
       }
     `,
   ],

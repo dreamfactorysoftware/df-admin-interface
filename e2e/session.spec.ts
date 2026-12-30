@@ -67,6 +67,8 @@ test.describe('Log-in dialog after an ended session', () => {
       .locator('textarea[formcontrolname="description"]')
       .fill('Typed before the session ended');
 
+    // The page's own requests come first, so that the action below meets the end.
+    await page.waitForLoadState('networkidle');
     const old = await sessionToken(page);
     await api.endSession(old);
     await page
@@ -118,8 +120,11 @@ test.describe('Log-in dialog after an ended session', () => {
       document.body.dataset['e2eSameTab'] = 'yes';
     });
 
+    // The page's own requests come first, so that the action below meets the end.
+    await page.waitForLoadState('networkidle');
     await api.endSession(await sessionToken(page));
-    await page.getByTestId('nav-api-connections-api-keys').click();
+    await page.getByTestId('menu-everything').click();
+    // The page reads its numbers, and all of them wait for one log-in.
     await expect(dialog(page)).toHaveCount(1, { timeout: 15_000 });
 
     // Esc does not skip the log-in, and an empty password is not sent.
@@ -131,6 +136,9 @@ test.describe('Log-in dialog after an ended session', () => {
     await passwordField(page).fill(ADMIN_PASSWORD);
     await page.keyboard.press('Enter');
     await expect(dialog(page)).toHaveCount(0);
+    const keys = page.getByTestId('nav-api-connections-api-keys');
+    await expect(keys.locator('.fact')).toHaveText(/^\s*\d+\s*$/);
+    await keys.click();
     await expect(page).toHaveURL(/#\/api-connections\/api-keys/);
     await expect(
       page.locator('df-manage-apps-table table tbody tr').first()

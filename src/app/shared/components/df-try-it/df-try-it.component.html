@@ -50,7 +50,10 @@
           (selectionChange)="onIdentityChange()"
           data-testid="try-it-identity">
           <mat-select-trigger>
-            {{ selectedIdentity.label || t('you') }}
+            {{
+              selectedIdentity.label ||
+                t(selectedIdentity.type === 'other' ? 'anotherKey' : 'you')
+            }}
             <span class="try-it__identity-meta">{{
               selectedIdentity.roleName
             }}</span>
@@ -63,7 +66,7 @@
               trackBy: trackByIdentity
             "
             [value]="i.id">
-            {{ i.label || t('you') }}
+            {{ i.label || t(i.type === 'other' ? 'anotherKey' : 'you') }}
             <span class="try-it__identity-meta">
               {{ i.roleName }}
               <ng-container *ngIf="mayCall(i) === false">
@@ -86,6 +89,35 @@
         <ng-template #sendLabel>{{ t('send') }}</ng-template>
       </button>
     </div>
+    <mat-form-field
+      *ngIf="selectedIdentity.type === 'other'"
+      class="try-it__other"
+      appearance="outline"
+      subscriptSizing="dynamic">
+      <mat-label>{{ t('anotherKeyValue') }}</mat-label>
+      <input
+        matInput
+        name="otherKey"
+        data-testid="try-it-other-key"
+        [(ngModel)]="otherKey"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false" />
+    </mat-form-field>
+    <p class="try-it__denied" *ngIf="mayNot" data-testid="try-it-may-not">
+      {{
+        t(
+          'refused.' + refusal.deed,
+          refusal.some
+            ? {
+                key: refusal.key,
+                role: refusal.role,
+                what: t('some.' + refusal.some),
+              }
+            : refusal
+        )
+      }}
+    </p>
     <p class="try-it__error" role="alert" *ngIf="errorKey">
       {{ t(errorKey, { fields: missing }) }}
     </p>
@@ -139,16 +171,17 @@
 
     <div class="try-it__adds">
       <button mat-button type="button" (click)="addParam()">
-        <mat-icon svgIcon="add"></mat-icon>{{ t('addParam') }}
+        {{ t('addParam') }}
       </button>
       <button mat-button type="button" (click)="addHeader()">
-        <mat-icon svgIcon="add"></mat-icon>{{ t('addHeader') }}
+        {{ t('addHeader') }}
       </button>
     </div>
   </form>
 
   <div class="try-it__out">
     <div class="try-it__snippet">
+      <df-server-address></df-server-address>
       <div class="try-it__bar">
         <mat-button-toggle-group
           [(ngModel)]="snippetLang"
@@ -164,9 +197,7 @@
           type="button"
           class="try-it__copy"
           (click)="copySnippet()">
-          <mat-icon
-            [svgIcon]="copied === 'code' ? 'check' : 'content_copy'"></mat-icon
-          >{{ t(copied === 'code' ? 'copied' : 'copy') }}
+          {{ t(copied === 'code' ? 'copied' : 'copy') }}
         </button>
       </div>
       <pre
@@ -176,6 +207,23 @@
         [attr.aria-label]="
           t('code')
         "><code [dfCodeText]="displaySnippet"></code></pre>
+      <div class="try-it__answers" data-testid="try-it-answers">
+        <p
+          *ngIf="
+            selectedIdentity.type === 'key' ||
+            (selectedIdentity.type === 'other' && otherKey.trim())
+          ">
+          {{
+            snippetLang === 'js'
+              ? ('giveAccess.texts.where.try' | transloco)
+              : t('withKey')
+          }}
+        </p>
+        <df-answer-codes
+          [limited]="
+            !!selectedIdentity.caller?.limits?.length
+          "></df-answer-codes>
+      </div>
     </div>
 
     <div
@@ -205,14 +253,11 @@
           <mat-button-toggle value="raw">{{ t('raw') }}</mat-button-toggle>
         </mat-button-toggle-group>
         <button
-          mat-icon-button
+          mat-button
           type="button"
           [attr.aria-label]="t('copyResponse')"
           (click)="copyResponse()">
-          <mat-icon
-            [svgIcon]="
-              copied === 'response' ? 'check' : 'content_copy'
-            "></mat-icon>
+          {{ t(copied === 'response' ? 'copied' : 'copy') }}
         </button>
       </div>
 
@@ -228,12 +273,17 @@
         class="try-it__denied"
         *ngIf="isKeyUnknown"
         data-testid="try-it-no-key">
-        {{ t('refused.noKey') }}
+        {{ t(sentKey ? 'refused.wrongKey' : 'refused.noKey') }}
       </p>
       <p class="try-it__denied" *ngIf="deniedFields.length">
         {{ t('deniedLabel', { key: selectedIdentity.label }) }}
         <code>{{ deniedFields.join(', ') }}</code>
       </p>
+
+      <!-- It can come a moment after the answer. -->
+      <div role="status" class="try-it__denied" [hidden]="!noRows">
+        <df-found-nothing [of]="noRows"></df-found-nothing>
+      </div>
 
       <pre
         class="try-it__code df-code try-it__response-body"
@@ -252,7 +302,7 @@
         class="try-it__label"
         [attr.for]="'try-it-' + (header ? 'h' : 'p') + i"
         [title]="p.doc.description">
-        <span>{{ p.key }}</span>
+        <span class="df-name">{{ p.key }}</span>
         <small
           >{{ p.doc.type }} {{ header ? t('header') : '' }}
           <ng-container *ngIf="p.doc.required">{{
@@ -262,7 +312,7 @@
       </label>
       <ng-template #customKey>
         <input
-          class="try-it__input try-it__key"
+          class="try-it__input try-it__key df-input"
           [name]="'k' + header + i"
           [(ngModel)]="p.key"
           [placeholder]="header ? t('headerName') : t('key')"
@@ -273,36 +323,48 @@
 
       <div class="try-it__value">
         <select
-          *ngIf="p.doc?.options as options; else textValue"
-          class="try-it__input"
+          *ngIf="
+            p.doc?.options ||
+              (p.doc &&
+                !header &&
+                p.key === 'related' &&
+                relationOptions) as options;
+            else textValue
+          "
+          class="try-it__input df-input"
           [id]="'try-it-' + (header ? 'h' : 'p') + i"
           [name]="'v' + header + i"
           [(ngModel)]="p.value">
           <option value=""></option>
           <option *ngFor="let o of options; trackBy: trackByField" [value]="o">
-            {{ o }}
+            {{ o === '*' && p.key === 'related' ? t('everyRelation') : o }}
           </option>
         </select>
         <ng-template #textValue>
           <input
-            class="try-it__input"
+            class="try-it__input df-input"
             [id]="'try-it-' + (header ? 'h' : 'p') + i"
             [name]="'v' + header + i"
             [(ngModel)]="p.value"
             [attr.aria-label]="p.doc ? null : t('value')"
-            [placeholder]="p.doc ? '' : t('value')"
+            [placeholder]="
+              !p.doc
+                ? t('value')
+                : p.key === 'related' && noRelations
+                  ? t('noRelations')
+                  : ''
+            "
             autocomplete="off"
             spellcheck="false" />
         </ng-template>
         <button
           *ngIf="!header && p.doc && p.key === 'filter' && filterFields"
-          mat-icon-button
+          class="act"
           type="button"
           [attr.aria-label]="t('buildFilter')"
-          [title]="t('buildFilter')"
           [attr.aria-expanded]="filterOpen"
           (click)="filterOpen = !filterOpen">
-          <mat-icon svgIcon="tune"></mat-icon>
+          {{ t('build') }}
         </button>
         <button
           *ngIf="!p.doc"

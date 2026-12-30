@@ -1,4 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  ViewChild,
+  ViewContainerRef,
+  inject,
+} from '@angular/core';
 import {
   AbstractControl,
   FormArray,
@@ -18,6 +24,7 @@ import {
 import { matchValidator } from '../../validators/match.validator';
 import { MatCheckboxChange } from '@angular/material/checkbox';
 import { UserProfileType } from '../../types/user';
+import { URLS } from 'src/app/shared/constants/urls';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { uniqueNameValidator } from '../../validators/unique-name.validator';
 import { noWhitespaceValidator } from '../../validators/no-whitespace.validator';
@@ -26,11 +33,11 @@ import { RoleType } from '../../types/role';
 import { UntilDestroy } from '@ngneat/until-destroy';
 import { DfPaywallService } from '../../services/df-paywall.service';
 import { finalize, of, switchMap } from 'rxjs';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { TranslocoService } from '@ngneat/transloco';
 import { inviteState } from 'src/app/adf-users/people';
 import { DfBaseCrudService } from '../../services/df-base-crud.service';
 import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
+import { DfServerAddressService } from '../../access/df-server-address.service';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 
 @UntilDestroy({ checkProperties: true })
@@ -110,13 +117,29 @@ export abstract class DfUserDetailsBaseComponent<T>
   /** The people of this page: users or admins. */
   protected abstract people: DfBaseCrudService;
 
+  @ViewChild('reach', { read: ViewContainerRef, static: true })
+  private reach?: ViewContainerRef;
+
+  /** Above the form of somebody there is: what they can read, and with what. */
+  private async showReach(id: number): Promise<void> {
+    const { DfPersonReachComponent } =
+      await import('./df-person-reach.component');
+    this.reach?.clear();
+    this.reach
+      ?.createComponent(DfPersonReachComponent)
+      .setInput(
+        'of',
+        `${this.userType === 'admins' ? URLS.SYSTEM_ADMIN : URLS.SYSTEM_USER}/${id}`
+      );
+  }
+
   /** What stopped the last invitation. */
   inviteError: AppError | null = null;
   inviting = false;
   /** Creating somebody failed because the invitation could not be sent. */
   notInvited = false;
-  signInCopied: boolean | null = null;
-  private clipboard = inject(Clipboard);
+  signInOpen = false;
+  private server = inject(DfServerAddressService);
   private transloco = inject(TranslocoService);
 
   sendInvite(): void {
@@ -154,14 +177,18 @@ export abstract class DfUserDetailsBaseComponent<T>
   }
 
   /** What somebody needs to sign in, but for the password. */
-  copySignIn(): void {
+  get signInText(): string {
+    if (!this.signInOpen) return '';
     const { email, username } = this.userForm.getRawValue().profileDetailsGroup;
-    this.signInCopied = this.clipboard.copy(
-      this.transloco.translate('userManagement.invite.text', {
-        address: `${window.location.origin}${window.location.pathname}`,
-        name: this.loginAttribute === 'username' ? username : email,
-      })
-    );
+    return this.transloco.translate('userManagement.invite.text', {
+      address: `${this.server.origin()}${window.location.pathname}`,
+      name: this.loginAttribute === 'username' ? username : email,
+    });
+  }
+
+  toggleSignIn(): void {
+    this.signInOpen = !this.signInOpen;
+    if (this.signInOpen) this.server.load().subscribe();
   }
 
   abstract save(): void;
@@ -193,6 +220,7 @@ export abstract class DfUserDetailsBaseComponent<T>
       }
       if (type === 'edit') {
         this.currentProfile = data;
+        void this.showReach(data.id);
         this.userForm.patchValue({
           profileDetailsGroup: {
             username: data.username,

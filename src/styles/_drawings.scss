@@ -1,0 +1,32 @@
+// The one drawing that is made of lines: the arrow of a fold, of a choice and
+// of a column that sorts. Emits nothing by itself.
+
+// Right: something opens here. Give the side its word stands on as the gap.
+@mixin arrow($colour: var(--df-text-2)) {
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border: solid $colour;
+  border-width: 0 1.4px 1.4px 0;
+  transform: rotate(-45deg);
+}
+
+// Behind its word: the turned square needs room at both sides.
+@mixin arrow-behind {
+  display: inline-block;
+  margin: 0 3px 2px var(--df-gap-control);
+  content: '';
+}
+
+// Down: it is open, or a choice hangs below. Half of the turned square lies
+// under its middle, so it is lifted.
+@mixin arrow-down {
+  margin-bottom: 4px;
+  transform: rotate(45deg);
+}
+
+@mixin arrow-up {
+  margin-bottom: -3px;
+  transform: rotate(-135deg);
+}

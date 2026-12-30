@@ -22,12 +22,11 @@ test('schema contracts tab renders and hits the backend', async ({ page }) => {
   );
   expect(jsErrors, 'page threw uncaught JS exceptions').toEqual([]);
 
-  // Nav active-state: only Schema contracts must highlight, not the sibling
-  // Schema item whose path is a string prefix. Guards the isActive() segment
-  // match in df-side-nav.
-  const active = await page.$$eval('.active', els =>
-    els.map(e => (e.textContent || '').trim()).filter(Boolean)
+  // It is called by its own name, not by that of Schema, whose address begins
+  // like it, and leads back to where it is listed.
+  await expect(page.locator('h1.page-header')).toHaveText('Schema contracts');
+  await expect(page.locator('df-page-head a.back')).toHaveAttribute(
+    'href',
+    '#/everything'
   );
-  expect(active).toContain('Schema contracts');
-  expect(active).not.toContain('Schema');
 });

@@ -63,8 +63,8 @@ describe('DfServiceHealthPanelComponent', () => {
     expect(component.health?.level).toBe('warning');
     expect(component.health?.rules.map(r => r.id)).toEqual(['noAccess']);
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.health-panel')).toBeTruthy();
-    expect(el.querySelector('.health-panel__fix')).toBeTruthy();
+    expect(el.querySelector('section')).toBeTruthy();
+    expect(el.querySelector('li a')).toBeTruthy();
   });
 
   it('takes no room when every rule passes and there is nothing to connect to', () => {
@@ -125,7 +125,7 @@ describe('DfServiceHealthPanelComponent', () => {
     expect(component.probe).toBe('failed');
     expect(component.level).toBe('danger');
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.health-panel__ok')).toBeNull();
+    expect(el.querySelector('.ok')).toBeNull();
     // Headline stays generic (driver internals are scrubbed out of `message`
     // app-wide); the raw text is reachable through the detail expander.
     expect(el.querySelector('df-error-detail')).toBeTruthy();
@@ -163,9 +163,7 @@ describe('DfServiceHealthPanelComponent', () => {
 
     expect(component.probe).toBe('ok');
     expect(component.level).toBe('success');
-    expect(
-      fixture.nativeElement.querySelector('.health-panel__ok')
-    ).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.ok')).toBeTruthy();
   });
 
   it('does not probe a type with no mapped endpoint', () => {

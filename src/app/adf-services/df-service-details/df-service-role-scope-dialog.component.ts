@@ -41,8 +41,8 @@ export interface ServiceRoleScopeDialogData {
         [roleId]="data.roleId"
         [heading]="!data.roleName"></df-role-scope>
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-stroked-button mat-dialog-close type="button">
+    <mat-dialog-actions>
+      <button mat-button mat-dialog-close type="button">
         {{ 'services.access.dialog.close' | transloco }}
       </button>
     </mat-dialog-actions>

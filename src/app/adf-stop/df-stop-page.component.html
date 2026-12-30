@@ -1,0 +1,173 @@
+<df-stop-key *ngIf="keyId() as id; else list" [keyId]="id"></df-stop-key>
+
+<ng-template #list>
+  <h1 class="df-title df-headline" tabindex="-1">
+    {{ 'stop.list.title' | transloco }}
+  </h1>
+  <input
+    #line
+    type="text"
+    class="df-input find"
+    autocomplete="off"
+    autocapitalize="off"
+    spellcheck="false"
+    data-testid="stop-find"
+    aria-describedby="stop-find-note"
+    [attr.aria-label]="'stop.list.find' | transloco"
+    [placeholder]="'stop.list.find' | transloco"
+    [value]="text()"
+    (input)="look(line.value)"
+    (keydown.enter)="enter()" />
+  <p id="stop-find-note" class="small">
+    {{ 'stop.list.note' | transloco }}
+  </p>
+  <p *ngIf="stoppedAgent() as name" class="df-lead" role="status">
+    {{ 'stop.stopped.title' | transloco: { name } }}
+  </p>
+
+  <div *ngIf="keys() === null" class="df-lead quiet" role="status">
+    {{ 'stop.loading' | transloco }}
+  </div>
+  <div *ngIf="keys() === 'failed'" class="gap" role="alert">
+    <p class="df-lead">{{ 'stop.failed.list' | transloco }}</p>
+    <button type="button" class="act" (click)="read()">
+      {{ 'stop.failed.again' | transloco }}
+    </button>
+  </div>
+
+  <div
+    *ngIf="found()?.unknown as key; else rows"
+    class="gap"
+    data-testid="stop-unknown">
+    <p class="df-lead">{{ 'stop.unknown.title' | transloco }}</p>
+    <p class="small">{{ 'stop.unknown.text' | transloco }}</p>
+    <button
+      *ngIf="!tried()"
+      type="button"
+      class="act"
+      data-testid="stop-unknown-try"
+      (click)="tryUnknown(key)">
+      {{ 'stop.unknown.try' | transloco }}
+    </button>
+    <p *ngIf="tried() as t" class="df-lead" role="status">
+      {{
+        (t.status === null
+          ? 'stop.unknown.noAnswer'
+          : isRefusal(t.status)
+            ? 'stop.unknown.refused'
+            : 'stop.unknown.answered'
+        ) | transloco: { status: t.status }
+      }}
+    </p>
+  </div>
+
+  <ng-template #rows>
+    <p
+      *ngIf="found() && !shown().length && !off().length && !offAgents().length"
+      class="df-lead gap"
+      role="status">
+      {{ 'stop.list.none' | transloco }}
+    </p>
+    <p *ngIf="keys()?.length === 0" class="df-lead gap">
+      {{ 'stop.list.empty' | transloco }}
+    </p>
+    <table *ngIf="shown().length" data-testid="stop-list">
+      <thead>
+        <tr>
+          <th scope="col">{{ 'stop.list.who' | transloco }}</th>
+          <th scope="col">{{ 'stop.list.last' | transloco }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of shown(); trackBy: byId">
+          <td>
+            <a
+              *ngIf="row.path; else agent"
+              class="df-link df-name"
+              [routerLink]="row.path"
+              >{{ row.name }}</a
+            >
+            <ng-template #agent>
+              <button
+                *ngIf="row.agent as one"
+                type="button"
+                class="df-link df-name"
+                (click)="stop(one)">
+                {{ row.name }}
+              </button>
+              <span class="quiet">{{ 'stop.list.agent' | transloco }}</span>
+            </ng-template>
+          </td>
+          <td>
+            {{
+              row.lastAt
+                ? when(row.lastAt)
+                : row.lastAt === null
+                  ? ('stop.list.never' | transloco)
+                  : ''
+            }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <button
+      *ngIf="more() > 0"
+      type="button"
+      class="act"
+      data-testid="stop-all"
+      (click)="all.set(true)">
+      {{ 'stop.list.all' | transloco: { n: count() } }}
+    </button>
+    <table
+      *ngIf="off().length || offAgents().length"
+      class="gap"
+      data-testid="stop-off">
+      <thead>
+        <tr>
+          <th scope="col" colspan="2">{{ 'stop.list.off' | transloco }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let key of off(); trackBy: byKey">
+          <td colspan="2">
+            <a
+              class="df-link df-name"
+              [routerLink]="stopPath(key.keyId).path"
+              >{{ key.name }}</a
+            >
+          </td>
+        </tr>
+        <tr *ngFor="let agent of offAgents(); trackBy: byId">
+          <td colspan="2">
+            <a class="df-link df-name" [routerLink]="agent.path">{{
+              agent.name
+            }}</a>
+            <span class="quiet">{{ 'stop.list.agent' | transloco }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </ng-template>
+
+  <div *ngIf="checkedAt() && !found()" class="apis" data-testid="stop-apis">
+    <ng-container *ngFor="let api of down(); trackBy: byId">
+      <p class="df-lead">
+        {{ 'stop.apis.down' | transloco: { name: api.label }
+        }}<df-mark
+          tone="no"
+          [word]="
+            'stop.apis.checked' | transloco: { at: checkedAt() }
+          "></df-mark>
+      </p>
+      <p *ngIf="api.since" class="small quiet">
+        {{ 'stop.apis.since' | transloco: { at: api.since } }}
+      </p>
+    </ng-container>
+    <p class="df-lead">
+      {{ (down().length ? 'stop.apis.others' : 'stop.apis.allUp') | transloco
+      }}<df-mark
+        tone="on"
+        [word]="'stop.apis.checked' | transloco: { at: checkedAt() }"></df-mark>
+    </p>
+  </div>
+</ng-template>

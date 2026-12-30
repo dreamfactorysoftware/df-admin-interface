@@ -1,3 +1,8 @@
+<df-server-address
+  class="address"
+  [settings]="true"
+  data-testid="server-settings-address"></df-server-address>
+
 <df-empty-state
   *ngIf="unavailable"
   data-testid="server-settings-unavailable"
@@ -19,7 +24,7 @@
   </p>
   <div
     *ngFor="let row of rows; trackBy: trackByName"
-    class="setting"
+    class="setting df-field-row"
     [attr.data-testid]="'server-setting-' + row.setting.name">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ row.setting.label }}</mat-label>
@@ -28,14 +33,17 @@
         [(ngModel)]="row.draft"
         data-testid="server-setting-select">
         <mat-option *ngFor="let v of row.setting.allowedValues" [value]="v">{{
-          v
+          named(row.setting.name, v)
+            ? (named(row.setting.name, v)! | transloco)
+            : v
         }}</mat-option>
       </mat-select>
       <mat-hint data-testid="server-setting-source">{{
-        (row.setting.source === 'override'
-          ? 'serverSettings.sourceOverride'
-          : 'serverSettings.sourceEnv'
-        ) | transloco: { value: row.setting.envValue }
+        changes(row) ??
+          (row.setting.source === 'override'
+            ? 'serverSettings.sourceOverride'
+            : 'serverSettings.sourceEnv')
+          | transloco: { value: row.setting.envValue }
       }}</mat-hint>
     </mat-form-field>
     <button
@@ -49,7 +57,7 @@
       {{ 'save' | transloco }}
     </button>
     <button
-      mat-stroked-button
+      mat-button
       type="button"
       [disabled]="!canReset(row)"
       (click)="reset(row, select)"
@@ -62,8 +70,11 @@
     <span *ngIf="stale" class="stale" data-testid="server-settings-stale">{{
       'serverSettings.savedStale' | transloco
     }}</span>
-    <a [routerLink]="systemInfoLink" data-testid="server-settings-view-info">{{
-      'serverSettings.viewSystemInfo' | transloco
-    }}</a>
+    <a
+      class="df-link"
+      [routerLink]="systemInfoLink"
+      data-testid="server-settings-view-info"
+      >{{ 'serverSettings.viewSystemInfo' | transloco }}</a
+    >
   </p>
 </ng-container>

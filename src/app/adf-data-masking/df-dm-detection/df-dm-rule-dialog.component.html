@@ -17,7 +17,7 @@
 
   <div class="sentence">
     <mat-select
-      class="dm-select op"
+      class="df-select op"
       name="op"
       [ngModel]="op"
       (ngModelChange)="setOp($event)"
@@ -108,13 +108,21 @@
     </ng-template>
   </div>
 
+  <p
+    *ngIf="wrongAt === 'match'"
+    class="bad"
+    role="alert"
+    data-testid="dm-rule-error">
+    {{ problem }}
+  </p>
+
   <div class="field">
     <span class="label" id="dm-rule-class-label">{{
       'dataMasking.detection.maskAs' | transloco
     }}</span>
     <mat-select
       aria-labelledby="dm-rule-class-label"
-      class="dm-select"
+      class="df-select"
       [class.is-invalid]="missingClass"
       name="class"
       [(ngModel)]="cls"
@@ -136,10 +144,10 @@
     role="status"
     aria-live="polite"
     data-testid="dm-rule-preview">
-    <ng-container *ngIf="problem as p; else ok">
-      <span class="bad" data-testid="dm-rule-error">{{ p }}</span>
-    </ng-container>
-    <ng-template #ok>
+    <span *ngIf="wrongAt === 'class'" class="bad" data-testid="dm-rule-error">{{
+      problem
+    }}</span>
+    <ng-container *ngIf="!wrongAt">
       <!-- Empty until the sentence has a term: no count for no rule. -->
       <ng-container *ngIf="preview">
         <strong class="df-numeric">{{
@@ -160,13 +168,10 @@
           </li>
         </ul>
       </ng-container>
-    </ng-template>
+    </ng-container>
   </div>
 </form>
-<div mat-dialog-actions align="end">
-  <button mat-button type="button" mat-dialog-close>
-    {{ 'dataMasking.cancel' | transloco }}
-  </button>
+<div mat-dialog-actions>
   <button
     mat-flat-button
     color="primary"
@@ -175,5 +180,8 @@
     [disabled]="saving"
     data-testid="dm-rule-save">
     {{ 'dataMasking.detection.addRule' | transloco }}
+  </button>
+  <button mat-button type="button" mat-dialog-close>
+    {{ 'dataMasking.cancel' | transloco }}
   </button>
 </div>

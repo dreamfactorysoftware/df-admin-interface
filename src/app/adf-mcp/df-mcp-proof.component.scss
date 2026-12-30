@@ -1,0 +1,76 @@
+section {
+  min-width: 0;
+}
+h2 {
+  margin: 0;
+  padding-bottom: var(--df-gap-control);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+p {
+  margin: 0;
+}
+/* Text between two lines: a covered value is a black bar, which a black panel
+   would hide. */
+.box {
+  border-top: 1px solid var(--df-text);
+  border-bottom: 1px solid var(--df-border);
+}
+code,
+pre,
+time {
+  font: var(--df-type-code);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+  justify-content: space-between;
+  padding: var(--df-inset) 0;
+  border-bottom: 1px solid var(--df-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+  code {
+    overflow-wrap: anywhere;
+  }
+}
+pre {
+  max-height: var(--df-scroll);
+  margin: 0;
+  padding: var(--df-gap-control) 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: 2px solid var(--df-text);
+    outline-offset: -2px;
+  }
+}
+.word {
+  margin-left: var(--df-gap-item);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.costs {
+  display: grid;
+  justify-items: start;
+  gap: var(--df-gap-item);
+  padding: var(--df-gap-item) 0;
+}
+.quiet {
+  color: var(--df-text-2);
+}
+.said {
+  margin-top: var(--df-gap-control);
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.act {
+  margin-top: var(--df-gap-control);
+}
+.problem {
+  padding: var(--df-inset) 0;
+}

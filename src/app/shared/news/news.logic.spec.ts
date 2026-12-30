@@ -1,4 +1,5 @@
 import {
+  changesFromChangeLog,
   Names,
   changesFromLog,
   changesFromRecords,
@@ -8,9 +9,12 @@ import {
   listed,
   mergeChanges,
   newsFromChanges,
+  stillThere,
 } from './news.logic';
+import type { LoggedChange } from '../calls/calls.types';
+import type { Change } from './news.types';
 
-const PRIYA = { ref: 'priya@example.org', name: 'Priya Shah' };
+const PRIYA = { ref: 'paula@example.org', name: 'Paula Reed' };
 const names: Names = {
   person: ref => (ref === PRIYA.ref || ref === 2 ? PRIYA : null),
   service: name =>
@@ -101,6 +105,91 @@ describe('changes', () => {
     expect(merged[0]).toMatchObject({ name: 'Health claims', by: PRIYA });
   });
 
+  it('gives a replaced key a line of its own', () => {
+    const change = (id: number, field: string) => ({
+      id,
+      at: new Date(2026, 11, 25, 10, id),
+      batch: `${id}`,
+      actorId: 2,
+      actor: PRIYA.ref,
+      via: null,
+      type: 'key',
+      recordId: 5,
+      name: 'Dashboard',
+      action: 'changed' as const,
+      changes: [{ field, old: null, new: null }],
+    });
+    const news = newsFromChanges(
+      changesFromChangeLog(
+        [change(2, 'description'), change(1, 'api_key')],
+        names
+      )
+    );
+    expect(news.map(({ text }) => text).sort()).toEqual([
+      'Paula Reed changed the key Dashboard',
+      'Paula Reed replaced the key Dashboard',
+    ]);
+  });
+
+  it('says that a link to a key was opened, not that the key changed', () => {
+    const opened = (id: number, name: string) => ({
+      id,
+      at: new Date(2026, 11, 25, 10, id),
+      batch: `${id}`,
+      actorId: null,
+      actor: null,
+      via: 'link',
+      type: 'key',
+      recordId: id,
+      name,
+      action: 'changed' as const,
+      changes: [
+        { field: 'link', old: { state: 'open' }, new: { state: 'opened' } },
+      ],
+    });
+    const say = (...rows: Array<ReturnType<typeof opened>>) =>
+      newsFromChanges(changesFromChangeLog(rows, names)).map(
+        ({ text, detail }) => [text, detail]
+      );
+    expect(say(opened(1, 'Dashboard'))).toEqual([
+      ['The link to the key Dashboard was opened', undefined],
+    ]);
+    expect(say(opened(2, 'Export'), opened(1, 'Dashboard'))[0][0]).toBe(
+      'The links to 2 keys were opened'
+    );
+  });
+
+  it('says what the server covered by itself, without a person', () => {
+    const column = { caller: 'Dashboard', column: 'claims.members.phone' };
+    const rows: LoggedChange[] = [
+      {
+        id: 1,
+        at: new Date(2026, 11, 29, 10),
+        batch: '1',
+        actorId: null,
+        actor: null,
+        via: null,
+        origin: 'others_covered',
+        type: 'masking',
+        recordId: 'role:4 claims.members.phone',
+        name: column.column,
+        action: 'changed',
+        changes: [
+          {
+            field: 'caller_column',
+            old: { ...column, values: 'real' },
+            new: { ...column, values: 'masked' },
+          },
+        ],
+      },
+    ];
+    const [news] = newsFromChanges(changesFromChangeLog(rows, names));
+    expect(news.text).toBe(
+      'claims.members.phone is covered for Dashboard, because all other personal columns are'
+    );
+    expect(news.by).toBeUndefined();
+  });
+
   it('reads created and edited from a record, but not a sign-in', () => {
     const at = (time: string) => `2026-12-25T${time}.000000Z`;
     const key = changesFromRecords(
@@ -127,8 +216,8 @@ describe('changes', () => {
       [
         {
           id: 1,
-          name: 'Dana',
-          email: 'dana@example.org',
+          name: 'Dora',
+          email: 'dora@example.org',
           createdDate: at('08:00:00'),
           lastModifiedDate: at('09:00:00'),
           lastLoginDate: '2026-12-25 09:00:00',
@@ -196,7 +285,7 @@ describe('newsFromChanges', () => {
     const [item] = newsFromChanges(
       changesFromLog([role(2, '10:10:00'), role(1, '10:00:00')], names)
     );
-    expect(item.text).toBe('Priya Shah changed the role Underwriting');
+    expect(item.text).toBe('Paula Reed changed the role Underwriting');
     expect(item.link).toBe('/api-connections/role-based-access/3');
   });
 
@@ -207,13 +296,61 @@ describe('newsFromChanges', () => {
         names
       )
     );
-    expect(item.text).toBe('Priya Shah changed 4 roles');
+    expect(item.text).toBe('Paula Reed changed 4 roles');
     expect(item.link).toBe('/activity');
     expect(item.query).toEqual({
       view: 'changes',
       type: 'role',
       by: PRIYA.ref,
     });
+  });
+
+  it('names the changes of the reader as their own, in one line', () => {
+    const changes = changesFromLog(
+      [
+        role(1, '10:00:00', 'A'),
+        role(2, '10:05:00', 'B'),
+        log(3, 'system.service.modified', '10:09:00', { service: 'claims' }),
+      ],
+      names
+    );
+    const own = (rows: Change[]) =>
+      newsFromChanges(rows, PRIYA.ref).map(({ text }) => text);
+    expect(own(changes)).toEqual(['3 changes by you']);
+    // One press is one entry in the list of changes, too.
+    const [first, ...rest] = changes;
+    const press = rest.map(c => ({ ...c, press: 'p' }));
+    expect(own([first, ...press])).toEqual(['2 changes by you']);
+    expect(own([{ ...first, elsewhere: 'over the API' }, ...rest])).toEqual([
+      '3 changes by you, 1 over the API',
+    ]);
+    const elsewhere = 'over the API';
+    expect(
+      newsFromChanges(
+        changes.map(c => ({ ...c, elsewhere })),
+        PRIYA.ref
+      )
+    ).toEqual([
+      expect.objectContaining({
+        text: '3 changes with your account over the API',
+        detail: expect.stringContaining('Health claims'),
+        own: true,
+        at: new Date('2026-12-25T10:09:00Z'),
+        query: { view: 'changes', by: PRIYA.ref },
+      }),
+    ]);
+  });
+
+  it('says nothing of what was taken back by the same person', () => {
+    const row = (id: number, more: object) =>
+      ({ id, actorId: 1, ...more }) as LoggedChange;
+    const undone = { id: 2, at: new Date(), actorId: 1, actor: 'Dora' };
+    const first = row(1, { undone });
+    expect(stillThere([row(2, { undoes: 1 }), first, row(3, {})])).toEqual([
+      row(3, {}),
+    ]);
+    const other = row(2, { undoes: 1, actorId: 7 });
+    expect(stillThere([other, first])).toEqual([other]);
   });
 
   it('says what happened when nobody is named', () => {

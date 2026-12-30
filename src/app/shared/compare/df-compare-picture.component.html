@@ -1,0 +1,138 @@
+<div
+  class="ink dark-theme"
+  *transloco="let t; scope: 'compare'; read: 'compare'">
+  <table data-testid="compare-picture">
+    <colgroup>
+      <col class="who" />
+      <col
+        *ngFor="let width of widths; trackBy: trackIndex"
+        [style.width]="width" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th scope="col">
+          <span class="cdk-visually-hidden">{{ t('field') }}</span>
+        </th>
+        <th
+          *ngFor="let field of picture.fields; trackBy: trackIndex"
+          scope="col"
+          class="df-name"
+          [title]="field">
+          {{ field }}
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr
+        *ngFor="let line of picture.lines; trackBy: trackLine"
+        [attr.data-testid]="'compare-' + line.id"
+        [attr.data-outcome]="line.outcome">
+        <th scope="row">
+          <span class="name df-name">{{
+            line.kind === 'you'
+              ? person || t('you')
+              : line.kind === 'none'
+                ? t('noKey')
+                : line.kind === 'newKey'
+                  ? t('newKey')
+                  : line.kind === 'stored'
+                    ? t('stored')
+                    : line.name
+          }}</span>
+          <small *ngIf="line.kind === 'agent'">{{
+            line.via ? t('aiKey', { key: line.via }) : t('aiAdmin')
+          }}</small>
+          <small class="gets">
+            <ng-container *ngIf="line.kind === 'you' && person"
+              >{{ t('admin')
+              }}<ng-container *ngIf="gets(line)">
+                ·
+              </ng-container></ng-container
+            ><ng-container *ngIf="line.stopped; else outcome">{{
+              t('stopped')
+            }}</ng-container
+            ><ng-template #outcome
+              ><ng-container *ngIf="gets(line) && line.kind !== 'stored'">{{
+                line.outcome === 'everything'
+                  ? line.given < picture.total
+                    ? t('given', { given: line.given, total: picture.total })
+                    : t('everything')
+                  : t(maskedKey(line), { count: line.masked })
+              }}</ng-container></ng-template
+            >
+          </small>
+          <small *ngFor="let agent of line.agents; trackBy: trackIndex">{{
+            t('alsoAgent', {
+              name: agent.via
+                ? t('agentKey', { name: agent.name, key: agent.via })
+                : t('agentAdmin', { name: agent.name }),
+            })
+          }}</small>
+        </th>
+        <ng-container *ngIf="gets(line); else less">
+          <td
+            *ngFor="let cell of line.cells; let i = index; trackBy: trackIndex"
+            [attr.data-field]="picture.fields[i]"
+            [attr.data-kind]="cell.kind">
+            <ng-container [ngSwitch]="cell.kind">
+              <ng-container *ngSwitchCase="'masked'">
+                <span *ngIf="cell.text" [title]="cell.text">{{
+                  cell.text
+                }}</span>
+                <small class="mask" *transloco="let g">{{
+                  g(cell.blank ? 'arrives.nothing' : 'arrives.covered')
+                }}</small>
+              </ng-container>
+              <i
+                *ngSwitchCase="'stored'"
+                class="df-real"
+                role="img"
+                [attr.aria-label]="t('covered')"
+                >{{ t('real') }}</i
+              >
+              <span *ngSwitchCase="'empty'" class="quiet">{{
+                t('empty')
+              }}</span>
+              <span *ngSwitchCase="'missing'" class="quiet">{{
+                t('missing')
+              }}</span>
+              <span *ngSwitchCase="'unknown'" class="quiet">{{
+                t('unknown')
+              }}</span>
+              <ng-container *ngSwitchDefault>
+                <ng-container *ngIf="cell.personal && !shown; else open">
+                  <i
+                    class="df-real"
+                    role="img"
+                    [attr.aria-label]="t('covered')"
+                    >{{ t('real') }}</i
+                  >
+                </ng-container>
+                <ng-template #open
+                  ><span [title]="cell.text">{{ cell.text }}</span></ng-template
+                >
+              </ng-container>
+            </ng-container>
+          </td>
+        </ng-container>
+        <ng-template #less>
+          <td class="less" [attr.colspan]="picture.fields.length || 1">
+            {{ t(line.outcome) }}
+            <span class="why" *ngIf="line.outcome === 'other'">{{
+              t('otherWhy', { table })
+            }}</span>
+            <span
+              class="why"
+              *ngIf="line.outcome === 'failed' && line.status"
+              >{{ line.status }}</span
+            >
+          </td>
+        </ng-template>
+      </tr>
+    </tbody>
+  </table>
+  <p *ngIf="covers" class="legend" data-testid="compare-legend">
+    <i class="df-real" aria-hidden="true">{{ t('real') }}</i
+    >{{ t('legend') }}
+  </p>
+</div>

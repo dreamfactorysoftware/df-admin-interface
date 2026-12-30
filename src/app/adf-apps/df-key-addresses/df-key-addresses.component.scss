@@ -1,0 +1,64 @@
+@use '../../../styles/screens' as *;
+
+.wide {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  box-sizing: border-box;
+  height: var(--df-row);
+  padding: 0 var(--df-gap-item) 0 0;
+  border-bottom: 1px solid var(--df-border);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+th:last-child,
+td:last-child {
+  padding-right: 0;
+}
+.n {
+  text-align: right;
+}
+thead th {
+  height: var(--df-head);
+  border-bottom-color: var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
+}
+.new {
+  margin-left: var(--df-gap-control);
+  color: var(--df-text-2);
+}
+small,
+p {
+  color: var(--df-text-2);
+}
+small {
+  margin-right: var(--df-gap-control);
+  font: var(--df-type-note);
+}
+p {
+  margin: var(--df-gap-item) 0 0;
+}
+
+@include phone {
+  th,
+  td {
+    padding: var(--df-gap-control) var(--df-gap-control) var(--df-gap-control) 0;
+    white-space: normal;
+  }
+  th:first-child {
+    min-width: 96px;
+    overflow-wrap: anywhere;
+  }
+  .new,
+  small {
+    display: block;
+    margin: 0;
+  }
+}

@@ -1,3 +1,4 @@
+import { DfCopyComponent } from 'src/app/shared/components/df-copy/df-copy.component';
 import { Component, DoCheck, OnDestroy, OnInit, inject } from '@angular/core';
 import { NgFor, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -13,11 +14,11 @@ import { DataExplorerService } from 'src/app/adf-data-explorer/services/data-exp
 import { DfBadgeComponent } from 'src/app/shared/components/df-badge/df-badge.component';
 import { AauthStore } from '../aauth.store';
 import { HttpMethod, PlaygroundRun, PlaygroundStep } from '../aauth.types';
-import { DfAaCopyComponent } from '../df-aa-copy/df-aa-copy.component';
 import { DfAaJsonComponent } from '../df-aa-json/df-aa-json.component';
 import { DfAaStepComponent } from '../df-aa-step/df-aa-step.component';
 import { originOf, statusVariant } from '../jwt-view';
 import { Lane, StepEntrance, Tone, laneOf, toneOf } from './lanes';
+import { costsPerUse } from 'src/app/shared/rules/charged';
 
 /**
  * Try it: the built-in playground agent calls this DreamFactory with
@@ -41,7 +42,7 @@ import { Lane, StepEntrance, Tone, laneOf, toneOf } from './lanes';
     MatSelectModule,
     TranslocoPipe,
     DfBadgeComponent,
-    DfAaCopyComponent,
+    DfCopyComponent,
     DfAaJsonComponent,
     DfAaStepComponent,
   ],
@@ -76,7 +77,8 @@ export class DfAaTryComponent implements OnInit, DoCheck, OnDestroy {
     this.databases
       .getDatabaseServices()
       .pipe(
-        switchMap(([db]) =>
+        map(all => all.find(db => !costsPerUse(db))),
+        switchMap(db =>
           db
             ? this.databases
                 .getSchema(db.name)

@@ -1,60 +1,51 @@
+@use '../../../styles/screens' as *;
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding-bottom: 16px;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  padding-bottom: var(--df-gap-item);
 
   .df-numeric {
-    opacity: 0.7;
+    color: var(--df-text-2);
   }
 }
+.one {
+  margin: 0;
+  padding-bottom: var(--df-gap-item);
+}
 .search {
-  width: 260px;
+  width: var(--df-field-m);
 }
 .switches {
   display: flex;
-  gap: 16px;
+  gap: var(--df-gap-item);
   margin-left: auto;
 }
 li {
   display: grid;
   grid-template-columns: 172px 72px minmax(0, 1fr);
-  gap: 4px 16px;
-  padding: 10px 16px;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  box-sizing: border-box;
+  min-height: var(--df-row);
+  padding-block: var(--df-gap-control);
 }
-.time {
-  color: var(--df-text-2);
-  font-variant-numeric: tabular-nums;
-}
+.time,
 .level {
   color: var(--df-text-2);
-
-  &.strong {
-    color: var(--df-text);
-  }
+}
+.level.strong {
+  color: var(--df-text);
 }
 .message {
   overflow-wrap: anywhere;
 }
 summary {
   display: flex;
-  gap: 8px;
+  align-items: baseline;
+  gap: var(--df-gap-control);
   cursor: pointer;
-
-  &::before {
-    content: '+';
-    flex: none;
-    width: 1ch;
-    color: var(--df-text-2);
-    font-family: var(--df-font-mono);
-  }
-}
-details[open] summary::before {
-  content: '\2212';
-}
-li > .message {
-  padding-left: calc(1ch + 8px);
 }
 /* A long message is cut until it is opened. */
 details:not([open]) .message {
@@ -64,19 +55,19 @@ details:not([open]) .message {
   -webkit-line-clamp: 2;
 }
 pre {
-  max-height: 400px;
-  margin: 8px 0 0;
+  max-height: var(--df-scroll);
+  margin: var(--df-gap-control) 0 0;
   overflow: auto;
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-code);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .more {
-  margin-top: 16px;
+  margin-top: var(--df-gap-item);
 }
 
-@media (max-width: 760px) {
+@include phone {
   .search {
     flex: 1 1 100%;
     width: auto;

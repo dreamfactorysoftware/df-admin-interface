@@ -387,7 +387,7 @@ describe('DfDmRuleDialogComponent', () => {
     );
 
     it(
-      'an example in any script is masked before anything is sent',
+      'an example in any script is covered before anything is sent',
       fa(() => {
         setup();
         choose('value', 'looksLike');
@@ -732,10 +732,14 @@ describe('DfDmRuleDialogComponent', () => {
       setup();
       q<HTMLButtonElement>('dm-rule-save')!.click();
       settle();
-      expect(q('dm-rule-error')!.textContent).toBe('Enter what to match');
+      expect(q('dm-rule-error')!.textContent!.trim()).toBe(
+        'Enter what to match'
+      );
       expect(el.querySelector('.terms')!.classList).toContain('is-invalid');
       type('emp_ssn');
-      expect(q('dm-rule-error')!.textContent).toBe('Choose a class to mask as');
+      expect(q('dm-rule-error')!.textContent!.trim()).toBe(
+        'Choose a class to mask as'
+      );
       cmp.cls = 'national_id';
       settle();
       expect(q('dm-rule-error')).toBeNull();
@@ -754,7 +758,7 @@ describe('DfDmRuleDialogComponent', () => {
       paste(long.join(','));
       tick(300);
       expect(cmp.pattern.length).toBeGreaterThan(500);
-      expect(q('dm-rule-error')!.textContent).toBe(
+      expect(q('dm-rule-error')!.textContent!.trim()).toBe(
         'Too many terms for one rule'
       );
       expect(el.querySelector('.terms')!.classList).toContain('is-invalid');
@@ -798,7 +802,9 @@ describe('DfDmRuleDialogComponent', () => {
       tick(300);
       f.detectChanges();
       const preview = q('dm-rule-preview')!;
-      expect(preview.textContent).toContain('lookbehind is not fixed length');
+      expect(q('dm-rule-error')!.textContent).toContain(
+        'lookbehind is not fixed length'
+      );
       expect(preview.textContent).not.toContain('Matches 0 columns');
       expect(rx().classList).toContain('is-invalid');
       expect(cmp.canSave).toBe(false);

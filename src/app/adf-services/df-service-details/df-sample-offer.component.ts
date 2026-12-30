@@ -29,8 +29,7 @@ import { normalizeError } from 'src/app/shared/utilities/app-error';
         <p role="status">{{ state() | transloco }}</p>
       </div>
       <button
-        mat-flat-button
-        color="primary"
+        mat-stroked-button
         type="button"
         data-testid="use-sample-data"
         [attr.aria-disabled]="!!sample.step() || null"
@@ -45,19 +44,12 @@ import { normalizeError } from 'src/app/shared/utilities/app-error';
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px 24px;
-        margin-bottom: 24px;
-        padding: 16px 20px;
-        border: 1px solid var(--df-border);
-        border-radius: var(--df-radius);
-        background: var(--df-surface);
-        font-size: var(--df-font-size-md);
+        gap: var(--df-gap-control) var(--df-gap-block);
+        margin-bottom: var(--df-gap-block);
       }
       p {
         margin: 0;
         color: var(--df-text-2);
-        font-size: var(--df-font-size-sm);
       }
     `,
   ],

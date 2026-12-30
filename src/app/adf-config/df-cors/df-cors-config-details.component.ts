@@ -15,14 +15,17 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Router, ActivatedRoute } from '@angular/router';
 import { TranslocoPipe } from '@ngneat/transloco';
-import { UntilDestroy } from '@ngneat/until-destroy';
+import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
+import { filter, switchMap } from 'rxjs';
 import { CONFIG_CORS_SERVICE_TOKEN } from 'src/app/shared/constants/tokens';
 import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
+import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
 import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
 import { DfVerbPickerComponent } from 'src/app/shared/components/df-verb-picker/df-verb-picker.component';
 import { HasUnsavedChanges } from 'src/app/shared/guards/unsaved-changes.guard';
@@ -34,7 +37,8 @@ import {
   GenericListResponse,
 } from 'src/app/shared/types/generic-http';
 import { fieldError, showSaveErrors } from '../form-errors';
-import { addressesIn, isAddress, toOrigins } from './cors-address';
+import { DfCorsTestComponent } from './df-cors-test.component';
+import { addressesIn, isAddress, pathsIn, toOrigins } from './cors-address';
 
 const ALL_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -45,19 +49,18 @@ const ALL_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
   styles: [
     `
       .methods-error {
-        margin: 4px 16px 0;
+        margin: var(--df-gap-word) 0 0;
         color: var(--df-danger);
-        font-size: var(--df-font-size-xs);
+        font: var(--df-type-small);
       }
-      df-disclosure {
-        display: block;
-        margin-top: 24px;
+      .delete {
+        margin-left: auto;
       }
       .existing {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 8px 16px;
+        gap: var(--df-gap-control) var(--df-gap-item);
         flex-basis: 100%;
       }
     `,
@@ -65,12 +68,14 @@ const ALL_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
   standalone: true,
   imports: [
     DfAlertComponent,
+    DfCorsTestComponent,
     DfDisclosureComponent,
     DfVerbPickerComponent,
     MatButtonModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     NgIf,
     ReactiveFormsModule,
     TextFieldModule,
@@ -97,7 +102,8 @@ export class DfCorsConfigDetailsComponent
     private router: Router,
     private activatedRoute: ActivatedRoute,
     private formBuilder: FormBuilder,
-    private snackbarService: DfSnackbarService
+    private snackbarService: DfSnackbarService,
+    private dialog: MatDialog
   ) {
     this.corsForm = this.formBuilder.group({
       path: ['api/*', Validators.required],
@@ -107,7 +113,8 @@ export class DfCorsConfigDetailsComponent
       exposedHeaders: [''],
       maxAge: [0, Validators.required],
       methods: [ALL_METHODS, Validators.required],
-      credentials: [true],
+      // Cookies of a signed-in browser; a page with a key needs none.
+      credentials: [false],
       enabled: [true],
     });
   }
@@ -125,7 +132,7 @@ export class DfCorsConfigDetailsComponent
       if (this.type === 'edit') {
         this.corsConfigToEdit = data['data'] as CorsConfigData;
         this.snackbarService.setPageLabel(
-          this.router.url,
+          this.router.url.split('?')[0],
           this.corsConfigToEdit.origin
         );
         this.corsForm.setValue({
@@ -140,6 +147,12 @@ export class DfCorsConfigDetailsComponent
           enabled: this.corsConfigToEdit.enabled,
         });
       } else {
+        // Search leads here with an address that was pasted there.
+        const origin =
+          this.activatedRoute.snapshot?.queryParamMap?.get('origin');
+        if (origin) {
+          this.corsForm.patchValue({ origins: toOrigins(origin) });
+        }
         this.corsConfigService
           .getAll<GenericListResponse<CorsConfigData>>({
             limit: 0,
@@ -153,6 +166,49 @@ export class DfCorsConfigDetailsComponent
           });
       }
     });
+    // Search asks for it, also while this page is open.
+    this.activatedRoute.queryParamMap
+      ?.pipe(
+        filter(query => query.has('delete')),
+        untilDestroyed(this)
+      )
+      .subscribe(() => {
+        // A dialog closes when the address changes, so that comes first.
+        void this.router
+          .navigate([], {
+            relativeTo: this.activatedRoute,
+            queryParams: { delete: null },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          })
+          .then(() => this.delete());
+      });
+  }
+
+  delete(): void {
+    const entry = this.corsConfigToEdit;
+    if (!entry) return;
+    this.dialog
+      .open(DfConfirmDialogComponent, {
+        data: {
+          title: 'confirmDelete',
+          message: 'confirmDelete',
+          item: entry.origin,
+        },
+      })
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() =>
+          this.corsConfigService.delete(entry.id, {
+            snackbarSuccess: 'cors.alerts.deleteSuccess',
+          })
+        )
+      )
+      .subscribe(() => {
+        this.corsForm.markAsPristine();
+        this.onCancel();
+      });
   }
 
   hasUnsavedChanges(): boolean {
@@ -174,11 +230,17 @@ export class DfCorsConfigDetailsComponent
     this.corsForm.markAsDirty();
   }
 
+  /** A page was pasted; only its address stays. */
+  shortened = false;
+
   /** Shows what will be saved: the origin, not the page that was pasted. */
   tidyOrigins(): void {
     const { origins } = this.corsForm.controls;
     const tidy = toOrigins(origins.value);
-    if (origins.dirty && tidy !== origins.value) origins.setValue(tidy);
+    if (origins.dirty && tidy !== origins.value) {
+      this.shortened = pathsIn(origins.value).length > 0;
+      origins.setValue(tidy);
+    }
   }
 
   private assemblePayload(): Partial<CorsConfigData> {
@@ -205,6 +267,25 @@ export class DfCorsConfigDetailsComponent
     }
 
     return payload;
+  }
+
+  /** It already allows what was typed; adding it would change nothing. */
+  get allowed(): boolean {
+    const there = addressesIn(this.existing?.origin ?? '');
+    return (
+      there.includes('*') ||
+      addressesIn(this.corsForm.value.origins).every(origin =>
+        there.includes(origin)
+      )
+    );
+  }
+
+  /** Leads to the entry that already allows it. */
+  openExisting(): void {
+    this.corsForm.markAsPristine();
+    this.router.navigate(['../', this.existing?.id], {
+      relativeTo: this.activatedRoute,
+    });
   }
 
   /** One more address for the entry that already has this path. */
@@ -250,15 +331,18 @@ export class DfCorsConfigDetailsComponent
     const error = (err: unknown) =>
       (this.alertMsg = showSaveErrors(this.corsForm, err));
     if (this.corsConfigToEdit) {
+      const saved = { ...this.corsConfigToEdit, ...payload };
       this.corsConfigService
-        .update(this.corsConfigToEdit.id, payload, {
+        .update(saved.id, payload, {
           errorHandling: 'toast-off',
           snackbarSuccess: 'cors.alerts.updateSuccess',
         })
         .subscribe({
           next: () => {
             this.corsForm.markAsPristine();
-            this.onCancel();
+            // Stays, so that what was saved can be tested.
+            this.corsConfigToEdit = saved;
+            this.snackbarService.setPageLabel(this.router.url, saved.origin);
           },
           error,
         });

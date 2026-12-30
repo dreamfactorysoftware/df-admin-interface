@@ -165,7 +165,10 @@
       <summary>{{ 'aauth.try.raw' | transloco }}</summary>
       <div class="raw-body">
         <code class="mono">{{ t.raw }}</code>
-        <df-aa-copy [text]="t.raw" testId="aa-token-copy"></df-aa-copy>
+        <df-copy
+          [text]="t.raw"
+          [name]="'aauth.try.raw' | transloco"
+          testId="aa-token-copy"></df-copy>
       </div>
     </details>
   </article>

@@ -21,7 +21,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { noWhitespaceValidator } from 'src/app/shared/validators/no-whitespace.validator';
@@ -42,7 +42,7 @@ import { DfDisclosureComponent } from '../df-disclosure/df-disclosure.component'
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
     TranslocoPipe,
     DfDisclosureComponent,
   ],

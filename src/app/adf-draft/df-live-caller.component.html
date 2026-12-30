@@ -1,0 +1,292 @@
+<ng-container *ngIf="state() === 'gone' || state() === 'failed'; else known">
+  <h1 class="df-title df-headline" tabindex="-1">
+    {{
+      (state() === 'gone' ? 'draft.live.gone' : 'draft.live.failed') | transloco
+    }}
+  </h1>
+  <a routerLink="/home" class="act">{{ 'nav.home.nav' | transloco }}</a>
+</ng-container>
+
+<ng-template #known>
+  <h2 *ngIf="several; else title">
+    <ng-container [ngTemplateOutlet]="sentenceOfIt"></ng-container>
+  </h2>
+  <ng-template #title>
+    <h1 class="df-title df-headline" tabindex="-1" data-testid="live-title">
+      <ng-container [ngTemplateOutlet]="sentenceOfIt"></ng-container>
+    </h1>
+  </ng-template>
+  <ng-template #sentenceOfIt>
+    <df-sentence
+      *ngIf="words().length; else wait"
+      [words]="words()"
+      [mark]="mark()"
+      [quiet]="true"></df-sentence>
+    <ng-template #wait>{{ 'nav.home.live.header' | transloco }}</ng-template>
+  </ng-template>
+  <p class="sub" role="status" data-testid="live-result">
+    {{
+      state() === 'off'
+        ? ('draft.live.off' | transloco)
+        : trying() || state() === 'wait'
+          ? ('draft.live.trying' | transloco)
+          : result()
+    }}
+  </p>
+  <details
+    *ngIf="tried().length && !trying()"
+    class="told"
+    data-testid="live-told">
+    <summary>{{ 'draft.live.told' | transloco }}</summary>
+    <p *ngFor="let line of told(); trackBy: byIndex">{{ line }}</p>
+    <p *ngIf="refusedWith() as status">
+      <df-status-meaning [status]="status"></df-status-meaning>
+    </p>
+    <p *ngIf="untold() as line">{{ line }}</p>
+    <a
+      class="act"
+      [routerLink]="seeCalls().path"
+      [queryParams]="seeCalls().query"
+      >{{ 'draft.live.see' | transloco }}</a
+    >
+  </details>
+  <df-caller-values
+    *ngIf="state() === 'ready'"
+    class="small stored"
+    [who]="whose()"
+    [shared]="false"
+    cover
+    (changed)="coveredNow()"></df-caller-values>
+  <div class="body" *ngIf="state() !== 'wait'">
+    <section *ngIf="agentServer() as address" class="part">
+      <h3>{{ 'draft.agent.title' | transloco }}</h3>
+      <a mat-flat-button color="primary" [routerLink]="address"
+        ><df-named
+          key="draft.agent.connect"
+          [names]="{ who: caller()?.name }"></df-named
+      ></a>
+    </section>
+
+    <section *ngIf="call()" class="part" data-testid="live-call">
+      <h3>{{ 'draft.live.call' | transloco }}</h3>
+      <pre class="df-code" tabindex="0">{{ callShown() }}</pre>
+      <div class="actions">
+        <button
+          *ngIf="!agentServer(); else framed"
+          mat-flat-button
+          color="primary"
+          type="button"
+          data-testid="live-call-copy"
+          (click)="copyCall()">
+          {{
+            (copied() === 'call' ? 'draft.copied' : 'draft.live.copyCall')
+              | transloco
+          }}
+        </button>
+        <ng-template #framed>
+          <button
+            mat-stroked-button
+            type="button"
+            data-testid="live-call-copy"
+            (click)="copyCall()">
+            {{
+              (copied() === 'call' ? 'draft.copied' : 'draft.live.copyCall')
+                | transloco
+            }}
+          </button>
+        </ng-template>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="live-key-copy"
+          (click)="copyKey()">
+          {{
+            (copied() === 'key' ? 'draft.copied' : 'draft.live.copyKey')
+              | transloco
+          }}
+        </button>
+        <a
+          *ngIf="record() as door"
+          class="act"
+          [routerLink]="door.path"
+          [queryParams]="door.query"
+          >{{ 'draft.live.record' | transloco }}</a
+        >
+        <button
+          type="button"
+          class="act"
+          data-testid="live-web"
+          [attr.aria-expanded]="web()"
+          (click)="web.set(!web())">
+          {{ 'draft.live.web' | transloco }}
+        </button>
+      </div>
+      <div *ngIf="web()" class="link" data-testid="live-web-address">
+        <h4>{{ 'draft.live.webCode' | transloco }}</h4>
+        <p>{{ 'giveAccess.texts.where.try' | transloco }}</p>
+        <pre class="df-code" tabindex="0" data-testid="live-web-code">{{
+          codeShown()
+        }}</pre>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="live-web-copy"
+          (click)="copyCode()">
+          {{
+            (copied() === 'code' ? 'draft.copied' : 'draft.live.copyCode')
+              | transloco
+          }}
+        </button>
+        <df-page-address
+          [service]="webApi()"
+          [keyId]="keyId()"></df-page-address>
+      </div>
+    </section>
+
+    <section class="part" data-testid="live-answer" *ngIf="call()">
+      <h3 #comes tabindex="-1">{{ 'draft.live.comes' | transloco }}</h3>
+      <button
+        *ngIf="state() === 'ready' && !tried().length && !trying() && triable()"
+        mat-stroked-button
+        type="button"
+        data-testid="live-try"
+        (click)="comes.focus(); tryAgain()">
+        {{ 'draft.live.try' | transloco }}
+      </button>
+      <div class="answer" *ngFor="let one of rows(); trackBy: byIndex">
+        <h4 class="df-name">{{ one.table }}</h4>
+        <div class="scroll" *ngIf="one.answer?.rows?.length; else none">
+          <table>
+            <thead>
+              <tr>
+                <th
+                  *ngFor="let name of one.answer!.columns"
+                  scope="col"
+                  class="df-name">
+                  {{ name }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td *ngFor="let cell of one.answer!.rows[0]; index as i">
+                  <df-arrives
+                    [value]="arrives(one, i)"
+                    [chars]="11"></df-arrives>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #none
+          ><p class="small quiet">
+            {{ 'draft.live.noRows' | transloco }}
+          </p></ng-template
+        >
+      </div>
+      <div class="legend" *ngIf="legend().length">
+        <p *ngFor="let text of legend(); trackBy: byIndex">{{ text }}</p>
+      </div>
+      <p *ngIf="paidFor() as api" class="small cost" data-testid="live-costs">
+        {{ 'draft.live.costs' | transloco: { api } }}
+        <button
+          *ngIf="untried().length"
+          type="button"
+          class="act"
+          (click)="tryAgain(true)">
+          {{ 'draft.live.tryPaid' | transloco }}
+        </button>
+      </p>
+    </section>
+
+    <section
+      *ngIf="state() === 'ready' && secret()"
+      class="part"
+      data-testid="live-forbidden">
+      <h3>{{ 'draft.live.forbidden' | transloco }}</h3>
+      <df-try-forbidden
+        [keyId]="keyId()"
+        [apiKey]="secret()"></df-try-forbidden>
+    </section>
+
+    <df-live-question
+      *ngIf="question() as open"
+      [api]="open.api"
+      [table]="open.table"
+      [caller]="who()"
+      [who]="caller()?.name ?? ''"
+      [columns]="open.columns"
+      (kept)="decided()"
+      [made]="notes?.saved?.question ?? null"
+      [asked]="notes?.asked ?? ''"></df-live-question>
+
+    <section class="part others">
+      <h3>{{ 'draft.live.others' | transloco }}</h3>
+      <p class="quiet">{{ 'draft.live.othersText' | transloco }}</p>
+      <article
+        *ngIf="message() as text; else noText"
+        data-testid="live-message"
+        [attr.aria-label]="'draft.message.title' | transloco"
+        [textContent]="text"></article>
+      <ng-template #noText>
+        <p class="quiet" role="status" data-testid="live-message-lacks">
+          {{
+            'giveAccess.texts.lacks.' +
+              (facts() === null ? 'failed' : 'reading') | transloco
+          }}
+        </p>
+        <button
+          *ngIf="facts() === null"
+          mat-stroked-button
+          type="button"
+          (click)="readText()">
+          {{ 'giveAccess.texts.lacks.again' | transloco }}
+        </button>
+      </ng-template>
+      <!-- The message has a gap for it, so it can go as it is. -->
+      <df-server-address
+        [forOthers]="true"
+        [canLeave]="true"
+        data-testid="live-address"
+        (waits)="server.wait(keyId())"></df-server-address>
+      <div class="actions">
+        <button
+          *ngIf="message()"
+          mat-stroked-button
+          type="button"
+          data-testid="live-copy"
+          (click)="copyMessage()">
+          {{
+            (copied() === 'message' ? 'draft.copied' : 'draft.live.copy')
+              | transloco
+          }}
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="live-file"
+          (click)="saveFile()">
+          {{ 'draft.live.file' | transloco }}
+        </button>
+      </div>
+      <div class="link" *ngIf="links.on()" data-testid="live-link">
+        <h4>{{ 'draft.link.title' | transloco }}</h4>
+        <df-key-link
+          [keyId]="keyId()"
+          [secret]="secret()"
+          [person]="receiver()">
+          <ng-container costs>
+            <df-charged-rows
+              *ngFor="let api of chargedApis(); trackBy: byIndex"
+              [serviceId]="api.id"
+              [label]="api.label"
+              [titled]="false"></df-charged-rows>
+          </ng-container>
+        </df-key-link>
+        <df-key-link-list
+          [keyId]="keyId()"
+          [replaceable]="false"></df-key-link-list>
+      </div>
+    </section>
+  </div>
+</ng-template>

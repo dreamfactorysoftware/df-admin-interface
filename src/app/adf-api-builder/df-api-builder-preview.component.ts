@@ -29,13 +29,16 @@ export interface ApiBuilderPreviewTrace {
   ],
   template: `
     <div class="preview-heading">
-      <code>{{ routeLabel }}</code>
+      <code *ngIf="canPreview; else notYet">{{ routeLabel }}</code>
+      <ng-template #notYet
+        ><span>{{ routeLabel }}</span></ng-template
+      >
       <button
         mat-stroked-button
         type="button"
         [disabled]="!canPreview || previewing"
         (click)="previewRequested.emit()">
-        {{ previewResult ? 'Refresh' : 'Preview' }}
+        {{ previewResult ? 'Preview again' : 'Preview' }}
       </button>
     </div>
 
@@ -62,11 +65,13 @@ export interface ApiBuilderPreviewTrace {
   `,
   styles: [
     `
+      @use '../../styles/screens' as *;
+
       :host {
         position: sticky;
-        top: var(--df-space-4);
+        top: var(--df-gap-item);
         display: grid;
-        gap: var(--df-space-3);
+        gap: var(--df-gap-item);
         align-self: start;
         min-width: 0;
       }
@@ -74,24 +79,20 @@ export interface ApiBuilderPreviewTrace {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: var(--df-space-3);
+        gap: var(--df-gap-item);
       }
       code {
         min-width: 0;
-        font-family: var(--df-font-mono);
-        font-size: var(--df-font-size-xs);
         overflow-wrap: anywhere;
       }
       pre {
-        max-height: 480px;
+        max-height: var(--df-scroll);
       }
       p {
         margin: 0;
         color: var(--df-text-2);
       }
       ul {
-        display: grid;
-        gap: var(--df-space-3);
         margin: 0;
         padding: 0;
         list-style: none;
@@ -100,13 +101,14 @@ export interface ApiBuilderPreviewTrace {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--df-space-1) var(--df-space-3);
+        gap: var(--df-gap-word) var(--df-gap-item);
+        padding-block: var(--df-gap-word);
         color: var(--df-text-2);
       }
       li p {
         flex-basis: 100%;
       }
-      @media (max-width: 1100px) {
+      @include beside {
         :host {
           position: static;
         }

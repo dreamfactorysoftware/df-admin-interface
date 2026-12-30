@@ -47,13 +47,14 @@ describe('DfCallersService', () => {
   const read = (name: string) =>
     http.expectOne(r => r.url === `/api/v2/system/${name}`);
 
-  function answer(without: string[] = []) {
+  function answer(without: string[] = [], created_date?: string) {
     const app = (id: number, name: string, role_id: number | null) => ({
       id,
       name,
       api_key: `key-${id}`,
       is_active: true,
       role_id,
+      created_date,
     });
     const access = (service_id: number | null, component: string) => ({
       service_id,
@@ -87,6 +88,18 @@ describe('DfCallersService', () => {
       },
       service: { resource: [{ id: 10, name: 'claims' }] },
       access_usage: usage(),
+      limit: {
+        resource: [
+          {
+            type: 'instance.role',
+            role_id: 2,
+            rate: 60,
+            period: 'minute',
+            is_active: true,
+          },
+          { type: 'instance', role_id: null, rate: 9, is_active: true },
+        ],
+      },
     };
     for (const [name, body] of Object.entries(bodies)) {
       const request = read(name);
@@ -113,13 +126,28 @@ describe('DfCallersService', () => {
       lastUsedAt: new Date('2026-12-24T23:14:52Z'),
       topServices: [{ service: 'claims', requests: 59 }],
       usageKnown: true,
+      limits: [{ rate: 60, period: 'minute' }],
     });
+    expect(callers[2].limits).toEqual([]);
     // No record of its use is not the same as never used.
     expect(callers[0]).toMatchObject({
       rows: [],
       calls: null,
       neverUsed: false,
       usageKnown: false,
+    });
+  });
+
+  it('keeps the calls of an earlier key with its number out', () => {
+    let callers: Caller[] = [];
+    service.all().subscribe(all => (callers = all));
+    answer([], '2026-12-25 08:00:00');
+    expect(callers[1]).toMatchObject({
+      calls: 0,
+      lastUsedAt: null,
+      lastStatus: null,
+      topServices: [],
+      usageKnown: true,
     });
   });
 
@@ -181,5 +209,52 @@ describe('DfCallersService', () => {
     expect(calls).toEqual([60, 61]);
     sub.unsubscribe();
     jest.advanceTimersByTime(4000);
+  });
+
+  it('has the name of the agent for a key that was made with it', () => {
+    let callers: Caller[] = [];
+    const keys = {
+      resource: [
+        {
+          id: 7,
+          name: 'agent:3',
+          api_key: 'k',
+          is_active: true,
+          role_id: null,
+        },
+        {
+          id: 8,
+          name: 'agent:9',
+          api_key: 'k',
+          is_active: true,
+          role_id: null,
+        },
+      ],
+    };
+    const show = () => callers.map(({ name, agentId }) => [name, agentId]);
+    const others = () =>
+      ['role', 'service', 'access_usage', 'limit'].forEach(name =>
+        read(name).flush({ resource: [] }, JSON_TYPE)
+      );
+    const agents = () => http.expectOne(r => r.url === '/api/v2/agents/agents');
+
+    service.all().subscribe(all => (callers = all));
+    read('app').flush(keys, JSON_TYPE);
+    others();
+    agents().flush({ resource: [{ id: 3, name: 'Helper' }] }, JSON_TYPE);
+    expect(show()).toEqual([
+      ['Helper', 3],
+      ['agent:9', 9],
+    ]);
+
+    // Without the agents, the name that the server gave.
+    service.all(true).subscribe(all => (callers = all));
+    read('app').flush(keys, JSON_TYPE);
+    others();
+    agents().flush(null, { status: 404, statusText: 'Not Found' });
+    expect(show()).toEqual([
+      ['agent:3', 3],
+      ['agent:9', 9],
+    ]);
   });
 });

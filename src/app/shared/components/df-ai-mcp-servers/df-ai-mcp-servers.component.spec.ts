@@ -5,8 +5,12 @@ import {
 } from '@angular/common/http/testing';
 import { FormControl, FormGroup } from '@angular/forms';
 import { Route, provideRouter } from '@angular/router';
+import { TranslocoTestingModule, Translation } from '@ngneat/transloco';
 import { routes } from 'src/app/routes';
 import { DfAiMcpServersComponent } from './df-ai-mcp-servers.component';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const EN: Translation = require('src/assets/i18n/en.json');
 
 /** Follow a URL through the app's route table, one static segment at a
  *  time, and return the routes it passes. */
@@ -30,7 +34,15 @@ describe('DfAiMcpServersComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [DfAiMcpServersComponent, HttpClientTestingModule],
+      imports: [
+        DfAiMcpServersComponent,
+        HttpClientTestingModule,
+        TranslocoTestingModule.forRoot({
+          langs: { en: EN },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+          preloadLangs: true,
+        }),
+      ],
       providers: [provideRouter([])],
     });
     fixture = TestBed.createComponent(DfAiMcpServersComponent);
@@ -62,8 +74,8 @@ describe('DfAiMcpServersComponent', () => {
 
   // Regression: the link went to /api-connections/api-types/database, the
   // database service list, which cannot create an MCP service.
-  it('links "Create MCP server" to the MCP create page', () => {
-    expect(createLink().textContent).toContain('Create MCP server');
+  it('links "Connect an AI agent" to the MCP create page', () => {
+    expect(createLink().textContent).toContain('Connect an AI agent');
     expect(createLink().getAttribute('href')).toBe('/ai/mcp/create');
   });
 

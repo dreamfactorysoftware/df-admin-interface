@@ -1,3 +1,5 @@
+@use './screens' as *;
+
 /* ============================================================
    Design tokens. The only place colours are defined.
    Light on :root, dark on .dark-theme, phosphor on top of dark.
@@ -12,7 +14,6 @@
   /* text */
   --df-text: #141414;
   --df-text-2: #5c5c59;
-  --df-text-muted: #5c5c59;
   --df-text-faint: #666662;
 
   /* surfaces */
@@ -26,7 +27,6 @@
 
   /* hairlines */
   --df-border: #d4d4d0;
-  --df-border-2: #e4e4e0;
   --df-border-strong: #898984; /* inputs: 3:1 on every surface */
 
   /* ink as accent */
@@ -38,27 +38,14 @@
 
   /* states: text shades pass AA, the led shades are for lights only */
   --df-success: #0a773b;
-  --df-success-border: rgba(15, 157, 79, 0.4);
   --df-danger: #bf380a;
   --df-danger-soft: rgba(255, 79, 18, 0.09);
-  --df-danger-border: rgba(255, 79, 18, 0.45);
   --df-warning: #86611a;
-  --df-warning-soft: rgba(224, 177, 42, 0.16);
-  --df-warning-border: rgba(168, 123, 34, 0.5);
   --df-led-on: #17b35c;
   --df-led-open: #ff4f12;
   --df-led-busy: #e0b12a;
   --df-led-off: #b9b9b4;
   --df-led-housing: #dcdcd8;
-
-  /* shell */
-  --df-shell-bg: #f0f0ef;
-  --df-shell-border: #d4d4d0;
-  --df-shell-text: #141414;
-  --df-shell-text-2: #5c5c59;
-  --df-shell-text-muted: #6b6b67;
-  --df-shell-hover: rgba(20, 20, 20, 0.045);
-  --df-shell-active-bg: rgba(20, 20, 20, 0.08);
 
   /* categories: brand accent sets (accent on tint) */
   --df-tint-build-fg: #3d5a7a;
@@ -73,13 +60,6 @@
   --df-verb-patch: #5f5888;
   --df-verb-delete: #bf380a;
 
-  /* data masking tiers */
-  --df-mask-restricted: #141414;
-  --df-mask-identity: #a34632;
-  --df-mask-quasi: #3d5a7a;
-  --df-mask-free-text: #2c7471;
-  --df-mask-clear: var(--df-border);
-
   /* JSON on the black code panel */
   --df-json-key: #ffffff;
   --df-json-string: #a9c9b6;
@@ -91,34 +71,50 @@
   --df-font: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --df-font-mono:
     'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  --df-font-size-2xs: 11px; /* mono labels */
-  --df-font-size-xs: 12px; /* buttons, meta */
-  --df-font-size-sm: 14px; /* body, table cells, fields */
-  --df-font-size-md: 15px;
-  --df-font-size-lg: 18px; /* card titles */
-  --df-font-size-xl: 22px; /* values, section titles */
-  --df-font-size-2xl: 32px; /* page title */
-  --df-lh-tight: 1.15;
-  --df-lh-base: 1.45;
-  --df-font-weight-medium: 500;
-  --df-tracking-tight: -0.02em;
-  --df-tracking-eyebrow: 0.05em;
 
-  /* space: 4px base */
-  --df-space-1: 4px;
-  --df-space-2: 8px;
-  --df-space-3: 12px;
-  --df-space-4: 16px;
-  --df-space-5: 24px;
-  --df-space-6: 32px;
-  --df-space-8: 48px;
-  --df-row-height: 44px;
-  --df-field-height: 40px;
-  --df-control-height: 34px;
+  /* Each step has one use. Each token carries size and line together:
+     font: var(--df-type-body). In rem (1rem is 10px at the usual setting), so
+     the text size somebody sets in the browser counts. */
+  --df-type-label: 500 1.2rem/1.6rem var(--df-font-mono); /* capitals: buttons */
+  --df-type-small: 400 1.3rem/1.6rem var(--df-font); /* labels, column heads */
+  --df-type-note: 400 1.3rem/2rem var(--df-font); /* small text that runs on */
+  --df-type-code: 400 1.3rem/2rem var(--df-font-mono);
+  --df-type-body: 400 1.5rem/2rem var(--df-font);
+  --df-type-field: var(--df-type-body); /* what is typed */
+  --df-type-lead: 400 1.8rem/2.4rem var(--df-font);
+  --df-type-section: 400 2.2rem/2.8rem var(--df-font); /* h2, dialog title */
+  --df-type-page: 400 3.2rem/4rem var(--df-font); /* page title */
+  --df-type-sentence: 400 4.4rem/5.2rem var(--df-font); /* on top of a page */
+  --df-tracking-section: -0.01em; /* section; from page upwards -0.02em */
+  --df-tracking-page: -0.02em;
+  --df-tracking-label: 0.04em; /* capitals */
+
+  /* space, by what it stands between */
+  --df-gap-word: 4px; /* label and field, name and note */
+  --df-gap-control: 8px; /* framed controls side by side, icon and word */
+  --df-inset: 12px; /* text and the edge of its control, menu or bar */
+  --df-gap-item: 16px; /* columns, words to press, fields, heading and content */
+  --df-gap-block: 24px; /* title and page, form and its buttons, edge of a dialog */
+  --df-gap-section: 40px; /* sections, foot of the page */
+  --df-page-edge: 48px; /* window and page, left and right */
+
+  /* heights and widths */
+  --df-control: 36px; /* button, field, select, joined buttons, menu item */
+  --df-control-word: 24px; /* a word to press */
+  --df-row: 44px; /* at least, line included */
+  --df-row-dense: 32px; /* only where lines are compared */
+  --df-row-fit: 3px; /* above and below: 36 fits into 44, 24 into 32 */
+  --df-head: 36px; /* head of a table */
+  --df-label: calc(1.6rem + var(--df-gap-word)); /* the name above a field */
+  --df-measure: 720px; /* text and forms */
+  --df-field-s: 160px;
+  --df-field-m: 240px;
+  --df-field-l: 360px;
+  --df-scroll: min(60vh, 480px); /* a long thing, then it scrolls */
 
   /* shape: flat, hairline, nearly square */
-  --df-radius: 4px;
-  --df-radius-sm: 2px;
+  --df-radius: 4px; /* what floats */
+  --df-radius-sm: 2px; /* controls; everything else 0 */
   --df-shadow-overlay: 0 12px 32px rgba(20, 20, 20, 0.14);
 
   /* motion */
@@ -128,13 +124,19 @@
   --df-ease-emphasized: cubic-bezier(0.6, 0, 0.2, 1);
 
   --df-skeleton-bg: rgba(20, 20, 20, 0.07);
+
+  /* a covered value, and a draft */
+  --df-cover: #141414;
+  --df-cover-text: #f0f0ef;
+  --df-cover-edge: #141414;
+  --df-hatch: #898984;
+  --df-draft-edge: #141414;
 }
 
 .dark-theme {
   color-scheme: dark;
   --df-text: #ffffff;
   --df-text-2: #a9a9a4;
-  --df-text-muted: #a9a9a4;
   --df-text-faint: #9e9e99;
   --df-bg: #141414;
   --df-surface: #1e1e1c;
@@ -144,7 +146,6 @@
   --df-code-bg: #0c0c0b;
   --df-code-text: #f0f0ef;
   --df-border: #34342f;
-  --df-border-2: #2a2a27;
   --df-border-strong: #6e6e69;
   --df-accent: #ffffff;
   --df-accent-strong: #ffffff;
@@ -152,23 +153,12 @@
   --df-accent-contrast: #141414;
   --df-accent-soft: rgba(255, 255, 255, 0.1);
   --df-success: #3ddc84;
-  --df-success-border: rgba(61, 220, 132, 0.4);
   --df-danger: #ff7a4a;
   --df-danger-soft: rgba(255, 79, 18, 0.14);
-  --df-danger-border: rgba(255, 79, 18, 0.5);
   --df-warning: #e0b12a;
-  --df-warning-soft: rgba(224, 177, 42, 0.13);
-  --df-warning-border: rgba(224, 177, 42, 0.4);
   --df-led-on: #3ddc84;
   --df-led-off: #4a4a45;
   --df-led-housing: #2e2e2b;
-  --df-shell-bg: #141414;
-  --df-shell-border: #34342f;
-  --df-shell-text: #ffffff;
-  --df-shell-text-2: #a9a9a4;
-  --df-shell-text-muted: #8f8f8a;
-  --df-shell-hover: rgba(255, 255, 255, 0.05);
-  --df-shell-active-bg: rgba(255, 255, 255, 0.1);
   --df-tint-build-fg: #adbfd2;
   --df-tint-system-fg: #dcc48f;
   --df-tint-ai-fg: #a9c9b6;
@@ -178,12 +168,13 @@
   --df-verb-put: #dcc48f;
   --df-verb-patch: #bcb7d4;
   --df-verb-delete: #ff7a4a;
-  --df-mask-restricted: #ffffff;
-  --df-mask-identity: #dfb3a4;
-  --df-mask-quasi: #adbfd2;
-  --df-mask-free-text: #a3cbc8;
   --df-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.5);
   --df-skeleton-bg: rgba(255, 255, 255, 0.07);
+  --df-cover: #000000;
+  --df-cover-text: #f0f0ef;
+  --df-cover-edge: #7c7c76;
+  --df-hatch: #7c7c76;
+  --df-draft-edge: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -193,16 +184,27 @@
   }
 }
 
-/* Fingers need 44px. Every control takes its height from these two. */
-@media (pointer: coarse), (max-width: 599px) {
+@include narrow {
   :root {
-    --df-field-height: 44px;
-    --df-control-height: 44px;
+    --df-page-edge: 24px;
   }
 }
 
-@media (max-width: 900px) {
+@include phone {
   :root {
-    --df-font-size-2xl: 26px;
+    --df-page-edge: 16px;
+    --df-type-page: 400 2.8rem/3.6rem var(--df-font);
+    --df-type-sentence: 400 3.2rem/4rem var(--df-font);
+  }
+}
+
+/* Fingers need 44px. Every control takes its height from these. */
+@include touch {
+  :root {
+    --df-type-field: 400 1.6rem/2rem var(--df-font); /* below 16px a phone zooms */
+    --df-control: 44px;
+    --df-control-word: 44px;
+    --df-row-dense: 44px;
+    --df-head: 44px;
   }
 }

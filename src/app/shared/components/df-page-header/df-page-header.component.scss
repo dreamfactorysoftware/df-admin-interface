@@ -3,10 +3,10 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--df-space-2);
-  margin-bottom: var(--df-space-5);
+  gap: var(--df-gap-control);
+  margin-bottom: var(--df-gap-block);
 }
 
 .page-header__tabs:has(> *) {
-  margin-bottom: var(--df-space-5);
+  margin-bottom: var(--df-gap-block);
 }

@@ -3,10 +3,24 @@ import {
   AccessSettings,
   GrantDuration,
 } from '../adf-data-masking/data-masking.types';
-import { MaskFormat } from '../adf-data-masking/data-masking.catalog';
-import { PersonalColumn, SeenCaller } from '../adf-data-masking/masking-impact';
+import { MaskFormat, classDef } from '../adf-data-masking/data-masking.catalog';
+import {
+  CallerKind,
+  NOTHING_MASKS,
+  ReadColumn,
+  RealValues,
+  ValuesCaller,
+  readersOf,
+} from '../shared/access/real-values';
+import { sideOf } from '../shared/access/values-state';
+import type { ValuesDialogData } from '../shared/access/df-values-dialog.component';
+import type { RehearsalRequest } from '../shared/rehearsal/rehearsal.types';
 import { MaskingFacts } from '../adf-data-masking/masking-impact.service';
-import { BaselineControl, BaselineDetail } from './compliance.types';
+import {
+  BaselineChange,
+  BaselineControl,
+  BaselineDetail,
+} from './compliance.types';
 
 /** Settings of the server itself: this interface cannot change them. */
 const ON_SERVER = [
@@ -14,6 +28,7 @@ const ON_SERVER = [
   'platform.session_ttl',
   'platform.debug',
   'platform.log_retention',
+  'platform.request_log_retention',
   'platform.audit',
   'platform.root_admin',
 ];
@@ -28,6 +43,96 @@ export const OWN_FIX = [
   'access.roles_restricted',
   'masking.format',
 ];
+
+/** They are set for later while new keys get real values. */
+const AFTER_NEW_KEYS = [
+  'masking.mode',
+  'masking.format',
+  'access.ai',
+  'access.roles_restricted',
+  'platform.root_admin',
+];
+export const ADMIN_CHECKS = ['access.admins_all', 'access.grant_expiry'];
+
+const strict = ({ class: kind, gets, waits }: ReadColumn) =>
+  gets === 'real' && !waits && (!kind || classDef(kind)?.tier === 'restricted');
+
+/**
+ * The question on Data masking that comes first for this check, where the
+ * server sets values caller by caller. Null: its own setting is next, or the
+ * check is about something else.
+ */
+export function firstQuestion(
+  { id, code }: BaselineControl,
+  values: RealValues | null | undefined
+): ValuesDialogData | null {
+  if (!values?.byColumn) return null;
+  const real = values.callers.filter(c => sideOf(c) === 'real');
+  const mask = (caller?: ValuesCaller): ValuesDialogData | null =>
+    caller
+      ? {
+          caller: { kind: caller.kind, id: caller.id, name: caller.name },
+          to: 'masked',
+        }
+      : null;
+  // What is set for admins counts whatever new keys get.
+  if (ADMIN_CHECKS.includes(id) && code !== 'too_long') {
+    return mask(real.find(({ kind }) => kind === 'admins'));
+  }
+  if (AFTER_NEW_KEYS.includes(id) && values.newKeys === 'real') {
+    const both =
+      id === 'access.ai' && real.some(({ kind }) => kind === 'agent_as_admin');
+    return { defaults: both ? 'both' : 'newKeys', to: 'masked' };
+  }
+  if (code !== 'some_columns') return null;
+  if (id === 'access.ai') {
+    return mask(real.find(({ kind }) => /^agent/.test(kind)));
+  }
+  return id === 'access.roles_restricted'
+    ? mask(
+        real.find(
+          c =>
+            c.roleId !== null &&
+            c.reads.some(({ columns }) => columns.some(strict))
+        )
+      )
+    : null;
+}
+
+/** What Apply sets, and nobody notices before new keys get masked values. */
+const waitsForNewKeys = ({ id }: BaselineChange) =>
+  /^(ai|admins_mode|role|format|grant)/.test(id);
+
+/** The changes that count only once new keys get masked values. */
+export const countLater = (
+  changes: BaselineChange[],
+  values: RealValues | null | undefined
+): BaselineChange[] =>
+  values?.byColumn && values.newKeys === 'real'
+    ? changes.filter(waitsForNewKeys)
+    : [];
+
+/** What puts the setting of a fix back; null where that cannot be said. */
+export function backTo(
+  fix: CheckFix,
+  access: AccessSettings | null
+): AccessPatch | null {
+  const patch = fix.access;
+  if (!access || !patch || fix.masks?.length || patch.admins?.grants) {
+    return null;
+  }
+  return {
+    ...(patch.ai && { ai: access.ai }),
+    ...(patch.admins && { admins: { mode: access.admins.mode } }),
+    ...(patch.roles && {
+      roles: patch.roles.flatMap(({ roleId }) =>
+        access.roles
+          .filter(r => r.roleId === roleId)
+          .map(({ enabled, scope }) => ({ roleId, enabled, scope }))
+      ),
+    }),
+  };
+}
 
 /** One setting, as the dialog says it and as it is sent. */
 export interface CheckFix {
@@ -64,13 +169,36 @@ export function formatChange(
   return (found?.[0] as MaskFormat) ?? null;
 }
 
-const keysOf = (
-  facts: MaskingFacts,
-  which: (c: PersonalColumn, role: string | null) => boolean
+/** The columns such a change of forms is about, as a rehearsal asks for them. */
+export function columnsOf(
+  { masks }: CheckFix,
+  { all }: MaskingFacts
+): NonNullable<RehearsalRequest['columns']> | null {
+  const formats = new Map((masks ?? []).map(m => [m.class, m.format]));
+  const columns = all.flatMap(
+    ({ service, table, column, class: kind, ...c }) =>
+      c.verdict !== 'clear' && kind && formats.has(kind)
+        ? [{ service, table, column, class: kind, format: formats.get(kind) }]
+        : []
+  );
+  return columns.length ? columns : null;
+}
+
+/** Everybody who gets the real value of such a column today, by name. */
+const whoGets = (
+  { values }: MaskingFacts,
+  kinds: CallerKind[] | null,
+  which: (column: ReadColumn, caller: ValuesCaller) => boolean = () => true
 ) =>
-  (facts.impact.callers ?? [])
-    .filter(k => [...k.masked, ...k.real].some(c => which(c, k.roleName)))
-    .map(k => k.name);
+  (values ? readersOf(values) : [])
+    .filter(
+      caller =>
+        (!kinds || kinds.includes(caller.kind)) &&
+        caller.reads.some(({ columns }) =>
+          columns.some(c => c.gets === 'real' && !c.waits && which(c, caller))
+        )
+    )
+    .map(({ name }) => name);
 
 /**
  * What puts this one check right and who notices, or null when no single
@@ -80,25 +208,24 @@ export function checkFix(
   c: BaselineControl,
   d: BaselineDetail,
   facts: MaskingFacts,
-  seen: SeenCaller[],
   formats: Record<string, string>,
   now = Date.now()
 ): CheckFix | null {
-  const access: AccessSettings | null = facts.people.access;
+  const access: AccessSettings | null = facts.access;
   switch (c.id) {
     case 'access.ai':
       return {
         change: 'ai',
         params: {},
         access: { ai: 'masked' },
-        affected: names(seen.filter(s => s.viaAi).map(s => s.name)),
+        affected: names(whoGets(facts, ['agent', 'agent_as_admin'])),
       };
     case 'access.admins_all':
       return {
         change: 'admins',
         params: {},
         access: { admins: { mode: 'selected' } },
-        affected: names(seen.filter(s => s.kind === 'person').map(s => s.name)),
+        affected: names(whoGets(facts, ['admins'])),
       };
     case 'access.grant_expiry': {
       const hours = grantHours(c.title);
@@ -141,10 +268,13 @@ export function checkFix(
           })),
         },
         affected: names(
-          keysOf(
+          whoGets(
             facts,
-            (col, role) =>
-              col.tier === 'restricted' && !!role && roles.includes(role)
+            null,
+            (column, { role }) =>
+              classDef(column.class)?.tier === 'restricted' &&
+              !!role &&
+              roles.includes(role)
           )
         ),
       };
@@ -165,7 +295,16 @@ export function checkFix(
         params: { lines: lines.join(' ') },
         masks,
         affected: names(
-          keysOf(facts, col => masks.some(m => m.class === col.class))
+          readersOf(facts.values ?? NOTHING_MASKS)
+            .filter(({ reads }) =>
+              reads.some(({ columns }) =>
+                columns.some(
+                  c =>
+                    c.gets === 'masked' && masks.some(m => m.class === c.class)
+                )
+              )
+            )
+            .map(({ name }) => name)
         ),
       };
     }

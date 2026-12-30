@@ -150,6 +150,8 @@ export class DfManageLimitsTableComponent extends DfManageTableComponent<LimitTa
       limit,
       offset,
       filter,
+      // As the page opened, so that a row stays where it was.
+      sort: 'name',
       related: LIMIT_RELATIONS,
     });
   }

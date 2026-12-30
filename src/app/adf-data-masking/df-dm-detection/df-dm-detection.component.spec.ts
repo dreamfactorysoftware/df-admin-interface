@@ -1,3 +1,4 @@
+import { provideRealValues } from 'src/app/shared/access/real-values.fixture';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -98,10 +99,12 @@ describe('DfDmDetectionComponent', () => {
       overview: jest.fn(() => of(null)),
       tables: jest.fn(() => of([])),
       columns: jest.fn(() => of([])),
+      activity: jest.fn(() => of({ events: [], hasMore: false })),
     };
     TestBed.configureTestingModule({
       imports: [DfDmDetectionComponent, NoopAnimationsModule, dmTransloco()],
       providers: [
+        provideRealValues(),
         DataMaskingStore,
         { provide: DfDataMaskingApiService, useValue: api },
         {
@@ -243,8 +246,7 @@ describe('DfDmDetectionComponent', () => {
       TestBed.inject(DataMaskingStore)
     );
     // A fixed width (narrower on a small screen): chips never resize it.
-    expect(config.width).toBe('560px');
-    expect(config.maxWidth).toBe('calc(100vw - 32px)');
+    expect(config.width).toBe('720px');
   });
 
   describe('deleting a rule', () => {
@@ -288,7 +290,7 @@ describe('DfDmDetectionComponent', () => {
       expect(data.title).toBe('Delete rule?');
       // It names the rule, then says what stays.
       expect(data.message).toBe(
-        'Column name is emp_ssn\n2 columns it masked stay masked.'
+        'Column name is emp_ssn\n2 columns it covered stay covered.'
       );
       expect(data.extra).toBe('Delete and unmask 1');
       expect(api['deleteRule']).not.toHaveBeenCalled();
@@ -302,7 +304,7 @@ describe('DfDmDetectionComponent', () => {
       expect(data.extra).toBeUndefined();
     });
 
-    it('Delete keeps the columns masked', () => {
+    it('Delete keeps the columns covered', () => {
       fixture.componentInstance.deleteRule(rules[0]);
       expect(api['deleteRule']).toHaveBeenCalledWith(1);
       expect(api['decide']).not.toHaveBeenCalled();
@@ -348,6 +350,7 @@ describe('Create rule inside the page', () => {
     TestBed.configureTestingModule({
       imports: [ShellHostComponent, NoopAnimationsModule, dmTransloco()],
       providers: [
+        provideRealValues(),
         {
           provide: DfDataMaskingApiService,
           useValue: {

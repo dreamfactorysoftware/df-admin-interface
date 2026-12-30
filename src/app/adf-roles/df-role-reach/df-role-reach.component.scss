@@ -1,3 +1,5 @@
+@use '../../../styles/screens' as *;
+
 :host {
   display: block;
 }
@@ -5,9 +7,10 @@
 .head {
   display: flex;
   align-items: center;
-  gap: 4px 16px;
-  min-height: 52px;
-  padding: 0 8px 0 16px;
+  gap: var(--df-gap-word) var(--df-gap-item);
+  min-height: var(--df-row);
+  padding: var(--df-gap-control) 0;
+  box-sizing: border-box;
 }
 .name {
   flex: 0 1 220px;
@@ -17,28 +20,20 @@
 .words {
   flex: 1 1 0;
   min-width: 0;
-  color: var(--df-text-2);
 }
 
+/* Under the words, as it says them table by table. */
 .body {
-  padding: 0 16px 16px;
+  padding: 0 0 var(--df-gap-item);
 }
 .filter {
-  width: min(320px, 100%);
-  margin-bottom: 8px;
-
-  .mat-icon {
-    width: 16px;
-    height: 16px;
-    padding: 0 8px 0 12px;
-    box-sizing: content-box;
-    color: var(--df-text-2);
-  }
+  width: min(var(--df-field-l), 100%);
+  margin-bottom: var(--df-gap-control);
 }
-/* Ten rows and a half, so that it shows there are more. */
+/* Shows that there are more. */
 .scroll {
-  max-width: 720px;
-  max-height: 440px;
+  max-width: var(--df-measure);
+  max-height: var(--df-scroll);
   overflow-y: auto;
 }
 table {
@@ -49,70 +44,91 @@ thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 8px 0;
-  background: var(--df-surface);
-  font: 400 var(--df-font-size-2xs) / 1.4 var(--df-font-mono);
-  letter-spacing: var(--df-tracking-eyebrow);
-  text-transform: uppercase;
+  height: var(--df-head);
+  padding: 0;
+  background: var(--df-bg);
+  /* A border does not stay with a head that sticks. */
+  box-shadow: inset 0 -1px var(--df-text);
+  font: var(--df-type-small);
   color: var(--df-text-2);
 }
 tbody tr {
-  border-top: 1px solid var(--df-border-2);
+  border-bottom: 1px solid var(--df-border);
 }
 tbody th {
-  padding: 0 16px 0 0;
+  padding: var(--df-gap-word) var(--df-gap-item) var(--df-gap-word) 0;
   text-align: left;
   font-weight: 400;
   overflow-wrap: anywhere;
 }
 td {
-  width: 76px;
+  width: 80px;
   text-align: center;
 }
+.dated td {
+  width: 120px;
+  padding-bottom: var(--df-gap-control);
+  vertical-align: top;
+}
+.last,
+.personal,
 .hint {
-  margin-left: 8px;
-  font-size: var(--df-font-size-xs);
   color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.last {
+  display: block;
+}
+.personal {
+  display: block;
+  width: fit-content;
+}
+button.personal {
+  color: var(--df-text-2);
+  font: var(--df-type-note);
+}
+.known {
+  max-width: var(--df-measure);
+  margin: 0 0 var(--df-gap-control);
+}
+.hint,
+.beside {
+  margin-left: var(--df-gap-control);
 }
 .beside {
-  margin-left: 8px;
   color: var(--df-text-2);
 }
 
 p {
-  margin: 12px 0 0;
+  margin: var(--df-gap-item) 0 0;
   color: var(--df-text-2);
 }
 .none {
   margin: 0;
 }
 .add {
-  width: min(320px, 100%);
-  margin-top: 16px;
+  width: min(var(--df-field-l), 100%);
+  margin-top: var(--df-gap-item);
 }
 
-@media (max-width: 599px) {
+@include phone {
   .head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 0 4px;
-    padding: 6px 4px 12px 12px;
+    gap: 0 var(--df-gap-item);
   }
   .words {
     grid-row: 2;
     grid-column: 1 / -1;
   }
-  .body {
-    padding: 0 12px 12px;
-  }
-  thead th {
-    letter-spacing: 0;
-  }
   tbody th {
-    padding: 6px 8px 6px 0;
+    padding-right: var(--df-gap-control);
   }
   td {
     width: 48px;
+  }
+  .dated td {
+    width: 58px;
   }
   .hint {
     display: block;

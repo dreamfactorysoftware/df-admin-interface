@@ -60,23 +60,23 @@
         [activeId]="activeSession?.id ?? null"
         [loading]="loadingSessions"
         (newSession)="newChat()"
-        (select)="openSession($event.id)"
+        (picked)="openSession($event.id)"
         (delete)="deleteSession($event)"></df-chat-session-list>
     </div>
 
     <section class="chat__main" aria-label="Conversation">
       <div class="chat__top">
         <button
-          mat-stroked-button
+          mat-button
           type="button"
           class="chat__back"
           (click)="listOpen = true">
           All chats
         </button>
-        <span *ngIf="dataScope.length > 0"
+        <span class="chat__scope" *ngIf="dataScope.length > 0"
           >Reads
           <ng-container *ngFor="let svc of dataScope; let last = last"
-            ><code>{{ svc }}</code
+            ><span class="df-name">{{ svc }}</span
             >{{ last ? '' : ', ' }}</ng-container
           >
         </span>

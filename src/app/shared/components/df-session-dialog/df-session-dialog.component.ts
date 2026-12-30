@@ -80,16 +80,16 @@ import { DfPasswordToggleComponent } from '../df-password-toggle/df-password-tog
           }}</mat-error>
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
+      <mat-dialog-actions>
+        <button mat-flat-button color="primary" type="submit">
+          {{ 'userManagement.login' | transloco }}
+        </button>
         <button
           mat-button
           mat-dialog-close
           type="button"
           data-testid="session-other-way">
           {{ 'session.otherWay' | transloco }}
-        </button>
-        <button mat-flat-button color="primary" type="submit">
-          {{ 'userManagement.login' | transloco }}
         </button>
       </mat-dialog-actions>
     </form>
@@ -98,11 +98,7 @@ import { DfPasswordToggleComponent } from '../df-password-toggle/df-password-tog
     `
       .fields.mat-mdc-dialog-content {
         display: grid;
-        gap: 4px;
-        padding-top: 8px;
-      }
-      df-alert {
-        margin-bottom: 12px;
+        gap: var(--df-gap-item);
       }
     `,
   ],

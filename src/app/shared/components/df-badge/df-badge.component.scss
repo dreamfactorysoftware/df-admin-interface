@@ -1,27 +1,10 @@
 .df-badge {
-  align-items: center;
-  color: var(--df-text);
   display: inline-flex;
-  font-size: var(--df-font-size-xs);
-  gap: 6px;
-  line-height: 1.4;
+  align-items: center;
+  gap: var(--df-gap-control);
   vertical-align: middle;
   white-space: nowrap;
 }
-
 .df-badge--neutral {
   color: var(--df-text-2);
-}
-
-// Without a light the word itself carries the state.
-.df-badge:not(:has(.df-badge__dot)) {
-  &.df-badge--success {
-    color: var(--df-success);
-  }
-  &.df-badge--warning {
-    color: var(--df-warning);
-  }
-  &.df-badge--danger {
-    color: var(--df-danger);
-  }
 }

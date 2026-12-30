@@ -1,31 +1,58 @@
-@use '../../adf-data-masking/dm-controls' as *;
+@use '../../../styles/screens' as *;
+
+.back {
+  margin-bottom: var(--df-gap-block);
+}
 
 .bar {
   display: flex;
-  gap: var(--df-space-2);
-  justify-content: space-between;
-  margin-bottom: var(--df-space-5);
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control);
+  margin-bottom: var(--df-gap-block);
+}
+
+.api {
+  width: var(--df-field-m);
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .page {
-  max-width: 880px;
+  > :not(.sheet) {
+    max-width: 960px; // design: tables, as wide as the paper takes them
+  }
+}
+
+.missing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--df-gap-control) var(--df-gap-item);
+  margin-bottom: var(--df-gap-block);
+
+  p {
+    margin: 0;
+  }
 }
 
 .title {
-  font-size: var(--df-font-size-2xl);
-  line-height: 1.2;
-  margin: 0 0 var(--df-space-2);
+  font: var(--df-type-section);
+  margin: 0 0 var(--df-gap-control);
 }
 
 .scope {
   color: var(--df-text-2);
-  margin: 0 0 var(--df-space-5);
-  max-width: 72ch;
+  margin: 0 0 var(--df-gap-block);
+  max-width: var(--df-measure);
 }
 
-.facts {
+.facts,
+.short {
   display: grid;
-  gap: var(--df-space-1) var(--df-space-4);
+  gap: var(--df-gap-control) var(--df-gap-item);
   grid-template-columns: 128px minmax(0, 1fr);
   margin: 0;
 
@@ -40,23 +67,32 @@
 }
 
 section {
-  margin-top: var(--df-space-6);
+  margin-top: var(--df-gap-section);
+}
+
+// Everything after it only backs it up.
+.first section {
+  margin-top: var(--df-gap-block);
+}
+
+.after {
+  margin-top: var(--df-gap-control);
 }
 
 h3 {
   break-after: avoid;
-  font-size: var(--df-font-size-lg);
-  margin: 0 0 var(--df-space-2);
+  font: var(--df-type-lead);
+  letter-spacing: 0;
+  margin: 0 0 var(--df-gap-control);
 }
 
 p {
-  margin: 0 0 var(--df-space-3);
-  max-width: 76ch;
+  margin: 0 0 var(--df-gap-control);
+  max-width: var(--df-measure);
 }
 
 table {
   border-collapse: collapse;
-  border-top: 1px solid var(--df-border);
   width: 100%;
 }
 
@@ -64,14 +100,34 @@ th,
 td {
   border-bottom: 1px solid var(--df-border);
   font-weight: 400;
-  overflow-wrap: anywhere;
-  padding: var(--df-space-2) var(--df-space-3) var(--df-space-2) 0;
+  // A narrow column keeps its words whole; only long names of columns break.
+  overflow-wrap: break-word;
+  padding: var(--df-gap-control) var(--df-gap-item) var(--df-gap-control) 0;
   text-align: left;
   vertical-align: top;
 }
 
+:is(th, td):last-child {
+  padding-right: 0;
+}
+
+td:has(code.long) {
+  width: 24%;
+}
+
+td code {
+  overflow-wrap: anywhere;
+
+  // It says by itself where it can break.
+  &.long {
+    overflow-wrap: break-word;
+  }
+}
+
 thead th {
-  @include dm-head;
+  border-bottom-color: var(--df-text);
+  color: var(--df-text-2);
+  font: var(--df-type-small);
 }
 
 tr {
@@ -82,11 +138,6 @@ tr {
   .state {
     white-space: nowrap;
     width: 136px;
-
-    .port {
-      margin-right: var(--df-space-2);
-      vertical-align: 1px;
-    }
   }
 
   .refs {
@@ -98,8 +149,34 @@ tr {
   }
 }
 
-.unchecked th {
-  width: 30%;
+.reads {
+  margin-top: var(--df-gap-item);
+
+  caption {
+    padding-bottom: var(--df-gap-control);
+    text-align: left;
+  }
+
+  // Three words, three numbers, and the rest for the note.
+  th:nth-child(-n + 3) {
+    white-space: nowrap;
+  }
+
+  code {
+    display: block;
+  }
+}
+
+.num {
+  text-align: right;
+}
+
+.unchecked {
+  border-top: 1px solid var(--df-text);
+
+  th {
+    width: 30%;
+  }
 }
 
 // Room to write a result by hand.
@@ -110,7 +187,11 @@ tr {
 .muted,
 .refs {
   color: var(--df-text-2);
-  font-size: var(--df-font-size-xs);
+  font: var(--df-type-note);
+}
+
+.kind {
+  display: block;
 }
 
 .muted,
@@ -118,12 +199,23 @@ tr {
   display: block;
 }
 
-@media (max-width: 760px) {
-  .facts {
+// Links in one sentence, told apart.
+.look + .look {
+  margin-left: var(--df-gap-item);
+}
+
+@include phone {
+  .bar > :is(button, .api) {
+    width: 100%;
+  }
+
+  .facts,
+  .short {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--df-gap-word);
 
     dd {
-      margin-bottom: var(--df-space-2);
+      margin-bottom: var(--df-gap-control);
     }
   }
 
@@ -131,8 +223,35 @@ tr {
     overflow-x: auto;
   }
 
-  table {
+  table:not(.reads, .checks, .manual, .unchecked) {
     min-width: 520px;
+  }
+
+  // The references go below the check.
+  .checks {
+    border-top: 1px solid var(--df-text);
+    display: block;
+
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+
+    td {
+      border: 0;
+      padding: 0;
+      width: auto;
+    }
+
+    tr {
+      border-bottom: 1px solid var(--df-border);
+      padding: var(--df-gap-control) 0;
+    }
   }
 }
 
@@ -159,12 +278,32 @@ tr {
     overflow: visible;
   }
 
-  .page {
+  .page > :not(.sheet) {
     max-width: none;
   }
 
-  .facts {
+  // Nothing to follow on paper.
+  .look {
+    display: none;
+  }
+
+  .facts,
+  .short {
     grid-template-columns: 128px minmax(0, 1fr);
+  }
+
+  .title,
+  .scope {
+    break-after: avoid;
+  }
+
+  .facts {
+    break-inside: avoid;
+  }
+
+  .first {
+    border: 0;
+    padding: 0;
   }
 
   section {
@@ -178,4 +317,10 @@ tr {
   @page {
     margin: 16mm;
   }
+}
+
+// A name is read as text; only its letters are the clear ones.
+td code.df-name,
+code.df-name.df-name {
+  font: inherit;
 }

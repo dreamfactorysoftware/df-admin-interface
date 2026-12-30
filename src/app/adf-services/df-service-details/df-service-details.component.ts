@@ -1,5 +1,7 @@
+import { showFirstRows } from 'src/app/shared/live/first-rows';
+import { DfRequestTextComponent } from 'src/app/shared/components/df-request-text/df-request-text.component';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { CommonModule } from '@angular/common';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
@@ -18,19 +20,18 @@ import {
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import {
   Subscription,
   catchError,
-  filter,
   finalize,
   map,
   of,
@@ -46,7 +47,8 @@ import { DfAiMcpServersComponent } from 'src/app/shared/components/df-ai-mcp-ser
 import { DfAiModelPickerComponent } from 'src/app/shared/components/df-ai-model-picker/df-ai-model-picker.component';
 import { DfAiTestConnectionComponent } from 'src/app/shared/components/df-ai-test-connection/df-ai-test-connection.component';
 import { focusFirstInvalid } from 'src/app/shared/utilities/invalid-fields';
-import { DfConfirmDialogComponent } from 'src/app/shared/components/df-confirm-dialog/df-confirm-dialog.component';
+import { DfDeleteApiService } from '../delete-question/df-delete-api-dialog.component';
+import { apiNote } from '../delete-question/keys-left.service';
 import { DfAlertComponent } from 'src/app/shared/components/df-alert/df-alert.component';
 import { DfCurlImportDialogComponent } from 'src/app/shared/components/df-curl-import-dialog/df-curl-import-dialog.component';
 import { DfDisclosureComponent } from 'src/app/shared/components/df-disclosure/df-disclosure.component';
@@ -54,7 +56,7 @@ import { DfDynamicFieldComponent } from 'src/app/shared/components/df-dynamic-fi
 import { DfErrorDetailComponent } from 'src/app/shared/components/df-error-detail/df-error-detail.component';
 import { DfArrayFieldComponent } from 'src/app/shared/components/df-field-array/df-array-field.component';
 import { DfFileGithubComponent } from 'src/app/shared/components/df-file-github/df-file-github.component';
-import { DfPaywallModal } from 'src/app/shared/components/df-paywall-modal/df-paywall-modal.component';
+import { DfPaywallModalComponent } from 'src/app/shared/components/df-paywall-modal/df-paywall-modal.component';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
 import { DfPipelineStripComponent } from 'src/app/shared/components/df-pipeline-strip/df-pipeline-strip.component';
 import { DfRoleScopeComponent } from 'src/app/shared/components/df-role-scope/df-role-scope.component';
@@ -82,11 +84,17 @@ import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-con
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { AceEditorMode } from 'src/app/shared/types/scripts';
 import {
+  Driver,
   ConfigSchema,
   Service,
   ServiceType,
 } from 'src/app/shared/types/service';
 import { AppError, normalizeError } from 'src/app/shared/utilities/app-error';
+import {
+  NetworkAsked,
+  baseOf,
+  nameOfHost,
+} from 'src/app/adf-draft/line/read-network';
 import { ParsedCurl } from 'src/app/shared/utilities/curl-parser';
 import { toastOff } from 'src/app/shared/utilities/http-contexts';
 import {
@@ -107,10 +115,21 @@ import {
 } from './backend-auth-fields';
 import { DfServiceRoleScopeDialogComponent } from './df-service-role-scope-dialog.component';
 import { DfServiceTypePickerComponent } from './df-service-type-picker.component';
+import { DfMailServiceNoteComponent } from './df-mail-service-note.component';
 import { DfSampleOfferComponent } from './df-sample-offer.component';
 import { connectionRequest, isOpen } from './connection-request';
-import { ConnectionProblem, connectionProblem } from './connection-problem';
-import { ConnectionParts } from './connection-string';
+import {
+  ConnectionProblem,
+  connectionProblem,
+  saidBy,
+  trusting,
+} from './connection-problem';
+import { DfCertificateTrustComponent } from './df-certificate-trust.component';
+import { DfDriverMissingComponent } from './df-driver-missing.component';
+import { DfCallLogComponent } from 'src/app/shared/calls/df-call-log.component';
+import { HandedOver } from 'src/app/shared/shell/doors';
+import { secretsIn } from 'src/app/shared/shell/line-text';
+import { ConnectionParts, readConnection } from './connection-string';
 import { DfConnectionPasteComponent } from './df-connection-paste.component';
 import {
   configFromCurl,
@@ -144,10 +163,10 @@ const HUB_GROUPS = ['Database', 'Remote Service', 'File', 'Cache'];
     MatButtonToggleModule,
     MatDialogModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     MatSelectModule,
-    MatSlideToggleModule,
+    MatCheckboxModule,
+    DfRequestTextComponent,
     TranslocoPipe,
     DfAceEditorComponent,
     DfAiAllowedRolesComponent,
@@ -159,7 +178,10 @@ const HUB_GROUPS = ['Database', 'Remote Service', 'File', 'Cache'];
     DfAlertComponent,
     DfApiHubComponent,
     DfArrayFieldComponent,
+    DfCallLogComponent,
+    DfCertificateTrustComponent,
     DfConnectionPasteComponent,
+    DfDriverMissingComponent,
     DfDisclosureComponent,
     DfDynamicFieldComponent,
     DfErrorDetailComponent,
@@ -167,6 +189,7 @@ const HUB_GROUPS = ['Database', 'Remote Service', 'File', 'Cache'];
     DfPaywallComponent,
     DfPipelineStripComponent,
     DfRoleScopeComponent,
+    DfMailServiceNoteComponent,
     DfSampleOfferComponent,
     DfScopeMatrixComponent,
     DfScriptEditorComponent,
@@ -176,6 +199,8 @@ const HUB_GROUPS = ['Database', 'Remote Service', 'File', 'Cache'];
 })
 export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
   edit = false;
+  /** The text for somebody else is open. */
+  asking = false;
   isDatabase = false;
   isNetworkService = false;
   isScriptService = false;
@@ -235,14 +260,30 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
   connectionMissing = false;
   /** The database did not answer; what was typed is kept. */
   connectionFailed = false;
+  /** The database is a file, without host and password. */
+  isFile = false;
   /** What is wrong with the connection. */
   problem: ConnectionProblem | null = null;
+  /** What the server said, where the cause is none of the known ones. */
+  unknownCause = '';
+  /** The server cannot connect to this type yet. */
+  driverMissing = false;
   /** The field to change first, until it is changed. */
   wrongField: string | null = null;
   /** Labels of the fields a pasted connection filled in. */
   pasted = '';
   /** A pasted connection that waits for its database type. */
   pendingPaste: ConnectionParts | null = null;
+  /** What came of a text that was no name: the `connection` went into its
+   *  fields, or it was left out because of a `secret`. */
+  notAName: 'connection' | 'secret' | null = null;
+  /** Name and label, and what each was before its last change. */
+  private named = {
+    name: { now: '', before: '' },
+    label: { now: '', before: '' },
+  };
+  /** The name taken from a pasted line, until somebody presses into it. */
+  private suggested = '';
 
   advancedOpen = false;
   pipelineOpen = false;
@@ -265,14 +306,16 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
   /** Service types of the route, before engines are taken into account. */
   private scriptRouteServiceTypes: ServiceType[] = [];
 
-  private readonly clipboard = inject(Clipboard);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly scope = inject(DfScopeService);
   private readonly transloco = inject(TranslocoService);
+  private readonly handed = inject(HandedOver);
   private readonly scriptEngines = inject(DfScriptEnginesService);
 
   @ViewChild(DfServiceHealthPanelComponent)
   private healthPanel?: DfServiceHealthPanelComponent;
+
+  private deletion = inject(DfDeleteApiService);
 
   constructor(
     private activatedRoute: ActivatedRoute,
@@ -310,6 +353,16 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
         const path = this.edit ? name : toServiceName(name ?? '');
         this.apiPath = path ? `${BASE_URL}/${path}` : '';
       });
+    for (const field of ['name', 'label'] as const) {
+      this.serviceForm.controls[field].valueChanges
+        .pipe(untilDestroyed(this))
+        .subscribe((value: string | null) => {
+          const before = this.named[field].now;
+          if (value !== before) {
+            this.named[field] = { now: value ?? '', before };
+          }
+        });
+    }
     if (!this.edit) {
       this.serviceForm.controls['type'].valueChanges
         .pipe(untilDestroyed(this))
@@ -346,6 +399,11 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
         }
         this.followAddress();
       });
+  }
+
+  /** Something to save; it stays while that is under way. */
+  get changed(): boolean {
+    return this.serviceForm.dirty || this.saving;
   }
 
   hasUnsavedChanges(): boolean {
@@ -397,7 +455,8 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
           ? this.transloco.translate('services.hub.settingsOf', {
               name: label || name,
             })
-          : label || name || String(id ?? '')
+          : label || name || String(id ?? ''),
+        label || name
       );
     }
   }
@@ -444,6 +503,8 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     const serviceType = this.serviceTypes.find(t => t.name === type);
     const group = serviceType?.group;
     this.typeLabel = serviceType?.label ?? type;
+    this.driverMissing = serviceType?.driver?.loaded === false;
+    this.isFile = type === 'sqlite';
     if (group) {
       this.isNetworkService = group === 'Remote Service';
       this.isScriptService = group === SCRIPT_SERVICE_GROUP;
@@ -519,12 +580,27 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       .subscribe(query => {
         if (!this.edit) {
           this.showStep(query.get('type'));
+          this.takeOver();
           return;
         }
         this.settings = !this.hasHub || query.get('view') === 'settings';
         this.explain();
         this.publishTitle();
+        if (query.has('delete')) this.askedToDelete();
       });
+  }
+
+  /** Search asks for it. A dialog closes when the address changes, so that
+   *  comes first. */
+  private askedToDelete(): void {
+    void this.router
+      .navigate([], {
+        relativeTo: this.activatedRoute,
+        queryParams: { delete: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      })
+      .then(() => this.deleteApi());
   }
   private address?: Subscription;
 
@@ -571,6 +647,34 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     else this.pendingPaste = parts;
   }
 
+  /** What another page understood of a pasted text. */
+  private takeOver(): void {
+    const parts = this.isDatabase ? this.handed.take('connection') : null;
+    if (parts) this.usePasted(parts);
+    const other = this.isNetworkService ? this.handed.take('network') : null;
+    if (other) this.useNetwork(other);
+  }
+
+  /** A pasted request to another server, or the address of its description. */
+  private useNetwork({ type, curl, address, host }: NetworkAsked): void {
+    if (this.choosing || this.type !== type) return;
+    if (curl) this.applyCurlImport(curl);
+    else {
+      const field = type === 'soap' ? 'wsdl' : 'baseUrl';
+      const control = this.getConfigControl(field);
+      control?.setValue(type === 'soap' ? address : baseOf(address));
+      control?.markAsDirty();
+    }
+    const name = this.getControl('name');
+    if (!name.value) {
+      this.suggested = nameOfHost(host);
+      name.setValue(this.suggested);
+      name.markAsDirty();
+    }
+    this.serviceForm.markAsDirty();
+    this.focusName(true);
+  }
+
   private fillIn(parts: ConnectionParts): void {
     this.pendingPaste = null;
     const filled: string[] = [];
@@ -583,14 +687,73 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       filled.push(label);
     }
     this.pasted = filled.join(', ');
-    // The field it was pasted into is gone.
-    this.focusName();
     const name = this.getControl('name');
     const database = parts.values['database'];
-    if (!name.value && typeof database === 'string') {
-      name.setValue(database.split(/[\\/]/).pop());
+    const suggests = !name.value && typeof database === 'string';
+    if (suggests) {
+      this.suggested = database.split(/[\\/]/).pop() ?? '';
+      name.setValue(this.suggested);
       name.markAsDirty();
     }
+    // The field it was pasted into is gone. What somebody types next takes the
+    // place of the suggestion.
+    this.focusName(suggests);
+  }
+
+  /** A name is read by everybody, so a connection or a password never stays in
+   *  one. Read before the field drops the line breaks. */
+  onNamePaste(event: ClipboardEvent): void {
+    this.notAName = null;
+    const text = event.clipboardData?.getData('text') ?? '';
+    if (this.takeOut(text)) event.preventDefault();
+  }
+
+  /** Dropped, or put there by a program: many characters at once. */
+  onNameInput(field: 'name' | 'label'): void {
+    this.notAName = null;
+    const { now, before } = this.named[field];
+    if (now.length - before.length < 2 || !isNoName(now)) return;
+    this.getControl(field).setValue(before);
+    this.named[field].before = '';
+    this.takeOut(now);
+  }
+
+  /** Typed letter by letter, it is known at the end. False: it was no name. */
+  keepPlain(field: 'name' | 'label'): boolean {
+    const control = this.getControl(field);
+    const text = `${control.value ?? ''}`;
+    if (!control.dirty || !isNoName(text)) return true;
+    control.setValue('');
+    this.named[field].before = '';
+    this.takeOut(text);
+    return false;
+  }
+
+  /** Puts the parts of a connection where they belong. Only while something new
+   *  is made: what is saved is not changed by a paste into its name. */
+  private takeOut(text: string): boolean {
+    if (!isNoName(text)) return false;
+    const parts = readConnection(text, true)?.parts;
+    const fits =
+      !!parts &&
+      !this.edit &&
+      this.isDatabase &&
+      (this.canPaste ||
+        this.offeredTypes.some(({ name }) => name === parts.engine));
+    if (fits) this.usePasted(parts);
+    this.notAName = fits ? 'connection' : 'secret';
+    return true;
+  }
+
+  /** A press into the name sets the caret behind the suggestion, and what is
+   *  typed would be joined to it. */
+  typeOverSuggestion({ target }: Event): void {
+    const name = target as HTMLInputElement;
+    if (this.suggested && name.value === this.suggested) {
+      // The browser sets the caret only after the press.
+      setTimeout(() => name.select());
+    }
+    this.suggested = '';
   }
 
   get canPaste(): boolean {
@@ -610,23 +773,29 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     );
   }
 
-  askSomeoneElse(): void {
-    const translate = (key: string, params?: Record<string, unknown>) =>
-      this.transloco.translate(`services.ask.${key}`, params);
-    const copied = this.clipboard.copy(
-      connectionRequest(
-        this.typeLabel,
-        this.basicFields.filter(({ type }) => this.simpleTypes.has(type)),
-        this.serviceForm.controls['config'].value,
-        this.problem?.fields ?? NONE,
-        translate
-      )
-    );
-    this.snackbarService.openSnackBar(
-      translate(copied ? 'copied' : 'notCopied'),
-      copied ? 'success' : 'error'
+  /** What to send to whoever runs the database, as it is copied. */
+  get request(): string {
+    return connectionRequest(
+      this.typeLabel,
+      this.basicFields.filter(({ type }) => this.simpleTypes.has(type)),
+      this.serviceForm.controls['config'].value,
+      this.problem?.fields ?? NONE,
+      (key, params) => this.transloco.translate(`services.ask.${key}`, params),
+      this.systemConfigDataService.environment?.server?.outgoing
     );
   }
+
+  /** Sends mail, as alerts do. */
+  get isMail(): boolean {
+    return /mail|^aws_ses$|sparkpost/.test(this.type);
+  }
+
+  /** A press on another button before there is a name is no mistake. */
+  readonly onceTyped: ErrorStateMatcher = {
+    isErrorState: (control, form) =>
+      !!control?.invalid &&
+      (!!form?.submitted || (control.touched && control.dirty)),
+  };
 
   /** The sentence about the connection stands at the field to change. */
   hintFor(field: ConfigSchema): string | undefined {
@@ -644,10 +813,49 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     this.explain(state === 'failed' && this.isDatabase ? error : null);
   }
 
-  private explain(error?: AppError | null): void {
-    this.problem = error
-      ? connectionProblem(error, this.serviceForm.getRawValue().config)
+  /** The connection takes the certificate of its database as it is. */
+  trustCertificate(): void {
+    const change = this.trustChange;
+    if (!change) return;
+    for (const [name, value] of Object.entries(change)) {
+      const control = this.getConfigControl(name);
+      control?.setValue(value);
+      control?.markAsDirty();
+    }
+    this.save();
+  }
+
+  get trustChange(): Record<string, unknown> | null {
+    const { config } = this.serviceForm.getRawValue();
+    const change = trusting(this.type, config);
+    // An older server does not know the setting.
+    return change && Object.keys(change).every(name => name in config)
+      ? change
       : null;
+  }
+
+  /** The driver was installed while the page was open. */
+  onDriver(driver: Driver): void {
+    const type = this.serviceTypes.find(({ name }) => name === this.type);
+    if (type) type.driver = driver;
+    this.driverMissing = false;
+    this.saveError = null;
+    this.explain();
+    if (this.edit) this.healthPanel?.recheck();
+    else this.focusName();
+  }
+
+  private explain(error?: AppError | null): void {
+    const { config } = this.serviceForm.getRawValue();
+    this.problem = error ? connectionProblem(error, config) : null;
+    this.unknownCause =
+      error && !this.problem && error.kind !== 'network'
+        ? saidBy(error, config.password)
+        : '';
+    // Found out only now: an older server says nothing before.
+    if (this.problem?.id === 'driver' && this.isDatabase) {
+      this.driverMissing = true;
+    }
     const field = this.problem?.fields[0] ?? null;
     this.wrongField = field;
     if (!field) return;
@@ -673,16 +881,20 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     }
   }
 
-  private focusName(): void {
-    setTimeout(() =>
-      this.host.nativeElement
-        .querySelector<HTMLElement>('[formControlName="name"]')
-        ?.focus()
-    );
+  private focusName(select = false): void {
+    setTimeout(() => {
+      const name = this.host.nativeElement.querySelector<HTMLInputElement>(
+        '[formControlName="name"]'
+      );
+      name?.focus();
+      if (select) name?.select();
+    });
   }
 
   showPaywall(type: ServiceType): void {
-    this.dialog.open(DfPaywallModal, { data: { serviceName: type.label } });
+    this.dialog.open(DfPaywallModalComponent, {
+      data: { serviceName: type.label },
+    });
   }
 
   /** Nothing to choose when there is one type; HTTP is the usual remote. */
@@ -844,7 +1056,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
 
   openCurlImport(): void {
     this.dialog
-      .open(DfCurlImportDialogComponent, { width: '46rem' })
+      .open(DfCurlImportDialogComponent, DF_DIALOG.middle)
       .afterClosed()
       .subscribe((parsed?: ParsedCurl) => {
         if (parsed) {
@@ -919,6 +1131,9 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
    */
   save(clearCache = false, test = true): void {
     if (this.saving) return;
+    // Enter does not leave the field.
+    const plain = [this.keepPlain('name'), this.keepPlain('label')];
+    if (plain.includes(false)) return;
     const { storageServiceId, ...data } = this.serviceForm.getRawValue();
     const missing = this.missingFields();
     if (!data.type || !data.name || missing) {
@@ -987,11 +1202,20 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       delete payload.service_doc_by_service_id;
       delete payload.serviceDocByServiceId;
     }
-    this.servicesService
-      .update(this.serviceData.id, payload, {
+    const write = () =>
+      this.servicesService.update(this.serviceData.id, payload, {
         snackbarSuccess: 'services.updateSuccessMsg',
         errorHandling: 'toast-off',
-      })
+      });
+    const { id, name: api } = this.serviceData;
+    const stops = this.serviceData.isActive && !data.isActive && this.hasHub;
+    (stops
+      ? this.deletion.ask(
+          { id, name: api, message: 'keysLeft.stopApi', stop: true },
+          write
+        )
+      : write()
+    )
       .pipe(finalize(() => (this.saving = false)))
       .subscribe({
         next: () => {
@@ -1053,6 +1277,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
           // The cached API count predates this one.
           this.analyticsService.clearCache();
           this.serviceForm.markAsPristine();
+          showFirstRows(name);
           this.openCreated(id);
         },
         error: error => this.onSaveError(error),
@@ -1094,10 +1319,17 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
       return;
     }
     this.saveError = normalized;
-    if (!this.connectionFailed) return;
-    this.explain(normalized);
-    const field = this.wrongField;
-    if (!field) return;
+    if (this.connectionFailed) this.explain(normalized);
+    const field = this.connectionFailed ? this.wrongField : null;
+    // What can be done stands with the reason, below a form that can be long.
+    if (!field || this.problem?.id === 'certificate') {
+      setTimeout(() =>
+        this.host.nativeElement
+          .querySelector('[data-testid="service-save-failed"]')
+          ?.scrollIntoView?.({ block: 'center' })
+      );
+      return;
+    }
     this.advancedOpen ||= this.advancedFields.some(f => f.name === field);
     // Read out with the field, where the hint now says what is wrong.
     setTimeout(() =>
@@ -1147,23 +1379,23 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   deleteApi(): void {
-    const { id, name } = this.serviceData;
-    this.dialog
-      .open(DfConfirmDialogComponent, {
-        data: {
-          title: 'confirmDeleteItem',
-          message: 'deleteNote.service',
-          item: name,
+    const { id, name, label } = this.serviceData;
+    this.deletion
+      .ask(
+        {
+          id,
+          name,
+          label,
+          message: apiNote(
+            this.serviceTypes.find(t => t.name === this.serviceData.type)
+              ?.group ?? this.serviceGroup
+          ),
         },
-      })
-      .afterClosed()
-      .pipe(
-        filter(Boolean),
-        switchMap(() =>
+        options =>
           this.servicesService.delete(id, {
+            ...options,
             snackbarSuccess: 'services.deleteSuccessMsg',
           })
-        )
       )
       .subscribe({
         next: () => {
@@ -1199,8 +1431,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
 
   onScopeCellClick(event: { roleId: number; verb: ScopeVerb }): void {
     this.dialog.open(DfServiceRoleScopeDialogComponent, {
-      width: '720px',
-      maxWidth: '92vw',
+      ...DF_DIALOG.middle,
       autoFocus: false,
       data: {
         roleId: event.roleId,
@@ -1210,3 +1441,7 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     });
   }
 }
+
+/** The text of a connection, or one with a password in it. */
+const isNoName = (text: string): boolean =>
+  !!secretsIn(text).length || !!readConnection(text, true);

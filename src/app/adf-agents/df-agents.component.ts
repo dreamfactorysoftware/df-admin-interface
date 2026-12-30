@@ -21,7 +21,7 @@ import {
   MatSlideToggleChange,
   MatSlideToggleModule,
 } from '@angular/material/slide-toggle';
-import { Router, RouterLink } from '@angular/router';
+import { Params, Router, RouterLink } from '@angular/router';
 import { TranslocoModule, TranslocoService } from '@ngneat/transloco';
 import {
   ExpensiveCallRowRaw,
@@ -35,14 +35,39 @@ import {
   Light,
   SentAlert,
   alertState,
+  statusOf,
   eventLabel,
   reasonOf,
 } from '../adf-alerts/alert-text';
+import {
+  Observable,
+  Subscription,
+  catchError,
+  combineLatest,
+  forkJoin,
+  map,
+  of,
+  startWith,
+  switchMap,
+  tap,
+} from 'rxjs';
+import type { Call, Page } from '../shared/calls/calls.types';
+import { DfCallsService } from '../shared/calls/df-calls.service';
+import { inText } from '../shared/calls/when';
+import { clock } from '../adf-apps/key-control/key-state';
+import { DfDisclosureComponent } from '../shared/components/df-disclosure/df-disclosure.component';
+import { AiAgent, aiAgents } from '../shared/access/ai-agents';
+import {
+  DfAiAgentsService,
+  McpServer,
+} from '../shared/access/df-ai-agents.service';
+import { DfStopAgentService } from '../shared/calls/df-stop-agent.service';
 import { DfAlertComponent } from '../shared/components/df-alert/df-alert.component';
 import { DfConfirmDialogComponent } from '../shared/components/df-confirm-dialog/df-confirm-dialog.component';
 import { DfEmptyStateComponent } from '../shared/components/df-empty-state/df-empty-state.component';
 import { DfPageHeaderComponent } from '../shared/components/df-page-header/df-page-header.component';
 import { DfScopeMapComponent } from '../shared/components/df-scope-map/df-scope-map.component';
+import { DF_DIALOG } from '../shared/constants/dialog';
 import { ROUTES } from '../shared/types/routes';
 import { DfSnackbarService } from '../shared/services/df-snackbar.service';
 import { normalizeError } from '../shared/utilities/app-error';
@@ -121,6 +146,41 @@ const POLL_MS = 20000;
 const AGENTS = '/api/v2/agents/agents';
 const REQUESTS = '/api/v2/agents/requests';
 
+const NEWEST = 100;
+const WEEK_MS = 7 * 86_400_000;
+
+const systemServers = (servers: McpServer[]): AiAgent[] =>
+  aiAgents(
+    servers.map(({ id, name, label, isActive }) => ({
+      id,
+      name,
+      label,
+      active: isActive !== false,
+      exposed: [],
+    })),
+    [],
+    []
+  );
+
+/** What a connected agent did lately. */
+interface Did {
+  /** Empty when it never called. */
+  last: string;
+  /** Refused in seven days; "4+" when older ones were not read. */
+  refused: string;
+}
+
+function didOf({ rows, before }: Page<Pick<Call, 'at' | 'outcome'>>): Did {
+  const since = Date.now() - WEEK_MS;
+  const week = rows.filter(({ at }) => at.getTime() >= since);
+  const refused = week.filter(({ outcome }) => outcome === 'refused').length;
+  const more = before !== null && week.length === rows.length;
+  return {
+    last: rows.length ? inText(rows[0].at) : '',
+    refused: more ? `≥ ${refused}` : refused ? `${refused}` : '',
+  };
+}
+
 /**
  * Agents: requests waiting for a decision, the agents with their role and
  * key, the costliest AI calls and recent agent alerts. Refreshes quietly
@@ -132,6 +192,7 @@ const REQUESTS = '/api/v2/agents/requests';
   imports: [
     CommonModule,
     DfAlertComponent,
+    DfDisclosureComponent,
     DfEmptyStateComponent,
     DfPageHeaderComponent,
     DfScopeMapComponent,
@@ -160,23 +221,32 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
   private snackbar = inject(DfSnackbarService);
   private transloco = inject(TranslocoService);
   private fb = inject(FormBuilder);
+  private agentList = inject(DfAiAgentsService);
+  private stops = inject(DfStopAgentService);
 
   @ViewChild('callDetail') callDetail!: TemplateRef<CallRow>;
 
   readonly ranges = RANGES;
-  readonly usersRoute = '/admin-settings/users';
   readonly alertsRoute = '/alerts';
 
   private agents: Agent[] = [];
   private requests: AccessRequest[] = [];
   roles: Named[] = [];
   users: Named[] = [];
-  usersLoaded = false;
   agentLog: AgentAlert[] = [];
 
   rows: AgentRow[] = [];
   pendingRequests: AccessRequest[] = [];
   loaded = false;
+  /** Those that come in through a server or a key of their own. */
+  connected: AiAgent[] = [];
+  /** Only then does a column of states say anything. */
+  get anyStopped(): boolean {
+    return this.connected.some(a => !a.active);
+  }
+  connectedKnown = false;
+  /** What they did, by agent; missing where the server keeps no such record. */
+  did = new Map<string, Did>();
   loadError = '';
   expandedId: number | null = null;
 
@@ -187,24 +257,26 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
   statusFilter: StatusFilter = 'all';
   range: TimeRange = '30d';
 
-  /** 'new', an agent's id while editing it, or null when the form is closed. */
-  editing: 'new' | number | null = null;
+  /** An agent's id while editing it, or null when the form is closed. */
+  editing: number | null = null;
   saving = false;
   formError = '';
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9_-]+$/)]],
     description: [''],
     roleId: [null as number | null, Validators.required],
-    ownerId: [null as number | null],
     keyTtlHours: [
       4,
       [Validators.required, Validators.min(1), Validators.max(24)],
     ],
   });
 
+  private connectedRead?: Subscription;
+  private callsRead?: Subscription;
+  private log = inject(DfCallsService);
   private pollHandle: ReturnType<typeof setInterval> | null = null;
 
-  trackById = (_: number, item: { id: number }): number => item.id;
+  trackById = (_: number, item: { id: number | string }) => item.id;
 
   ngOnInit(): void {
     const query = new URLSearchParams(this.location.path().split('?')[1]);
@@ -223,9 +295,32 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
       .get<{ resource: Named[] }>('/api/v2/system/user?fields=id,name')
       .subscribe(r => {
         this.users = r.resource ?? [];
-        this.usersLoaded = true;
         this.buildRows();
       });
+    // The system API over MCP counts as no agent, and is in the list.
+    this.connectedRead = combineLatest([
+      this.agentList.live$,
+      this.http
+        .get<{ resource?: McpServer[] }>('/api/v2/system/service', {
+          params: {
+            filter: 'type=system_mcp',
+            fields: 'id,name,label,is_active',
+          },
+          context: silent(),
+        })
+        .pipe(
+          map(({ resource }) => systemServers(resource ?? [])),
+          catchError(() => of([])),
+          startWith([])
+        ),
+    ]).subscribe(([agents, system]) => {
+      this.connected = [
+        ...(agents ?? []).filter(({ kind }) => kind !== 'record'),
+        ...system,
+      ];
+      this.connectedKnown = true;
+      this.readCalls();
+    });
     this.refreshAll();
     this.pollHandle = setInterval(() => {
       if (!document.hidden) this.refreshAll(silent());
@@ -234,6 +329,95 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.pollHandle) clearInterval(this.pollHandle);
+    this.connectedRead?.unsubscribe();
+    this.callsRead?.unsubscribe();
+  }
+
+  /** The newest calls of each, without tests from these pages. */
+  private readCalls(): void {
+    this.callsRead?.unsubscribe();
+    if (!this.connected.length) return;
+    const filter = { limit: NEWEST, console: false };
+    const reads = this.connected.map(({ id, kind, recordId, server }) => {
+      const page: Observable<Page<Pick<Call, 'at' | 'outcome'>> | null> =
+        kind === 'server'
+          ? this.log.tools(server ?? '', filter)
+          : this.log.calls({ appId: recordId, ...filter });
+      return page.pipe(
+        catchError(() => of(null)),
+        switchMap(
+          (read): Observable<[string, Did] | null> =>
+            read && !read.rows.length
+              ? this.lastTest(kind, recordId, server).pipe(
+                  map(last => [id, { ...didOf(read), last }])
+                )
+              : of(read && [id, didOf(read)])
+        )
+      );
+    });
+    this.callsRead = forkJoin(reads).subscribe(
+      all =>
+        (this.did = new Map(all.filter((one): one is [string, Did] => !!one)))
+    );
+  }
+
+  /** "Only tested, today 05:52"; empty where nobody did. */
+  private lastTest(
+    kind: AiAgent['kind'],
+    appId: number,
+    server = ''
+  ): Observable<string> {
+    const newest: Observable<Page<{ at: Date }> | null> =
+      kind === 'server'
+        ? this.log.tools(server, { limit: 1 })
+        : this.log.calls({ appId, limit: 1 });
+    return newest.pipe(
+      catchError(() => of(null)),
+      map(page =>
+        page?.rows.length
+          ? this.transloco.translate('agents.onlyTested', {
+              time: inText(page.rows[0].at),
+            })
+          : ''
+      )
+    );
+  }
+
+  /** The calls behind the number. */
+  refusedOf({ kind, recordId }: AiAgent): Params {
+    return {
+      agents: 1,
+      outcome: 'refused',
+      tests: 0,
+      ...(kind === 'key' && { key: recordId }),
+    };
+  }
+
+  /** The list is read again by itself once something was changed. */
+  stop(agent: AiAgent): void {
+    this.stops.stop(agent).subscribe();
+  }
+
+  start(agent: AiAgent): void {
+    this.stops.start(agent).subscribe();
+  }
+
+  /** Asked for by hand: says that it happened, as often nothing changed. */
+  refreshNow(): void {
+    this.reloadUsage();
+    this.refresh(toastOff(), read =>
+      read
+        ? this.snackbar.openSnackBar(
+            this.transloco.translate('agents.refreshed', {
+              time: clock(new Date(), true),
+            }),
+            'success'
+          )
+        : this.snackbar.openSnackBar(
+            this.transloco.translate('agents.refreshFailed'),
+            'error'
+          )
+    );
   }
 
   refreshAll(context: HttpContext = toastOff()): void {
@@ -242,7 +426,10 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
   }
 
   /** A failed background refresh keeps what is on screen. */
-  refresh(context: HttpContext = toastOff()): void {
+  refresh(
+    context: HttpContext = toastOff(),
+    done: (read: boolean) => void = () => undefined
+  ): void {
     this.http
       .get<{ resource: Agent[] }>(`${AGENTS}?fields=*`, { context })
       .subscribe({
@@ -251,9 +438,14 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
           this.loaded = true;
           this.loadError = '';
           this.buildRows();
+          done(true);
         },
         error: e => {
-          if (!this.loaded) this.loadError = normalizeError(e).message;
+          // Without that package there are still those that connect.
+          if (e?.status === 404 && !this.loaded) {
+            this.loaded = true;
+          } else if (!this.loaded) this.loadError = normalizeError(e).message;
+          else done(false);
         },
       });
     this.http
@@ -280,14 +472,14 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
           (this.agentLog = (r.resource ?? [])
             .filter(l => (l.event_name ?? '').startsWith('system.agent'))
             .map(l => {
-              const [state, light] = alertState(l.status);
+              const [state, light] = alertState(statusOf(l));
               return {
                 id: l.id,
                 time: l.created_at,
                 event: eventLabel(l.event_name),
                 state,
                 light,
-                reason: reasonOf(l),
+                reason: reasonOf(l, statusOf(l)),
               };
             })),
         error: () => (this.agentLog = []),
@@ -425,11 +617,7 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
   openCall(call: CallRow): void {
     this.dialog.open(this.callDetail, {
       data: call,
-      position: { top: '0', right: '0' },
-      width: '460px',
-      maxWidth: '100vw',
-      height: '100vh',
-      panelClass: 'df-sheet',
+      ...DF_DIALOG.small,
       autoFocus: 'first-heading',
     });
   }
@@ -444,17 +632,6 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
     this.router.navigate(['/', ROUTES.AI, ROUTES.AI_MCP, ROUTES.CREATE]);
   }
 
-  openNew(): void {
-    this.form.reset();
-    // The server refuses an agent without an owner; one has to be picked.
-    this.form.controls.ownerId.setValidators(Validators.required);
-    this.form.controls.ownerId.updateValueAndValidity();
-    if (this.users.length === 1) {
-      this.form.controls.ownerId.setValue(this.users[0].id);
-    }
-    this.openForm('new');
-  }
-
   startEdit(a: Agent): void {
     this.form.reset({
       name: a.name,
@@ -462,12 +639,10 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
       roleId: a.roleId,
       keyTtlHours: a.keyTtlHours,
     });
-    this.form.controls.ownerId.clearValidators();
-    this.form.controls.ownerId.updateValueAndValidity();
     this.openForm(a.id);
   }
 
-  private openForm(target: 'new' | number): void {
+  private openForm(target: number): void {
     this.editing = target;
     this.formError = '';
     setTimeout(() => document.getElementById('agent-name')?.focus());
@@ -479,24 +654,17 @@ export class DfAgentsComponent implements OnInit, OnDestroy {
       this.form.markAllAsTouched();
       return;
     }
-    const { ownerId, ...agent } = this.form.getRawValue();
-    const isNew = this.editing === 'new';
-    const request = isNew
-      ? this.http.post(
-          AGENTS,
-          { resource: [{ ...agent, ownerId }] },
-          { context: toastOff() }
-        )
-      : this.http.patch(`${AGENTS}/${this.editing}`, agent, {
-          context: toastOff(),
-        });
+    const agent = this.form.getRawValue();
+    const request = this.http.patch(`${AGENTS}/${this.editing}`, agent, {
+      context: toastOff(),
+    });
     this.saving = true;
     this.formError = '';
     request.subscribe({
       next: () => {
         this.saving = false;
         this.editing = null;
-        this.toast(isNew ? 'agents.created' : 'agents.saved', agent.name);
+        this.toast('agents.saved', agent.name);
         this.refresh();
       },
       error: e => {

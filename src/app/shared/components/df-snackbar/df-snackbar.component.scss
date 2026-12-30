@@ -1,10 +1,13 @@
+@use '../../../../styles/screens' as *;
 @use '../df-message' as *;
 
 df-snackbar .alert-container {
-  @include df-message;
+  @include df-toast;
   animation: df-toast-in var(--df-duration-standard) var(--df-ease-standard);
-  background: var(--df-field);
-  box-shadow: var(--df-shadow-overlay);
+
+  > a {
+    flex: none;
+  }
 }
 
 @keyframes df-toast-in {
@@ -16,16 +19,30 @@ df-snackbar .alert-container {
 
 /* On a phone the buttons of a page are at the bottom, so the message comes in
    at the top, over the bar. */
-@media (max-width: 599px) {
+@include phone {
   .cdk-global-overlay-wrapper:has(.mat-mdc-snack-bar-container) {
     align-items: flex-start !important;
   }
   body .cdk-overlay-pane .mat-mdc-snack-bar-container {
     width: auto;
-    margin: 4px 8px;
+    margin: var(--df-gap-control);
   }
   df-snackbar .alert-container {
     animation-name: df-toast-in-top;
+
+    // A way to go on has a line of its own below the message.
+    &:has(> a) {
+      flex-wrap: wrap;
+
+      .alert-message {
+        flex: 1 0 60%;
+      }
+
+      > a {
+        order: 1;
+        margin-right: auto;
+      }
+    }
   }
 }
 

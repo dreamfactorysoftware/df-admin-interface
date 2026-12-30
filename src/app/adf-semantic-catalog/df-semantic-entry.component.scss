@@ -3,56 +3,40 @@
 }
 
 .entry {
-  column-gap: var(--df-space-3);
+  align-items: start;
+  column-gap: var(--df-gap-item);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  padding: var(--df-space-3) 0;
+  padding: var(--df-gap-word) 0;
 }
 
 .entry__text {
   min-width: 0;
+  // The name stands on the line of the words beside it.
+  padding-block: var(--df-gap-control);
 }
 
 .entry__head {
-  align-items: center;
+  align-items: baseline;
   display: flex;
-  gap: var(--df-space-2);
+  flex-wrap: wrap;
+  gap: 0 var(--df-gap-item);
+
+  small {
+    color: var(--df-text-2);
+    font: var(--df-type-note);
+  }
 }
 
 .entry__name {
-  background: none;
-  border: 0;
-  border-radius: var(--df-radius-sm);
-  color: var(--df-text);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--df-font-size-md);
   min-width: 0;
   overflow-wrap: anywhere;
-  padding: 0;
-  text-align: left;
-
-  &:hover:not(:disabled) {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
-.entry__ai,
-.entry__warning {
-  flex: none;
-  height: 16px;
-  width: 16px;
 }
 
 .entry__says,
 .entry__problem {
-  margin: 2px 0 0;
-  max-width: 72ch;
+  margin: 0;
+  max-width: var(--df-measure);
   overflow-wrap: anywhere;
 }
 
@@ -60,47 +44,35 @@
   color: var(--df-text-2);
 }
 
-.entry__problem {
-  color: var(--df-danger);
-}
-
-.entry__code {
-  color: var(--df-text-2);
-  display: block;
-  font-size: var(--df-font-size-xs);
-  margin-top: 2px;
-  overflow-wrap: anywhere;
-}
-
 .entry__actions {
   align-items: center;
-  align-self: start;
   display: flex;
-  gap: var(--df-space-1);
+  gap: var(--df-gap-control);
   grid-column: 3;
   grid-row: 1;
-  // The buttons are taller than the line of the name they sit on.
-  margin: -6px -8px -6px 0;
+  min-height: var(--df-control);
 }
 
 .entry__run {
-  align-self: start;
   grid-column: 2;
   grid-row: 1;
-  margin: -6px 0;
-  max-width: 30rem;
   min-width: 0;
 
   &.run-wide {
     grid-column: 1 / -1;
     grid-row: 2;
-    margin: var(--df-space-2) 0 0;
+    margin-bottom: var(--df-gap-control);
     max-width: 100%;
   }
 }
 
-// No room for the button beside the text: it goes under it.
+// No room for the words beside the text: they go under it.
+// design: text and three words side by side
 @container (max-width: 520px) {
+  .entry {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
   .entry__actions {
     display: contents;
   }
@@ -108,7 +80,6 @@
   .entry__more {
     grid-column: 3;
     grid-row: 1;
-    margin: -6px -8px -6px 0;
   }
 
   .entry__text {
@@ -116,30 +87,29 @@
     grid-row: 1;
   }
 
+  .entry__run {
+    grid-column: 1;
+    grid-row: 2;
+
+    &.run-wide {
+      grid-row: 3;
+    }
+  }
+
   .entry__approve {
-    grid-column: 1 / -1;
+    grid-column: 2 / -1;
+    grid-row: 2;
     justify-self: start;
-    margin-top: var(--df-space-2);
+    min-height: var(--df-control);
   }
 
-  .entry__run,
-  .entry__run.run-wide {
+  // Nothing to run: the word begins at the left edge.
+  .entry:not(:has(> .entry__run)) .entry__approve {
     grid-column: 1 / -1;
-    grid-row: auto;
-    margin: var(--df-space-2) 0 0;
-    max-width: 100%;
-  }
-}
-
-// A taller target that leaves the line where it is.
-@media (pointer: coarse), (max-width: 599px) {
-  .entry__name {
-    margin: -12px 0;
-    padding: 12px 0;
   }
 }
 
 // An entry that just arrived on this side.
 .entry--fresh {
-  background: var(--df-accent-soft);
+  background: var(--df-hover);
 }

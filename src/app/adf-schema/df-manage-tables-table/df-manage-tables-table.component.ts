@@ -42,7 +42,7 @@ import { DfTablesListComponent } from './df-tables-list.component';
     `
       df-database-problem {
         display: block;
-        margin-bottom: var(--df-space-4);
+        margin-bottom: var(--df-gap-item);
       }
     `,
   ],
