@@ -52,13 +52,14 @@
   }
 }
 
-.df-select {
+// With both names it counts more than the general width of a select.
+.df-select.mat-mdc-select:not(.op) {
   width: 100%;
+}
 
-  &.op {
-    flex: none;
-    width: var(--df-field-s);
-  }
+.df-select.op {
+  flex: none;
+  width: var(--df-field-s);
 }
 
 // The regex and the chip field look like the app's text fields.

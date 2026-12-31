@@ -484,7 +484,10 @@ async function check(page: Page, columns: string[]): Promise<void> {
     const masked = page.getByTestId('cp-control-masking.mode');
     // A check that passes has no sentence about who gets real values.
     if (/real values/i.test(await masked.innerText())) {
-      await countsRight(send, await masked.innerText());
+      // With masking on it is about keys and agents: administrators have a
+      // check of their own, above.
+      const ofKeys = /without a recorded reason/.test(await masked.innerText());
+      await countsRight(send, await masked.innerText(), undefined, !ofKeys);
     }
     await expect(masked).not.toContainText(/Masking is (on|off)|Preview/);
     await page.getByTestId('cp-export').click();

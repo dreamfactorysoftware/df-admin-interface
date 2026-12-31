@@ -169,6 +169,15 @@ describe('DfRoleScopeComponent (logic)', () => {
     );
     loadFor(12);
     expect(component.allowedServices).toEqual([]);
+    expect(component.unseen).toEqual({
+      key: 'scopeMap.unseenOne',
+      params: { n: 1 },
+    });
+  });
+
+  it('names no unseen APIs when the list has all of the role', () => {
+    loadFor(12);
+    expect(component.unseen).toBeNull();
   });
 
   describe('wildcard (service_id=0)', () => {

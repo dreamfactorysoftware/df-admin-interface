@@ -106,17 +106,23 @@ export class DfManageLimitsTableComponent extends DfManageTableComponent<LimitTa
     return data.map((limit: LimitType) => {
       const cache = limit.limitCacheByLimitId?.[0];
       const user = limit.userByUserId;
+      // Without its name the target would read as if it counted everything.
+      const nameOf = (name?: string | null, id?: number | null) =>
+        name ?? (id ? `#${id}` : '');
       return {
         id: limit.id,
         name: limit.name,
         limitType: limit.type,
         target: [
           limit.verb,
-          [limit.serviceByServiceId?.name, limit.endpoint]
+          [
+            nameOf(limit.serviceByServiceId?.name, limit.serviceId),
+            limit.endpoint,
+          ]
             .filter(Boolean)
             .join('/'),
-          limit.roleByRoleId?.name,
-          user?.name ?? user?.email,
+          nameOf(limit.roleByRoleId?.name, limit.roleId),
+          nameOf(user?.name ?? user?.email, limit.userId),
         ]
           .filter(Boolean)
           .join(' '),

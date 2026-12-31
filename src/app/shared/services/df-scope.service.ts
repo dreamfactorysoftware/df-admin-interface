@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@angular/core';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, forkJoin, of, throwError } from 'rxjs';
 import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
 import { changesOf } from '../state/changes';
 import {
@@ -19,7 +19,8 @@ import { AppType } from 'src/app/shared/types/apps';
  * the service catalog, and the app/key list. From those three facts it derives
  * every access view the governance surfaces render. Nothing here writes; it is
  * pure client-side derivation over the grants DreamFactory already stores. No
- * backend change, no new store.
+ * backend change, no new store. A list that cannot be read makes the view fail:
+ * that is not the same as an empty one, and the next one asks again.
  *
  * verbMask bits: GET=1 POST=2 PUT=4 PATCH=8 DELETE=16.
  * serviceId null (or 0) on a grant row = the "all services" wildcard.
@@ -80,7 +81,9 @@ export interface ScopeMatrix {
 
 /** One resolved grant a role holds: what it can reach, how, and how it got it. */
 export interface ReachEntry {
+  /** Null: every service, see `reachForRole`. */
   serviceId: number | null;
+  /** `#7` for one that is not in the list of this account. */
   serviceName: string;
   serviceLabel: string;
   /** Raw grant component, e.g. `_table/customers/*` or `*`; '' is the
@@ -124,7 +127,10 @@ export class DfScopeService {
         })
         .pipe(
           map(res => res.resource ?? []),
-          catchError(() => of([] as ScopeRole[])),
+          catchError(error => {
+            this.roles$ = undefined;
+            return throwError(() => error);
+          }),
           shareReplay(1)
         );
     }
@@ -137,7 +143,10 @@ export class DfScopeService {
         .getAll<GenericListResponse<Service>>({ limit: 0, sort: 'name' })
         .pipe(
           map(res => res.resource ?? []),
-          catchError(() => of([] as Service[])),
+          catchError(error => {
+            this.services$ = undefined;
+            return throwError(() => error);
+          }),
           shareReplay(1)
         );
     }
@@ -150,7 +159,10 @@ export class DfScopeService {
         .getAll<GenericListResponse<AppType>>({ limit: 0 })
         .pipe(
           map(res => res.resource ?? []),
-          catchError(() => of([] as AppType[])),
+          catchError(error => {
+            this.apps$ = undefined;
+            return throwError(() => error);
+          }),
           shareReplay(1)
         );
     }
@@ -210,28 +222,34 @@ export class DfScopeService {
    * Everything a role can reach, one entry per (service, component). Wildcard
    * "all services" grants fan out across the catalog as inherited entries;
    * a service-named grant on `*` is explicit and wins for its service.
+   * `asOne`: such a grant stays one entry without a service, for an account
+   * whose catalog may not be all of it.
    */
-  reachForRole(roleId: number): Observable<ReachEntry[]> {
+  reachForRole(roleId: number, asOne = false): Observable<ReachEntry[]> {
     return forkJoin({
       roles: this.getRoles(),
       services: this.getServices(),
     }).pipe(
-      map(({ roles, services }) => this.buildReach(roleId, roles, services))
+      map(({ roles, services }) =>
+        this.buildReach(roleId, roles, services, asOne)
+      )
     );
   }
 
   /** Resolve a key/app to its attached role, then its reach. */
-  reachForKey(keyId: number): Observable<ReachEntry[]> {
+  reachForKey(keyId: number, asOne = false): Observable<ReachEntry[]> {
     return this.roleIdForApp(keyId).pipe(
       switchMap(roleId =>
-        roleId == null ? of([] as ReachEntry[]) : this.reachForRole(roleId)
+        roleId == null
+          ? of([] as ReachEntry[])
+          : this.reachForRole(roleId, asOne)
       )
     );
   }
 
   /** Agents attach a role through the same app record; resolve identically. */
-  reachForAgent(agentId: number): Observable<ReachEntry[]> {
-    return this.reachForKey(agentId);
+  reachForAgent(agentId: number, asOne = false): Observable<ReachEntry[]> {
+    return this.reachForKey(agentId, asOne);
   }
 
   /** The role id an app/key operates under, or null if unscoped. */
@@ -244,12 +262,12 @@ export class DfScopeService {
   private buildReach(
     roleId: number,
     roles: ScopeRole[],
-    services: Service[]
+    services: Service[],
+    asOne: boolean
   ): ReachEntry[] {
     const role = roles.find(r => r.id === roleId);
-    if (!role) {
-      return [];
-    }
+    // Nothing is known of it, which is not the same as no access.
+    if (!role) throw new Error('errors.notFound');
     const rows = role.roleServiceAccessByRoleId ?? [];
     const serviceById = new Map<number, Service>();
     services.forEach(s => serviceById.set(s.id, s));
@@ -263,10 +281,10 @@ export class DfScopeService {
         if (this.reachesAllServices(row)) wildcardRows.push(row);
         continue;
       }
-      const svc = serviceById.get(row.serviceId);
-      if (!svc) {
-        continue;
-      }
+      const svc = serviceById.get(row.serviceId) ?? {
+        id: row.serviceId,
+        name: `#${row.serviceId}`,
+      };
       // Paths a named grant does not cover still fall through to a grant on
       // all services.
       if (row.component === '*') coveredServiceIds.add(svc.id);
@@ -275,6 +293,12 @@ export class DfScopeService {
 
     const inherited: ReachEntry[] = [];
     for (const row of wildcardRows) {
+      if (asOne) {
+        inherited.push(
+          this.reachEntry(row, { id: null, name: '' }, 'inherited')
+        );
+        continue;
+      }
       for (const svc of services) {
         if (coveredServiceIds.has(svc.id)) {
           continue;
@@ -292,7 +316,7 @@ export class DfScopeService {
 
   private reachEntry(
     row: ScopeAccessRow,
-    service: Service,
+    service: { id: number | null; name: string; label?: string },
     source: ScopeSource
   ): ReachEntry {
     const verbs = this.decodeVerbs(row.verbMask);

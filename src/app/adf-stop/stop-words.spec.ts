@@ -156,6 +156,21 @@ describe('What happened to a key', () => {
     expect(steps[2].at).toEqual(at(21));
   });
 
+  it('says what could not be read, and not that nothing came', () => {
+    const stepOf = (unread: KeyNow['unread']) =>
+      stepsOf(now({ replaced, unread }), nothing)
+        .slice(1)
+        .map(({ key, mark }) => [key, mark]);
+    expect(stepOf([])).toEqual([
+      ['notSent', 'un'],
+      ['notCalled', 'un'],
+    ]);
+    expect(stepOf(['calls', 'links'])).toEqual([
+      ['linksNotKnown', undefined],
+      ['callsNotKnown', undefined],
+    ]);
+  });
+
   it('has a line for each link of a team', () => {
     const links = [
       link({ id: 1, openedAt: '2026-12-25 20:30:00', state: 'opened' }),
@@ -202,6 +217,7 @@ describe('What happened to a key', () => {
       name: 'Branch portal',
       steps: stepsOf(now({ replaced }), nothing),
       reach: { reads: ['loan'], writes: [], calls: [] },
+      rest: 'and 1 API more',
       from: 'one address',
       others: '',
       before: { day: { calls: 12, atLeast: false }, last: at(20, 12) },
@@ -211,6 +227,7 @@ describe('What happened to a key', () => {
     expect(text).toContain('report.last ');
     expect(text.split('\n')[0]).toBe('report.title Branch portal');
     expect(text).toContain('report.read loan');
+    expect(text).toContain('and 1 API more');
     expect(text).toContain('one address');
     expect(text).not.toContain(aCaller().apiKey + '\n');
   });

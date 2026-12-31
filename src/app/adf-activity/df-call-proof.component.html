@@ -38,11 +38,15 @@
         </button>
       </div>
       <ng-template #nothing>
-        <!-- The title of the page has said that there is nothing. -->
+        <!-- The title of the page has said why there is none. -->
         <p *ngIf="!page || listing()" class="quiet" data-testid="proof-nothing">
           {{
-            (listing() ? 'stop.proof.listing' : 'stop.proof.nothing')
-              | transloco: { name: c.name }
+            (listing()
+              ? 'stop.proof.listing'
+              : notKnown()
+                ? 'stop.proof.notKnown'
+                : 'stop.proof.nothing'
+            ) | transloco: { name: c.name }
           }}
         </p>
       </ng-template>

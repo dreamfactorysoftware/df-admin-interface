@@ -214,6 +214,26 @@ describe('DfRolesAccessComponent', () => {
     expect(row.paths).toEqual(['_schema/', '', '*']);
   });
 
+  it('shows the number of an API that is not in the list', () => {
+    const read = pathsOf('', '*');
+    component.visible.push(true);
+    component.formArray.push(accessGroup({ serviceId: 77, component: '*' }));
+    fixture.detectChanges();
+    const row = component.rows[1];
+    expect(row.services).toMatchObject([{ id: 77, name: '#77' }]);
+    component.listServices(row);
+    expect(row.services.map(({ id }) => id)).toContain(77);
+    expect(component.rows[0].services.map(({ id }) => id)).not.toContain(77);
+    // Its paths are not known, which is not "everything".
+    component.listPaths(row);
+    expect(read).not.toHaveBeenCalled();
+    expect(component.failed.has(77)).toBe(true);
+    // Another one can be chosen in its place.
+    choose(row, 5);
+    component.listServices(row);
+    expect(row.services.map(({ id }) => id)).not.toContain(77);
+  });
+
   it('starts a new row empty, reading only', () => {
     component.add();
     expect(component.rows[1].form.value).toMatchObject({

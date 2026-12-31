@@ -3,6 +3,7 @@ import {
   SampleGrant,
   SampleService,
   onlyRead,
+  readsUnseen,
   writeCall,
 } from './sample-call';
 
@@ -85,5 +86,20 @@ describe('onlyRead', () => {
     const tables = ['vault', 'claims', 'payers', 'members'];
     expect(onlyRead(rows, 'claims', tables)).toBe('members');
     expect(onlyRead(rows, 'claims', ['vault', 'claims', 'payers'])).toBeNull();
+  });
+});
+
+describe('readsUnseen', () => {
+  it('is a right to read in an API that is not in the list', () => {
+    expect(readsUnseen([grant(7, '_table/*')], services)).toBe(true);
+    expect(readsUnseen([grant(10, '_table/*')], services)).toBe(false);
+    expect(readsUnseen([grant(7, '_table/*', 2)], services)).toBe(false);
+    expect(readsUnseen([grant(7, '_table/*', 1, 2)], services)).toBe(false);
+    expect(readsUnseen([], services)).toBe(false);
+  });
+
+  it('takes a right to every API as one where none is in the list', () => {
+    expect(readsUnseen([grant(null, '*')], [])).toBe(true);
+    expect(readsUnseen([grant(null, '*')], services)).toBe(false);
   });
 });

@@ -75,7 +75,9 @@
   [title]="'apps.key.how' | transloco"
   [summary]="summary"
   [(open)]="open">
-  <p *ngIf="noCommand">{{ 'apps.key.noRead' | transloco }}</p>
+  <p *ngIf="noCommand" data-testid="api-key-no-sample">
+    {{ 'apps.key.' + noCommand | transloco }}
+  </p>
   <df-copy-texts
     testId="api-key-sample"
     [texts]="texts()"

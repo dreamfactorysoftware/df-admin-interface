@@ -1,7 +1,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { AccessRow } from './access-rule';
-import { describeAccess, describeService } from './access-words';
+import {
+  describeAccess,
+  describeService,
+  namesTables,
+  unseenText,
+} from './access-words';
 
 const EN = JSON.parse(
   fs.readFileSync(
@@ -77,5 +82,41 @@ describe('describeAccess', () => {
 
   it('names the only table', () => {
     expect(words([row('_table/a/*')], ['a'])).toBe('Reads a');
+  });
+});
+
+describe('unseenText', () => {
+  const said = (...services: Array<string | null>) => {
+    const line = unseenText(services.map(service => ({ service })));
+    return line && [line.key, line.params?.['n']];
+  };
+
+  it('counts the APIs that are not in the list, each of them once', () => {
+    expect(said()).toBeNull();
+    expect(said('claims', null)).toBeNull();
+    expect(said('claims', '#7', '#7')).toEqual(['scopeMap.unseenOne', 1]);
+    expect(said('#7', '#8', null)).toEqual(['scopeMap.unseen', 2]);
+  });
+
+  it('has its own words for whoever builds with the key', () => {
+    expect(unseenText([{ service: '#7' }], 'notNamed')?.key).toBe(
+      'scopeMap.notNamedOne'
+    );
+    for (const key of ['unseen', 'unseenOne', 'notNamed', 'notNamedOne']) {
+      expect(EN.scopeMap[key]).toBeTruthy();
+    }
+  });
+});
+
+describe('namesTables', () => {
+  it('is what says nothing of how many tables there are', () => {
+    const says = (...rows: AccessRow[]) =>
+      namesTables(describeAccess(rows, 's', ['a', 'b', 'c', 'd']));
+    expect(says(row('_table/a/*'))).toBe(true);
+    expect(says(row('_table/a/*'), row('_table/b/*'))).toBe(true);
+    expect(says(row('_table/a/*'), row('_table/b/*'), row('_table/c/*'))).toBe(
+      false
+    );
+    expect(says(row('_table/*'))).toBe(false);
   });
 });

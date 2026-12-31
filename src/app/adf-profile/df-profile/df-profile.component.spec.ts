@@ -4,7 +4,7 @@ import { DfBreakpointService } from 'src/app/shared/services/df-breakpoint.servi
 import { DfSystemConfigDataService } from 'src/app/shared/services/df-system-config-data.service';
 import { DfProfileComponent } from './df-profile.component';
 import { DfProfileService } from '../services/df-profile.service';
-import { UserProfile } from 'src/app/shared/types/user';
+import { UserProfile, UserSession } from 'src/app/shared/types/user';
 import { DfPasswordService } from 'src/app/adf-user-management/services/df-password.service';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
@@ -122,6 +122,24 @@ describe('DfProfileComponent', () => {
     expect(profileSpy).toHaveBeenCalled();
   });
 
+  it('keeps a new security question when the details are saved after it', () => {
+    const save = jest
+      .spyOn(DfProfileService.prototype, 'saveProfile')
+      .mockReturnValueOnce(of({ success: true }) as never)
+      .mockReturnValueOnce(of({ success: true }) as never);
+    component.securityQuestionForm.patchValue({
+      securityQuestion: 'Drink?',
+      securityAnswer: 'water',
+    });
+    component.securityQuestionForm.markAsDirty();
+    component.updateSecurityQuestion();
+    component.updateProfile();
+    const [details] = save.mock.lastCall ?? [];
+    expect(details?.securityQuestion).toBe('Drink?');
+    // The answer is sent once, with its question.
+    expect(details).not.toHaveProperty('securityAnswer');
+  });
+
   it('password is updated given the form input is valid and the save button was clicked', () => {
     const passwordServiceSpy = jest.spyOn(
       DfPasswordService.prototype,
@@ -160,6 +178,8 @@ describe('DfProfileComponent', () => {
   });
 
   it('keeps the session when a new email address renews it', () => {
+    const me = TestBed.inject(DfUserDataService);
+    me.userData = { id: 1, email: 'test@test.com' } as UserSession;
     component.profileForm.patchValue({
       profileDetailsGroup: { email: 'new@test.com' },
       currentPassword: 'password',
@@ -170,7 +190,9 @@ describe('DfProfileComponent', () => {
     );
     expect(request.request.body.currentPassword).toBe('password');
     request.flush({ success: true, sessionToken: 'next' });
-    expect(TestBed.inject(DfUserDataService).token).toBe('next');
+    expect(me.token).toBe('next');
+    // Whoever has to sign in again is asked for this address.
+    expect(me.userData?.email).toBe('new@test.com');
     expect(component.profileForm.contains('currentPassword')).toBe(false);
   });
 
@@ -208,5 +230,41 @@ describe('DfProfileComponent', () => {
       .mockReturnValueOnce(of({ success: true }) as never);
     component.updateProfile();
     expect(component.hasUnsavedChanges()).toBe(false);
+  });
+});
+
+describe('DfProfileComponent without a profile', () => {
+  const tabs = (page: HTMLElement) => page.querySelectorAll('[role="tab"]');
+  const open = (data: unknown) => {
+    TestBed.configureTestingModule(
+      createTestBedConfig(DfProfileComponent, [DfProfileService], { data })
+    );
+    const fixture = TestBed.createComponent(DfProfileComponent);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  it('has all three parts where the server gives a profile', () => {
+    const { nativeElement } = open(mockProfile);
+    expect(tabs(nativeElement)).toHaveLength(3);
+  });
+
+  it('is the page to change the password where it gives none', () => {
+    const { nativeElement, componentInstance } = open(null);
+    expect(tabs(nativeElement)).toHaveLength(1);
+    expect(nativeElement.querySelectorAll('form')).toHaveLength(1);
+    expect(
+      nativeElement.querySelector('form[name="update-password-form"]')
+    ).not.toBeNull();
+    const change = jest
+      .spyOn(DfPasswordService.prototype, 'updatePassword')
+      .mockReturnValue(of({ success: true, sessionToken: 'next' }) as never);
+    componentInstance.updatePasswordForm.setValue({
+      oldPassword: 'password',
+      newPassword: 'sixteen-chars-pw',
+      confirmPassword: 'sixteen-chars-pw',
+    });
+    componentInstance.updatePassword();
+    expect(change).toHaveBeenCalled();
   });
 });

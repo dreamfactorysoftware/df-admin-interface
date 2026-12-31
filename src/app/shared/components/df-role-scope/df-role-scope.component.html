@@ -17,9 +17,13 @@
       {{ 'roles.roleScope.wildcard' | transloco }}
     </p>
 
-    <p *ngIf="!allowedServices.length; else allowed" class="none">
-      {{ 'roles.roleScope.noAccess' | transloco }}
-    </p>
+    <p *ngIf="unseen">{{ unseen.key | transloco: unseen.params }}</p>
+
+    <ng-container *ngIf="!allowedServices.length; else allowed">
+      <p *ngIf="!unseen && !hasWildcardGrant" class="none">
+        {{ 'roles.roleScope.noAccess' | transloco }}
+      </p>
+    </ng-container>
     <ng-template #allowed>
       <df-access-words
         *ngIf="!compact && roleId"

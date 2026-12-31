@@ -26,6 +26,7 @@ import {
 } from '../../access/df-personal-columns.service';
 import { Who, callerOf, maskedFor } from '../../access/real-values';
 import { firstNames } from '../../access/sharing';
+import { unseenText } from '../../access/access-words';
 import { stateOf } from '../../access/values-state';
 import { TranslatableText } from '../../utilities/access-usage';
 import {
@@ -66,6 +67,9 @@ export type { ApiWords, RoleAccess };
         (click)="showColumns()">
         {{ 'scopeMap.columns' | transloco }}
       </button>
+    </p>
+    <p *ngIf="unseen() as line" data-testid="unseen">
+      {{ line.key | transloco: line.params }}
     </p>
     <p *ngIf="state() === 'empty'">{{ 'scopeMap.emptyTitle' | transloco }}</p>
     <p *ngIf="state() === 'failed'">{{ 'scopeMap.failed' | transloco }}</p>
@@ -131,6 +135,8 @@ export class DfAccessWordsComponent implements OnChanges {
   readonly reach = signal<PersonalReach | null>(null);
   private readonly personal = signal<PersonalMap | null>(null);
   private readonly access = signal<RoleAccess | null>(null);
+  /** How many APIs of the role are not among the lines. */
+  readonly unseen = computed(() => unseenText(this.access()?.rows ?? []));
   private roleName = '';
 
   readonly says = computed((): TranslatableText | null => {
@@ -219,10 +225,14 @@ export class DfAccessWordsComponent implements OnChanges {
       )
       .subscribe(access => {
         this.lines.set(access?.apis ?? []);
-        this.state.set(
-          !access ? 'failed' : access.apis.length ? 'ready' : 'empty'
-        );
         this.access.set(access);
+        this.state.set(
+          !access
+            ? 'failed'
+            : access.apis.length || this.unseen()
+              ? 'ready'
+              : 'empty'
+        );
         if (!access) this.failed.emit();
         this.tell();
       });

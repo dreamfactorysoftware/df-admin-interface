@@ -115,7 +115,7 @@ export class DfRoleCopyService {
           params: { fields: 'id', filter: "type='mcp'", limit: 0 },
           context,
         })
-        .pipe(catchError(() => of({ resource: [] as Array<{ id: number }> }))),
+        .pipe(catchError(absent({ resource: [] as Array<{ id: number }> }))),
     }).pipe(
       map(({ role, names, limits, values, servers }): RoleSource => {
         const rule = values && ruleFor(values, { role: roleId });

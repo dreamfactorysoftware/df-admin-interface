@@ -26,7 +26,7 @@
       [access]="savedAccess"
       [accessFailed]="accessFailed"
       (again)="readAccessAgain()"
-      [limits]="keyState.caller()?.limits ?? null"
+      [limits]="keyState.limits()"
       [replaceable]="!isBuiltIn(editApp)"
       [called]="wasCalled(keyState)"
       [askedAbove]="
@@ -128,7 +128,14 @@
         </tbody>
       </table>
       <ng-template #noLimits>
-        <p>{{ 'apps.metering.limitsEmpty' | transloco }}</p>
+        <p *ngIf="allLimits !== undefined" data-testid="key-no-limits">
+          {{
+            (allLimits
+              ? 'apps.metering.limitsEmpty'
+              : 'apps.metering.limitsFailed'
+            ) | transloco
+          }}
+        </p>
       </ng-template>
       <a
         *ngIf="roleLimits.length; else setLimit"
@@ -145,7 +152,7 @@
       </a>
       <ng-template #setLimit>
         <a
-          *ngIf="editApp"
+          *ngIf="editApp && allLimits"
           mat-stroked-button
           [routerLink]="[limitsRoute, 'create']"
           [queryParams]="{ role: selectedRoleId }">
@@ -361,7 +368,10 @@
           <mat-error *ngIf="appForm.controls['defaultRole'].hasError('server')">
             {{ appForm.controls['defaultRole'].getError('server') | transloco }}
           </mat-error>
-          <mat-hint *ngIf="!roles.length">
+          <mat-hint *ngIf="rolesFailed">{{
+            'scopeMap.rolesFailed' | transloco
+          }}</mat-hint>
+          <mat-hint *ngIf="!roles.length && !rolesFailed">
             {{ 'apps.createApp.defaultRole.none' | transloco }}
             <a [routerLink]="createRoleRoute">{{
               'apps.createApp.defaultRole.create' | transloco

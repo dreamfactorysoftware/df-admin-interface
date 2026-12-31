@@ -38,6 +38,7 @@ export function stepsOf(
     proofs,
     answered,
     key,
+    unread = [],
   }: KeyNow,
   here: {
     made: Replacement | null;
@@ -106,6 +107,8 @@ export function stepsOf(
     }
   } else if (here.made?.link) {
     pending.push({ key: 'notOpened', at: null, mark: 'un' });
+  } else if (unread.includes('links')) {
+    pending.push({ key: 'linksNotKnown', at: null });
   } else {
     pending.push({
       key: owner ? 'notSentTo' : 'notSent',
@@ -115,7 +118,9 @@ export function stepsOf(
     });
   }
   if (called) steps.push({ key: 'called', at: called, mark: 'on' });
-  else pending.push({ key: 'notCalled', at: null, mark: 'un' });
+  else if (unread.includes('calls')) {
+    pending.push({ key: 'callsNotKnown', at: null });
+  } else pending.push({ key: 'notCalled', at: null, mark: 'un' });
   // Nothing is waited for with a key that was stopped again.
   const again = !key.active && turns[turns.length - 1]?.what === 'stopped';
   return [...inOrder(steps), ...(again ? [] : pending)];
@@ -143,6 +148,7 @@ export function reportOf({
   name,
   steps,
   reach,
+  rest,
   from,
   others,
   before,
@@ -151,6 +157,8 @@ export function reportOf({
   name: string;
   steps: Step[];
   reach: ReachLines | null;
+  /** What it could as well and is not known here, as a sentence. */
+  rest: string;
   from: string;
   others: string;
   /** How it was used until it was stopped. */
@@ -185,6 +193,7 @@ export function reportOf({
     ...(could.length
       ? [[say.text('stop.report.could'), ...could].join('\n')]
       : []),
+    rest,
     [...used, from, others].filter(Boolean).join('\n'),
   ]
     .filter(Boolean)

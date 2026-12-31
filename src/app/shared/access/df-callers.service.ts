@@ -17,6 +17,7 @@ import {
   throwError,
   timer,
 } from 'rxjs';
+import { noLimits } from 'src/app/adf-limits/types';
 import { BASE_URL, URLS } from '../constants/urls';
 import { DfAccessUsageService } from '../services/df-access-usage.service';
 import { AccessUsageResult } from '../types/access-usage';
@@ -229,7 +230,11 @@ export class DfCallersService {
       usage: this.usage.load('app'),
       limits: list<LimitRecord>(URLS.LIMITS, {
         fields: 'type,role_id,rate,period,is_active',
-      }).pipe(catchError(() => of(null))),
+      }).pipe(
+        catchError(error =>
+          noLimits<LimitRecord>(error).pipe(map(none => none?.resource ?? null))
+        )
+      ),
     }).pipe(
       map(({ keys, roles, services, usage, limits }) => {
         const { apps, agentNames } = keys;

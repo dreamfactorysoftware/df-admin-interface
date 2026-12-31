@@ -12,6 +12,8 @@ import { DfServerAddressService } from '../shared/access/df-server-address.servi
 import { DfServerAddressComponent } from '../shared/access/df-server-address.component';
 import { DfRulesService } from '../shared/rules/df-rules.service';
 import { DfSnackbarService } from '../shared/services/df-snackbar.service';
+import { DfUserDataService } from '../shared/services/df-user-data.service';
+import { UserSession } from '../shared/types/user';
 import { DfStopKeyComponent } from './df-stop-key.component';
 import { DfStopService, From, KeyNow } from './stop.service';
 
@@ -20,6 +22,7 @@ const langs = {
   en: {
     stop: require('../../assets/i18n/stop/en.json'),
     rules: require('../../assets/i18n/rules/en.json'),
+    scopeMap: require('../../assets/i18n/en.json').scopeMap,
   },
 };
 /* eslint-enable @typescript-eslint/no-var-requires */
@@ -34,6 +37,7 @@ const OWNER = {
 describe('DfStopKeyComponent', () => {
   let known: KeyNow | null;
   let book: unknown = null;
+  let limited = false;
   const onlyHere = signal(false);
   const service = {
     look: jest.fn(() => of(known)),
@@ -88,6 +92,11 @@ describe('DfStopKeyComponent', () => {
       remove: { imports: [DfKeyWatchComponent, DfServerAddressComponent] },
       add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
+    TestBed.inject(DfUserDataService).userData = {
+      isSysAdmin: true,
+      isRootAdmin: !limited,
+      roleId: 5,
+    } as UserSession;
     const fixture = TestBed.createComponent(DfStopKeyComponent);
     fixture.componentRef.setInput('keyId', 4);
     const settle = async () => {
@@ -115,6 +124,8 @@ describe('DfStopKeyComponent', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    limited = false;
+    book = null;
     known = {
       key: aCaller({ name: 'Branch portal', apiKey: KEY }),
       owner: null,
@@ -312,6 +323,82 @@ describe('DfStopKeyComponent', () => {
     await press('stop-share');
     onlyHere.set(false);
     expect(copy).toHaveBeenCalledWith('https://x/key#t');
+  });
+
+  describe('what the key reaches', () => {
+    const reach = async (key: Partial<KeyNow['key']>) => {
+      known = {
+        ...(known as KeyNow),
+        key: { ...(known as KeyNow).key, ...key },
+      };
+      const page = await create();
+      return page.text('stop-key');
+    };
+
+    it('is nothing where its role allows nothing', async () => {
+      expect(await reach({ rows: [] })).toContain(langs.en.stop.reach.nothing);
+    });
+
+    it('is not nothing where some APIs are not in the list', async () => {
+      const rowsOf = (service: string | null) => ({
+        rows: [{ service, component: '*', verbMask: 1, requestorMask: 3 }],
+      });
+      const { nothing } = langs.en.stop.reach;
+      const { unseenOne, unseenEvery } = langs.en.scopeMap;
+      // The rules were read, and have no API that it reaches.
+      book = {
+        apis: [],
+        seat: () => ({ callers: [] }),
+        calls: () => null,
+      };
+      expect(await reach(rowsOf(null))).toContain(nothing);
+      for (const [service, says] of [
+        ['#7', unseenOne],
+        [null, unseenEvery],
+      ]) {
+        TestBed.resetTestingModule();
+        limited = true;
+        const text = await reach(rowsOf(service));
+        expect(text).toContain(says);
+        expect(text).not.toContain(nothing);
+      }
+    });
+
+    it('is not known where the role or the APIs could not be read', async () => {
+      for (const key of [{}, { rows: [], accessKnown: false }]) {
+        const text = await reach(key);
+        expect(text).toContain(langs.en.stop.reach.notKnown);
+        expect(text).not.toContain(langs.en.stop.reach.nothing);
+        TestBed.resetTestingModule();
+      }
+    });
+  });
+
+  it('does not say that nobody called when the calls were not read', async () => {
+    const link = {
+      id: 1,
+      state: 'opened',
+      madeAt: '2099-01-01 00:00:00',
+      openedAt: '2099-01-01 01:00:00',
+    } as never;
+    known = {
+      ...(known as KeyNow),
+      replaced: aChange({ type: 'key', at: new Date() }),
+      link,
+      links: [link],
+    };
+    const { fetched, on } = langs.en.stop.waiting;
+    const said = fetched.replace('{{name}}', 'Branch portal');
+    expect((await create()).text('stop-waiting')).toContain(said);
+
+    TestBed.resetTestingModule();
+    known = { ...known, unread: ['calls'] };
+    const page = await create();
+    expect(page.text('stop-waiting')).not.toContain(said);
+    expect(page.text('stop-waiting')).toContain(on);
+    expect(page.text('stop-steps')).toContain(
+      langs.en.stop.steps.callsNotKnown
+    );
   });
 
   it('asks once before it is replaced, and then tries both keys', async () => {

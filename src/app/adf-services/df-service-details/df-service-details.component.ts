@@ -1421,11 +1421,15 @@ export class DfServiceDetailsComponent implements OnInit, HasUnsavedChanges {
     this.scope
       .matrixForService(id)
       .pipe(untilDestroyed(this))
-      .subscribe(matrix => {
-        const granted = matrix.roles.filter(row =>
-          Object.values(row.verbs).some(state => state !== 'none')
-        ).length;
-        this.accessCounts = { granted, total: matrix.roles.length };
+      .subscribe({
+        next: matrix => {
+          const granted = matrix.roles.filter(row =>
+            Object.values(row.verbs).some(state => state !== 'none')
+          ).length;
+          this.accessCounts = { granted, total: matrix.roles.length };
+        },
+        // Without the roles there is no count.
+        error: () => undefined,
       });
   }
 

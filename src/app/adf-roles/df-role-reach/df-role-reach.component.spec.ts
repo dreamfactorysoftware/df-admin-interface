@@ -217,4 +217,43 @@ describe('DfRoleReachComponent', () => {
     open({ id: 1, serviceId: 10, component: '_table/a/*' });
     expect(page.entries[0].personal?.key).toBe('check');
   });
+
+  describe('an API that is not in the list', () => {
+    const text = (id: string) =>
+      fixture.nativeElement
+        .querySelector(`[data-testid="${id}"]`)
+        ?.textContent.trim();
+    const none = () => fixture.nativeElement.textContent as string;
+    const NONE = 'roles.accessOverview.noAccessRules';
+
+    it('is counted, has no line of its own, and stays in the role', () => {
+      open(
+        { id: 1, serviceId: 10, component: '_table/a/*' },
+        { id: 2, serviceId: 7, component: '*' }
+      );
+      expect(page.entries.map(e => e.label)).toEqual(['Health claims']);
+      expect(page.unseen).toEqual({
+        key: 'scopeMap.unseenOne',
+        params: { n: 1 },
+      });
+      expect(text('role-reach-unseen')).toContain('scopeMap.unseenOne');
+      expect(saved().map(([service]) => service)).toEqual([10, 7]);
+    });
+
+    it('is not "no access"', () => {
+      open({ id: 2, serviceId: 7, component: '*' });
+      expect(none()).not.toContain(NONE);
+      open();
+      expect(none()).toContain(NONE);
+      expect(text('role-reach-unseen')).toBeUndefined();
+    });
+
+    it('is not counted when the APIs could not be read', () => {
+      open({ id: 2, serviceId: 7, component: '*' });
+      fixture.componentRef.setInput('servicesFailed', true);
+      page.services = [];
+      page['refresh']();
+      expect(page.unseen).toEqual({ key: 'roles.roleScope.apisFailed' });
+    });
+  });
 });

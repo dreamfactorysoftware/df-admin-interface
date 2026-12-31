@@ -31,6 +31,7 @@ import { parseDfDate } from 'src/app/shared/utilities/access-usage';
 import { DfKeyWatchComponent } from '../df-key-watch/df-key-watch.component';
 import { DfKeyControlService } from '../key-control/df-key-control.service';
 import { StartKeyChoice } from '../key-control/df-start-key-dialog.component';
+import { noLimits } from 'src/app/adf-limits/types';
 import { KeyState, KeyWord, keyState } from '../key-control/key-state';
 import { DfPresentationService } from 'src/app/shared/services/df-presentation.service';
 import { maskSecret } from 'src/app/shared/utilities/mask';
@@ -110,6 +111,8 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
   // asynchronously; every fetch reads through these so re-fetches stay enriched.
   private usageByApp = new Map<number, { tokens: number; spend: number }>();
   private meterByRole = new Map<number, KeyMeter>();
+  /** Undefined until the rate limits are read, false when they could not be. */
+  limitsKnown: boolean | undefined;
   private control = inject(DfKeyControlService);
   private table = inject<ElementRef<HTMLElement>>(ElementRef);
   private keyCalls = inject(DfKeyCallsService);
@@ -327,8 +330,8 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
 
   /** One-shot load of the two real metering sources: the AI usage aggregate
    *  (per-app tokens + spend) and the rate-limit cache (per-role consumed vs
-   *  cap). Both degrade silently to "no data" so a metering hiccup never turns
-   *  the key list into an error screen. */
+   *  cap). A failure of one never turns the key list into an error screen: the
+   *  usage is left out, and the limits are said to be not known. */
   private loadMetrics(): void {
     forkJoin({
       usage: this.usageService.loadAll('30d').pipe(catchError(() => of(null))),
@@ -338,7 +341,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
           related: 'limit_cache_by_limit_id',
           errorHandling: 'silent',
         })
-        .pipe(catchError(() => of(null))),
+        .pipe(catchError(error => noLimits<LimitType>(error))),
     }).subscribe(({ usage, limits }) => {
       if (usage) {
         this.usageByApp.clear();
@@ -355,6 +358,7 @@ export class DfManageAppsTableComponent extends DfManageTableComponent<VirtualKe
       if ([...this.usageByApp.values()].some(u => u.tokens || u.spend)) {
         this.insert('actions', ...this.aiColumns);
       }
+      this.limitsKnown = !!limits;
       if (limits) {
         this.meterByRole = this.buildMeters(limits.resource ?? []);
       }

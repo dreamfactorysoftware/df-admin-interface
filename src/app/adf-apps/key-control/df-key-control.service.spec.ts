@@ -461,6 +461,35 @@ describe('DfKeyControlService', () => {
     });
   });
 
+  it('says that the new key called only when the old ones were read', () => {
+    const at = new Date();
+    changes.mockReturnValue(
+      of({
+        rows: [
+          { id: 8, at, action: 'changed', changes: [{ field: 'api_key' }] },
+        ],
+      })
+    );
+    calls.mockImplementation(({ console }) =>
+      of({ rows: console ? [] : [{ at, reason: null }] })
+    );
+    const called = (status: number) => {
+      const seen = jest.fn();
+      service.replacedOf(4).subscribe(seen);
+      const old = jest.fn();
+      service.oldKeys(4).subscribe(old);
+      TestBed.inject(HttpTestingController)
+        .match(({ url }) => url.endsWith('/old_key'))
+        .forEach(call => call.flush(null, { status, statusText: 'Refused' }));
+      expect(old).toHaveBeenCalledWith([]);
+      return seen.mock.calls[0][0]?.called;
+    };
+    expect(called(403)).toBeUndefined();
+    expect(called(500)).toBeUndefined();
+    // A server that does not know old keys.
+    expect(called(404)).toBe(true);
+  });
+
   it('starts without a question when nobody is known to have stopped it', () => {
     service.start(key).subscribe();
     expect(open).not.toHaveBeenCalled();

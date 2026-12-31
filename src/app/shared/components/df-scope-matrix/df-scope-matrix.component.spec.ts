@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoTestingModule } from '@ngneat/transloco';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import {
   CellState,
   DfScopeService,
@@ -33,6 +33,7 @@ const en = {
     noneReach:
       'No role can reach this service yet. Switch to all roles to see every role.',
   },
+  scopeMap: { rolesFailed: 'The roles could not be read.' },
 };
 
 /** `n` roles named qa-role-001.., the ids in `reaching` hold GET on the service. */
@@ -197,6 +198,22 @@ describe('DfScopeMatrixComponent', () => {
       click('scope-matrix-more');
       expect(rowNames().length).toBe(120);
     });
+  });
+
+  it('says that the roles could not be read, and offers to create none', () => {
+    load([]);
+    expect(el.textContent).toContain(en.scopeMatrix.noneReach);
+    expect(el.querySelector('a[href*="create"]')).not.toBeNull();
+
+    scope.matrixForService.mockReturnValueOnce(
+      throwError(() => new Error('403'))
+    );
+    load([], 8);
+    expect(q('scope-matrix-failed')?.textContent?.trim()).toBe(
+      en.scopeMap.rolesFailed
+    );
+    expect(el.textContent).not.toContain(en.scopeMatrix.noneReach);
+    expect(el.querySelector('a, button')).toBeNull();
   });
 
   describe('crossing the threshold between loads', () => {

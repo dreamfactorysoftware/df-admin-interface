@@ -11,14 +11,19 @@ import {
 } from '@angular/core';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Observable, Subscription } from 'rxjs';
+import { unseenText } from 'src/app/shared/access/access-words';
 import { DfSkeletonComponent } from 'src/app/shared/components/df-skeleton/df-skeleton.component';
 import {
   DfScopeService,
   ReachEntry,
 } from 'src/app/shared/services/df-scope.service';
+import { DfUserDataService } from 'src/app/shared/services/df-user-data.service';
+import { whoIs } from 'src/app/shared/shell/who';
+import { TranslatableText } from 'src/app/shared/utilities/access-usage';
 
 interface ScopeMapGroup {
   serviceId: number | null;
+  /** Empty for every API. */
   serviceName: string;
   entries: ReachEntry[];
 }
@@ -46,18 +51,23 @@ export class DfScopeMapComponent implements OnChanges, OnDestroy {
   @Input() agentId?: number | null;
   /** Another number reads the role again. */
   @Input() version = 0;
-  /** Fires once reach is resolved: how many services and grants it spans. */
-  @Output() loaded = new EventEmitter<ScopeMapSummary>();
+  /** Fires once reach is resolved: how many services and grants it spans.
+   *  Null where that is not known. */
+  @Output() loaded = new EventEmitter<ScopeMapSummary | null>();
 
   groups: ScopeMapGroup[] = [];
+  /** How many APIs it reaches that this account does not see. */
+  unseen: TranslatableText | null = null;
   loading = false;
+  failed = false;
   resolved = true;
 
   private request?: Subscription;
 
   constructor(
     private scope: DfScopeService,
-    private changeDetector: ChangeDetectorRef
+    private changeDetector: ChangeDetectorRef,
+    private users: DfUserDataService
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -81,7 +91,9 @@ export class DfScopeMapComponent implements OnChanges, OnDestroy {
   private load(): void {
     this.request?.unsubscribe();
     this.groups = [];
+    this.unseen = null;
     this.loading = false;
+    this.failed = false;
     const source = this.reachSource();
     if (!source) {
       this.resolved = false;
@@ -89,23 +101,41 @@ export class DfScopeMapComponent implements OnChanges, OnDestroy {
     }
     this.resolved = true;
     this.loading = true;
-    this.request = source.subscribe(entries => {
-      this.loading = false;
-      this.changeDetector.markForCheck();
-      this.groups = this.group(entries);
-      this.loaded.emit({
-        services: this.groups.length,
-        entries: entries.length,
-      });
+    this.request = source.subscribe({
+      next: entries => {
+        this.loading = false;
+        this.changeDetector.markForCheck();
+        const all = this.group(entries);
+        this.unseen = unseenText(
+          all.map(({ serviceName }) => ({ service: serviceName }))
+        );
+        this.groups = all.filter(
+          ({ serviceName }) => !unseenText([{ service: serviceName }])
+        );
+        this.loaded.emit(
+          all.some(({ serviceId }) => serviceId === null)
+            ? null
+            : { services: all.length, entries: entries.length }
+        );
+      },
+      error: () => {
+        this.loading = false;
+        this.failed = true;
+        this.changeDetector.markForCheck();
+        this.loaded.emit(null);
+      },
     });
   }
 
   private reachSource(): Observable<ReachEntry[]> | null {
+    // What is allowed for every API stands at each of them, but only whoever
+    // sees them all can be shown that list.
+    const asOne = whoIs(this.users.userData) !== 'admin';
     if (this.roleId != null) {
-      return this.scope.reachForRole(this.roleId);
+      return this.scope.reachForRole(this.roleId, asOne);
     }
     if (this.agentId != null) {
-      return this.scope.reachForAgent(this.agentId);
+      return this.scope.reachForAgent(this.agentId, asOne);
     }
     return null;
   }

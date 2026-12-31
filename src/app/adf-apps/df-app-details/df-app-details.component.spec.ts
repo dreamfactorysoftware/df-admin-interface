@@ -244,6 +244,88 @@ describe('DfAppDetailsComponent - Edit', () => {
   });
 });
 
+describe('DfAppDetailsComponent - what was read', () => {
+  const open = (
+    limits: number | object[],
+    roles: object = { resource: [...ROLES] }
+  ) => {
+    TestBed.configureTestingModule({
+      imports: [
+        DfAppDetailsComponent,
+        HttpClientTestingModule,
+        MatSnackBarModule,
+        NoopAnimationsModule,
+      ],
+      providers: [
+        provideTransloco({
+          config: { defaultLang: 'en', availableLangs: ['en'] },
+          loader: TranslocoHttpLoader,
+        }),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({
+              roles,
+              appData: { ...EDIT_DATA, roleId: 1, roleByRoleId: ROLES[0] },
+            }),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(DfAppDetailsComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .match(({ url }) => url.includes('/i18n/'))
+      .forEach(call => call.flush({}));
+    const el: HTMLElement = fixture.nativeElement;
+    const none = () =>
+      el.querySelector('[data-testid="key-no-limits"]')?.textContent?.trim();
+    const set = () => el.querySelector('a[href*="rate-limiting/create"]');
+    fixture.detectChanges();
+    expect(none()).toBeUndefined();
+    http
+      .match(({ url }) => url.endsWith('/system/limit'))
+      .forEach(call =>
+        typeof limits === 'number'
+          ? call.flush(null, { status: limits, statusText: 'Refused' })
+          : call.flush({ resource: limits })
+      );
+    fixture.detectChanges();
+    return { el, none: none(), set: !!set(), fixture };
+  };
+
+  it('says "no limit" and offers to set one when there is none', () => {
+    expect(open([])).toMatchObject({
+      none: 'apps.metering.limitsEmpty',
+      set: true,
+    });
+  });
+
+  it('takes a server without rate limits for none', () => {
+    expect(open(404).none).toBe('apps.metering.limitsEmpty');
+  });
+
+  it('says that they could not be read, and offers to set none', () => {
+    expect(open(403)).toMatchObject({
+      none: 'apps.metering.limitsFailed',
+      set: false,
+    });
+  });
+
+  it('offers to create a role only when there really is none', () => {
+    const hint = (roles: object) => {
+      TestBed.resetTestingModule();
+      const { el } = open([], roles);
+      return el.textContent ?? '';
+    };
+    expect(hint({ resource: [] })).toContain('apps.createApp.defaultRole.none');
+    const refused = hint({ resource: [], __error: { status: 403 } });
+    expect(refused).toContain('scopeMap.rolesFailed');
+    expect(refused).not.toContain('apps.createApp.defaultRole.none');
+  });
+});
+
 describe('DfAppDetailsComponent - setup links', () => {
   const open = (role: string) => {
     TestBed.configureTestingModule({

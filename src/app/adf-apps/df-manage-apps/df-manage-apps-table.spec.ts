@@ -2,13 +2,16 @@ import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DfManageAppsTableComponent } from './df-manage-apps-table.component';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import {
+  HttpClientTestingModule,
+  HttpTestingController,
+} from '@angular/common/http/testing';
 import { TranslocoService, provideTransloco } from '@ngneat/transloco';
 import { TranslocoHttpLoader } from 'src/transloco-loader';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { By } from '@angular/platform-browser';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
@@ -161,6 +164,45 @@ describe('DfManageAppsTableComponent access usage column', () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="access-usage-filter"]')
     ).not.toBeNull();
+  });
+
+  it.each([
+    [[], 'apps.virtualKey.noCap'],
+    [404, 'apps.virtualKey.noCap'],
+    [403, 'apps.use.unknown'],
+  ])('with %j as limits the list says %s', (limits, says) => {
+    const fixture = setup(unavailableAccessUsage());
+    const component = fixture.componentInstance;
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .match(({ url }) => url.includes('/i18n/'))
+      .forEach(call => call.flush({}));
+    component.dataSource.data = component.mapDataToTable([
+      { id: 7, name: 'Portal', roleId: 3, roleByRoleId: { name: 'Reader' } },
+    ] as never);
+    component.tableState = 'loaded';
+    const cell = () => {
+      fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
+      fixture.detectChanges();
+      return fixture.nativeElement
+        .querySelector('tbody .mat-column-meter')
+        .textContent.trim();
+    };
+    // Not before it is known.
+    expect(cell()).toBe('');
+    jest
+      .spyOn(component['usageService'], 'loadAll')
+      .mockReturnValue(throwError(() => new Error('off')));
+    component['loadMetrics']();
+    http
+      .match(({ url }) => url.includes('/system/limit'))
+      .filter(call => !call.cancelled)
+      .forEach(call =>
+        typeof limits === 'number'
+          ? call.flush(null, { status: limits, statusText: 'Refused' })
+          : call.flush({ resource: limits })
+      );
+    expect(cell()).toBe(says);
   });
 
   it('shows a copy that a search would hide, with a key of its own', () => {

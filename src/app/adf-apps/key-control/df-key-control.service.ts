@@ -355,7 +355,7 @@ export class DfKeyControlService {
             const got = calls.rows
               .filter(({ reason }) => reason !== 'old_key')
               .map(({ at }) => at);
-            return (got.length ? this.oldKeys(id) : of([])).pipe(
+            return (got.length ? this.readOldKeys(id) : of([])).pipe(
               map(keys => ({
                 change,
                 called: newKeyCalled(
@@ -479,11 +479,21 @@ export class DfKeyControlService {
 
   /** The keys before this one, newest first. Empty when that is not known. */
   oldKeys(id: number): Observable<OldKey[]> {
+    return this.readOldKeys(id).pipe(catchError(() => of([])));
+  }
+
+  /** The same for whoever has to be sure: it fails when that could not be
+   *  read. A server that does not know old keys has none. */
+  private readOldKeys(id: number): Observable<OldKey[]> {
     return this.http
       .get<OldKeyReply>(`${URLS.APP}/${id}/old_key`, { context: silent() })
       .pipe(
         map(oldKeysIn),
-        catchError(() => of([]))
+        catchError(error =>
+          normalizeError(error).status === 404
+            ? of([])
+            : throwError(() => error)
+        )
       );
   }
 

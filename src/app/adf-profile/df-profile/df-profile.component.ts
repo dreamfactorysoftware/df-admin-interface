@@ -64,6 +64,8 @@ export class DfProfileComponent implements OnInit, HasUnsavedChanges {
   alertType: AlertType = 'error';
   currentProfile: UserProfile;
   needPassword = false;
+  /** The server gives no profile to this person; the password can be changed. */
+  passwordOnly = false;
   /** 0 details, 1 security question, 2 password; `?tab=password` opens 2. */
   selectedTab = 0;
 
@@ -110,6 +112,11 @@ export class DfProfileComponent implements OnInit, HasUnsavedChanges {
       this.selectedTab = 2;
     }
     this.activatedRoute.data.subscribe(({ data }) => {
+      this.passwordOnly = !data;
+      if (!data) {
+        this.selectedTab = 0;
+        return;
+      }
       this.currentProfile = data;
       this.profileForm.patchValue({
         profileDetailsGroup: {
@@ -202,8 +209,13 @@ export class DfProfileComponent implements OnInit, HasUnsavedChanges {
       .saveProfile(body)
       .pipe(catchError(err => this.showErrors(err, this.securityQuestionForm)))
       .subscribe(() => {
-        // The answer is never shown again; the question stays.
-        form?.resetForm({ securityQuestion: securityQuestion.value });
+        // The answer is never shown again; the question stays, also when the
+        // details are saved next.
+        this.currentProfile = {
+          ...this.currentProfile,
+          securityQuestion: body.securityQuestion,
+        };
+        form?.resetForm({ securityQuestion: body.securityQuestion });
         this.saved('userManagement.profile.alerts.securtyQuestionUpdated');
       });
   }

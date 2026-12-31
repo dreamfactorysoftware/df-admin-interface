@@ -11,7 +11,11 @@ import { DfKeyTextService, KeyFacts } from './key-text.service';
 
 describe('DfKeyTextService', () => {
   const row = { requestorMask: 3 };
-  const read = (without: string[], given = of(new Map())) => {
+  const read = (
+    without: string[],
+    given = of(new Map()),
+    limits?: Array<{ rate: number; period: string }>
+  ) => {
     TestBed.configureTestingModule({
       imports: [
         HttpClientTestingModule,
@@ -29,6 +33,7 @@ describe('DfKeyTextService', () => {
                   apiKey: 'k',
                   active: true,
                   roleId: 2,
+                  limits,
                 },
               ]),
           },
@@ -75,6 +80,18 @@ describe('DfKeyTextService', () => {
       'en.giveAccess.developer.tables.change (GET, POST, PATCH): orders'
     );
     expect(lines.join('\n')).toContain('/api/v2/shop/_table/prices?limit=5');
+  });
+
+  it('says so when the rate limits could not be read', () => {
+    const says = (limits?: Array<{ rate: number; period: string }>) => {
+      TestBed.resetTestingModule();
+      const { service, http, facts } = read([], of(new Map()), limits);
+      http.expectOne(req => req.url.endsWith('/shop')).flush(paths);
+      return service.textOf(facts()!).includes('scopeMap.limitsFailed');
+    };
+    expect(says()).toBe(true);
+    expect(says([])).toBe(false);
+    expect(says([{ rate: 50, period: 'day' }])).toBe(false);
   });
 
   it('asks no API for its tables that can cost money', () => {

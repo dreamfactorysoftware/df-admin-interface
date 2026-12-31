@@ -4,7 +4,9 @@
   mat-align-tabs="start"
   [(selectedIndex)]="selectedTab"
   (selectedTabChange)="showAlert = false">
-  <mat-tab [label]="'userManagement.profile.tabs.details' | transloco">
+  <mat-tab
+    *ngIf="!passwordOnly"
+    [label]="'userManagement.profile.tabs.details' | transloco">
     <form
       name="user-profile-form"
       [formGroup]="profileForm"
@@ -42,7 +44,9 @@
       </div>
     </form>
   </mat-tab>
-  <mat-tab [label]="'userManagement.profile.tabs.securityQuestion' | transloco">
+  <mat-tab
+    *ngIf="!passwordOnly"
+    [label]="'userManagement.profile.tabs.securityQuestion' | transloco">
     <form
       name="security-question-form"
       #questionForm="ngForm"

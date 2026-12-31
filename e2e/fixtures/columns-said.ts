@@ -16,11 +16,13 @@ interface Caller {
 const ADMINS = ['admins', 'agent_as_admin'];
 
 /** The sentence about who gets real values, against what the server says each
- *  caller gets. `service`: only of that API. */
+ *  caller gets. `service`: only of that API. `withAdmins`: false for a
+ *  sentence about keys and agents only. */
 export async function countsRight(
   send: Send,
   said: string,
-  service?: string
+  service?: string,
+  withAdmins = true
 ): Promise<void> {
   const { callers } = await must(send, 'GET', 'system/data_masking/callers');
   // Who gets a column known to be personal as it is stored; those nobody has
@@ -64,6 +66,7 @@ export async function countsRight(
     expect(named + more, said).toBe(getters.size);
     expect(named, said).toBeGreaterThan(0);
   }
+  if (!withAdmins) return;
   expect(/dministrators.* see (some )?real values/.test(said), said).toBe(
     admins
   );

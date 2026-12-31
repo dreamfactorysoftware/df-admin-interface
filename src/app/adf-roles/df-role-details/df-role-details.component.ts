@@ -129,6 +129,7 @@ export class DfRoleDetailsComponent
   /** What the form said when it was opened or saved. */
   private untouched = '';
   services: ServiceResponseObj[] = [];
+  servicesFailed = false;
   /** The rows as paths, for what the ticks cannot say. */
   pathsOpen = false;
   saving = false;
@@ -172,6 +173,7 @@ export class DfRoleDetailsComponent
     this.activatedRoute.data.subscribe(({ data, type, services }) => {
       this.type = type;
       this.services = services?.resource ?? [];
+      this.servicesFailed = !!services?.['__error'];
       this.created = type === 'edit' && query?.get('created') === '1';
       if (data) this.fill(data);
       this.untouched = this.state();

@@ -40,6 +40,8 @@ import {
 import { Contact, DfPeopleService } from '../shared/rules/people.service';
 import type { Api } from '../shared/rules/rules.types';
 import { DfSystemConfigDataService } from '../shared/services/df-system-config-data.service';
+import { DfUserDataService } from '../shared/services/df-user-data.service';
+import { whoIs } from '../shared/shell/who';
 import { parseDfDate } from '../shared/utilities/access-usage';
 import { generateApiKey } from '../shared/utilities/hash';
 import { silent } from '../shared/utilities/http-contexts';
@@ -114,6 +116,8 @@ export interface KeyNow {
   tried: Tried | null;
   /** The first answered call with the new key. */
   called: Date | null;
+  /** What could not be read, so that nobody is told there is none. */
+  unread?: ReadonlyArray<'calls' | 'links'>;
 }
 
 /** What replacing a key came to. The new key itself is only in the link. */
@@ -141,6 +145,7 @@ export class DfStopService {
   private links = inject(DfKeyLinksService);
   private control = inject(DfKeyControlService);
   private keyAgents = inject(DfKeyAgentsService);
+  private users = inject(DfUserDataService);
   private platform = toSignal(
     inject(DfSystemConfigDataService).environment$.pipe(
       map(({ platform }) => platform)
@@ -173,13 +178,13 @@ export class DfStopService {
           limit: 50,
           ...(made && { since: made }),
         })
-        .pipe(catchError(() => of(null))),
+        .pipe(catchError(() => of(undefined))),
       people: this.people.all().pipe(
         take(1),
         catchError(() => of([]))
       ),
       links: this.links.known()
-        ? this.links.list(id).pipe(catchError(() => of([])))
+        ? this.links.list(id).pipe(catchError(() => of(null)))
         : of([]),
     }).pipe(
       switchMap(({ changes, people, links }) => {
@@ -188,7 +193,7 @@ export class DfStopService {
         const stop = key.active ? stopBefore(rows, replaced) : stopIn(rows);
         const owner = people.find(({ apps }) => apps.includes(id)) ?? null;
         // A number may have belonged to another key.
-        const own = links
+        const own = (links ?? [])
           .filter(({ madeAt }) => {
             const at = parseDfDate(madeAt);
             return !made || !at || at >= made;
@@ -214,7 +219,11 @@ export class DfStopService {
         return forkJoin({
           calls: since
             ? this.after(key, since)
-            : of({ tried: null, called: null }),
+            : of({
+                tried: null,
+                called: null,
+                unread: changes ? [] : this.notRead(changes),
+              }),
           tries: over.length
             ? this.tries(id, over, key.active ? (replaced?.at ?? null) : null)
             : of({ proofs: [], answered: null }),
@@ -226,22 +235,39 @@ export class DfStopService {
             ...rest,
             ...calls,
             ...tries,
+            unread: [
+              ...(calls.unread ?? []),
+              ...(links ? [] : ['links' as const]),
+            ],
           }))
         );
       })
     );
   }
 
+  /** Null instead of a log is a server that keeps none, but only for whoever
+   *  may see all of it; undefined is one that did not answer. */
+  private notRead(log: null | undefined): Array<'calls'> {
+    return log === null && whoIs(this.users.userData) === 'admin'
+      ? []
+      : ['calls'];
+  }
+
   /** Who called since it was stopped or replaced; tests are left out. */
   private after(
     key: Caller,
     since: Date
-  ): Observable<Pick<KeyNow, 'tried' | 'called'>> {
+  ): Observable<Pick<KeyNow, 'tried' | 'called' | 'unread'>> {
+    const nothing = (page?: null) => ({
+      tried: null,
+      called: null,
+      unread: this.notRead(page),
+    });
     return this.log
       .calls({ appId: key.keyId, since, console: false, limit: READ })
       .pipe(
         map(page => {
-          if (!page) return { tried: null, called: null };
+          if (!page) return nothing(page);
           const ended = ({ reason }: Call) =>
             reason === 'old_key' || reason === 'key_off';
           return {
@@ -253,7 +279,7 @@ export class DfStopService {
                 .sort((a, b) => +a - +b)[0] ?? null,
           };
         }),
-        catchError(() => of({ tried: null, called: null }))
+        catchError(() => of(nothing()))
       );
   }
 

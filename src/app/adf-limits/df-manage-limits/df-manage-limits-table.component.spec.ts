@@ -84,4 +84,19 @@ describe('DfManageLimitsTableComponent', () => {
     expect(scoped.target).toBe('GET shop/_table/orders');
     expect(scoped.limitCounter).toBe('');
   });
+
+  it('has the number of what it applies to where the name is not known', () => {
+    const target = (more: object) =>
+      component.mapDataToTable([
+        { ...mockLimitTypes[1], verb: null, ...more } as never,
+      ])[0].target;
+    expect(target({ roleId: 3, roleByRoleId: null })).toBe('#3');
+    expect(target({ serviceId: 7, endpoint: '_table/orders' })).toBe(
+      '#7/_table/orders'
+    );
+    expect(target({ roleId: 3, roleByRoleId: { name: 'Reader' } })).toBe(
+      'Reader'
+    );
+    expect(target({})).toBe('');
+  });
 });

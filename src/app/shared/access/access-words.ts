@@ -33,6 +33,28 @@ function some(
     : { size: 'Some', params: { count: chosen.length, total } };
 }
 
+/** An API that is not in the list of this account stands in its rows with its
+ *  number, `#7`: there is one, and its name is not known. */
+const NUMBER = /^#\d+$/;
+
+/** How many APIs of these rows this account does not see; null when it sees
+ *  all of them. `notNamed` says it to whoever builds with a key. */
+export function unseenText(
+  rows: ReadonlyArray<Pick<AccessRow, 'service'>>,
+  says: 'unseen' | 'notNamed' = 'unseen'
+): TranslatableText | null {
+  const names = rows.map(({ service }) => service ?? '');
+  const n = new Set(names.filter(name => NUMBER.test(name))).size;
+  return n
+    ? { key: `scopeMap.${says}${n === 1 ? 'One' : ''}`, params: { n } }
+    : null;
+}
+
+/** Whether these words only name tables, and say nothing of how many there
+ *  are. */
+export const namesTables = ({ key, params }: TranslatableText): boolean =>
+  /(One|Two)$/.test(key) && !('total' in (params ?? {}));
+
 /** Its paths are no data: whoever reaches it uses the tools it offers. */
 export const hasTools = (type: string): boolean =>
   type === 'mcp' || type === 'system_mcp';

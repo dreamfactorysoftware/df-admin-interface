@@ -5,7 +5,10 @@
   [attr.aria-busy]="loading">
   <p class="none" *ngIf="!resolved">{{ t('unresolvedTitle') }}</p>
   <df-skeleton *ngIf="loading" variant="block" [count]="3"></df-skeleton>
-  <p class="none" *ngIf="resolved && !loading && !groups.length">
+  <p class="none" *ngIf="failed">{{ t('failed') }}</p>
+  <p
+    class="none"
+    *ngIf="resolved && !loading && !failed && !groups.length && !unseen">
     {{ t('emptyTitle') }}
   </p>
 
@@ -22,7 +25,7 @@
         <tr
           *ngFor="let e of g.entries; let first = first; trackBy: trackByEntry">
           <th *ngIf="first" scope="rowgroup" [attr.rowspan]="g.entries.length">
-            {{ g.serviceName }}
+            {{ g.serviceName || t('everyApi') }}
           </th>
           <td>
             <code *ngIf="e.component; else root">{{ e.component }}</code>
@@ -38,4 +41,7 @@
       </tbody>
     </table>
   </div>
+  <p class="none" *ngIf="unseen as line" data-testid="scope-map-unseen">
+    {{ line.key | transloco: line.params }}
+  </p>
 </section>
