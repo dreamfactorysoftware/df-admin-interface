@@ -48,17 +48,22 @@
             </ul>
           </ng-container>
           <ng-template #noWrites>
-            <p *ngIf="r.reads.length && !r.calls.length">
+            <p *ngIf="r.reads.length && !r.calls.length && !unseen()">
               {{ 'stop.reach.noWrites' | transloco }}
             </p>
           </ng-template>
+          <p *ngIf="unseen()" class="quiet" data-testid="stop-unseen">
+            {{ unseen() }}
+          </p>
         </ng-container>
         <ng-template #noReach>
           <p class="quiet">
             {{
-              (reachState() === 'loading'
-                ? 'stop.reach.loading'
-                : 'stop.reach.notKnown'
+              (reachesNothing()
+                ? 'stop.reach.nothing'
+                : reachState() === 'loading'
+                  ? 'stop.reach.loading'
+                  : 'stop.reach.notKnown'
               ) | transloco
             }}
           </p>
@@ -179,6 +184,7 @@
             <s>{{ 'stop.report.write' | transloco: { what: line } }}</s>
           </li>
         </ul>
+        <p *ngIf="unseen()" class="quiet">{{ unseen() }}</p>
       </div>
     </div>
 
@@ -272,18 +278,15 @@
         ></ng-container>
         <ng-template #notYet
           >{{
-            (fetched()
-              ? 'stop.waiting.fetched'
-              : it.owner
-                ? 'stop.waiting.notFetched'
-                : 'stop.waiting.nobody'
-            ) | transloco: { owner: owner(), name: name() }
+            'stop.waiting.' + waitsFor()
+              | transloco: { owner: owner(), name: name() }
           }}<df-mark
+            *ngIf="waitsFor() !== 'on'"
             tone="un"
             [word]="'stop.waiting.mark' | transloco"></df-mark
         ></ng-template>
       </h1>
-      <p *ngIf="!it.called" class="df-lead">
+      <p *ngIf="!it.called && waitsFor() !== 'on'" class="df-lead">
         {{ 'stop.waiting.on' | transloco }}
         {{ 'stop.down.until' | transloco: { name: name(), owner: owner() } }}
       </p>

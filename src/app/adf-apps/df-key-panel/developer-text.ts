@@ -1,4 +1,5 @@
 import { verbsFor } from 'src/app/shared/access/access-rule';
+import { unseenText } from 'src/app/shared/access/access-words';
 import { Caller } from 'src/app/shared/access/access.types';
 import {
   StatusCodes,
@@ -27,6 +28,8 @@ export interface KeyHandover {
   active?: boolean;
   /** Rate limits on its role; null while they are not known. */
   limits?: Caller['limits'] | null;
+  /** False when they could not be read, which the text then says. */
+  limitsKnown?: boolean;
   /** Which status codes the server answers with; null where that is not
    *  known. */
   codes: StatusCodes | null;
@@ -50,6 +53,7 @@ function firstLines(key: Omit<KeyHandover, 'command'>, t: Translate) {
     `${t('giveAccess.developer.header')}: ${API_KEY_HEADER}: ${key.apiKey}`,
     ...(key.active === false ? [t('giveAccess.developer.stopped')] : []),
     ...limitLines(key.limits ?? null, t),
+    ...(key.limitsKnown === false ? [t('scopeMap.limitsFailed')] : []),
   ];
 }
 
@@ -139,6 +143,14 @@ export function developerText(key: KeyHandover, t: Translate): string {
         : [])
     );
   }
+  const more = unseenText(
+    // Without a verb, or for scripts alone, no call with the key gets there.
+    (key.access?.rows ?? []).filter(
+      ({ verbMask, requestorMask }) => verbMask && requestorMask & 1
+    ),
+    'notNamed'
+  );
+  if (more) lines.push('', t(more.key, more.params));
   if (key.command) lines.push('', key.command);
   return lines.join('\n');
 }

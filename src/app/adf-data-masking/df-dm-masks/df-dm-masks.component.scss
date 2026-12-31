@@ -4,7 +4,8 @@
   display: block;
 }
 
-.df-select {
+// With both names it counts more than the general width of a select.
+.df-select.mat-mdc-select {
   width: 100%;
 }
 

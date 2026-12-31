@@ -108,6 +108,7 @@ import {
 } from '../df-key-handover/df-key-texts-dialog.component';
 import type { KeyLink } from 'src/app/shared/key-link/df-key-links.service';
 import { DfKeyLinkListComponent } from 'src/app/shared/key-link/df-key-link-list.component';
+import { noLimits } from 'src/app/adf-limits/types';
 import { DfCallProofComponent } from 'src/app/adf-activity/df-call-proof.component';
 import { DfKeyOwnerComponent } from '../df-key-owner/df-key-owner.component';
 import { DfKeyPanelComponent } from '../df-key-panel/df-key-panel.component';
@@ -195,6 +196,8 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
   @ViewChild('rolesInput') rolesInput: ElementRef<HTMLInputElement>;
   appForm: FormGroup;
   roles: RoleType[] = [];
+  /** The roles could not be read, so an empty list says nothing. */
+  rolesFailed = false;
   filteredRoles: RoleType[] = [];
 
   trackById = (_: number, item: { id: number }): number => item.id;
@@ -251,7 +254,8 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
     ROUTES.ROLE_BASED_ACCESS,
     ROUTES.CREATE,
   ];
-  private allLimits: LimitType[] = [];
+  /** Undefined while they are read, null when they could not be. */
+  allLimits: LimitType[] | null | undefined;
 
   constructor(
     private fb: FormBuilder,
@@ -285,6 +289,7 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
   ngOnInit(): void {
     this.activatedRoute.data.subscribe(({ roles, appData }) => {
       this.roles = roles.resource || [];
+      this.rolesFailed = !!roles['__error'];
       this.filteredRoles = roles.resource || [];
       this.editApp = appData || null;
       this.keyWho = this.editApp ? { key: this.editApp.id } : null;
@@ -439,8 +444,8 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
   }
 
   /** Pull the two real metering sources once: the rate-limit list (for the
-   *  cap + live counter) and this key's slice of the AI usage aggregate. Both
-   *  degrade silently to an honest empty. */
+   *  cap + live counter) and this key's slice of the AI usage aggregate. The
+   *  page says when the limits could not be read; the usage is left out. */
   private loadMetering(): void {
     this.limitService
       .getAll<GenericListResponse<LimitType>>({
@@ -448,16 +453,9 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
         related: 'limit_cache_by_limit_id',
         errorHandling: 'silent',
       })
-      .pipe(
-        catchError(() =>
-          of({
-            resource: [],
-            meta: { count: 0 },
-          } as GenericListResponse<LimitType>)
-        )
-      )
+      .pipe(catchError(error => noLimits<LimitType>(error)))
       .subscribe(res => {
-        this.allLimits = res.resource ?? [];
+        this.allLimits = res && (res.resource ?? []);
         this.recomputeRoleLimits();
       });
 
@@ -487,7 +485,7 @@ export class DfAppDetailsComponent implements OnInit, HasUnsavedChanges {
       this.roleLimits = [];
       return;
     }
-    this.roleLimits = this.allLimits
+    this.roleLimits = (this.allLimits ?? [])
       .filter(l => l.isActive && l.roleId === roleId)
       .map(l => this.toMeter(l))
       .filter((m): m is RoleLimitMeter => m !== null);

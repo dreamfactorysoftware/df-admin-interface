@@ -1,3 +1,13 @@
+import { Observable, of } from 'rxjs';
+import { normalizeError } from 'src/app/shared/utilities/app-error';
+
+/** The answer in place of a list of limits that failed: a server without rate
+ *  limits has none, and after any other failure (null) nobody knows. */
+export const noLimits = <T>(
+  error: unknown
+): Observable<{ resource: T[] } | null> =>
+  of(normalizeError(error).status === 404 ? { resource: [] } : null);
+
 export type LimitTableRowData = {
   id: number;
   name: string;

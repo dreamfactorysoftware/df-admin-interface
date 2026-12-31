@@ -46,7 +46,30 @@ async function say(page: Page, text: string): Promise<void> {
   await page.getByText('Open the draft').click();
 }
 
+/** A server that was never scanned asks for a scan before it masks a column.
+ *  One of the API made here is enough. Nothing to do without data masking. */
+async function scanOnce(): Promise<void> {
+  const masking = '/api/v2/system/data_masking';
+  const read = async () => {
+    const answer = await ctx.get(masking, { headers });
+    return answer.ok() ? (await answer.json()).scan : null;
+  };
+  const scanned = (scan: Awaited<ReturnType<typeof read>>) =>
+    scan?.status !== 'running' && !!scan?.finished_at && scan.columns > 0;
+  const before = await read();
+  if (!before || before.unknown || scanned(before)) return;
+  const started = await ctx.post(`${masking}/scan`, {
+    headers,
+    data: { service: API },
+  });
+  expect(started.ok(), await started.text()).toBe(true);
+  await expect
+    .poll(async () => scanned(await read()), { timeout: 90_000 })
+    .toBe(true);
+}
+
 test.beforeAll(async ({ playwright, baseURL }) => {
+  test.setTimeout(150_000);
   ctx = await playwright.request.newContext({ baseURL });
   api = await DfApi.login(ctx);
   const session = await ctx.post('/api/v2/system/admin/session', {
@@ -95,6 +118,7 @@ test.beforeAll(async ({ playwright, baseURL }) => {
     headers,
     data: { resource: [{ cents: 3 }, { cents: 7 }, { cents: 7 }] },
   });
+  await scanOnce();
 });
 
 test.afterAll(async () => {

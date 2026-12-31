@@ -23,7 +23,7 @@ import {
 } from '../../utilities/app-error';
 import { matchValidator } from '../../validators/match.validator';
 import { MatCheckboxChange } from '@angular/material/checkbox';
-import { UserProfileType } from '../../types/user';
+import { UserProfile, UserProfileType } from '../../types/user';
 import { URLS } from 'src/app/shared/constants/urls';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { uniqueNameValidator } from '../../validators/unique-name.validator';
@@ -60,6 +60,8 @@ export abstract class DfUserDetailsBaseComponent<T>
   roles: Array<RoleType>;
   /** The areas a restricted admin may open; shown when some are off. */
   areasOpen = false;
+  /** All of them were ticked when the page opened. */
+  private hadAllAreas = false;
   private savedLookupKeyIds: number[] = [];
 
   accessByTabs = [
@@ -246,7 +248,7 @@ export abstract class DfUserDetailsBaseComponent<T>
           }
           if (data.userToAppToRoleByUserId.length > 0) {
             this.changeAllTabs(false);
-            data.role.accessibleTabs.forEach((tab: string) => {
+            data.role?.accessibleTabs?.forEach((tab: string) => {
               const control = this.tabs.controls.find(
                 c => c.value.name === tab
               );
@@ -254,7 +256,8 @@ export abstract class DfUserDetailsBaseComponent<T>
                 control.patchValue({ checked: true });
               }
             });
-            this.areasOpen = !this.allTabsSelected;
+            this.hadAllAreas = this.allTabsSelected;
+            this.areasOpen = !this.hadAllAreas;
           }
         }
         if (this.userType === 'users') {
@@ -364,6 +367,19 @@ export abstract class DfUserDetailsBaseComponent<T>
 
   get selectedTabCount() {
     return this.tabs.controls.filter(control => control.value.checked).length;
+  }
+
+  /** The role that an admin with some areas has. */
+  get areasRole(): number | undefined {
+    const { userToAppToRoleByUserId } = this
+      .currentProfile as Partial<UserProfile>;
+    return userToAppToRoleByUserId?.[0]?.roleId;
+  }
+
+  /** Saving takes the admin out of the role. A role that has all areas stays:
+   *  ticking them again changes nothing. */
+  get leavesRole(): boolean {
+    return !!this.areasRole && !this.hadAllAreas && this.allTabsSelected;
   }
 
   trackByControl = (_: number, control: AbstractControl) => control;

@@ -25,7 +25,8 @@
   margin-bottom: var(--df-gap-block);
 }
 
-.method {
+// With both names it counts more than the general width of a select.
+.method.mat-mdc-select {
   font: var(--df-type-code);
   height: var(--df-control);
   width: 100%;

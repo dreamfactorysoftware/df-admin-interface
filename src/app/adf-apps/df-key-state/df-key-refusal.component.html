@@ -6,7 +6,7 @@
   {{ 'apps.refused.why' | transloco: { role: caller.roleName } }}
 </p>
 
-<div class="fields">
+<div class="fields" *ngIf="failed() !== 'apis'">
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>{{ 'apps.refused.api' | transloco }}</mat-label>
     <mat-select
@@ -54,24 +54,29 @@
   </mat-form-field>
 </div>
 
-<div class="do">
-  <button
-    mat-flat-button
-    color="primary"
-    type="button"
-    data-testid="key-refusal-add"
-    [disabled]="(!table() && !whole) || saving()"
-    (click)="add()">
-    {{
-      (table() || whole ? 'apps.refused.add' : 'apps.refused.addTable')
-        | transloco
-    }}
-  </button>
-  <span *ngIf="others() as names">{{
-    'apps.refused.others' | transloco: { names }
-  }}</span>
-  <span *ngIf="tables()?.length && !missing().length">{{
-    'apps.refused.nothingMissing' | transloco
-  }}</span>
-</div>
+<p *ngIf="failed() as what; else adding" data-testid="key-refusal-failed">
+  {{ 'apps.refused.failed.' + what | transloco }}
+</p>
+<ng-template #adding
+  ><div class="do">
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      data-testid="key-refusal-add"
+      [disabled]="(!table() && !whole) || saving()"
+      (click)="add()">
+      {{
+        (table() || whole ? 'apps.refused.add' : 'apps.refused.addTable')
+          | transloco
+      }}
+    </button>
+    <span *ngIf="others() as names">{{
+      'apps.refused.others' | transloco: { names }
+    }}</span>
+    <span *ngIf="tables()?.length && !missing().length">{{
+      'apps.refused.nothingMissing' | transloco
+    }}</span>
+  </div></ng-template
+>
 <p class="error" role="alert" *ngIf="error()">{{ error() | transloco }}</p>

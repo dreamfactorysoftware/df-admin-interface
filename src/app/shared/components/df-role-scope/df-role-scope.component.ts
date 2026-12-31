@@ -19,6 +19,8 @@ import {
 import { DfBaseCrudService } from 'src/app/shared/services/df-base-crud.service';
 import { GenericListResponse } from 'src/app/shared/types/generic-http';
 import { Service } from 'src/app/shared/types/service';
+import { unseenText } from 'src/app/shared/access/access-words';
+import { TranslatableText } from 'src/app/shared/utilities/access-usage';
 import { DfAccessWordsComponent } from '../df-scope-map/df-access-words.component';
 import { DfDisclosureComponent } from '../df-disclosure/df-disclosure.component';
 
@@ -95,6 +97,8 @@ export class DfRoleScopeComponent implements OnChanges {
   deniedServices: Service[] = [];
   expandedDenied = false;
   hasWildcardGrant = false;
+  /** Says how many APIs of the role are not in the list of this account. */
+  unseen: TranslatableText | null = null;
 
   get hasRoleId(): boolean {
     return this.roleId !== null && this.roleId !== undefined;
@@ -128,6 +132,7 @@ export class DfRoleScopeComponent implements OnChanges {
     this.error = null;
     this.allowedServices = [];
     this.deniedServices = [];
+    this.unseen = null;
     this.roleName = '';
 
     const id = this.roleId;
@@ -218,6 +223,11 @@ export class DfRoleScopeComponent implements OnChanges {
       a.service.name.localeCompare(b.service.name)
     );
     this.hasWildcardGrant = wildcardRules.length > 0;
+    this.unseen = unseenText(
+      accessRows
+        .filter(({ serviceId }) => serviceId && !serviceById.has(serviceId))
+        .map(({ serviceId }) => ({ service: `#${serviceId}` }))
+    );
 
     // With a wildcard grant, nothing is denied.
     this.deniedServices = wildcardRules.length

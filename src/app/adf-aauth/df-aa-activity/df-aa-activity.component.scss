@@ -10,7 +10,8 @@
   justify-content: space-between;
 }
 
-.filter-select {
+// Stronger than the general rule for selects.
+.filter-select.mat-mdc-select {
   display: none;
 }
 
@@ -72,7 +73,7 @@
     display: none;
   }
 
-  .filter-select {
+  .filter-select.mat-mdc-select {
     display: inline-flex;
   }
 

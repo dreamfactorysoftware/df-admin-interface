@@ -74,6 +74,16 @@ const TARGETS: Record<string, Target[]> = {
 };
 const ALL_TARGETS: Target[] = ['serviceId', 'roleId', 'userId', 'endpoint'];
 
+/** What the limit is for stands in its field with its number where the list
+ *  does not have it: an empty field reads as if nothing was chosen. */
+const listed = <T extends { id: number; name: string }>(
+  all: T[] = [],
+  id: number | null
+): T[] =>
+  !id || all.some(one => one.id === id)
+    ? all
+    : [...all, { id, name: `#${id}` } as T];
+
 @UntilDestroy({ checkProperties: true })
 @Component({
   selector: 'df-limit',
@@ -189,6 +199,10 @@ export class DfLimitDetailsComponent implements OnInit, HasUnsavedChanges {
         this.userDropdownOptions = users.resource;
         this.roleDropdownOptions = roles.resource;
         if (type === 'edit') {
+          const { serviceId, userId, roleId } = data as LimitType;
+          this.serviceDropdownOptions = listed(services.resource, serviceId);
+          this.userDropdownOptions = listed(users.resource, userId);
+          this.roleDropdownOptions = listed(roles.resource, roleId);
           this.edit(data as LimitType);
         } else {
           this.preselectService();

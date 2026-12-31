@@ -27,7 +27,8 @@
             <mat-select-trigger>{{
               row.form.value.service === 0
                 ? ('roles.accessOverview.allServices' | transloco)
-                : nameOf(row.form.value.service)
+                : (nameOf(row.form.value.service) ??
+                  '#' + row.form.value.service)
             }}</mat-select-trigger>
             <df-select-search #serviceSearch></df-select-search>
             <mat-option

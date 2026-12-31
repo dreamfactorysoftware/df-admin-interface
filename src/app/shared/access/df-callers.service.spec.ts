@@ -47,7 +47,7 @@ describe('DfCallersService', () => {
   const read = (name: string) =>
     http.expectOne(r => r.url === `/api/v2/system/${name}`);
 
-  function answer(without: string[] = [], created_date?: string) {
+  function answer(without: string[] = [], created_date?: string, status = 403) {
     const app = (id: number, name: string, role_id: number | null) => ({
       id,
       name,
@@ -104,7 +104,7 @@ describe('DfCallersService', () => {
     for (const [name, body] of Object.entries(bodies)) {
       const request = read(name);
       if (without.includes(name)) {
-        request.flush(null, { status: 403, statusText: 'Forbidden' });
+        request.flush(null, { status, statusText: 'Refused' });
       } else {
         request.flush(body as object, JSON_TYPE);
       }
@@ -182,6 +182,19 @@ describe('DfCallersService', () => {
     service.all().subscribe(all => (callers = all));
     answer(['access_usage']);
     expect(callers[1]).toMatchObject({ calls: null, usageKnown: false });
+  });
+
+  it('tells limits that could not be read from none', () => {
+    const limits = (status: number) => {
+      let callers: Caller[] = [];
+      service.all(true).subscribe(all => (callers = all));
+      answer(['limit'], undefined, status);
+      return callers[1].limits;
+    };
+    expect(limits(403)).toBeUndefined();
+    expect(limits(500)).toBeUndefined();
+    // A server without rate limits.
+    expect(limits(404)).toEqual([]);
   });
 
   it('fails rather than say that nobody has access', () => {

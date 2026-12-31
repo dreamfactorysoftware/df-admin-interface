@@ -51,7 +51,7 @@ import { ROUTES } from '../shared/types/routes';
 import { DfUndoToastService } from '../shared/components/df-undo-toast/df-undo-toast.component';
 import { countText } from '../shared/calls/call-counts';
 import { DfCallsService } from '../shared/calls/df-calls.service';
-import { madeBy } from '../shared/calls/press-words';
+import { madeBy, madeByRecords } from '../shared/calls/press-words';
 import { DfNewsService } from '../shared/news/df-news.service';
 import {
   Cell,
@@ -371,15 +371,13 @@ export class DfRulesPageComponent implements OnInit {
                 page
                   ? of(madeBy(page, this.user.userData?.id))
                   : // Without a log of changes: what other records tell.
-                    this.newsService.changes(since).pipe(
-                      map(({ rows }) => ({
-                        n: rows.reduce((sum, { count }) => sum + count, 0),
-                        more: false,
-                        who: [
-                          ...new Set(rows.flatMap(({ by }) => by?.name ?? [])),
-                        ],
-                      }))
-                    )
+                    this.newsService
+                      .changes(since)
+                      .pipe(
+                        map(({ rows }) =>
+                          madeByRecords(rows, this.user.userData?.email)
+                        )
+                      )
               ),
               map(made => ({ ...made, since, visit: !!last }))
             );

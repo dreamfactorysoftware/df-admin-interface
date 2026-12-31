@@ -12,8 +12,8 @@ import {
   tap,
   toArray,
 } from 'rxjs';
-import { AccessRow } from '../../access/access-rule';
-import { describeService } from '../../access/access-words';
+import { AccessRow, tableVerbs } from '../../access/access-rule';
+import { describeService, namesTables } from '../../access/access-words';
 import type { Given } from '../../access/df-personal-columns.service';
 import { URLS } from '../../constants/urls';
 import { TranslatableText } from '../../utilities/access-usage';
@@ -120,13 +120,27 @@ export class DfRoleAccessService {
           name: string | null,
           label: string,
           type = ''
-        ): ApiWords => ({
-          name,
-          label,
-          tables: tablesOf(name),
+        ): ApiWords => {
+          const own = tablesOf(name);
           // No API can have this name, so only rows for every API answer.
-          words: describeService(type, rows, name ?? '\u0000', tablesOf(name)),
-        });
+          const api = name ?? '\u0000';
+          const says = (of: string[]) => describeService(type, rows, api, of);
+          const words = says(own);
+          // No table can have it either: what is allowed for all of them.
+          const more = tableVerbs(rows, api, '\u0000');
+          return {
+            name,
+            label,
+            tables: own,
+            // The tables that the role names may not be all there are.
+            words:
+              !own.length ||
+              tables.has(name ?? '') ||
+              (namesTables(words) && !more)
+                ? words
+                : says([]),
+          };
+        };
         return {
           rows,
           apis: [

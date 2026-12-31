@@ -126,6 +126,39 @@ describe('DfLimitDetailsComponent - Create View', () => {
   });
 });
 
+describe('DfLimitDetailsComponent - lists without what the limit is for', () => {
+  const list = (resource?: object[]) => ({ resource });
+  const names = (services?: object[]) => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule(
+      createTestBedConfig(DfLimitDetailsComponent, [TranslocoService], {
+        data: LIMIT_DETAILS,
+        type: 'edit',
+        services: list(services),
+        users: list([USER]),
+        roles: list([ROLE]),
+      })
+    );
+    const fixture = TestBed.createComponent(DfLimitDetailsComponent);
+    fixture.detectChanges();
+    return fixture.componentInstance.serviceDropdownOptions.map(
+      ({ id, name }) => [id, name]
+    );
+  };
+
+  it('keeps its number in the field', () => {
+    expect(names([{ id: 9, name: 'claims' }])).toEqual([
+      [9, 'claims'],
+      [6, '#6'],
+    ]);
+    expect(names(undefined)).toEqual([[6, '#6']]);
+  });
+
+  it('adds nothing to a list that has it', () => {
+    expect(names([{ id: 6, name: 'shop' }])).toEqual([[6, 'shop']]);
+  });
+});
+
 describe('DfLimitDetailsComponent - Edit View', () => {
   let component: DfLimitDetailsComponent;
   let fixture: ComponentFixture<DfLimitDetailsComponent>;

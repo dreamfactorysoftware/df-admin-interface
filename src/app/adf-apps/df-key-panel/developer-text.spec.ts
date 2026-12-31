@@ -37,6 +37,39 @@ describe('the text for a developer', () => {
     expect(text('*')).not.toContain('429');
   });
 
+  it('says what it cannot name, and that the limits are not known', () => {
+    const sheet = (
+      service: string,
+      limitsKnown?: boolean,
+      verbMask = 1,
+      requestorMask = 3
+    ) =>
+      developerText(
+        {
+          name: 'Dashboard',
+          apiKey: 'k',
+          codes: 'classic',
+          baseUrl: 'https://api.example.com/api/v2',
+          access: {
+            rows: [{ service, component: '*', verbMask, requestorMask }],
+            apis: [],
+          },
+          limitsKnown,
+          command: '',
+        },
+        t
+      );
+    expect(sheet('#7')).toContain('notNamedOne 1');
+    expect(sheet('claims')).not.toContain('notNamed');
+    // The key does not get there: no verb, or for scripts alone.
+    expect(sheet('#7', undefined, 0)).not.toContain('notNamed');
+    expect(sheet('#7', undefined, 1, 2)).not.toContain('notNamed');
+    expect(sheet('claims', false)).toContain('limitsFailed');
+    // Known, or not there yet.
+    expect(sheet('claims', true)).not.toContain('limitsFailed');
+    expect(sheet('claims')).not.toContain('limitsFailed');
+  });
+
   it('says after it was replaced that only the key is new', () => {
     const sheet = (active = true) =>
       replacedText({ name: 'Dashboard', apiKey: 'abc', active }, t);

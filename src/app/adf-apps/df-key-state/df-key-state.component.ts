@@ -243,6 +243,14 @@ export class DfKeyStateComponent implements OnChanges {
   readonly plain = new Set(['working', 'waiting']);
   readonly rolesRoute = ['/', ROUTES.API_CONNECTIONS, ROUTES.ROLE_BASED_ACCESS];
   readonly caller = signal<Caller | null>(null);
+  /** The keys could not be read. */
+  private unread = signal(false);
+  /** The rate limits on its role: null while they are read, undefined when they
+   *  could not be. */
+  readonly limits = computed(() => {
+    const caller = this.caller();
+    return caller ? caller.limits : this.unread() ? undefined : null;
+  });
   /** What is known about its calls has been read. */
   private settled = signal(false);
   /** The key before this one, as long as the server lets it in, or shortly
@@ -569,6 +577,7 @@ export class DfKeyStateComponent implements OnChanges {
         switchMap(fresh =>
           this.service.all(fresh).pipe(
             tap(callers => {
+              this.unread.set(false);
               this.callers.set(callers);
               if (!callers.some(({ keyId }) => keyId === this.app.id)) {
                 this.settled.set(true);
@@ -577,6 +586,7 @@ export class DfKeyStateComponent implements OnChanges {
             switchMap(() => this.service.watch(this.app.id)),
             catchError(() => {
               this.settled.set(true);
+              this.unread.set(true);
               return EMPTY;
             })
           )
@@ -1016,10 +1026,13 @@ export class DfKeyStateComponent implements OnChanges {
   });
 
   /** Until when the key before this one goes on, for whoever has to change it
-   *  in an app, maybe in another time zone. Null once it has ended. */
+   *  in an app, maybe in another time zone. Null once it has ended, undefined
+   *  while that is not known. */
   oldUntil(): string | null | undefined {
     if (this.app.oldKeyUntil === undefined) return undefined;
     const old = this.oldKey();
+    const until = parseDfDate(this.app.oldKeyUntil);
+    if (!old && until && +until > Date.now()) return undefined;
     if (!old?.works || !old.endsAt) return null;
     return old.endsAt.toLocaleString(this.transloco.getActiveLang() || 'en', {
       day: 'numeric',

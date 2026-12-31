@@ -1,6 +1,7 @@
 import type { LoggedChange, Press } from './calls.types';
 import {
   madeBy,
+  madeByRecords,
   originWords,
   pressWords,
   removesWords,
@@ -154,5 +155,53 @@ describe('madeBy', () => {
       who: ['You', 'Dora'],
     });
     expect(madeBy({ rows, before: 1 } as never).more).toBe(true);
+  });
+
+  it('names everybody once: oneself, others, scans, programs', () => {
+    const by = (more: Partial<Press>) => press([entry(1, more)], more);
+    const rows = [
+      by({ origin: 'ai_client', client: 'gold-check' }),
+      by({ via: 'scan' }),
+      by({ actor: 'Tom', actorId: 2 }),
+      by({ actor: 'Tom', actorId: 2, via: 'Deploy' }),
+      by({ via: 'console' }),
+      by({}),
+    ];
+    const { n, who } = madeBy({ rows, before: null }, 1);
+    expect(n).toBe(6);
+    expect(who).toEqual(['You', 'Tom', 'a scan', 'gold-check']);
+  });
+
+  it('does the same with other records, without a list of changes', () => {
+    const by = (ref: string, name: string) => ({ by: { ref, name }, count: 2 });
+    const rows = [
+      by('api:4', 'Key 4'),
+      { by: null, count: 1 },
+      by('tom@example.com', 'Tom'),
+      by('dora@example.com', 'Dora'),
+      by('tom@example.com', 'Tom'),
+    ];
+    expect(madeByRecords(rows, 'dora@example.com')).toEqual({
+      n: 9,
+      more: false,
+      who: ['You', 'Tom', 'Key 4'],
+    });
+  });
+
+  it('names what did it where no person is known', () => {
+    const by = (more: Partial<Press>) =>
+      press([entry(1, { actor: null, actorId: null, ...more })], {
+        actor: null,
+        actorId: null,
+        ...more,
+      });
+    const who = (more: Partial<Press>) =>
+      madeBy({ rows: [by(more)], before: null }, 1).who;
+    expect(who({ via: 'console' })).toEqual(['the command line']);
+    expect(who({ via: 'Deploy' })).toEqual(['the key Deploy']);
+    expect(who({ via: 'link' })).toEqual(['somebody with the link']);
+    expect(who({ origin: 'ai_client' })).toEqual(['an AI client']);
+    expect(who({ origin: 'others_covered' })).toEqual(['the server']);
+    expect(who({})).toEqual([]);
   });
 });

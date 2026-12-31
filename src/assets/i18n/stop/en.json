@@ -126,6 +126,8 @@
     "notSent": "Not sent to anybody yet",
     "called": "First call with the new key",
     "notCalled": "No call with the new key yet",
+    "callsNotKnown": "The calls with the new key could not be read",
+    "linksNotKnown": "The links to the new key could not be read",
     "done": "done",
     "open": "not yet",
     "title": "What happened",
@@ -328,6 +330,7 @@
     "allows": "Its role {{role}} reads {{reads}}.",
     "listing": "Reading the tables…",
     "nothing": "{{name}} reads no table, so there is nothing to try here.",
+    "notKnown": "The tables of {{name}} could not be read.",
     "table": "Table",
     "tableIn": "{{table}}, {{api}}",
     "as": "Tried as",
@@ -377,6 +380,7 @@
     },
     "head": {
       "nothing": "{{name}} reads no table",
+      "notKnown": "The tables of {{name}} could not be read",
       "ask": "What does {{name}} get from {{table}}?",
       "key": {
         "rows": {

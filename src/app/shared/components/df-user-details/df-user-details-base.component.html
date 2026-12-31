@@ -152,7 +152,7 @@
     data-testid="admin-areas"
     [title]="'admins.accessByTabs' | transloco"
     [summary]="
-      allTabsSelected
+      allTabsSelected && (!areasRole || leavesRole)
         ? ('admins.allAreas' | transloco)
         : ('admins.someAreas'
           | transloco: { count: selectedTabCount, total: tabs.controls.length })
@@ -177,22 +177,20 @@
         >
       </ng-container>
     </div>
-    <p class="restricted" *ngIf="!allTabsSelected">
-      <a
-        *ngIf="currentProfile.userToAppToRoleByUserId?.length; else autoRole"
-        [routerLink]="[
-          '/api-connections/role-based-access',
-          currentProfile.userToAppToRoleByUserId[0].roleId,
-        ]"
-        >{{
-          'admins.alerts.roleId'
-            | transloco
-              : { roleId: currentProfile.userToAppToRoleByUserId[0].roleId }
-        }}</a
-      >
-      <ng-template #autoRole>{{
-        'admins.alerts.autoRole' | transloco
-      }}</ng-template>
+    <p class="restricted" *ngIf="areasRole || !allTabsSelected">
+      <ng-container *ngIf="leavesRole; else inRole">{{
+        'admins.alerts.leavesRole' | transloco
+      }}</ng-container>
+      <ng-template #inRole>
+        <a
+          *ngIf="areasRole as roleId; else autoRole"
+          [routerLink]="['/api-connections/role-based-access', roleId]"
+          >{{ 'admins.alerts.roleId' | transloco: { roleId } }}</a
+        >
+        <ng-template #autoRole>{{
+          'admins.alerts.autoRole' | transloco
+        }}</ng-template>
+      </ng-template>
     </p>
   </df-disclosure>
 

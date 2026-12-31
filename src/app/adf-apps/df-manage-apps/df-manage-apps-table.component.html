@@ -316,9 +316,12 @@
               }}</a
             >
           </span>
-          <ng-template #noCap>{{
-            'apps.virtualKey.noCap' | transloco
-          }}</ng-template>
+          <ng-template #noCap>
+            <ng-container *ngIf="limitsKnown !== undefined">{{
+              (limitsKnown ? 'apps.virtualKey.noCap' : 'apps.use.unknown')
+                | transloco
+            }}</ng-container>
+          </ng-template>
         </td>
       </ng-container>
       <ng-container

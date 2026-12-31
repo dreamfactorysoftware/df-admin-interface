@@ -95,8 +95,10 @@ export class DfKeyRefusalComponent implements OnInit {
   /** Where the refusals of that day were, when that was only one API. */
   readonly refusedAt = signal<string | null>(null);
   readonly action = signal<(typeof ACTIONS)[number]>(ACTIONS[0]);
-  /** Null while they are read. */
+  /** Null while they are read, and when that failed. */
   readonly tables = signal<string[] | null>(null);
+  /** What could not be read: without it nothing can be added. */
+  readonly failed = signal<'apis' | 'tables' | null>(null);
   readonly table = signal<string | null>(null);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -156,15 +158,23 @@ export class DfKeyRefusalComponent implements OnInit {
         switchMap(({ name }) =>
           this.lookup.paths(name).pipe(
             map(tablesIn),
-            catchError(() => of([]))
+            catchError(() => of(null))
           )
         ),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe(tables => this.tables.set(tables));
+      .subscribe(tables => {
+        this.tables.set(tables);
+        this.failed.set(tables ? null : 'tables');
+      });
 
     forkJoin({
-      apis: this.lookup.apis().pipe(catchError(() => of([]))),
+      apis: this.lookup.apis().pipe(
+        catchError(() => {
+          this.failed.set('apis');
+          return of([]);
+        })
+      ),
       refused: lastDeniedAt ? this.refusedApis(lastDeniedAt) : of([]),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -246,6 +256,7 @@ export class DfKeyRefusalComponent implements OnInit {
     this.api.set(api);
     this.table.set(null);
     this.tables.set(null);
+    this.failed.set(null);
     this.chosen.next(api);
   }
 

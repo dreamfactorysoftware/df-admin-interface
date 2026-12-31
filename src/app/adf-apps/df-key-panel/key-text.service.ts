@@ -105,6 +105,7 @@ export class DfKeyTextService {
         access,
         active: key.active,
         limits: key.limits ?? null,
+        limitsKnown: key.roleId === null || !!key.limits,
         codes: this.codes.active(),
         command: call
           ? curlFor(`${baseUrl}/${call}`, API_KEY_HEADER, key.apiKey)

@@ -117,6 +117,22 @@ describe('DfRoleCopyService', () => {
     expect(done).toHaveBeenCalledWith(8);
   });
 
+  it('copies nothing when it is not known which APIs are tools', () => {
+    const answer = (status: number) => {
+      let source: RoleSource | null | undefined;
+      values = realValues([]);
+      service.read(2).subscribe(found => (source = found));
+      next('role/2').flush(role);
+      next('role').flush({ resource: [] });
+      next('limit').flush({ resource: [] });
+      next('service').flush(null, { status, statusText: 'Refused' });
+      return source;
+    };
+    expect(answer(403)).toBeNull();
+    // Not installed.
+    expect(answer(404)?.tools).toEqual([]);
+  });
+
   it('counts the right to the tools of an MCP server as no right to delete', () => {
     const [row] = role.roleServiceAccessByRoleId;
     role.roleServiceAccessByRoleId.push({

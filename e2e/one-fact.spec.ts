@@ -123,15 +123,19 @@ test.beforeAll(async ({ baseURL }) => {
     column: name,
     values,
   });
+  const onlyEmail = FIELDS.map(name =>
+    column(name, name === 'email' ? 'real' : 'masked')
+  );
   // One key reads one column as it is stored, the other all but one.
   const changed = await must(send, 'PATCH', 'system/data_masking/callers', {
     changes: [
+      { kind: 'key', id: `${desk.id}`, columns: onlyEmail },
+      // The agent that calls with this key, by its own name: what a key gets is
+      // not given to its agent where new callers start with masked values.
       {
-        kind: 'key',
-        id: `${desk.id}`,
-        columns: FIELDS.map(name =>
-          column(name, name === 'email' ? 'real' : 'masked')
-        ),
+        kind: 'agent',
+        id: `mcp:${made.server}:key:${desk.id}`,
+        columns: onlyEmail,
       },
       {
         kind: 'key',

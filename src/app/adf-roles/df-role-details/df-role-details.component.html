@@ -21,6 +21,7 @@
     <h2>{{ 'roles.accessOverview.heading' | transloco }}</h2>
     <df-role-reach
       [services]="services"
+      [servicesFailed]="servicesFailed"
       [visible]="visibilityArray"
       [formArray]="serviceAccess"
       [roleForm]="roleForm"></df-role-reach>

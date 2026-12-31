@@ -71,6 +71,8 @@ export class DfScopeMatrixComponent implements OnChanges, OnDestroy {
   visibleRows: ScopeMatrixRoleRow[] = [];
   hiddenCount = 0;
   loading = false;
+  /** The roles could not be read, so nothing is known of who reaches it. */
+  failed = false;
   query = '';
   showAll = false;
   /** Rows rendered per page; "Show N more" adds another page. */
@@ -167,6 +169,7 @@ export class DfScopeMatrixComponent implements OnChanges, OnDestroy {
     this.reachingRows = [];
     this.visibleRows = [];
     this.hiddenCount = 0;
+    this.failed = false;
     if (id === null || id === undefined) {
       return;
     }
@@ -174,15 +177,22 @@ export class DfScopeMatrixComponent implements OnChanges, OnDestroy {
     this.scope
       .matrixForService(id)
       .pipe(takeUntil(this.destroy$))
-      .subscribe(matrix => {
-        this.loading = false;
-        this.rows = matrix.roles;
-        this.reachingRows = this.rows.filter(row =>
-          this.verbs.some(v => row.verbs[v] !== 'none')
-        );
-        this.shown = this.pageSize;
-        this.recompute();
-        this.changeDetector.markForCheck();
+      .subscribe({
+        next: matrix => {
+          this.loading = false;
+          this.rows = matrix.roles;
+          this.reachingRows = this.rows.filter(row =>
+            this.verbs.some(v => row.verbs[v] !== 'none')
+          );
+          this.shown = this.pageSize;
+          this.recompute();
+          this.changeDetector.markForCheck();
+        },
+        error: () => {
+          this.loading = false;
+          this.failed = true;
+          this.changeDetector.markForCheck();
+        },
       });
   }
 

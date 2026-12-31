@@ -102,11 +102,19 @@
       data-testid="scope-matrix-status">
       {{ t(statusKey, statusParams) }}
     </p>
-    <p *ngIf="!loading && rows.length === 0" class="scope-matrix__status">
+    <p
+      *ngIf="!loading && !failed && rows.length === 0"
+      class="scope-matrix__status">
       {{ t('noneReach') }}
     </p>
+    <p
+      *ngIf="failed"
+      class="scope-matrix__status"
+      data-testid="scope-matrix-failed">
+      {{ 'scopeMap.rolesFailed' | transloco }}
+    </p>
     <a
-      *ngIf="!loading && serviceId"
+      *ngIf="!loading && !failed && serviceId"
       class="scope-matrix__create"
       mat-stroked-button
       data-testid="scope-matrix-create-role"

@@ -5,16 +5,28 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute } from '@angular/router';
-import { provideTransloco, TranslocoService } from '@ngneat/transloco';
+import {
+  provideTransloco,
+  TranslocoService,
+  TranslocoTestingModule,
+  Translation,
+} from '@ngneat/transloco';
 import { DfBreakpointService } from '../../shared/services/df-breakpoint.service';
 import { DfSystemConfigDataService } from '../../shared/services/df-system-config-data.service';
 import { TranslocoHttpLoader } from '../../../transloco-loader';
 import { DfAdminDetailsComponent } from './df-admin-details.component';
-import { UserProfile } from '../../shared/types/user';
+import { AdminProfile, UserProfile } from '../../shared/types/user';
+import { DfPaywallService } from '../../shared/services/df-paywall.service';
 import { DfBaseCrudService } from '../../shared/services/df-base-crud.service';
 import { MatRadioButtonHarness } from '@angular/material/radio/testing';
+import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { of } from 'rxjs';
+
+/* eslint-disable @typescript-eslint/no-var-requires */
+const EN: Translation = require('../../../assets/i18n/en.json');
+const ADMINS: Translation = require('../../../assets/i18n/admins/en.json');
+/* eslint-enable @typescript-eslint/no-var-requires */
 
 const mockAdminUserProfile = {
   adldap: '',
@@ -165,6 +177,9 @@ describe('DfAdminDetailsComponent - create', () => {
 
     component.save();
     expect(crudServiceSpy).toHaveBeenCalled();
+    const [{ resource }] = crudServiceSpy.mock.calls[0];
+    expect(resource[0].isRestrictedAdmin).toBe(false);
+    expect(resource[0].accessByTabs).toHaveLength(11);
   });
 
   it('a user is not created when the form input is invalid and save button is clicked', () => {
@@ -277,5 +292,137 @@ describe('DfAdminDetailsComponent - edit', () => {
     component.save();
 
     expect(crudServiceSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('DfAdminDetailsComponent - areas', () => {
+  const AREAS = [
+    'apps',
+    'users',
+    'services',
+    'apidocs',
+    'schema/data',
+    'files',
+    'scripts',
+    'config',
+    'packages',
+    'limits',
+    'scheduler',
+  ];
+  const LEAVES = 'Saving lets this admin read and change everything.';
+  let fixture: ComponentFixture<DfAdminDetailsComponent>;
+  let component: DfAdminDetailsComponent;
+  let loader: HarnessLoader;
+  let update: jest.SpyInstance;
+
+  /** Opens the form of an admin, with the areas of the role if there is one. */
+  const open = (areas?: string[], more: Partial<UserProfile> = {}) => {
+    const data = {
+      ...mockAdminUserProfile,
+      ...(areas && {
+        userToAppToRoleByUserId: [{ id: 1, userId: 5, appId: 1, roleId: 12 }],
+        role: { id: 12, accessibleTabs: areas },
+      }),
+      ...more,
+    };
+    TestBed.configureTestingModule({
+      imports: [
+        DfAdminDetailsComponent,
+        HttpClientTestingModule,
+        NoopAnimationsModule,
+        MatSnackBarModule,
+        TranslocoTestingModule.forRoot({
+          langs: { en: { ...EN, admins: ADMINS } },
+          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+          preloadLangs: true,
+        }),
+      ],
+      providers: [
+        {
+          provide: ActivatedRoute,
+          useValue: { data: of({ data, type: 'edit' }) },
+        },
+        {
+          provide: DfPaywallService,
+          useValue: { activatePaywall: () => of(false) },
+        },
+      ],
+    });
+    update = jest
+      .spyOn(DfBaseCrudService.prototype, 'update')
+      .mockReturnValue(of({ id: 5 }));
+    fixture = TestBed.createComponent(DfAdminDetailsComponent);
+    component = fixture.componentInstance;
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    fixture.detectChanges();
+  };
+  const box = (label: string) =>
+    loader.getHarness(MatCheckboxHarness.with({ label }));
+  const sent = (): AdminProfile => {
+    component.save();
+    return update.mock.calls[0][1];
+  };
+  const said = () =>
+    fixture.nativeElement
+      .querySelector('[data-testid="admin-areas"]')
+      .textContent.replace(/\s+/g, ' ');
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    ['of a role', ['apps', 'limits'], {}],
+    ['of a role with all of them', AREAS, {}],
+    ['of an admin without a role', undefined, {}],
+    ['of the root admin', undefined, { isRootAdmin: 1 }],
+  ])('are not sent when nobody touched them: %s', (_, areas, more) => {
+    open(areas, more);
+    component.userForm
+      .get('profileDetailsGroup.lastName')
+      ?.setValue('Granny Smith');
+    const body = sent();
+    expect(body.lastName).toBe('Granny Smith');
+    expect(body).not.toHaveProperty('accessByTabs');
+    expect(body).not.toHaveProperty('isRestrictedAdmin');
+  });
+
+  it('are sent when one of them was ticked', async () => {
+    open(['apps', 'limits']);
+    await (await box('Config')).check();
+    expect(component.hasUnsavedChanges()).toBe(true);
+    expect(sent()).toMatchObject({
+      accessByTabs: ['apps', 'config', 'limits'],
+      isRestrictedAdmin: true,
+    });
+  });
+
+  it('are all sent with "All areas", and the form says what that means', async () => {
+    open(['apps', 'limits']);
+    expect(said()).toContain('Role 12');
+    await (await box('All areas')).check();
+    expect(component.hasUnsavedChanges()).toBe(true);
+    expect(said()).toContain(LEAVES);
+    expect(said()).not.toContain('Role 12');
+    expect(sent()).toMatchObject({
+      accessByTabs: AREAS,
+      isRestrictedAdmin: false,
+    });
+  });
+
+  it('name the role that has all of them', async () => {
+    open(AREAS);
+    expect(said()).toContain('11 of 11');
+    component.areasOpen = true;
+    fixture.detectChanges();
+    expect(said()).toContain('Role 12');
+    const all = await box('All areas');
+    await all.uncheck();
+    await all.check();
+    expect(said()).not.toContain(LEAVES);
+  });
+
+  it('are all there without a role', () => {
+    open();
+    expect(said()).toContain('All areas');
+    expect(said()).not.toContain('Role');
   });
 });

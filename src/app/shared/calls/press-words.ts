@@ -1,3 +1,4 @@
+import type { Change } from '../news/news.types';
 import type { LoggedChange, Page, Press } from './calls.types';
 import {
   KINDS,
@@ -6,7 +7,6 @@ import {
   changeLines,
   changeLink,
   changeTitle,
-  changedBy,
 } from './change-words';
 import { inText } from './when';
 
@@ -172,20 +172,72 @@ export function withoutUndos(all: Press[]): Press[] {
   });
 }
 
-/** How many lines the list of changes has for these, and who made them, whoever
- *  asks first. */
-export function madeBy(
-  { rows, before }: Page<Press>,
+/** A name, and the order in which it is named: 0 whoever asks, 1 other people,
+ *  2 scans, 3 programs. */
+type Maker = [name: string, order: number];
+
+/** Everybody once. */
+const inTurn = (makers: Array<Maker | null>): string[] =>
+  [...new Map(makers.flatMap(maker => (maker ? [maker] : [])))]
+    .sort(([, a], [, b]) => a - b)
+    .map(([name]) => name);
+
+/** Who made a change, for a line that names everybody once: a person by one
+ *  name, however it was done, and a scan or a program that did it on its own. */
+function makerOf(
+  { actor, actorId, via, type, origin, client }: LoggedChange,
   me?: number
-): { n: number; more: boolean; who: string[] } {
+): Maker | null {
+  if (origin === 'ai_client') return [client || 'an AI client', 3];
+  if (origin === 'others_covered' && !actor) return ['the server', 3];
+  const nobody = !actor || actor === 'System';
+  if (via === 'scan' || (type === 'masking' && nobody && !via)) {
+    return ['a scan', 2];
+  }
+  if (me && actorId === me) return ['You', 0];
+  if (actor) return [actor, 1];
+  if (via === 'link') return ['somebody with the link', 1];
+  if (!via) return null;
+  return [via === 'console' ? 'the command line' : `the key ${via}`, 3];
+}
+
+interface Made {
+  n: number;
+  more: boolean;
+  who: string[];
+}
+
+/** How many lines the list of changes has for these, and who made them:
+ *  whoever asks first, then other people, scans and programs. */
+export function madeBy({ rows, before }: Page<Press>, me?: number): Made {
   const lines = withoutUndos(rows);
-  const names = lines.flatMap(press => {
-    const [change] = inOrder(press.entries);
-    return changedBy({ ...change, ...press }, me) ?? [];
-  });
   return {
     n: lines.length,
     more: before !== null,
-    who: [...new Set(names)].sort((a, b) => +(b === 'You') - +(a === 'You')),
+    who: inTurn(
+      lines.map(press => {
+        const [change] = inOrder(press.entries);
+        return makerOf({ ...change, ...press }, me);
+      })
+    ),
+  };
+}
+
+/** The same from other records, where the server has no list of changes. They
+ *  know a person by the email address. */
+export function madeByRecords(
+  rows: Array<Pick<Change, 'by' | 'count'>>,
+  me?: string
+): Made {
+  return {
+    n: rows.reduce((sum, { count }) => sum + count, 0),
+    more: false,
+    who: inTurn(
+      rows.map(({ by }) => {
+        if (!by) return null;
+        if (by.ref === me) return ['You', 0];
+        return [by.name, by.ref.startsWith('api:') ? 3 : 1];
+      })
+    ),
   };
 }

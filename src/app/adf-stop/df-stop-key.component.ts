@@ -36,11 +36,15 @@ import { DfRulesService } from '../shared/rules/df-rules.service';
 import { Say, sayOf } from '../shared/rules/say';
 import { stopDoor } from '../shared/shell/doors';
 import { DfSnackbarService } from '../shared/services/df-snackbar.service';
+import { DfUserDataService } from '../shared/services/df-user-data.service';
+import { whoIs } from '../shared/shell/who';
 import { parseDfDate } from '../shared/utilities/access-usage';
 import { normalizeError } from '../shared/utilities/app-error';
 import { DfServerAddressComponent } from '../shared/access/df-server-address.component';
 import { DfServerAddressService } from '../shared/access/df-server-address.service';
 import { DfStatusMeaningComponent } from '../shared/access/df-status-meaning.component';
+import { reaches } from '../shared/access/access-rule';
+import { unseenText } from '../shared/access/access-words';
 import type { Caller } from '../shared/access/access.types';
 import type { StoppedAgent } from '../adf-apps/key-control/df-key-agents.service';
 import { ReachLines, reachLines } from './reach-lines';
@@ -101,6 +105,7 @@ export class DfStopKeyComponent implements OnChanges {
   private rules = inject(DfRulesService);
   private transloco = inject(TranslocoService);
   private snackbar = inject(DfSnackbarService);
+  private users = inject(DfUserDataService);
   private router = inject(Router);
   private clipboard = inject(Clipboard);
   private destroyRef = inject(DestroyRef);
@@ -222,13 +227,34 @@ export class DfStopKeyComponent implements OnChanges {
       : null;
   });
   readonly reachState = this.rules.state;
+  /** How many APIs it reaches that this account does not see. Nobody can count
+   *  them for a role that is for every API. */
+  readonly unseen = computed(() => {
+    const rows = this.now()?.key.rows ?? [];
+    // No API can have this name, so only rows for every API answer.
+    if (whoIs(this.users.userData) !== 'admin' && reaches(rows, '\u0000')) {
+      return this.t('scopeMap.unseenEvery');
+    }
+    const line = unseenText(rows);
+    return line ? this.t(line.key, line.params) : '';
+  });
   readonly reachesNothing = computed(() => {
     const reach = this.reach();
+    const key = this.now()?.key;
+    // What its role allows is read apart from the rules.
+    if (!reach) {
+      return (
+        this.reachState() === 'failed' &&
+        !!key &&
+        key.accessKnown !== false &&
+        !key.rows.length
+      );
+    }
     return (
-      !!reach &&
       !reach.reads.length &&
       !reach.writes.length &&
-      !reach.calls.length
+      !reach.calls.length &&
+      !this.unseen()
     );
   });
 
@@ -338,6 +364,12 @@ export class DfStopKeyComponent implements OnChanges {
         return !!at && (!replaced || at >= replaced.at);
       })
     );
+  });
+  /** What is still waited for; `on` where that could not be read. */
+  readonly waitsFor = computed(() => {
+    const { owner, unread } = this.now() ?? {};
+    if (unread?.includes(this.fetched() ? 'calls' : 'links')) return 'on';
+    return this.fetched() ? 'fetched' : owner ? 'notFetched' : 'nobody';
   });
   readonly link = computed<NewKeyLink | null>(() => {
     const link = this.made()?.link;
@@ -713,6 +745,12 @@ export class DfStopKeyComponent implements OnChanges {
           name: this.name(),
           steps: this.steps(),
           reach: this.reach(),
+          rest:
+            this.reach() ||
+            this.reachesNothing() ||
+            this.reachState() === 'loading'
+              ? this.unseen()
+              : this.t('stop.reach.notKnown'),
           from: this.fromLine(),
           others: this.others(),
           before,

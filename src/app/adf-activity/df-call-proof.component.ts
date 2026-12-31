@@ -37,7 +37,8 @@ import {
 import { readMaskingNotice } from '../adf-data-explorer/masking-notice';
 import { costsPerUse } from 'src/app/shared/rules/charged';
 import type { Caller } from '../shared/access/access.types';
-import { reaches } from '../shared/access/access-rule';
+import { VERB, canCall, reaches } from '../shared/access/access-rule';
+import { unseenText } from '../shared/access/access-words';
 import { DfCallersService } from '../shared/access/df-callers.service';
 import { DfServerAddressService } from '../shared/access/df-server-address.service';
 import {
@@ -64,6 +65,8 @@ import { DfRulesService } from '../shared/rules/df-rules.service';
 import type { Api } from '../shared/rules/rules.types';
 import { sayOf } from '../shared/rules/say';
 import type { Tone } from '../shared/rules/sentence';
+import { DfUserDataService } from '../shared/services/df-user-data.service';
+import { whoIs } from '../shared/shell/who';
 import { ROUTES } from '../shared/types/routes';
 import { VERBATIM_KEYS, silent } from '../shared/utilities/http-contexts';
 import {
@@ -128,6 +131,7 @@ export class DfCallProofComponent implements OnChanges {
   private rules = inject(DfRulesService);
   private server = inject(DfServerAddressService);
   private paid = inject(DfPaidReadsService);
+  private users = inject(DfUserDataService);
   private clipboard = inject(Clipboard);
   private transloco = inject(TranslocoService);
   private destroyRef = inject(DestroyRef);
@@ -205,6 +209,30 @@ export class DfCallProofComponent implements OnChanges {
           this.rules.tables(api).state === 'unread'
       ) ?? null
   );
+  /** It may read more than is known here: its role or the APIs could not be
+   *  read, or an API it reads is not in the list or does not say what it has.
+   *  Only whoever sees every API knows what a role for all of them reads. */
+  readonly notKnown = computed(() => {
+    const caller = this.caller();
+    if (!caller) return false;
+    if (caller.accessKnown === false) return true;
+    const reads = caller.rows.filter(
+      ({ verbMask, requestorMask }) => verbMask & VERB.GET && requestorMask & 1
+    );
+    return (
+      !!reads.length &&
+      (this.rules.state() === 'failed' ||
+        !!unseenText(reads) ||
+        // No API can have this name, so only rows for every API answer.
+        (whoIs(this.users.userData) !== 'admin' &&
+          canCall(reads, '\u0000', 'GET', '_table/a')) ||
+        this.databases().some(
+          api =>
+            reaches(reads, api.name) &&
+            this.rules.tables(api).state === 'failed'
+        ))
+    );
+  });
   /** All that this key has to be refused, but what can cost money. */
   readonly refusals = computed(() => {
     const caller = this.caller();
@@ -299,7 +327,14 @@ export class DfCallProofComponent implements OnChanges {
     const here = this.target();
     const last = this.last();
     const fill = { name, table: here?.table ?? '' };
-    if (!here) return { text: this.t('head.nothing', fill) };
+    if (!here) {
+      return {
+        text:
+          this.listing() || this.unread()
+            ? name
+            : this.t(this.notKnown() ? 'head.notKnown' : 'head.nothing', fill),
+      };
+    }
     if (!last) return { text: this.t('head.ask', fill) };
     const who =
       typeof last.viewer === 'number' ? 'key' : (last.viewer as string);
@@ -336,7 +371,10 @@ export class DfCallProofComponent implements OnChanges {
           ? this.t('triedSo', { at, how: mark.word })
           : this.t('triedAt', { at })
         : '',
-      role && tables.length ? this.t('allows', { role, reads }) : '',
+      // Those that are known here may not be all of them.
+      role && tables.length && !this.notKnown()
+        ? this.t('allows', { role, reads })
+        : '',
     ]
       .filter(Boolean)
       .join(' ');

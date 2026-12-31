@@ -90,12 +90,13 @@ export class DfAdminDetailsComponent extends DfUserDetailsBaseComponent<UserProf
     const data: AdminProfile = {
       ...this.userForm.value.profileDetailsGroup,
       isActive: this.userForm.value.isActive,
-      accessByTabs: this.tabs
-        ? this.tabs.controls.filter(c => c.value.checked).map(c => c.value.name)
-        : [],
-      isRestrictedAdmin: this.tabs
-        ? this.tabs.controls.some(c => !c.value.checked)
-        : false,
+      // The server keeps the areas of an admin when they are not sent.
+      ...((this.type === 'create' || this.tabs?.dirty) && {
+        accessByTabs: this.tabs.controls
+          .filter(c => c.value.checked)
+          .map(c => c.value.name),
+        isRestrictedAdmin: !this.allTabsSelected,
+      }),
       lookupByUserId: this.lookupKeys,
     };
     if (this.type === 'create') {

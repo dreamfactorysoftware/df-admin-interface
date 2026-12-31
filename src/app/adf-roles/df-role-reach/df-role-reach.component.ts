@@ -25,7 +25,10 @@ import {
 } from 'src/app/shared/access/df-personal-columns.service';
 import { firstNames } from 'src/app/shared/access/sharing';
 import { SETUP_NAV } from 'src/app/shared/setup/setup.logic';
-import { describeService } from 'src/app/shared/access/access-words';
+import {
+  describeService,
+  unseenText,
+} from 'src/app/shared/access/access-words';
 import {
   DfApiLookupService,
   tablesIn,
@@ -196,10 +199,14 @@ export class DfRoleReachComponent implements OnInit {
   /** One flag per row, shared with the table of paths. */
   @Input({ required: true }) visible!: boolean[];
   @Input() services: ServiceResponseObj[] = [];
+  /** They could not be read. */
+  @Input() servicesFailed = false;
 
   readonly actions = ACTIONS;
   readonly filterFrom = FILTER_FROM;
   entries: ApiEntry[] = [];
+  /** What the role reaches that is not among the entries. */
+  unseen: TranslatableText | null = null;
   /** APIs that are not in the list yet. */
   options: Array<{ id: number; name: string; label: string; text: string }> =
     [];
@@ -331,6 +338,13 @@ export class DfRoleReachComponent implements OnInit {
     if (!this.roleForm.dirty) this.savedRows = this.rows;
     const ids = new Set(this.rows.map(row => this.idOf(row) as number));
     this.kept.forEach(id => ids.add(id));
+    // Without its name an API has no tables to choose; its rows stay.
+    const unseen = [...ids].filter(id => id && !this.byId.has(id));
+    unseen.forEach(id => ids.delete(id));
+    this.unseen =
+      unseen.length && this.servicesFailed
+        ? { key: 'roles.roleScope.apisFailed' }
+        : unseenText(this.rows);
     this.entries = [...ids]
       .map(id => this.entries.find(e => e.id === id) ?? this.entryOf(id))
       .sort(

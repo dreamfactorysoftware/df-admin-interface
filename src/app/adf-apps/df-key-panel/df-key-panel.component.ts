@@ -46,6 +46,7 @@ import { maskSecret } from 'src/app/shared/utilities/mask';
 import { developerText } from './developer-text';
 import {
   onlyRead,
+  readsUnseen,
   sampleCall,
   SampleGrant,
   SampleService,
@@ -100,7 +101,8 @@ export class DfKeyPanelComponent implements OnChanges, OnDestroy {
   @Input() accessFailed = false;
   /** What the role allows is to be read once more. */
   @Output() again = new EventEmitter<void>();
-  /** Rate limits on the role, for the same text. */
+  /** Rate limits on the role, for the same text; undefined when they could not
+   *  be read. */
   @Input() limits: Caller['limits'] | null = null;
   @Input() replaceable = true;
   /** The state of a stopped key offers to replace it. */
@@ -128,8 +130,9 @@ export class DfKeyPanelComponent implements OnChanges, OnDestroy {
   files: NamedFile[] = [];
   /** Covered until somebody asks: the page is often open beside others. */
   shown = false;
-  /** The role reads nothing, once that is known. */
-  noCommand = false;
+  /** Why there is no sample call, once that is known: the role reads nothing,
+   *  or this account does not see where. */
+  noCommand: 'noRead' | 'unseen' | null = null;
 
   call: string | null = null;
   /** Where it may add a record. */
@@ -186,7 +189,7 @@ export class DfKeyPanelComponent implements OnChanges, OnDestroy {
     this.request?.unsubscribe();
     this.writes = null;
     if (this.roleId === null) this.call = null;
-    this.noCommand = false;
+    this.noCommand = null;
     if (this.roleId === null) return;
     const background = {
       showSpinner: false,
@@ -204,20 +207,18 @@ export class DfKeyPanelComponent implements OnChanges, OnDestroy {
       ),
     }).subscribe({
       next: ({ role, services }) => {
+        const grants = role.roleServiceAccessByRoleId ?? [];
+        const apis = services.resource ?? [];
         this.mcp = new Set(
-          (services.resource ?? [])
-            .filter(({ type }) => type === 'mcp')
-            .map(({ name }) => name)
+          apis.filter(({ type }) => type === 'mcp').map(({ name }) => name)
         );
-        this.call = sampleCall(
-          role.roleServiceAccessByRoleId ?? [],
-          services.resource ?? []
-        );
-        this.writes = writeCall(
-          role.roleServiceAccessByRoleId ?? [],
-          services.resource ?? []
-        );
-        this.noCommand = !this.call;
+        this.call = sampleCall(grants, apis);
+        this.writes = writeCall(grants, apis);
+        this.noCommand = this.call
+          ? null
+          : readsUnseen(grants, apis)
+            ? 'unseen'
+            : 'noRead';
         this.sample.emit(this.call);
         this.write();
       },
@@ -330,6 +331,7 @@ export class DfKeyPanelComponent implements OnChanges, OnDestroy {
             access: this.access,
             active: this.active,
             limits: this.limits,
+            limitsKnown: this.roleId === null || this.limits !== undefined,
             codes: this.codes.active(),
             command,
           },

@@ -55,6 +55,7 @@
     "reachTitle": "What this key can reach",
     "limitsTitle": "Rate limits on this role",
     "limitsEmpty": "No rate limit on this role.",
+    "limitsFailed": "The rate limits could not be read.",
     "limitsManage": "Manage limits",
     "usageTitle": "AI usage, last 30 days",
     "tokensLabel": "Tokens",
@@ -75,6 +76,7 @@
     "replaceMessage": "Every app that uses the current key stops working until it gets the new one. The role stays.",
     "replaced": "Key replaced",
     "noRead": "The role of this key reads nothing, so there is no sample call.",
+    "unseen": "This account does not see the API it reads, so there is no sample call.",
     "test": "Send a test call",
     "showOf": "Show the key of {{name}}",
     "hideOf": "Hide the key of {{name}}",
@@ -227,6 +229,10 @@
     "addTable": "Choose a table",
     "others": "{{names}} will get it too.",
     "nothingMissing": "The role already allows this for every table.",
+    "failed": {
+      "apis": "The APIs could not be read.",
+      "tables": "The tables could not be read."
+    },
     "added": "Added to the role"
   },
   "stoppedBy": {

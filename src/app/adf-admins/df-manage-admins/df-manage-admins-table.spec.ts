@@ -67,6 +67,17 @@ describe('DfManageAdminsTableComponent', () => {
     expect(component.isActionDisabled(remove, row(2))).toBe(false);
   });
 
+  it('says which admins have some areas only', () => {
+    const user = { isRootAdmin: 0, userToAppToRoleByUserId: [] };
+    const role = { id: 1, userId: 5, appId: 1, roleId: 12 };
+    const rows = component.mapDataToTable([
+      { ...user, isRootAdmin: 1 },
+      { ...user, userToAppToRoleByUserId: [role] },
+      user,
+    ] as unknown as Parameters<typeof component.mapDataToTable>[0]);
+    expect(rows.map(({ access }) => access)).toEqual(['root', 'some', 'all']);
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

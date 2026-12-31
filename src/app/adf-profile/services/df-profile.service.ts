@@ -23,6 +23,7 @@ export class DfProfileService {
   getProfile() {
     return this.http.get<UserProfile>(this.url, {
       headers: SHOW_LOADING_HEADER,
+      context: toastOff(),
     });
   }
 
@@ -38,6 +39,11 @@ export class DfProfileService {
           // next one along.
           if (sessionToken) {
             this.userDataService.token = sessionToken;
+            // Who has to sign in again is asked for the new address.
+            Object.assign(this.userDataService.userData ?? {}, {
+              email: profile.email,
+              sessionToken,
+            });
           }
         })
       );

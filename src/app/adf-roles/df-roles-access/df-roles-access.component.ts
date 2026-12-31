@@ -187,11 +187,19 @@ export class DfRolesAccessComponent implements OnInit {
     return this.names.get(id);
   }
 
+  /** An API that is not in the list stands there with its number: an empty
+   *  field reads as if none was chosen. */
+  private optionsOf(id: number | null): ServiceOption[] {
+    if (!id || this.names.has(id)) return this.serviceOptions;
+    const name = `#${id}`;
+    return [...this.serviceOptions, { id, name, label: '', text: name }];
+  }
+
   private rowOf(form: FormGroup): AccessRow {
     const { service, component } = form.getRawValue();
     return {
       form,
-      services: this.serviceOptions.filter(({ id }) => id === service),
+      services: this.optionsOf(service).filter(({ id }) => id === service),
       paths: component === null ? [] : [component],
       types: [],
       filtersOpen: false,
@@ -201,7 +209,7 @@ export class DfRolesAccessComponent implements OnInit {
 
   /** The user reached a row's list: give it its full contents. */
   listServices(row: AccessRow) {
-    row.services = this.serviceOptions;
+    row.services = this.optionsOf(row.form.get('service')?.value ?? null);
   }
 
   /** A path belongs to the service it was picked for. Access to everything is
@@ -216,9 +224,8 @@ export class DfRolesAccessComponent implements OnInit {
     if (id === null || this.loading.has(id)) return;
     const name = this.nameOf(id);
     // The email service answers no GET without a resource.
-    if (!this.known.has(id) && (!name || name === 'email')) {
-      this.known.set(id, ['*']);
-    }
+    if (!this.known.has(id) && name === 'email') this.known.set(id, ['*']);
+    if (!this.known.has(id) && !name) this.failed.add(id);
     this.fillPaths(row);
     if (this.known.has(id) || !name) return;
     this.loading.add(id);

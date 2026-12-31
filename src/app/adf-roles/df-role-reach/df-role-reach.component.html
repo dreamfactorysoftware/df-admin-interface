@@ -252,8 +252,13 @@
   </ng-container>
 </ng-template>
 <ng-template #empty>
-  <p class="none">{{ 'roles.accessOverview.noAccessRules' | transloco }}</p>
+  <p class="none" *ngIf="!unseen">
+    {{ 'roles.accessOverview.noAccessRules' | transloco }}
+  </p>
 </ng-template>
+<p class="none" *ngIf="unseen as line" data-testid="role-reach-unseen">
+  {{ line.key | transloco: line.params }}
+</p>
 
 <mat-form-field
   class="add"

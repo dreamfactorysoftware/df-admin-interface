@@ -68,6 +68,22 @@ export function onlyRead(
   );
 }
 
+/** Whether these grants read in an API that is not among the services. */
+export function readsUnseen(
+  grants: SampleGrant[],
+  services: SampleService[]
+): boolean {
+  return grants.some(
+    ({ serviceId, verbMask, requestorMask }) =>
+      (verbMask & 1) !== 0 &&
+      (requestorMask & 1) !== 0 &&
+      // No service on a grant means every service.
+      (serviceId
+        ? !services.some(({ id }) => id === serviceId)
+        : !services.length)
+  );
+}
+
 /** A GET a key with these grants can make, below /api/v2. Null when the role
  *  reads nothing. */
 export function sampleCall(

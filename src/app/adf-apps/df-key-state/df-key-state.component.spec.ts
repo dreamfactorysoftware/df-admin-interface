@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { TranslocoTestingModule } from '@ngneat/transloco';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, NEVER, Observable, of, throwError } from 'rxjs';
 import { Caller } from 'src/app/shared/access/access.types';
 import { DfCallersService } from 'src/app/shared/access/df-callers.service';
 import { DfApiLookupService } from 'src/app/shared/components/df-scope-map/api-lookup.service';
@@ -431,6 +431,55 @@ describe('the state of a key', () => {
     fixture.detectChanges();
     expect(panel()).not.toBeNull();
     expect(page.state()).toEqual({ word: 'refused', light: 'open' });
+  });
+
+  it.each(['apis', 'tables'] as const)(
+    'adds nothing where the %s could not be read, and says so',
+    what => {
+      const lookup = TestBed.inject(DfApiLookupService);
+      const refuse = () => throwError(() => new Error('403'));
+      if (what === 'apis')
+        jest.spyOn(lookup, 'apis').mockImplementation(refuse);
+      else jest.spyOn(lookup, 'paths').mockImplementation(refuse);
+      const refusal = TestBed.createComponent(DfKeyRefusalComponent);
+      const block = refusal.componentInstance;
+      block.caller = caller;
+      refusal.detectChanges();
+      const get = (id: string) =>
+        refusal.nativeElement.querySelector(`[data-testid="${id}"]`);
+      expect(block.failed()).toBe(what);
+      expect(get('key-refusal-failed').textContent).toContain(
+        `apps.refused.failed.${what}`
+      );
+      expect(get('key-refusal-add')).toBeNull();
+      // Another API may answer.
+      expect(!!get('key-refusal-api')).toBe(what === 'tables');
+      block.add();
+      expect(role.patch).not.toHaveBeenCalled();
+    }
+  );
+
+  it('tells limits that could not be read from those still to come', () => {
+    const limits = (all: () => Observable<Caller[]>) => {
+      jest
+        .spyOn(TestBed.inject(DfCallersService), 'all')
+        .mockImplementation(all);
+      return open().limits();
+    };
+    expect(limits(() => NEVER)).toBeNull();
+    expect(limits(() => throwError(() => new Error('403')))).toBeUndefined();
+    shown = { ...caller, limits: [] };
+    expect(limits(() => of([shown]))).toEqual([]);
+  });
+
+  it('gives no end for the old key where that could not be read', () => {
+    const oldKeyUntil = new Date(Date.now() + 86_400_000)
+      .toISOString()
+      .slice(0, 19)
+      .replace('T', ' ');
+    control.oldKeys.mockReturnValue(of([]));
+    expect(open({ oldKeyUntil }).oldUntil()).toBeUndefined();
+    expect(open({ oldKeyUntil: null }).oldUntil()).toBeNull();
   });
 
   it('adds the chosen table to the role, and only when asked', () => {
