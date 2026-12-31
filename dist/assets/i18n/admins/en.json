@@ -3,6 +3,7 @@
   "alerts": {
     "autoRole": "Saving creates a role for this admin with these areas.",
     "roleId": "Role {{roleId}}",
+    "leavesRole": "Saving lets this admin read and change everything.",
     "createdSuccess": "Admin created",
     "updateSuccess": "Admin saved",
     "deleteSuccess": "Admin deleted",
