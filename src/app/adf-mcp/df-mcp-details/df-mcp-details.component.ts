@@ -58,9 +58,16 @@ import { DfMcpFrontComponent } from '../df-mcp-front/df-mcp-front.component';
 import { ADMIN_IDENTITY, McpContextService } from '../mcp-context.service';
 import { DfMcpConnectComponent } from '../df-mcp-connect/df-mcp-connect.component';
 import { DfMcpToolsComponent } from '../df-mcp-tools/df-mcp-tools.component';
+import { DfMcpInstructionsComponent } from '../df-mcp-instructions/df-mcp-instructions.component';
 import { DfMcpSettingsComponent } from '../df-mcp-settings/df-mcp-settings.component';
 
-const TABS = ['connect', 'tools', 'activity', 'settings'] as const;
+const TABS = [
+  'connect',
+  'tools',
+  'instructions',
+  'activity',
+  'settings',
+] as const;
 export type McpTab = (typeof TABS)[number];
 
 @UntilDestroy({ checkProperties: true })
@@ -78,6 +85,7 @@ export type McpTab = (typeof TABS)[number];
     DfMcpFrontComponent,
     DfMcpConnectComponent,
     DfMcpToolsComponent,
+    DfMcpInstructionsComponent,
     DfMcpActivityComponent,
     DfMcpSettingsComponent,
     MatDialogModule,
@@ -170,6 +178,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     const store = this.store;
     store.reloadServerCatalog = () => this.loadServerCatalog(store);
     this.loadServerCatalog(store);
+    if (!store.instructions) this.askForInstructions(store);
     this.mcpApi.health().subscribe(h => {
       if (this.store !== store) return;
       store.health = h;
@@ -179,6 +188,17 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
         if (this.store === store) this.found.set(address);
       });
     });
+  }
+
+  /** A server saved without any settings does not say what can be set. */
+  private askForInstructions(store: McpEditorStore): void {
+    this.mcpApi
+      .knows(store.service.type, 'standard_instructions')
+      .subscribe(knows => {
+        if (!knows || this.store !== store) return;
+        store.offerInstructions();
+        this.showTab(this.activatedRoute.snapshot.queryParamMap.get('tab'));
+      });
   }
 
   /** The saved server's real catalog numbers, for the current preview identity. */
@@ -349,7 +369,9 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
   }
 
   private showTab(wanted: string | null): void {
-    this.tab = TABS.find(tab => tab === wanted) ?? 'connect';
+    const tab = TABS.find(tab => tab === wanted) ?? 'connect';
+    this.tab =
+      tab === 'instructions' && !this.store.instructions ? 'connect' : tab;
     // The title goes by the address, which has just changed.
     const { label, name } = this.store.service;
     this.snackbarService.setPageLabel(this.router.url, label || name);
@@ -384,6 +406,8 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     const wasTools = s.savedTotalTools();
     const now = s.totalTools();
     const connectionAffecting = s.connectionAffecting();
+    const instructionsChanged = s.instructionsChanged();
+    const { instructions } = s;
     this.saving = true;
     const payload: any = {
       ...s.service.raw,
@@ -399,7 +423,7 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
     this.servicesService.update(s.service.id, payload).subscribe({
       next: () => {
         this.saving = false;
-        s.markSaved();
+        s.markSaved(instructions);
         // MCP saves always flush the service cache — no button for it.
         this.cacheService.delete(s.service.name).subscribe({
           next: () => undefined,
@@ -418,7 +442,12 @@ export class DfMcpDetailsComponent implements OnInit, OnDestroy {
             'success'
           );
         } else {
-          this.snackbarService.openSnackBar('Saved.', 'success');
+          this.snackbarService.openSnackBar(
+            instructionsChanged
+              ? 'Saved. Clients are told when they connect again.'
+              : 'Saved.',
+            'success'
+          );
         }
         if (connectionAffecting) {
           s.reconnectBanner = true;

@@ -1059,4 +1059,32 @@ describe('dialog templates render', () => {
     expect(tool.textContent).toContain('string, required');
     expect(el.textContent).toContain('120 tokens');
   });
+
+  it.each([
+    ['the texts of the server', [{ name: 'list_users', description: 'New.' }]],
+    ['its own copy without an answer', []],
+  ])('preview of a System API server shows %s', async (_, served) => {
+    const { MatDialogRef, MAT_DIALOG_DATA } =
+      await import('@angular/material/dialog');
+    const { DfMcpPreviewComponent } =
+      await import('../df-mcp-preview/df-mcp-preview.component');
+    await TestBed.configureTestingModule({
+      imports: [DfMcpPreviewComponent, NoopAnimationsModule],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: jest.fn() } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { store: makeStore({}, [], 'system_mcp') },
+        },
+        { provide: DfSnackbarService, useValue: { openSnackBar: jest.fn() } },
+        details(served),
+      ],
+    }).compileComponents();
+    const fx = TestBed.createComponent(DfMcpPreviewComponent);
+    fx.detectChanges();
+    const shown = served.length || SYSTEM_MCP_TOOLS.length;
+    expect(fx.componentInstance.total).toBe(shown);
+    expect(fx.nativeElement.textContent).toContain(`System API (${shown})`);
+    expect(fx.nativeElement.textContent.includes('New.')).toBe(!!served.length);
+  });
 });

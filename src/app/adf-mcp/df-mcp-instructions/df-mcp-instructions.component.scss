@@ -1,0 +1,71 @@
+@use '../mcp';
+
+.told {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-block);
+  max-width: var(--df-measure);
+
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h2 {
+    font: var(--df-type-section);
+  }
+  h3 {
+    font: var(--df-type-body);
+  }
+  > h2 + p,
+  > h2 + p + p {
+    margin-top: calc(var(--df-gap-control) - var(--df-gap-block));
+  }
+}
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap-control);
+
+  > .mcp-head-row {
+    margin: 0;
+  }
+}
+textarea {
+  /* cdkTextareaAutosize measures without the padding. */
+  box-sizing: content-box;
+  width: calc(100% - 2 * var(--df-inset) - 2px);
+  font: var(--df-type-code);
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.df-code {
+  max-height: var(--df-scroll);
+
+  > pre {
+    margin: 0;
+    font: inherit;
+  }
+}
+/* The place where a client stops, across the text. */
+.df-code > .cut {
+  margin: var(--df-gap-control) 0;
+  padding-top: var(--df-gap-word);
+  border-top: 1px solid currentColor;
+  font: var(--df-type-small);
+}
+.cut + pre {
+  opacity: 0.6;
+}
+.too-long {
+  color: var(--df-danger);
+}
+.sum,
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--df-gap-word) var(--df-gap-item);
+}

@@ -104,6 +104,15 @@
       >
     </button>
     <button
+      *ngIf="store.instructions"
+      type="button"
+      mat-tab-link
+      [active]="tab === 'instructions'"
+      (click)="setTab('instructions')"
+      data-testid="mcp-tab-instructions">
+      Instructions
+    </button>
+    <button
       type="button"
       mat-tab-link
       [active]="tab === 'activity'"
@@ -135,6 +144,10 @@
       [store]="store"
       (goToTab)="setTab($event)"
       [loading]="loading"></df-mcp-tools>
+    <df-mcp-instructions
+      *ngIf="tab === 'instructions'"
+      [store]="store"
+      (goToTab)="setTab($event)"></df-mcp-instructions>
     <df-mcp-activity
       *ngIf="tab === 'activity'"
       [store]="store"

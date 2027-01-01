@@ -36,4 +36,55 @@ describe('DfMcpDetailsComponent', () => {
     expect(store.service.isActive).toBe(true);
     expect(stopped.value).toBe('');
   });
+
+  describe('Instructions', () => {
+    const open = (config: Record<string, unknown>, knows: boolean) => {
+      const store = new McpEditorStore();
+      store.init(
+        {
+          id: 5,
+          name: 'shop_mcp',
+          label: '',
+          description: '',
+          isActive: true,
+          type: 'mcp',
+          raw: {},
+        },
+        config
+      );
+      const page = Object.create(DfMcpDetailsComponent.prototype);
+      Object.assign(page, {
+        store,
+        mcpApi: { knows: () => of(knows) },
+        router: { url: '/ai/mcp/5' },
+        snackbarService: { setPageLabel: jest.fn() },
+        activatedRoute: {
+          snapshot: { queryParamMap: new Map([['tab', 'instructions']]) },
+        },
+      });
+      page.showTab('instructions');
+      return { page, store };
+    };
+
+    it('opens where the server has the settings', () => {
+      expect(open({ standardInstructions: true }, true).page.tab).toBe(
+        'instructions'
+      );
+    });
+
+    it('opens for a server that has stored none, once that is known', () => {
+      const { page, store } = open({}, true);
+      expect(page.tab).toBe('connect');
+      page.askForInstructions(store);
+      expect(page.tab).toBe('instructions');
+      expect(store.dirty()).toBe(false);
+    });
+
+    it('is not there where the server does not know them', () => {
+      const { page, store } = open({}, false);
+      page.askForInstructions(store);
+      expect(store.instructions).toBeNull();
+      expect(page.tab).toBe('connect');
+    });
+  });
 });

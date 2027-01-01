@@ -83,6 +83,7 @@ function cfgFingerprint(c: McpConfig): string {
     r: [...c.redirectUris],
     ct: c.customTools,
     od: draftsOnlyIn(c),
+    in: instructionsIn(c),
   });
 }
 
@@ -90,6 +91,44 @@ function cfgFingerprint(c: McpConfig): string {
 function draftsOnlyIn({ rest }: McpConfig): boolean | null {
   const set = rest?.['draftsOnly'] ?? rest?.['drafts_only'];
   return typeof set === 'boolean' ? set : null;
+}
+
+/** What can be set of the text a client is told when it connects. */
+export interface InstructionSettings {
+  /** The own text of this server. */
+  own: string;
+  /** DreamFactory's text is sent. */
+  standard: boolean;
+  /** The sentence about instructions inside data is sent. */
+  notice: boolean;
+}
+
+/** null where the server does not have the settings. */
+function instructionsIn({ rest }: McpConfig): InstructionSettings | null {
+  const standard =
+    rest?.['standardInstructions'] ?? rest?.['standard_instructions'];
+  if (typeof standard !== 'boolean') return null;
+  return {
+    own: rest['instructions'] ?? '',
+    standard,
+    notice: !!(rest['dataNotice'] ?? rest['data_notice']),
+  };
+}
+
+function withInstructions(
+  c: McpConfig,
+  { own, standard, notice }: InstructionSettings
+): McpConfig {
+  const { standard_instructions: _, data_notice: __, ...rest } = c.rest;
+  return {
+    ...c,
+    rest: {
+      ...rest,
+      instructions: own,
+      standardInstructions: standard,
+      dataNotice: notice,
+    },
+  };
 }
 
 /** Memoized derivations, all invalidated together by a version bump. */
@@ -299,9 +338,19 @@ export class McpEditorStore {
     );
   }
 
-  markSaved(): void {
+  /** With the instructions as they were sent; typed on since, they are unsaved. */
+  markSaved(sent = this.instructions): void {
+    const now = this.instructions;
     this.cfg = withSavedFlags(this.cfg);
+    if (sent) {
+      // As the server stores it.
+      const own = sent.own.trim();
+      this.cfg = withInstructions(this.cfg, { ...sent, own });
+    }
     this.savedCfg = cloneCfg(this.cfg);
+    if (now && JSON.stringify(now) !== JSON.stringify(sent)) {
+      this.cfg = withInstructions(this.cfg, now);
+    }
     // It described what was saved before; the page asks again.
     this.serverCatalog = null;
     this.service.name = this.draftName;
@@ -336,6 +385,33 @@ export class McpEditorStore {
   /** Whether an AI client of the System API only prepares changes. */
   get draftsOnly(): boolean | null {
     return this.isSystemMcp ? draftsOnlyIn(this.cfg) : null;
+  }
+
+  get instructions(): InstructionSettings | null {
+    return instructionsIn(this.cfg);
+  }
+
+  setInstructions(changed: Partial<InstructionSettings>): void {
+    const { instructions } = this;
+    if (!instructions) return;
+    this.cfg = withInstructions(this.cfg, { ...instructions, ...changed });
+    this.touch();
+  }
+
+  /** For a server that knows the settings and has stored none yet. */
+  offerInstructions(): void {
+    const none = { own: '', standard: true, notice: false };
+    this.cfg = withInstructions(this.cfg, none);
+    this.savedCfg = withInstructions(this.savedCfg, none);
+    this.touch();
+  }
+
+  /** Clients will be told something else once this is saved. */
+  instructionsChanged(): boolean {
+    return (
+      JSON.stringify(this.instructions) !==
+      JSON.stringify(instructionsIn(this.savedCfg))
+    );
   }
 
   /** What a System API server hands out with the setting as it stands here. */

@@ -17,7 +17,11 @@ import {
   ServerCatalog,
   serverCatalogFromToolsList,
 } from './mcp-effective';
-import { McpEditorStore, McpPreviewIdentity } from './mcp-store';
+import {
+  McpEditorStore,
+  McpPreviewIdentity,
+  McpServiceType,
+} from './mcp-store';
 
 /** A tool the way an agent gets it. */
 export interface McpToolDetails {
@@ -27,6 +31,19 @@ export interface McpToolDetails {
   inputSchema?: McpToolSchema;
   bytes?: number;
   tokens?: number;
+}
+
+/** What a client is told when it connects, in its parts. */
+export interface ServerInstructions {
+  /** From the settings of the server. */
+  facts: string;
+  /** The sentence about instructions inside data, sent or not. */
+  notice: string;
+  own: string;
+  /** DreamFactory's text, sent or not. */
+  guide: string;
+  /** All of it, as a client gets it. */
+  sent: string;
 }
 
 /** What the semantic catalog holds for some APIs. */
@@ -85,19 +102,34 @@ export class McpServerApiService {
       );
   }
 
+  /** What a client is told when it connects, with the changes on screen. Null
+   *  where the server does not say. */
+  instructions(store: McpEditorStore): Observable<ServerInstructions | null> {
+    return this.http
+      .post<{
+        instructions?: ServerInstructions;
+      }>('/_internal/ai/mcp-catalog', instructionsAsked(store), {
+        context: silent(),
+      })
+      .pipe(
+        map(res => res?.instructions ?? null),
+        catchError(() => of(null))
+      );
+  }
+
   /** Whether a System API server can be set to prepare changes only. */
   knowsDraftsOnly(): Observable<boolean> {
+    return this.knows('system_mcp', 'drafts_only');
+  }
+
+  /** Whether servers of this type have a setting, by its name in the API. */
+  knows(type: McpServiceType, setting: string): Observable<boolean> {
     return this.http
       .get<{
         configSchema?: Array<{ name: string }>;
-      }>(`${URLS.SERVICE_TYPE}/system_mcp`, { context: silent() })
+      }>(`${URLS.SERVICE_TYPE}/${type}`, { context: silent() })
       .pipe(
-        map(
-          type =>
-            !!type?.configSchema?.some(
-              ({ name }) => name === 'drafts_only' || name === 'draftsOnly'
-            )
-        ),
+        map(found => !!found?.configSchema?.some(f => f.name === setting)),
         catchError(() => of(false))
       );
   }
@@ -165,21 +197,55 @@ export class McpServerApiService {
   }
 }
 
+const flag = (on: boolean) => (on ? 'true' : 'false');
+
+/** What decides the list of tools, as it stands on screen. */
+function toolSettings({
+  cfg,
+  isSystemMcp,
+  draftsOnly,
+}: McpEditorStore): Record<string, string> {
+  const disabled_tools = [...cfg.disabledTools].join(',');
+  if (isSystemMcp) {
+    return {
+      disabled_tools,
+      ...(draftsOnly === null ? {} : { drafts_only: flag(draftsOnly) }),
+    };
+  }
+  return {
+    exposed_services: cfg.exposedServices.join(','),
+    allow_writes: flag(cfg.allowWrites),
+    disabled_tools,
+    semantic_catalog: flag(cfg.semanticCatalog),
+    semantic_tools: flag(cfg.semanticTools),
+    compact_results: flag(cfg.compactResults),
+    ...(cfg.toolStyle ? { tool_style: cfg.toolStyle } : {}),
+  };
+}
+
 function asOnScreen(store: McpEditorStore): Record<string, string> {
-  const { cfg } = store;
-  const flag = (on: boolean) => (on ? 'true' : 'false');
+  const service = store.service.name;
+  if (store.isSystemMcp) return { service, ...toolSettings(store) };
   return {
     administrator: 'true',
-    ...(store.dirty()
-      ? {
-          exposed_services: cfg.exposedServices.join(','),
-          allow_writes: flag(cfg.allowWrites),
-          disabled_tools: [...cfg.disabledTools].join(','),
-          semantic_catalog: flag(cfg.semanticCatalog),
-          semantic_tools: flag(cfg.semanticTools),
-          compact_results: flag(cfg.compactResults),
-          ...(cfg.toolStyle ? { tool_style: cfg.toolStyle } : {}),
-        }
-      : { service: store.service.name }),
+    ...(store.dirty() ? toolSettings(store) : { service }),
+  };
+}
+
+/** Two of these are equal when the answer is. */
+export function instructionsAsked(
+  store: McpEditorStore
+): Record<string, string> {
+  const { service, cfg, instructions } = store;
+  return {
+    service: service.name,
+    only: 'instructions',
+    ...toolSettings(store),
+    ...(store.isSystemMcp ? {} : { lazy_mode: cfg.lazyMode }),
+    ...(instructions && {
+      instructions: instructions.own,
+      standard_instructions: flag(instructions.standard),
+      data_notice: flag(instructions.notice),
+    }),
   };
 }
