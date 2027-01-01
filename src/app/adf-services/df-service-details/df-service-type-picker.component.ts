@@ -13,6 +13,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe } from '@ngneat/transloco';
+import { DfProductMarkComponent } from 'src/app/shared/components/df-product-mark/df-product-mark.component';
 import { ServiceType } from 'src/app/shared/types/service';
 import { ConnectionParts, readConnection } from './connection-string';
 
@@ -38,6 +39,20 @@ const COMMON = [
   'oauth_azure_ad',
 ];
 
+/** What else people call it, or who makes it, where the label does not say so. */
+const ALSO: Record<string, string> = {
+  alloydb: 'google cloud',
+  aws_dynamodb: 'amazon',
+  aws_redshift_db: 'amazon',
+  azure_documentdb: 'microsoft cosmosdb',
+  azure_table: 'microsoft',
+  bigquery: 'google cloud',
+  cassandra: 'apache',
+  couchdb: 'apache',
+  sqlanywhere: 'sybase',
+  sqlsrv: 'microsoft mssql sqlserver azure',
+};
+
 interface TypeOption {
   type: ServiceType;
   text: string;
@@ -58,6 +73,7 @@ interface TypeOption {
     MatIconModule,
     MatInputModule,
     TranslocoPipe,
+    DfProductMarkComponent,
   ],
   template: `
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -70,8 +86,7 @@ interface TypeOption {
         data-testid="service-type-search"
         [value]="term"
         [placeholder]="
-          (takesConnection ? 'services.type.searchOrPaste' : 'search')
-            | transloco
+          (databases ? 'services.type.searchOrPaste' : 'search') | transloco
         "
         [attr.aria-label]="'services.type.search' | transloco"
         (input)="search($any($event.target).value)"
@@ -85,6 +100,9 @@ interface TypeOption {
           type="button"
           [attr.data-testid]="'service-type-' + option.type.name"
           (click)="pick(option)">
+          <df-product-mark
+            *ngIf="databases"
+            [type]="option.type.name"></df-product-mark>
           <span class="df-name">{{ option.type.label }}</span>
           <small *ngIf="option.locked">{{
             'services.type.locked' | transloco
@@ -121,13 +139,15 @@ interface TypeOption {
         list-style: none;
         border-top: 1px solid var(--df-text);
       }
+      .types:has(df-product-mark) {
+        grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+      }
       li {
         border-bottom: 1px solid var(--df-border);
       }
       button {
         display: flex;
         align-items: center;
-        justify-content: space-between;
         gap: var(--df-gap-control);
         width: 100%;
         min-height: var(--df-row);
@@ -153,6 +173,7 @@ interface TypeOption {
       }
       small {
         flex: none;
+        margin-left: auto;
         color: var(--df-text-2);
         font: var(--df-type-note);
       }
@@ -173,8 +194,9 @@ export class DfServiceTypePickerComponent implements AfterViewInit {
     this.locked = types;
     this.arrange();
   }
-  /** A connection string pasted into the search picks its type. */
-  @Input() takesConnection = false;
+  /** Each has the mark of its maker, and a connection string pasted into the
+   *  search picks its type. */
+  @Input() databases = false;
   @Output() pasted = new EventEmitter<ConnectionParts>();
   @Output() picked = new EventEmitter<ServiceType>();
   @Output() lockedPicked = new EventEmitter<ServiceType>();
@@ -202,13 +224,17 @@ export class DfServiceTypePickerComponent implements AfterViewInit {
   search(term: string): void {
     this.term = term.trim();
     const words = this.term.toLowerCase().split(/\s+/);
-    this.shown = this.options.filter(option =>
-      words.every(word => option.text.includes(word))
-    );
+    const found = (also: boolean) =>
+      this.options.filter(({ type, text }) => {
+        const all = also ? `${text} ${ALSO[type.name] ?? ''}` : text;
+        return words.every(word => all.includes(word));
+      });
+    // What is called so comes before what is made by somebody called so.
+    this.shown = [...new Set([...found(false), ...found(true)])];
   }
 
   onPaste(event: ClipboardEvent): void {
-    if (!this.takesConnection) return;
+    if (!this.databases) return;
     const found = readConnection(event.clipboardData?.getData('text') ?? '');
     if (!found) return;
     // It holds a password, which must not end up in a search field.

@@ -114,15 +114,20 @@ section {
   margin-top: var(--df-gap-control);
 }
 
-.type {
+.type,
+.type .df-link {
   display: inline-flex;
   align-items: center;
   gap: var(--df-gap-word);
+
+  df-product-mark {
+    margin-right: var(--df-gap-word);
+  }
 }
 .types {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--df-gap-item);
+  gap: var(--df-gap-word) var(--df-gap-item);
   align-items: center;
   color: var(--df-text-2);
 

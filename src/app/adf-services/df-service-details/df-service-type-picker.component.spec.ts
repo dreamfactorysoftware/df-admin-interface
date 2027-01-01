@@ -68,6 +68,52 @@ describe('DfServiceTypePickerComponent', () => {
     expect(picked).toEqual(['pgsql']);
   });
 
+  it('finds by the maker and by other usual names', () => {
+    fixture.componentInstance.types = [
+      type('aws_redshift_db', 'AWS Redshift DB'),
+      type('azure_documentdb', 'Azure DocumentDB'),
+      type('bigquery', 'BigQuery'),
+      type('hana', 'SAP HANA'),
+      type('ibmdb2', 'IBM DB2'),
+      type('pgsql', 'PostgreSQL'),
+      type('sqlsrv', 'SQL Server'),
+    ];
+    const found = (term: string) => {
+      search(term);
+      return labels();
+    };
+    expect(found('Microsoft')).toEqual(['SQL Server', 'Azure DocumentDB']);
+    expect(found('mssql')).toEqual(['SQL Server']);
+    expect(found('sqlserver')).toEqual(['SQL Server']);
+    expect(found('postgres')).toEqual(['PostgreSQL']);
+    expect(found('cosmos db')).toEqual(['Azure DocumentDB']);
+    expect(found('cosmosdb')).toEqual(['Azure DocumentDB']);
+    expect(found('google')).toEqual(['BigQuery']);
+    expect(found('amazon')).toEqual(['AWS Redshift DB']);
+    expect(found('ibm')).toEqual(['IBM DB2']);
+    expect(found('sap')).toEqual(['SAP HANA']);
+  });
+
+  it('puts what is called so before what is only made by it', () => {
+    fixture.componentInstance.types = [
+      type('sqlsrv', 'SQL Server'),
+      type('azure_table', 'Azure Table Storage'),
+    ];
+    const input = search('azure');
+    expect(labels()).toEqual(['Azure Table Storage', 'SQL Server']);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(picked).toEqual(['azure_table']);
+  });
+
+  it('shows marks only where databases are listed', () => {
+    const marks = () =>
+      fixture.nativeElement.querySelectorAll('li df-product-mark').length;
+    expect(marks()).toBe(0);
+    fixture.componentRef.setInput('databases', true);
+    fixture.detectChanges();
+    expect(marks()).toBe(5);
+  });
+
   it('reports a type the licence lacks separately', () => {
     search('snow');
     buttons()[0].click();

@@ -59,6 +59,7 @@ import { DfFileGithubComponent } from 'src/app/shared/components/df-file-github/
 import { DfPaywallModalComponent } from 'src/app/shared/components/df-paywall-modal/df-paywall-modal.component';
 import { DfPaywallComponent } from 'src/app/shared/components/df-paywall/df-paywall.component';
 import { DfPipelineStripComponent } from 'src/app/shared/components/df-pipeline-strip/df-pipeline-strip.component';
+import { DfProductMarkComponent } from 'src/app/shared/components/df-product-mark/df-product-mark.component';
 import { DfRoleScopeComponent } from 'src/app/shared/components/df-role-scope/df-role-scope.component';
 import { DfScopeMatrixComponent } from 'src/app/shared/components/df-scope-matrix/df-scope-matrix.component';
 import { DfScriptEditorComponent } from 'src/app/shared/components/df-script-editor/df-script-editor.component';
@@ -188,6 +189,7 @@ const HUB_GROUPS = ['Database', 'Remote Service', 'File', 'Cache'];
     DfFileGithubComponent,
     DfPaywallComponent,
     DfPipelineStripComponent,
+    DfProductMarkComponent,
     DfRoleScopeComponent,
     DfMailServiceNoteComponent,
     DfSampleOfferComponent,

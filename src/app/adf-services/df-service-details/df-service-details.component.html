@@ -75,7 +75,7 @@
   </p>
   <df-service-type-picker
     *ngIf="choosing"
-    [takesConnection]="isDatabase"
+    [databases]="isDatabase"
     (pasted)="usePasted($event)"
     [types]="offeredTypes"
     [lockedTypes]="lockedTypes"
@@ -86,7 +86,10 @@
   <form *ngIf="!choosing" [formGroup]="serviceForm" (ngSubmit)="save()">
     <div class="df-form">
       <div class="chosen" *ngIf="usePicker">
-        <span>{{ typeLabel }}</span>
+        <span
+          ><df-product-mark *ngIf="isDatabase" [type]="type"></df-product-mark
+          >{{ typeLabel }}</span
+        >
         <button
           mat-button
           type="button"
