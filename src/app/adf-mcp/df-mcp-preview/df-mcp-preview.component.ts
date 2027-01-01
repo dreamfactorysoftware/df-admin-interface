@@ -20,6 +20,8 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { Observable } from 'rxjs';
+import { DF_SHEET } from 'src/app/shared/constants/dialog';
 import { DfSnackbarService } from 'src/app/shared/services/df-snackbar.service';
 import { systemMcpTools } from 'src/app/adf-services/df-service-details/system-mcp-tools';
 import {
@@ -52,6 +54,20 @@ import { openTry } from '../df-mcp-try/df-mcp-try.component';
 
 export interface McpPreviewData {
   store: McpEditorStore;
+}
+
+/** Ends with the tab that the list leads to, if one was chosen there. */
+export function openPreview(
+  dialog: MatDialog,
+  store: McpEditorStore
+): Observable<'settings' | undefined> {
+  return dialog
+    .open<
+      DfMcpPreviewComponent,
+      McpPreviewData,
+      'settings'
+    >(DfMcpPreviewComponent, { data: { store }, ...DF_SHEET })
+    .afterClosed();
 }
 
 interface PreviewItem {
@@ -177,10 +193,13 @@ export class DfMcpPreviewComponent implements OnInit {
     // lazy_mode contract is 'auto'|'on'|'off' (parseMcpConfig normalizes).
     this.lazyAuto = this.store.cfg.lazyMode === 'auto';
     if (this.lazyEngaged) this.view = 'first';
-    if (this.store.isSystemMcp) return;
     this.server.toolDetails(this.store).subscribe(tools => {
       this.details = new Map(tools.map(tool => [tool.name, tool]));
       this.served = new Map(tools.map(tool => [tool.name, servedOf(tool)]));
+      if (this.store.isSystemMcp) {
+        if (tools.length) this.showSystem(tools);
+        return;
+      }
       const named = tools.filter(({ name }) =>
         /(^|_)(metric|query)_/.test(name)
       );
@@ -446,16 +465,16 @@ export class DfMcpPreviewComponent implements OnInit {
     const s = this.store;
     const disabled = s.cfg.disabledTools;
     const all = systemMcpTools(s.draftsOnly);
-    const served = all.filter(t => !disabled.has(t.name));
-    this.groups.push({
-      label: `System API (${served.length})`,
-      items: served.map(t => ({ name: t.name, description: t.description })),
-    });
+    this.showSystem(all.filter(t => !disabled.has(t.name)));
     for (const t of all) {
       if (disabled.has(t.name)) {
         this.excluded.push({ name: t.name, reason: 'turned off' });
       }
     }
+  }
+
+  private showSystem(served: PreviewItem[]): void {
+    this.groups = [{ label: `System API (${served.length})`, items: served }];
     this.total = served.length;
   }
 

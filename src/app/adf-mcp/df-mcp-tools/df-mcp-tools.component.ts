@@ -7,7 +7,7 @@
  * All counts and derivations funnel through McpEditorStore / mcp-effective;
  * mutations go through store methods + touch(). The shell owns Save.
  */
-import { DF_DIALOG, DF_SHEET } from 'src/app/shared/constants/dialog';
+import { DF_DIALOG } from 'src/app/shared/constants/dialog';
 import { CommonModule } from '@angular/common';
 import {
   Component,
@@ -75,10 +75,7 @@ import {
 } from '../df-mcp-picker/df-mcp-picker.component';
 import { mcpConfirm } from '../df-mcp-confirm-dialog.component';
 import { openTry } from '../df-mcp-try/df-mcp-try.component';
-import {
-  DfMcpPreviewComponent,
-  McpPreviewData,
-} from '../df-mcp-preview/df-mcp-preview.component';
+import { openPreview } from '../df-mcp-preview/df-mcp-preview.component';
 import { DfMcpAccessComponent } from '../df-mcp-access/df-mcp-access.component';
 import { DfMcpCustomToolDialogComponent } from './df-mcp-custom-tool-dialog.component';
 import {
@@ -1107,15 +1104,9 @@ export class DfMcpToolsComponent implements OnChanges, DoCheck, OnDestroy {
   }
 
   openPreview(): void {
-    const ref = this.dialog.open<
-      DfMcpPreviewComponent,
-      McpPreviewData,
-      'settings'
-    >(DfMcpPreviewComponent, {
-      data: { store: this.store },
-      ...DF_SHEET,
-    });
-    ref.afterClosed().subscribe(tab => tab && this.goToTab.emit(tab));
+    openPreview(this.dialog, this.store).subscribe(
+      tab => tab && this.goToTab.emit(tab)
+    );
   }
 
   /* ----------------------------- system_mcp ---------------------------- */

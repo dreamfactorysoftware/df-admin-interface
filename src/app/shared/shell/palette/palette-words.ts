@@ -57,7 +57,7 @@ export const PAGE_WORDS: Partial<Record<string, string>> = {
     'drift, breaking change, versioning, api version, lock schema, snapshot',
   [ROUTES.AI]: 'artificial intelligence, llm, agents',
   [ROUTES.AI_MCP]:
-    'mcp servers, ai agents, bot, agent identity, service account, assistant, claude, claude code, chatgpt, cursor, copilot, vs code, windsurf, gemini, model context protocol, connector, tools, toolkit, agent gateway, virtual server',
+    'mcp servers, ai agents, bot, agent identity, service account, assistant, claude, claude code, chatgpt, cursor, copilot, vs code, windsurf, gemini, model context protocol, connector, tools, toolkit, agent gateway, virtual server, instructions, system prompt',
   [ROUTES.AI_CONNECTIONS]:
     'connections, llm, model, models, openai, anthropic, ollama, bedrock, azure openai, provider, model provider, ai key',
   [ROUTES.AI_SEMANTIC_CATALOG]:

@@ -1,0 +1,163 @@
+<div
+  class="told"
+  *ngIf="store.instructions as set"
+  data-testid="mcp-instructions-tab">
+  <h2>{{ 'mcpInstructions.title' | transloco }}</h2>
+  <p>{{ 'mcpInstructions.when' | transloco }}</p>
+  <p *ngIf="!store.isSystemMcp; else system" data-testid="mcp-told-limits">
+    {{ 'mcpInstructions.guides' | transloco }}
+    <a [routerLink]="roles">{{ 'mcpInstructions.role' | transloco }}</a
+    >, <a [routerLink]="masking">{{ 'mcpInstructions.masking' | transloco }}</a>
+    {{ 'mcpInstructions.and' | transloco }}
+    <button type="button" class="df-link" (click)="goToTab.emit('tools')">
+      {{ 'mcpInstructions.tools' | transloco }}</button
+    >.
+  </p>
+  <ng-template #system>
+    <p data-testid="mcp-told-limits">
+      {{ 'mcpInstructions.guidesSystem' | transloco }}
+      <button type="button" class="df-link" (click)="goToTab.emit('tools')">
+        {{ 'mcpInstructions.tools' | transloco }}</button
+      >.
+    </p>
+  </ng-template>
+
+  <section *ngIf="told">
+    <h3 id="mcp-told-facts">{{ 'mcpInstructions.settings' | transloco }}</h3>
+    <pre
+      class="df-code"
+      tabindex="0"
+      role="region"
+      aria-labelledby="mcp-told-facts"
+      data-testid="mcp-told-facts"
+      >{{ told.facts }}</pre
+    >
+    <p class="mcp-hint" *ngIf="!store.isSystemMcp">
+      {{ 'mcpInstructions.perRole' | transloco }}
+    </p>
+  </section>
+  <mat-checkbox
+    *ngIf="told"
+    color="primary"
+    [checked]="set.notice"
+    (change)="store.setInstructions({ notice: $event.checked })"
+    data-testid="mcp-told-notice"
+    ><span class="df-mono">{{ told.notice }}</span></mat-checkbox
+  >
+
+  <section>
+    <div class="mcp-head-row">
+      <h3 id="mcp-told-own">{{ 'mcpInstructions.yours' | transloco }}</h3>
+      <p
+        id="mcp-told-count"
+        class="mcp-hint mcp-head-end"
+        role="status"
+        [class.too-long]="tooLong"
+        data-testid="mcp-told-count">
+        <ng-container *ngIf="length > most * 0.9">{{
+          (tooLong ? 'mcpInstructions.tooLong' : 'mcpInstructions.count')
+            | transloco: { n: length | number, most: most | number }
+        }}</ng-container>
+      </p>
+    </div>
+    <textarea
+      #own
+      class="df-input"
+      cdkTextareaAutosize
+      cdkAutosizeMinRows="4"
+      cdkAutosizeMaxRows="22"
+      aria-labelledby="mcp-told-own"
+      aria-describedby="mcp-told-count"
+      [attr.aria-invalid]="tooLong || null"
+      [placeholder]="
+        (store.isSystemMcp
+          ? 'mcpInstructions.exampleSystem'
+          : 'mcpInstructions.example'
+        ) | transloco
+      "
+      [value]="set.own"
+      (input)="store.setInstructions({ own: own.value })"
+      data-testid="mcp-told-own"></textarea>
+  </section>
+
+  <section *ngIf="told">
+    <div class="mcp-head-row">
+      <h3 id="mcp-told-ours">{{ 'mcpInstructions.ours' | transloco }}</h3>
+      <button
+        class="act mcp-head-end"
+        type="button"
+        (click)="set.standard ? editCopy() : useOurs()"
+        [attr.data-testid]="
+          set.standard ? 'mcp-told-edit' : 'mcp-told-use-ours'
+        ">
+        {{
+          (set.standard ? 'mcpInstructions.edit' : 'mcpInstructions.useOurs')
+            | transloco
+        }}
+      </button>
+    </div>
+    <ng-container
+      *ngIf="set.standard; else leftOut"
+      [ngTemplateOutlet]="ours"></ng-container>
+    <ng-template #leftOut>
+      <p data-testid="mcp-told-left-out">
+        {{ 'mcpInstructions.leftOut' | transloco }}
+      </p>
+      <details>
+        <summary>{{ 'mcpInstructions.show' | transloco }}</summary>
+        <ng-container [ngTemplateOutlet]="ours"></ng-container>
+      </details>
+    </ng-template>
+  </section>
+
+  <p class="problem" *ngIf="failed" role="status">
+    <span
+      >{{ 'mcpInstructions.failed' | transloco
+      }}<i class="df-square no" aria-hidden="true"></i
+    ></span>
+    <button type="button" class="act" (click)="read()">
+      {{ 'errors.tryAgain' | transloco }}
+    </button>
+  </p>
+
+  <p
+    class="sum"
+    *ngIf="told && !failed && !tooLong"
+    data-testid="mcp-told-size">
+    <span>{{
+      (cutsOwn ? 'mcpInstructions.sizeCut' : 'mcpInstructions.size')
+        | transloco: { n: size | number, reads: reads | number }
+    }}</span>
+    <df-copy
+      [text]="told.sent"
+      [name]="'mcpInstructions.all' | transloco"
+      testId="mcp-told-copy"></df-copy>
+  </p>
+
+  <p>
+    <button
+      type="button"
+      class="df-link"
+      (click)="openTools()"
+      data-testid="mcp-told-tools">
+      {{ 'mcpInstructions.each' | transloco }}
+    </button>
+  </p>
+</div>
+
+<ng-template #ours>
+  <div
+    class="df-code"
+    tabindex="0"
+    role="region"
+    aria-labelledby="mcp-told-ours"
+    data-testid="mcp-told-guide">
+    <pre>{{ guide[0] }}</pre>
+    <ng-container *ngIf="guide[1]">
+      <p class="cut" data-testid="mcp-told-cut">
+        {{ 'mcpInstructions.cut' | transloco }}
+      </p>
+      <pre>{{ guide[1] }}</pre>
+    </ng-container>
+  </div>
+</ng-template>
