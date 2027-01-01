@@ -78,6 +78,8 @@ A button is a verb and a thing: "Create role". The same act has the same word on
 
 There are six drawings: search, close, check, expand_more, chevron_right, more_vert. Everything else is a word. A drawing that is pressed has an `aria-label` that names the thing: "Delete Claims analyst".
 
+The mark of a product is not a drawing. `<df-product-mark>` stands only beside the name of a database, while it is chosen or connected: in one colour, hidden from screen readers, and never pressed by itself. Where the marks come from: [product-marks.md](product-marks.md).
+
 A button that is not ready stays pressable (`aria-disabled`, not `disabled`). Pressed, it says what is missing and puts the focus there.
 
 ## The check

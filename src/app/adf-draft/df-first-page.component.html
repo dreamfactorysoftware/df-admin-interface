@@ -16,6 +16,9 @@
       <span class="label">{{ 'draft.connected.with' | transloco }}</span>
       <div class="box words">
         <ng-container *ngIf="settings().length; else plainApi">
+          <df-product-mark
+            *ngIf="engine() as type"
+            [type]="type"></df-product-mark>
           <span *ngIf="engineLabel()"
             ><b>{{ engineLabel() }}</b
             ><em>{{ 'draft.setting.engine' | transloco }}</em></span
@@ -229,6 +232,9 @@
       <h2 *ngIf="!another">{{ 'draft.first.own' | transloco }}</h2>
       <ng-container *ngIf="parts(); else paste">
         <div class="box words" data-testid="first-read">
+          <df-product-mark
+            *ngIf="engine() as type"
+            [type]="type"></df-product-mark>
           <span *ngIf="engineLabel()"
             ><b>{{ engineLabel() }}</b
             ><em>{{ 'draft.setting.engine' | transloco }}</em></span
@@ -273,7 +279,10 @@
               mat-stroked-button
               type="button"
               (click)="picked.set(type.name)">
-              {{ type.label }}
+              <span class="type"
+                ><df-product-mark [type]="type.name"></df-product-mark
+                >{{ type.label }}</span
+              >
             </button>
           </div>
         </div>
@@ -380,6 +389,7 @@
               [routerLink]="create"
               [queryParams]="{ type: type.name }"
               (click)="handOver(type.name)"
+              ><df-product-mark [type]="type.name"></df-product-mark
               >{{ type.label }}</a
             ><small *ngIf="type.driver?.loaded === false" class="quiet">{{
               'services.type.noDriver' | transloco

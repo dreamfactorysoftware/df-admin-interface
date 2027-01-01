@@ -39,6 +39,12 @@
   align-items: center;
   gap: var(--df-gap-item);
   font: var(--df-type-section);
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: var(--df-gap-control);
+  }
 }
 
 /* ---- config fields ----

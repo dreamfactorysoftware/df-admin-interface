@@ -83,6 +83,14 @@ describe('DfFirstPageComponent', () => {
     expect(page().innerHTML).not.toContain('s3cret');
   });
 
+  it('shows the mark of a database beside its name', () => {
+    const marks = (within: Element) =>
+      within.querySelectorAll('df-product-mark').length;
+    expect(marks(page().querySelector('.types a')!)).toBe(1);
+    type(box(), 'postgres://sample@claimsdb:5432/claims');
+    expect(marks(at('first-read')!)).toBe(1);
+  });
+
   it('covers a password in a text that it does not understand', () => {
     type(box(), 'the password is s3cret');
     expect(box().value).toBe('the password is ••••••••');

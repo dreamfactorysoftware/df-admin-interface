@@ -39,6 +39,7 @@ import {
   showIn,
   uncover,
 } from 'src/app/shared/shell/line-text';
+import { DfProductMarkComponent } from 'src/app/shared/components/df-product-mark/df-product-mark.component';
 import { ROUTES } from 'src/app/shared/types/routes';
 import { normalizeError } from 'src/app/shared/utilities/app-error';
 import { ConnectService, Connected, NotConnected } from './connect.service';
@@ -90,6 +91,7 @@ const NEEDED = ['host', 'database'];
     DfCoveredComponent,
     DfDriverMissingComponent,
     DfMarkComponent,
+    DfProductMarkComponent,
     DfTableRowsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
